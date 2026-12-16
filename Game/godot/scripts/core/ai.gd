@@ -11,7 +11,7 @@ const RANGED := ["吐丝", "抛灯"]   # 射击 / 抛射：受致盲、隐匿影
 static func dmg_on(t, skill: String) -> int:
 	if t.side == "target" or t.side == "enemy": return DMG[skill]
 	var el: String = ELEM.get(skill, "")
-	if el != "" and Rules.unit_immune(t.kind, el): return 0
+	if el != "" and Rules.unit_immune(t, el): return 0
 	return DMG[skill]
 
 static func options(e) -> Array:

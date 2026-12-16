@@ -76,17 +76,37 @@ static func duration_of(gname: String) -> int:
 static func has_duration(gname: String) -> bool:
 	return terrain(gname).has("duration")
 
-static func unit_rule(kind: String) -> Dictionary:
-	return UDB.get(kind, {})
+## 一个单位实际生效的规则属性：天生的 + 带上的被动给的（units.json 的 skills 段）。
+## u 可以是 GUnit，也可以是单位种类名（字符串 = 全部被动都带上）。按"种类 + 配装"缓存。
+static var _rule_cache := {}
+static func unit_rule(u) -> Dictionary:
+	var kind: String = u if u is String else u.kind
+	var lo: Array = [] if u is String else u.loadout
+	var key := kind + "|" + ",".join(lo)
+	if _rule_cache.has(key): return _rule_cache[key]
+	var base: Dictionary = UDB.get(kind, {})
+	var out := {}
+	for k in base:
+		if k != "skills": out[k] = base[k].duplicate() if base[k] is Array else base[k]
+	var by_skill: Dictionary = base.get("skills", {})
+	for sid in by_skill:
+		if not lo.is_empty() and not lo.has(sid): continue
+		for k in by_skill[sid]:
+			var arr: Array = out.get(k, [])
+			for x in by_skill[sid][k]:
+				if not arr.has(x): arr.append(x)
+			out[k] = arr
+	_rule_cache[key] = out
+	return out
 
-static func unit_immune(kind: String, dmg_kind: String) -> bool:
-	return dmg_kind in unit_rule(kind).get("immune", [])
+static func unit_immune(u, dmg_kind: String) -> bool:
+	return dmg_kind in unit_rule(u).get("immune", [])
 
-static func unit_has_passive(kind: String, passive: String) -> bool:
-	return passive in unit_rule(kind).get("passives", [])
+static func unit_has_passive(u, passive: String) -> bool:
+	return passive in unit_rule(u).get("passives", [])
 
-static func unit_has_prop(kind: String, prop: String) -> bool:
-	return prop in unit_rule(kind).get("props", [])
+static func unit_has_prop(u, prop: String) -> bool:
+	return prop in unit_rule(u).get("props", [])
 
 var s: GState
 var ev: Array = []
@@ -180,7 +200,7 @@ func status_ev(u, what: String) -> void:
 
 # ---------------------------------------------------------------- 伤害
 func immune(u, kind: String) -> bool:
-	return unit_immune(u.kind, kind)
+	return unit_immune(u, kind)
 
 func damage(u, amount: int, kind: String) -> void:
 	if u == null or not u.alive or amount <= 0: return
@@ -214,7 +234,7 @@ func _fx_match(u, row: Dictionary) -> bool:
 		"burning": if u.burn <= 0: return false
 		"wet": if not u.wet: return false
 		"dry": if u.wet: return false
-	if row.has("passive") and not unit_has_passive(u.kind, row["passive"]): return false
+	if row.has("passive") and not unit_has_passive(u, row["passive"]): return false
 	return true
 
 ## 执行一行效果。顺序固定：event → set → add → damage → react → status → apply → special
@@ -242,7 +262,7 @@ func run_fx(u, rows: Array, c: Vector2i) -> void:
 ## 单位反应：元素 el 打到单位，按 unit_reactions 的顺序取第一条匹配的。n < 0 时用表里的 n
 func unit_react(u, el: String, n := -1) -> void:
 	if u.side == "target": return   # D58：守护目标不吃状态
-	if el in unit_rule(u.kind).get("reaction_immune", []): return
+	if el in unit_rule(u).get("reaction_immune", []): return
 	for row in DB["unit_reactions"]:
 		if row["el"] != el or not _fx_match(u, row): continue
 		_fx_apply(u, row, u.pos, n if n >= 0 else num(row.get("n", 1)))
@@ -263,7 +283,7 @@ func poison_burst(u, depth := 0) -> void:
 	u.poison = prm("poison_burst_reset")
 	ev.append({"t": "burst", "uid": u.uid, "cell": u.pos})
 	react("毒爆", u.pos)
-	if unit_has_passive(u.kind, "burst_heal"): heal(u, prm("poison_burst_heal"))
+	if unit_has_passive(u, "burst_heal"): heal(u, prm("poison_burst_heal"))
 	else: damage(u, prm("poison_burst_dmg"), "毒爆")
 	status_ev(u, "poison")
 	if depth > prm("poison_burst_depth"): return
@@ -320,7 +340,7 @@ func explode(c: Vector2i) -> void:
 func is_conductor(c: Vector2i) -> bool:
 	if has_prop(s.g(c), "conductor"): return true
 	var u = s.unit_at(c)
-	return u != null and (u.wet or unit_has_prop(u.kind, "conductor"))
+	return u != null and (u.wet or unit_has_prop(u, "conductor"))
 
 func links(c: Vector2i) -> Array:
 	var out := []
