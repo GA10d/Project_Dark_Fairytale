@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>地图编辑</title>
+<style>
+  :root {
+    --bg: #17171b; --panel: #202026; --panel2: #2a2a31; --line: #383840;
+    --text: #e6e4df; --dim: #9a98a0; --accent: #e2a54b; --danger: #ff5a52; --ok: #6fbf73;
+    --radius: 8px; --cs: 48px;
+    --floor: #2d2d34; --block: #0b0b0e; --spawn: #a8322d; --deploy: #2f6fca; --guard: #d9a23c; --enemy: #c23a33;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px;
+    padding: 8px 16px; background: #121215; border-bottom: 1px solid var(--line); height: 50px; }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: 1px; white-space: nowrap; }
+  header .cur { font-family: Consolas, monospace; color: var(--accent); }
+  header .dirty { color: var(--accent); font-size: 18px; line-height: 1; }
+  #saveState { margin-left: auto; color: var(--dim); font-size: 12px; white-space: nowrap; }
+  #saveState.err { color: var(--danger); }
+  #saveState.ok { color: var(--ok); }
+  button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; border-color: var(--line); }
+  button.primary { background: var(--accent); color: #1a1408; border-color: var(--accent); font-weight: 600; }
+  button.danger { color: var(--danger); }
+  button.small { padding: 1px 7px; font-size: 12px; }
+  button.on { border-color: var(--accent); color: var(--accent); background: #2f2a20; }
+  .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff;
+    font-size: 11px; line-height: 18px; text-align: center; margin-left: 6px; font-weight: 700; }
+  input, select { font: inherit; color: var(--text); background: #141418; border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 7px; min-width: 0; }
+  input[type=number] { width: 60px; }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  input.bad, select.bad, .bad-box { border-color: var(--danger) !important; box-shadow: 0 0 0 1px var(--danger); }
+  .hint { color: var(--dim); font-size: 12px; }
+  .lbl { font-size: 12px; color: var(--dim); white-space: nowrap; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+  .layout { display: grid; grid-template-columns: 250px 1fr 330px; height: calc(100vh - 50px); }
+  aside, .props { overflow-y: auto; background: #1a1a1e; }
+  aside { border-right: 1px solid var(--line); padding: 10px 8px 40px; }
+  .props { border-left: 1px solid var(--line); padding: 12px 14px 40px; }
+  main { overflow: auto; padding: 14px 20px 40px; min-width: 0; }
+  .banner { padding: 10px 14px; border-radius: var(--radius); background: #3a2020; color: #f3c3c1; margin: 20px; }
+
+  /* 左侧：地图列表 + 出场顺序 */
+  .tools { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tools button { flex: 1; }
+  .sec { margin-bottom: 10px; border-radius: 6px; padding: 2px 0 6px; }
+  .sec h4 { margin: 6px 4px 4px; font-size: 12px; color: var(--dim); font-weight: 500; display: flex; gap: 6px; align-items: center; }
+  .sec h4 b { color: var(--accent); font-weight: 600; }
+  .sec.over { background: #2f2a2040; outline: 1px dashed var(--accent); }
+  .sec .empty { color: var(--dim); font-size: 12px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 6px; margin: 0 4px; }
+  .mi { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer;
+    border: 1px solid transparent; position: relative; }
+  .mi:hover { background: #25252b; }
+  .mi.sel { background: var(--panel2); border-color: var(--line); }
+  .mi.sel::before { content: ""; position: absolute; left: -8px; top: 6px; bottom: 6px; width: 3px; background: var(--accent); border-radius: 2px; }
+  .mi.before { box-shadow: 0 -2px 0 var(--accent); }
+  .mi.dragging { opacity: .35; }
+  .mi .num { width: 16px; text-align: right; color: var(--accent); font-weight: 700; font-size: 13px; flex: none; }
+  .mi canvas { flex: none; border-radius: 3px; image-rendering: pixelated; }
+  .mi .t { min-width: 0; flex: 1; line-height: 1.25; }
+  .mi .t .id { font-family: Consolas, monospace; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mi .t .ti { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mi.missing .id { color: var(--danger); text-decoration: line-through; }
+  .gl { font-size: 10px; padding: 0 5px; border-radius: 4px; color: #111; font-weight: 700; flex: none; }
+  .g-sweep { background: #e0675f; } .g-survive { background: #6fa8e8; } .g-guard { background: var(--guard); }
+
+  /* 中间：调色板 + 网格 */
+  .palette { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 12px; align-items: flex-start; }
+  .pgroup { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .pgroup > .lbl { width: 100%; }
+  .pb { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; background: #1e1e23; }
+  .pb.on { background: #2f2a20; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .pb .sw { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; border: 1px solid #0008; position: relative; flex: none; }
+  .pb kbd { font: 11px Consolas, monospace; color: var(--dim); }
+  .pb .cnt { font-size: 11px; color: var(--dim); }
+  .pb .cnt.low { color: var(--danger); font-weight: 700; }
+  .keys { font-size: 12px; color: var(--dim); margin: -4px 0 12px; }
+  .keys b { color: var(--text); font-weight: 500; }
+
+  .frame { display: grid; grid-template-areas: ". top ." "left grid right" ". bottom ."; grid-template-columns: auto auto auto;
+    width: max-content; gap: 4px; align-items: center; justify-items: center; }
+  .rz { display: flex; gap: 3px; }
+  .rz.left, .rz.right { flex-direction: column; }
+  .rz button { width: 26px; height: 22px; padding: 0; font-size: 13px; line-height: 1; color: var(--dim); background: transparent; }
+  .rz button:hover { color: var(--text); }
+  .size { font-size: 12px; color: var(--dim); margin-left: 6px; }
+
+  #grid { grid-area: grid; display: grid; gap: 1px; background: #070709; border: 1px solid #070709; user-select: none; touch-action: none; }
+  .ax { width: var(--cs); height: 14px; font-size: 10px; color: #5c5a63; text-align: center; line-height: 14px; background: var(--bg); }
+  .ax.v { width: 16px; height: var(--cs); line-height: var(--cs); }
+  .ax.corner { width: 16px; }
+  .c { width: var(--cs); height: var(--cs); display: flex; align-items: center; justify-content: center; position: relative;
+    cursor: crosshair; font-size: calc(var(--cs) * .36); line-height: 1; }
+  .c .g { pointer-events: none; font-weight: 700; }
+  .c.r-floor { background: var(--floor); }
+  .c.r-block { background: repeating-linear-gradient(45deg, #1d1d23 0 4px, var(--block) 4px 9px); }
+  .c.r-spawn { background: var(--spawn); color: #ffd6d2; }
+  .c.r-deploy { background: var(--deploy); color: #dce9ff; }
+  .c.r-guard { background: var(--guard); color: #2a1b00; }
+  .c.r-unknown { background: #ff2bd6; color: #000; }
+  .c.r-void { background: repeating-linear-gradient(-45deg, #40101a 0 3px, #170409 3px 7px); cursor: not-allowed; }
+  .c.r-spawn .g, .c.r-deploy .g, .c.r-guard .g { font-size: calc(var(--cs) * .42); opacity: .9; }
+  .c .e { position: absolute; inset: 14%; border-radius: 50%; background: var(--enemy); border: 3px solid var(--ec, #ff9a92);
+    color: #fff; display: flex; align-items: center; justify-content: center; font-size: calc(var(--cs) * .34); font-weight: 700;
+    box-shadow: 0 2px 4px #000a; pointer-events: none; }
+  .c .pr { position: absolute; left: 2px; bottom: 1px; font: 700 calc(var(--cs) * .22) Consolas, monospace; color: var(--accent);
+    pointer-events: none; }
+  .c:hover { outline: 2px solid #fff; outline-offset: -2px; z-index: 2; }
+  .c.bad::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--danger); pointer-events: none; z-index: 3; }
+  .c.fl::after { content: ""; position: absolute; inset: -3px; border: 3px solid #fff; animation: fl .6s infinite alternate; pointer-events: none; z-index: 4; }
+  @keyframes fl { from { opacity: 1; } to { opacity: .15; } }
+  #hover { font-size: 12px; color: var(--dim); min-height: 18px; margin-top: 8px; font-family: Consolas, "Microsoft YaHei UI", monospace; }
+
+  .play { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; max-width: 900px; }
+  .play .row { flex-wrap: nowrap; }
+  .play input { flex: 1; font: 12px Consolas, monospace; color: #b9e3b0; background: #0f0f12; }
+  .play .warn { color: var(--accent); font-size: 12px; margin-top: 4px; }
+
+  /* 右侧：属性 */
+  .props h3 { margin: 16px 0 8px; font-size: 13px; color: var(--dim); font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .props h3:first-child { margin-top: 0; }
+  .f { display: grid; grid-template-columns: 62px 1fr; gap: 6px 8px; align-items: center; }
+  .f input:not([type=number]), .f select { width: 100%; }
+  .f .lbl { text-align: right; }
+  .motto { background: #000; border-radius: var(--radius); padding: 16px 10px 12px; text-align: center; margin-bottom: 10px; border: 1px solid var(--line); }
+  .motto .big { font: 900 34px/1.05 "Arial Black", Impact, sans-serif; color: #fff; letter-spacing: 2px; word-break: break-all; }
+  .motto .small { color: #ddd; font-size: 14px; margin-top: 6px; }
+  .motto .meta { color: #777; font-size: 11px; margin-top: 8px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; padding: 3px 10px; background: #141418; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--accent); color: #1a1408; font-weight: 700; }
+  .waves { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .waves th { font-weight: 500; color: var(--dim); font-size: 11px; text-align: left; padding: 2px 4px; }
+  .waves td { padding: 4px; border-top: 1px solid var(--line); vertical-align: middle; }
+  .waves td.r input { width: 44px; }
+  .waves td.t input { width: 46px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--enemy); border: 2px solid var(--ec, #ff9a92); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .chip:hover { background: #555; text-decoration: line-through; }
+  .chips select { width: 44px; padding: 1px 2px; color: var(--accent); }
+  .issues { border-radius: var(--radius); padding: 8px 10px; font-size: 13px; }
+  .issues.ok { background: #1e2b1f; color: var(--ok); }
+  .issues.no { background: #3a1d1d; color: #ffc9c5; }
+  .issues div { padding: 2px 0; cursor: default; }
+  .issues div::before { content: "✕ "; color: var(--danger); font-weight: 700; }
+  .issues div:hover { color: #fff; }
+  .issues button { margin-left: 6px; }
+
+  .modal { position: fixed; inset: 0; background: #000a; display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; width: 400px; box-shadow: 0 10px 40px #000; }
+  .modal h2 { margin: 0 0 8px; font-size: 16px; }
+  .modal p { margin: 0 0 14px; color: var(--dim); }
+  .modal .f { margin-bottom: 14px; grid-template-columns: 50px 1fr; }
+  .modal .btns { display: flex; gap: 8px; justify-content: flex-end; }
+  .modal .err { color: var(--danger); font-size: 12px; min-height: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>地图编辑</h1>
+  <span class="cur" id="curId"></span><span class="dirty" id="dirty"></span>
+  <button class="small" data-act="undo" title="Ctrl+Z">↶</button>
+  <button class="small" data-act="redo" title="Ctrl+Y">↷</button>
+  <span id="saveState">加载中…</span>
+  <button class="primary" data-act="save" id="saveBtn" title="Ctrl+S">保存</button>
+</header>
+<div id="app"></div>
+<div id="modal"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const ID_RE = /^[a-z0-9_]{1,64}$/;
+const GOALS = { sweep: "全歼", survive: "生存", guard: "守护" };
+const ROLE_NAME = { floor: "空地", block: "障碍", spawn: "出生点", deploy: "部署格", guard: "守护目标" };
+const ROLE_GLYPH = { floor: "", block: "", spawn: "▼", deploy: "▲", guard: "◆" };
+const ROLE_COLOR = { floor: "#2d2d34", block: "#0b0b0e", spawn: "#a8322d", deploy: "#2f6fca", guard: "#d9a23c" };
+
+// 全局数据
+let LG = {}, TAGCOL = {}, ENEMIES = [], EK = {}, INFO = {}, LIST = [], CAMP = { data: {}, hash: "" };
+let ROLE = {}, NAME = {}, COLOR = {}, TEXTC = {}, GLYPH = {};
+// 当前地图（不含 rev；rev 单独放 curRev，撤销不会回退它）
+let cur = null, curRev = 0, origKeys = new Set(), savedSnap = "", lastSnap = "", undoS = [], redoS = [];
+let issues = [];
+const ui = { mode: "paint", brush: null, ekind: null, prop: null, extra: new Set(), flash: null };
+
+const R = () => ({ block: LG.block ?? "#", floor: LG.floor ?? ".", spawn: LG.spawn ?? "S", deploy: LG.deploy ?? "P", guard: LG.guard ?? "G" });
+
+// ---------- 颜色 ----------
+function hexToHsl(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return null;
+  const n = parseInt(m[1], 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  let h = 0, s = 0;
+  if (mx !== mn) {
+    const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60;
+  }
+  return [h, s, l];
+}
+function hashHue(s) { let h = 0; for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0; return h % 360; }
+// 同一元素的几种地形用同一色相、不同明度区分
+function shade(base, i, name) {
+  let hsl = hexToHsl(base) || [hashHue(name), .45, .45];
+  let [h, s, l] = hsl;
+  s = Math.min(Math.max(s, .25), .75);
+  l = Math.min(Math.max(l, .3), .5) + [0, .16, -.1, .26, -.18, .08][i % 6];
+  l = Math.min(Math.max(l, .16), .78);
+  return { color: `hsl(${h.toFixed(0)} ${(s * 100).toFixed(0)}% ${(l * 100).toFixed(0)}%)`, light: l > .55 };
+}
+function buildLegend() {
+  const r = R(); ROLE = {}; NAME = {}; COLOR = {}; TEXTC = {};
+  for (const k of ["floor", "block", "spawn", "deploy", "guard"]) { ROLE[r[k]] = k; NAME[r[k]] = ROLE_NAME[k]; COLOR[r[k]] = ROLE_COLOR[k]; }
+  const groups = {};
+  for (const [ch, nm] of Object.entries(LG.ground || {})) {
+    ROLE[ch] = "ground"; NAME[ch] = nm;
+    const base = TAGCOL[nm] || "hash:" + nm;
+    (groups[base] ||= []).push(ch);
+  }
+  // 格子上的字：取地形名里还没被别的地形用过的第一个字，都用过就用整个名字的前两个字
+  const usedG = new Set();
+  for (const [ch, nm] of Object.entries(LG.ground || {})) {
+    const g = [...nm].find(c => !usedG.has(c)) || [...nm].slice(0, 2).join("");
+    usedG.add(g); GLYPH[ch] = g;
+  }
+  for (const [base, chs] of Object.entries(groups)) chs.forEach((ch, i) => {
+    const sh = shade(base.startsWith("hash:") ? null : base, i, NAME[ch]);
+    COLOR[ch] = sh.color; TEXTC[ch] = sh.light ? "#000b" : "#fffc";
+  });
+  if (!ui.brush || !(ui.brush in ROLE)) ui.brush = r.block;
+}
+const enemyAbbr = {};
+function buildEnemies() {
+  EK = Object.fromEntries(ENEMIES.map(e => [e.kind, e]));
+  const used = new Set();
+  for (const e of ENEMIES) {
+    const nm = e.name || e.kind;
+    let a = [...nm][0];
+    if (used.has(a)) a = [...nm].slice(0, 2).join("");
+    used.add(a); enemyAbbr[e.kind] = a;
+  }
+  if (!ui.ekind || !EK[ui.ekind]) ui.ekind = ENEMIES[0]?.kind || null;
+  if (!ui.prop) ui.prop = (LG.props || [])[0] || null;
+}
+const abbr = k => enemyAbbr[k] || (k || "?").slice(0, 2);
+const ecolor = k => TAGCOL[EK[k]?.element] || "#ff9a92";
+const ename = k => EK[k]?.name ? `${EK[k].name}` : `${k}（未知）`;
+const propAbbr = p => String(p || "").replace(/^prop_/, "").slice(0, 3);
+
+// ---------- 数据工具 ----------
+function clean(m) {
+  const o = clone(m);
+  for (const k of ["waves", "target_count", "props"]) if (o[k] && !Object.keys(o[k]).length && !origKeys.has(k)) delete o[k];
+  return o;
+}
+const snap = () => JSON.stringify(clean(cur));
+const W = () => cur.map.length ? Math.max(...cur.map.map(r => r.length)) : 0;
+const H = () => cur.map.length;
+const enemyAt = (x, y) => (cur.enemies || []).findIndex(e => e.pos[0] === x && e.pos[1] === y);
+function setCh(x, y, ch) {
+  const row = cur.map[y];
+  if (x >= row.length || row[x] === ch) return false;
+  cur.map[y] = row.slice(0, x) + ch + row.slice(x + 1);
+  return true;
+}
+function isDirty() { return cur && snap() !== savedSnap; }
+function commit() {
+  const s = snap();
+  if (s === lastSnap) return;
+  undoS.push(lastSnap); if (undoS.length > 300) undoS.shift();
+  lastSnap = s; redoS = [];
+}
+function restore(s) { cur = JSON.parse(s); lastSnap = s; renderMain(); renderProps(); touch(); }
+function undo() { commit(); if (!undoS.length) return; redoS.push(lastSnap); restore(undoS.pop()); }
+function redo() { if (!redoS.length) return; undoS.push(lastSnap); restore(redoS.pop()); }
+
+// ---------- 校验（和 server.py validate 一致） ----------
+function validate(m) {
+  const r = R(), rows = m.map || [], out = [];
+  const add = (msg, cells = [], field = null, fix = null) => out.push({ msg, cells, field, fix });
+  if (!rows.length) { add("地图是空的"); return out; }
+  const w = rows[0].length;
+  const badRows = rows.map((s, y) => s.length !== w ? y : -1).filter(y => y >= 0);
+  if (badRows.length) add(`第 ${badRows.join("、")} 行长度不等于 ${w}`, badRows.flatMap(y => [...rows[y]].map((_, x) => [x, y])), null, "fixlen");
+  const cells = {}, unknown = [];
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    (cells[ch] ||= []).push([x, y]);
+    if (!(ch in ROLE)) unknown.push([x, y]);
+  }));
+  if (unknown.length) add(`legend 里没有的字符：${[...new Set(unknown.map(([x, y]) => rows[y][x]))].join(" ")}`, unknown);
+  const dep = cells[r.deploy] || [];
+  if (dep.length < 3) add(`部署格 ${dep.length}/3`, dep);
+  const goal = m.goal || "sweep";
+  if (!(goal in GOALS)) add(`goal 不认识：${goal}`, [], "goal");
+  if ((goal === "survive" || goal === "guard") && !cells[r.spawn]) add(`${GOALS[goal]}关需要出生点`, [], "goal");
+  if (goal === "guard" && !cells[r.guard]) add("守护关需要守护目标", [], "goal");
+  if ((goal === "survive" || goal === "guard") && !(+m.rounds > 0)) add("回合数要大于 0", [], "rounds");
+  const waves = m.waves || {};
+  if (Object.values(waves).some(v => v && v.length) && !cells[r.spawn]) add("有增援但没有出生点", [], "waves");
+  const seen = new Map();
+  for (const e of m.enemies || []) {
+    const [x, y] = e.pos || [];
+    if (!(y >= 0 && y < rows.length && x >= 0 && x < rows[y].length)) { add(`${ename(e.kind)} 在地图外 (${x},${y})`); continue; }
+    const ch = rows[y][x];
+    const on = { [r.block]: "障碍", [r.deploy]: "部署格", [r.guard]: "守护目标" }[ch];
+    if (on) add(`${ename(e.kind)} 在${on}上 (${x},${y})`, [[x, y]]);
+    if (seen.has(`${x},${y}`)) add(`两个敌人叠在 (${x},${y})`, [[x, y]]);
+    seen.set(`${x},${y}`, 1);
+    if (ENEMIES.length && !EK[e.kind]) add(`未知敌人：${e.kind}`, [[x, y]]);
+  }
+  if (ENEMIES.length) for (const [rd, ks] of Object.entries(waves)) for (const k of ks) if (!EK[k]) add(`第 ${rd} 回合增援有未知敌人：${k}`, [], "waves");
+  for (const key of Object.keys(m.props || {})) {
+    const [x, y] = key.split(",").map(Number);
+    if (rows[y]?.[x] !== r.block) add(`家具 (${key}) 不在障碍上`, rows[y]?.[x] !== undefined ? [[x, y]] : []);
+  }
+  if (!ID_RE.test(m.id || "")) add("id 只能用小写字母、数字、下划线", [], "id");
+  return out;
+}
+
+// ---------- 网络 ----------
+async function api(path, body) {
+  const opt = body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  let res;
+  try { res = await fetch(path, opt); } catch (e) { setState("连不上本地服务，请运行 启动.bat", "err"); throw e; }
+  const j = await res.json().catch(() => ({ ok: false, error: "返回的不是 JSON" }));
+  j._status = res.status;
+  return j;
+}
+function setState(text, cls = "") { const s = $("#saveState"); s.textContent = text; s.className = cls; }
+const now = () => new Date().toTimeString().slice(0, 8);
+
+async function boot() {
+  try {
+    const [lg, en, info] = await Promise.all([api("/api/legend"), api("/api/enemies"), api("/api/info")]);
+    LG = lg.legend || {}; TAGCOL = lg.tag_colors || {}; ENEMIES = en || []; INFO = info;
+    buildLegend(); buildEnemies();
+    await refreshList();
+  } catch (e) {
+    $("#app").innerHTML = `<div class="banner">连不上本地服务。请双击 启动.bat 打开编辑器。</div>`;
+    return;
+  }
+  $("#app").innerHTML = `<div class="layout"><aside id="side"></aside><main id="main"></main><section class="props" id="props"></section></div>`;
+  renderSide();
+  const want = new URLSearchParams(location.search).get("map") || localStorage.getItem("mapedit.cur");
+  const first = LIST.find(m => m.id === want) || LIST[0];
+  if (first) await openMap(first.id, true); else renderEmpty();
+  setState("已加载");
+}
+async function refreshList() {
+  const [l, c] = await Promise.all([api("/api/maps"), api("/api/campaign")]);
+  LIST = l; CAMP = c;
+}
+
+async function openMap(id, force = false) {
+  if (!force && isDirty() && !confirm(`${cur.id} 还没保存，放弃改动？`)) return;
+  const m = await api("/api/map?id=" + encodeURIComponent(id));
+  if (m.ok === false) { setState(m.error, "err"); return; }
+  curRev = +m.rev || 0; delete m.rev;
+  m.map ||= []; m.enemies ||= [];
+  origKeys = new Set(Object.keys(m));
+  cur = m; savedSnap = lastSnap = snap(); undoS = []; redoS = []; ui.extra = new Set();
+  localStorage.setItem("mapedit.cur", id);
+  history.replaceState(null, "", "?map=" + id);
+  renderSide(); renderMain(); renderProps(); touch();
+}
+function renderEmpty() {
+  cur = null;
+  $("#main").innerHTML = `<div class="hint" style="padding:30px">还没有地图。左上角 ＋ 新建。</div>`;
+  $("#props").innerHTML = "";
+  touch();
+}
+
+// ---------- 保存 ----------
+function payload() { return { ...clean(cur), rev: curRev }; }
+async function save(force = false) {
+  if (!cur) return;
+  commit();
+  if (!force && issues.length && !confirm(`有 ${issues.length} 个问题：\n\n· ${issues.map(i => i.msg).join("\n· ")}\n\n仍然保存？`)) return;
+  const j = await api("/api/map", { map: payload(), force });
+  if (j.conflict) {
+    const c = await choose("文件在别处被改过", `${cur.id}.json 现在是 rev ${j.current}，这个页面是 rev ${curRev}。`,
+      [["reload", "重新载入（丢掉我的改动）"], ["force", "强制覆盖", "danger"], ["", "取消"]]);
+    if (c === "reload") await openMap(cur.id, true);
+    if (c === "force") await save(true);
+    return;
+  }
+  if (!j.ok) { setState("保存失败：" + j.error, "err"); return; }
+  curRev = j.rev; savedSnap = snap();
+  setState(j.changed ? `已保存 ${j.time}  rev ${j.rev}` : `没有改动 ${j.time}`, "ok");
+  await refreshList(); renderSide(); touch();
+}
+
+// ---------- 弹窗 ----------
+let formVals = {};
+function choose(title, msg, buttons, formHtml = "", check = null) {
+  return new Promise(resolve => {
+    $("#modal").innerHTML = `<div class="modal"><div class="box"><h2>${esc(title)}</h2>${msg ? `<p>${esc(msg)}</p>` : ""}${formHtml}
+      <div class="err" id="merr"></div>
+      <div class="btns">${buttons.map(([v, t, cls]) => `<button data-v="${v}" class="${cls || ""}">${esc(t)}</button>`).join("")}</div></div></div>`;
+    const box = $("#modal .box");
+    const done = v => {
+      if (v && check) { const err = check(box); if (err) { $("#merr").textContent = err; return; } }
+      formVals = Object.fromEntries([...box.querySelectorAll("[name]")].map(i => [i.name, i.value.trim()]));
+      $("#modal").innerHTML = ""; resolve(v);
+    };
+    box.querySelectorAll("button[data-v]").forEach(b => b.onclick = () => done(b.dataset.v));
+    box.querySelector("input")?.focus();
+    box.onkeydown = e => { if (e.key === "Enter" && formHtml) done(buttons[0][0]); if (e.key === "Escape") done(""); };
+  });
+}
+const idTaken = id => LIST.some(m => m.id === id);
+function idCheck(box) {
+  const id = box.querySelector("[name=id]").value.trim();
+  if (!ID_RE.test(id)) return "id 只能用小写字母、数字、下划线";
+  if (idTaken(id)) return "已经有这个 id 了";
+  return "";
+}
+async function newMap() {
+  if (isDirty() && !confirm(`${cur.id} 还没保存，放弃改动？`)) return;
+  const v = await choose("新建地图", "", [["ok", "新建", "primary"], ["", "取消"]],
+    `<div class="f"><span class="lbl">id</span><input name="id" placeholder="例如 attic_01">
+      <span class="lbl">尺寸</span><div class="row"><input name="w" type="number" value="8" min="3" max="30"> × <input name="h" type="number" value="8" min="3" max="30"></div></div>`,
+    box => idCheck(box) || (+box.querySelector("[name=w]").value < 3 || +box.querySelector("[name=h]").value < 3 ? "至少 3×3" : ""));
+  if (!v) return;
+  const id = formVals.id, w = Math.min(30, +formVals.w), h = Math.min(30, +formVals.h);
+  const r = R();
+  const rows = Array.from({ length: h }, () => r.floor.repeat(w));
+  const n = Math.min(4, w - 2), start = Math.floor((w - n) / 2);
+  rows[h - 1] = r.floor.repeat(start) + r.deploy.repeat(n) + r.floor.repeat(w - start - n);
+  const m = { schema: 1, id, room: "", title: id, sub: "", goal: "sweep", rounds: 0, motto: "PURGE", motto_sub: "消灭所有怪物",
+    music_base: 1, map: rows, enemies: [], waves: {} };
+  const j = await api("/api/new", { map: m });
+  if (!j.ok) { setState("新建失败：" + j.error, "err"); return; }
+  await refreshList(); await openMap(id, true);
+  setState(`已新建 ${id}`, "ok");
+}
+async function copyMap() {
+  if (!cur) return;
+  if (isDirty()) { setState("先保存，再复制", "err"); return; }
+  let base = cur.id + "_copy", id = base, i = 2;
+  while (idTaken(id)) id = base + i++;
+  const v = await choose(`复制 ${cur.id}`, "", [["ok", "复制", "primary"], ["", "取消"]],
+    `<div class="f"><span class="lbl">新 id</span><input name="id" value="${esc(id)}"></div>`, idCheck);
+  if (!v) return;
+  const j = await api("/api/copy", { from: cur.id, to: formVals.id });
+  if (!j.ok) { setState("复制失败：" + j.error, "err"); return; }
+  await refreshList(); await openMap(j.id, true);
+  setState(`已复制为 ${j.id}`, "ok");
+}
+async function deleteMap() {
+  if (!cur) return;
+  const inCamp = Object.entries(CAMP.data).filter(([k, v]) => Array.isArray(v) && v.includes(cur.id)).map(([k]) => k);
+  const v = await choose(`删除 ${cur.id}？`, `文件会移到 工具/地图编辑/_trash/，可以找回。${inCamp.length ? `也会从出场顺序（${inCamp.join("、")}）里拿掉。` : ""}`,
+    [["ok", "删除", "danger"], ["", "取消"]]);
+  if (!v) return;
+  const j = await api("/api/delete", { id: cur.id });
+  if (!j.ok) { setState("删除失败：" + j.error, "err"); return; }
+  const gone = cur.id;
+  savedSnap = snap();
+  await refreshList();
+  setState(`已删除 ${gone} → _trash/${j.trash}`, "ok");
+  renderSide();
+  if (LIST[0]) await openMap(LIST[0].id, true); else renderEmpty();
+}
+async function renameMap(to, input) {
+  const from = cur.id;
+  if (to === from) return;
+  const back = msg => { input.value = from; setState(msg, "err"); };
+  if (!ID_RE.test(to)) return back("id 只能用小写字母、数字、下划线");
+  if (idTaken(to)) return back(`已经有 ${to} 了`);
+  const j = await api("/api/rename", { from, to, rev: curRev });
+  if (j.conflict) return back("文件在别处被改过，先重新载入再改名");
+  if (!j.ok) return back("改名失败：" + j.error);
+  const fix = s => { const o = JSON.parse(s); o.id = to; return JSON.stringify(o); };
+  cur.id = to; curRev = j.rev;
+  savedSnap = fix(savedSnap); lastSnap = fix(lastSnap); undoS = undoS.map(fix); redoS = redoS.map(fix);
+  localStorage.setItem("mapedit.cur", to); history.replaceState(null, "", "?map=" + to);
+  await refreshList(); renderSide(); touch();
+  setState(`已改名 ${from} → ${to}${j.campaign_changed ? "（出场顺序已同步）" : ""}`, "ok");
+}
+
+// ---------- 出场顺序 ----------
+async function saveCampaign(data, force = false) {
+  const j = await api("/api/campaign", { data, hash: CAMP.hash, force });
+  if (j.conflict) {
+    const c = await choose("campaign.json 在别处被改过", "", [["reload", "重新载入"], ["force", "强制覆盖", "danger"], ["", "取消"]]);
+    if (c === "force") return saveCampaign(data, true);
+    await refreshList(); renderSide(); return;
+  }
+  if (!j.ok) { setState("出场顺序保存失败：" + j.error, "err"); return; }
+  CAMP = { data, hash: j.hash };
+  setState(`出场顺序已保存 ${j.time}`, "ok");
+  renderSide();
+}
+const campLists = () => Object.keys(CAMP.data).filter(k => Array.isArray(CAMP.data[k]));
+
+// ---------- 渲染：左侧 ----------
+function thumb(rows) {
+  const w = Math.max(1, ...rows.map(r => r.length)), h = Math.max(1, rows.length);
+  const px = Math.max(2, Math.floor(36 / Math.max(w, h)));
+  return { w: w * px, h: h * px, px };
+}
+function drawThumbs() {
+  document.querySelectorAll("canvas[data-thumb]").forEach(cv => {
+    const m = LIST.find(x => x.id === cv.dataset.thumb); if (!m) return;
+    const rows = cur && cur.id === m.id ? cur.map : m.map;
+    const { px } = thumb(rows);
+    const g = cv.getContext("2d");
+    g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { g.fillStyle = COLOR[ch] || "#ff2bd6"; g.fillRect(x * px, y * px, px, px); }));
+  });
+}
+function mapItem(id, list, idx) {
+  const m = LIST.find(x => x.id === id);
+  const missing = !m;
+  const t = thumb(m?.map || [[""]]);
+  return `<div class="mi ${cur && cur.id === id ? "sel" : ""} ${missing ? "missing" : ""}" draggable="true"
+      data-id="${esc(id)}" data-list="${esc(list)}" data-idx="${idx}" ${missing ? "" : `data-act="open"`}>
+    ${list ? `<span class="num">${idx + 1}</span>` : ""}
+    ${missing ? `<span style="width:36px;text-align:center;color:var(--danger)">?</span>` : `<canvas data-thumb="${esc(id)}" width="${t.w}" height="${t.h}"></canvas>`}
+    <div class="t"><div class="id">${esc(id)}${cur && cur.id === id && isDirty() ? " ●" : ""}</div>
+      <div class="ti">${missing ? "缺文件" : esc([m.title, m.room].filter(Boolean).join(" · "))}</div></div>
+    ${missing ? `<button class="small danger" data-act="unlist" title="从顺序里拿掉">✕</button>` : `<span class="gl g-${esc(m.goal)}">${esc(GOALS[m.goal] || m.goal || "?")}</span>`}
+  </div>`;
+}
+function renderSide() {
+  const side = $("#side"); if (!side) return;
+  let h = `<div class="tools"><button data-act="new" title="新建">＋ 新建</button><button data-act="copy" title="复制当前">复制</button>
+    <button class="danger" data-act="del" title="删除当前">删除</button></div>`;
+  const listed = new Set();
+  for (const k of campLists()) {
+    const ids = CAMP.data[k];
+    ids.forEach(x => listed.add(x));
+    h += `<div class="sec" data-list="${esc(k)}"><h4>出场顺序 <b>${esc(k)}</b><span class="hint">拖动排序</span></h4>
+      ${ids.map((id, i) => mapItem(id, k, i)).join("") || `<div class="empty">把地图拖到这里</div>`}</div>`;
+  }
+  const loose = LIST.filter(m => !listed.has(m.id));
+  h += `<div class="sec" data-list=""><h4>未编入</h4>${loose.map((m, i) => mapItem(m.id, "", i)).join("") || `<div class="empty">—</div>`}</div>`;
+  side.innerHTML = h;
+  drawThumbs();
+}
+let drag = null;
+document.addEventListener("dragstart", e => {
+  const it = e.target.closest?.(".mi"); if (!it) return;
+  drag = { id: it.dataset.id, list: it.dataset.list, idx: +it.dataset.idx };
+  e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", drag.id);
+  it.classList.add("dragging");
+});
+document.addEventListener("dragend", () => { drag = null; document.querySelectorAll(".dragging,.before,.over").forEach(x => x.classList.remove("dragging", "before", "over")); });
+document.addEventListener("dragover", e => {
+  if (!drag) return;
+  const sec = e.target.closest?.(".sec"); if (!sec) return;
+  e.preventDefault();
+  document.querySelectorAll(".before,.over").forEach(x => x.classList.remove("before", "over"));
+  sec.classList.add("over");
+  const it = e.target.closest(".mi");
+  if (it && sec.dataset.list) it.classList.add("before");
+});
+document.addEventListener("drop", e => {
+  if (!drag) return;
+  const sec = e.target.closest?.(".sec"); if (!sec) return;
+  e.preventDefault();
+  const to = sec.dataset.list, it = e.target.closest(".mi");
+  const data = clone(CAMP.data);
+  let idx = it && to && it.dataset.list === to ? +it.dataset.idx : (to ? data[to].length : 0);
+  if (drag.list) {
+    data[drag.list].splice(drag.idx, 1);
+    if (drag.list === to && drag.idx < idx) idx--;
+  }
+  if (to) data[to].splice(idx, 0, drag.id);
+  drag = null;
+  if (JSON.stringify(data) !== JSON.stringify(CAMP.data)) saveCampaign(data); else renderSide();
+});
+
+// ---------- 渲染：中间 ----------
+function palBtn(attrs, sw, label, key, on, extra = "") {
+  return `<button class="pb ${on ? "on" : ""}" ${attrs}>${sw}<span>${esc(label)}</span>${key ? `<kbd>${esc(key)}</kbd>` : ""}${extra}</button>`;
+}
+function swatch(ch) {
+  const role = ROLE[ch];
+  const g = role === "ground" ? GLYPH[ch] : ROLE_GLYPH[role] || "";
+  const bg = role === "block" ? "repeating-linear-gradient(45deg,#2a2a31 0 3px,#0b0b0e 3px 6px)" : COLOR[ch];
+  return `<span class="sw" style="background:${bg};color:${role === "ground" ? TEXTC[ch] : "#fff"}">${esc(g)}</span>`;
+}
+function renderPalette() {
+  if (!cur) return "";
+  const r = R(), cnt = {};
+  for (const row of cur.map) for (const ch of row) cnt[ch] = (cnt[ch] || 0) + 1;
+  const pm = ui.mode === "paint";
+  const terr = [r.floor, r.block, ...Object.keys(LG.ground || {})];
+  const marks = [r.spawn, r.deploy, r.guard];
+  let h = `<div class="pgroup"><span class="lbl">地形</span>` + terr.map(ch => palBtn(`data-act="brush" data-ch="${esc(ch)}"`, swatch(ch), NAME[ch], ch, pm && ui.brush === ch)).join("") + `</div>`;
+  h += `<div class="pgroup"><span class="lbl">标记</span>` + marks.map(ch => {
+    const n = cnt[ch] || 0, low = ch === r.deploy && n < 3;
+    return palBtn(`data-act="brush" data-ch="${esc(ch)}"`, swatch(ch), NAME[ch], ch, pm && ui.brush === ch, `<span class="cnt ${low ? "low" : ""}">${n}</span>`);
+  }).join("") + `</div>`;
+  h += `<div class="pgroup"><span class="lbl">敌人</span>` + ENEMIES.map((e, i) => {
+    const n = (cur.enemies || []).filter(x => x.kind === e.kind).length;
+    return palBtn(`data-act="ekind" data-k="${esc(e.kind)}" title="${esc(e.kind)} · 血 ${esc(e.hp)} · 移 ${esc(e.move)}"`,
+      `<span class="sw" style="background:var(--enemy);border:2px solid ${ecolor(e.kind)};border-radius:50%;color:#fff">${esc(abbr(e.kind))}</span>`,
+      e.name, i < 9 ? String(i + 1) : "", ui.mode === "enemy" && ui.ekind === e.kind, n ? `<span class="cnt">${n}</span>` : "");
+  }).join("") + `</div>`;
+  if ((LG.props || []).length) {
+    h += `<div class="pgroup"><span class="lbl">固定家具（只能放在障碍上，不放就自动选）</span>` + LG.props.map(p =>
+      palBtn(`data-act="prop" data-p="${esc(p)}"`, `<span class="sw" style="background:#0b0b0e;color:var(--accent);font:700 10px Consolas">${esc(propAbbr(p))}</span>`,
+        p.replace(/^prop_/, ""), "", ui.mode === "prop" && ui.prop === p)).join("") + `</div>`;
+  }
+  return h;
+}
+function cellHtml(x, y, bad) {
+  const row = cur.map[y];
+  if (x >= row.length) return `<div class="c r-void ${bad.has(x + "," + y) ? "bad" : ""}" title="(${x},${y}) 这一行太短"></div>`;
+  const ch = row[x], role = ROLE[ch] || "unknown";
+  let style = "", g = ROLE_GLYPH[role] ?? "";
+  if (role === "ground") { style = `background:${COLOR[ch]};color:${TEXTC[ch]}`; g = GLYPH[ch]; }
+  if (role === "unknown") g = ch;
+  const ei = enemyAt(x, y);
+  const e = ei >= 0 ? cur.enemies[ei] : null;
+  const prop = cur.props?.[`${x},${y}`];
+  const fl = ui.flash && ui.flash.has(x + "," + y) ? "fl" : "";
+  return `<div class="c r-${role} ${bad.has(x + "," + y) ? "bad" : ""} ${fl}" data-x="${x}" data-y="${y}" style="${style}">
+    ${e ? "" : `<span class="g">${esc(g)}</span>`}
+    ${e ? `<span class="e" style="--ec:${ecolor(e.kind)}">${esc(abbr(e.kind))}</span>` : ""}
+    ${prop ? `<span class="pr">${esc(propAbbr(prop))}</span>` : ""}</div>`;
+}
+function renderGrid() {
+  const g = $("#grid"); if (!g || !cur) return;
+  const w = W(), h = H();
+  const avail = Math.max(300, ($("#main")?.clientWidth || 700) - 110);
+  const cs = Math.max(26, Math.min(56, Math.floor(avail / w), Math.floor(Math.max(300, innerHeight - g.getBoundingClientRect().top - ($("#main")?.scrollTop || 0) - 110) / h)));
+  document.documentElement.style.setProperty("--cs", cs + "px");
+  g.style.gridTemplateColumns = `16px repeat(${w}, var(--cs))`;
+  const bad = new Set(issues.flatMap(i => i.cells.map(([x, y]) => x + "," + y)));
+  let s = `<div class="ax corner"></div>` + Array.from({ length: w }, (_, x) => `<div class="ax">${x}</div>`).join("");
+  for (let y = 0; y < h; y++) {
+    s += `<div class="ax v">${y}</div>`;
+    for (let x = 0; x < w; x++) s += cellHtml(x, y, bad);
+  }
+  g.innerHTML = s;
+  $("#sizeLbl").textContent = `${w} × ${h}`;
+}
+function renderMain() {
+  const m = $("#main"); if (!m || !cur) return;
+  const rz = (side, add, del) => `<div class="rz ${side}" style="grid-area:${side}">
+    <button data-act="rz" data-side="${side}" data-d="1" title="${add}">＋</button><button data-act="rz" data-side="${side}" data-d="-1" title="${del}">－</button>
+    ${side === "bottom" ? `<span class="size" id="sizeLbl"></span>` : ""}</div>`;
+  m.innerHTML = `<div class="palette" id="palette">${renderPalette()}</div>
+    <div class="keys"><b>左键</b> 画 · <b>右键</b> 擦 · <b>拖动</b> 连续画 · 敌人/家具 <b>再点一次</b> 拿掉 · <b>字符键</b> 选笔 · <b>1-9</b> 选敌人 · <b>Ctrl+Z / Y</b> 撤销重做 · <b>Ctrl+S</b> 保存</div>
+    <div class="frame">
+      ${rz("top", "上面加一行", "删掉第一行")}${rz("left", "左边加一列", "删掉第一列")}
+      <div id="grid"></div>
+      ${rz("right", "右边加一列", "删掉最后一列")}${rz("bottom", "下面加一行", "删掉最后一行")}
+    </div>
+    <div id="hover"></div>
+    <div class="play"><div class="row"><span class="lbl">试玩</span><input id="playCmd" readonly><button class="small" data-act="copycmd">复制</button></div>
+      <div class="warn" id="playWarn"></div></div>`;
+  renderGrid();
+}
+function refreshPalette() { const p = $("#palette"); if (p) p.innerHTML = renderPalette(); }
+
+// ---------- 渲染：右侧 ----------
+function renderProps() {
+  const p = $("#props"); if (!p || !cur) return;
+  const goal = cur.goal || "sweep", timed = goal !== "sweep";
+  const inp = (f, ph = "", type = "text") => `<input data-f="${f}" type="${type}" value="${esc(cur[f] ?? "")}" placeholder="${esc(ph)}">`;
+  const rounds = [...new Set([...Object.keys(cur.waves || {}), ...Object.keys(cur.target_count || {}), ...ui.extra])].map(Number).sort((a, b) => a - b);
+  const eopts = `<option value="">＋</option>` + ENEMIES.map(e => `<option value="${esc(e.kind)}">${esc(e.name)}</option>`).join("");
+  p.innerHTML = `
+    <div id="issues"></div>
+    <h3>开场</h3>
+    <div class="motto"><div class="big" id="mBig">${esc(cur.motto || "")}</div><div class="small" id="mSmall">${esc(cur.motto_sub || "")}</div>
+      <div class="meta" id="mMeta"></div></div>
+    <div class="f">
+      <span class="lbl">大字</span>${inp("motto", "PURGE")}
+      <span class="lbl">小字</span>${inp("motto_sub", "消灭所有怪物")}
+    </div>
+    <h3>基本</h3>
+    <div class="f">
+      <span class="lbl">id</span><input data-id-input value="${esc(cur.id)}" style="font-family:Consolas,monospace">
+      <span class="lbl">房间</span>${inp("room", "儿童房")}
+      <span class="lbl">标题</span>${inp("title", "第一夜")}
+      <span class="lbl">副标题</span>${inp("sub")}
+      <span class="lbl">目标</span><div class="row"><span class="seg" data-f="goal">${Object.entries(GOALS).map(([k, v]) =>
+        `<button data-act="goal" data-g="${k}" class="${goal === k ? "on" : ""}" title="${k}">${v}</button>`).join("")}</span>
+        ${goal in GOALS ? "" : `<span style="color:var(--danger)">${esc(goal)}</span>`}</div>
+      <span class="lbl">回合</span><div class="row">${timed ? inp("rounds", "", "number") : `<span class="hint">全歼不限回合</span>`}</div>
+      <span class="lbl">音乐</span><span class="seg">${[1, 2, 3, 4].map(n => `<button data-act="music" data-n="${n}" class="${+cur.music_base === n ? "on" : ""}">${n}</button>`).join("")}</span>
+    </div>
+    <h3>增援 / 目标数<span class="hint">第 n 回合敌方回合末从出生点钻出</span></h3>
+    <table class="waves" data-f="waves"><tr><th>回合</th><th>增援</th><th title="target_count：场上敌人目标数">目标数</th><th></th></tr>
+      ${rounds.map(r => `<tr><td class="r"><input type="number" min="1" value="${r}" data-round="${r}"></td>
+        <td><div class="chips">${(cur.waves?.[r] || []).map((k, i) => `<span class="chip" style="--ec:${ecolor(k)}" data-act="unwave" data-r="${r}" data-i="${i}" title="${esc(ename(k))}（点击拿掉）">${esc(abbr(k))}</span>`).join("")}
+          <select data-addwave="${r}" title="加一个敌人">${eopts}</select></div></td>
+        <td class="t"><input type="number" min="0" value="${esc(cur.target_count?.[r] ?? "")}" data-tc="${r}" placeholder="—"></td>
+        <td><button class="small danger" data-act="delround" data-r="${r}" title="删掉这一回合">✕</button></td></tr>`).join("")}
+    </table>
+    <div style="margin-top:6px"><button class="small" data-act="addround">＋ 回合</button></div>`;
+  touch();
+}
+function renderMotto() {
+  const b = $("#mBig"); if (!b) return;
+  b.textContent = cur.motto || ""; $("#mSmall").textContent = cur.motto_sub || "";
+  $("#mMeta").textContent = [cur.title, cur.sub].filter(Boolean).join(" · ");
+}
+function renderIssues() {
+  const box = $("#issues"); if (!box) return;
+  box.className = "issues " + (issues.length ? "no" : "ok");
+  box.innerHTML = issues.length ? issues.map((it, i) => `<div data-issue="${i}">${esc(it.msg)}${it.fix === "fixlen" ? `<button class="small" data-act="fixlen">补齐</button>` : ""}</div>`).join("")
+                                : "✓ 没问题";
+  document.querySelectorAll("[data-f]").forEach(el => el.classList.toggle("bad", issues.some(i => i.field === el.dataset.f)));
+  const idIn = $("[data-id-input]"); if (idIn) idIn.classList.toggle("bad", issues.some(i => i.field === "id"));
+}
+// 地图或属性有变化：刷新校验、网格、标题栏
+function touch() {
+  issues = cur ? validate(cur) : [];
+  const d = isDirty();
+  $("#curId").textContent = cur ? cur.id : "";
+  $("#dirty").textContent = d ? "●" : "";
+  $("#saveBtn").innerHTML = "保存" + (issues.length ? `<span class="badge" title="问题数">${issues.length}</span>` : "");
+  $("#saveBtn").disabled = !cur;
+  renderGrid(); renderIssues(); refreshPalette(); renderMotto(); drawThumbs();
+  const cmd = $("#playCmd");
+  if (cmd && cur) {
+    cmd.value = `"${INFO.godot}" --path "${INFO.project}" -- --map=${cur.id}`;
+    $("#playWarn").textContent = d ? "● 还没保存：游戏读的是磁盘上的文件" : "";
+  }
+  const sel = document.querySelector(".mi.sel .id");
+  if (sel && cur) sel.textContent = cur.id + (d ? " ●" : "");
+}
+
+// ---------- 编辑 ----------
+function resize(side, d) {
+  const r = R(), w = W(), h = H();
+  const shift = (dx, dy, keep) => {
+    cur.enemies = (cur.enemies || []).map(e => ({ ...e, pos: [e.pos[0] + dx, e.pos[1] + dy] })).filter(e => keep(e.pos[0], e.pos[1]));
+    if (cur.props) cur.props = Object.fromEntries(Object.entries(cur.props).map(([k, v]) => {
+      const [x, y] = k.split(",").map(Number); return [[x + dx, y + dy], v];
+    }).filter(([p]) => keep(p[0], p[1])).map(([p, v]) => [p.join(","), v]));
+  };
+  if (d < 0 && ((side === "top" || side === "bottom") ? h : w) <= 3) return setState("至少 3 格", "err");
+  if (d > 0 && ((side === "top" || side === "bottom") ? h : w) >= 30) return setState("最多 30 格", "err");
+  if (side === "top") {
+    if (d > 0) { cur.map.unshift(r.floor.repeat(w)); shift(0, 1, () => true); }
+    else { cur.map.shift(); shift(0, -1, (x, y) => y >= 0); }
+  } else if (side === "bottom") {
+    if (d > 0) cur.map.push(r.floor.repeat(w));
+    else { cur.map.pop(); shift(0, 0, (x, y) => y < cur.map.length); }
+  } else if (side === "left") {
+    if (d > 0) { cur.map = cur.map.map(s => r.floor + s); shift(1, 0, () => true); }
+    else { cur.map = cur.map.map(s => s.slice(1)); shift(-1, 0, (x, y) => x >= 0); }
+  } else if (side === "right") {
+    if (d > 0) cur.map = cur.map.map(s => s + r.floor);
+    else { cur.map = cur.map.map(s => s.slice(0, -1)); shift(0, 0, (x, y) => x < w - 1); }
+  }
+  commit(); touch();
+}
+function toggleEnemy(x, y, removeOnly) {
+  const i = enemyAt(x, y);
+  if (i >= 0) {
+    const same = cur.enemies[i].kind === ui.ekind;
+    cur.enemies.splice(i, 1);
+    if (!same && !removeOnly && ui.ekind) cur.enemies.push({ kind: ui.ekind, pos: [x, y] });
+  } else if (!removeOnly && ui.ekind) cur.enemies.push({ kind: ui.ekind, pos: [x, y] });
+}
+function toggleProp(x, y, removeOnly) {
+  const k = `${x},${y}`;
+  cur.props ||= {};
+  if (removeOnly || cur.props[k] === ui.prop) delete cur.props[k];
+  else if (cur.map[y][x] === R().block) cur.props[k] = ui.prop;
+  else setState("家具只能放在障碍上", "err");
+}
+
+let stroke = null;
+function cellOf(e) {
+  const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.(".c[data-x]");
+  return el ? [+el.dataset.x, +el.dataset.y] : null;
+}
+function hoverInfo(c) {
+  const hv = $("#hover"); if (!hv) return;
+  if (!c) { hv.textContent = ""; return; }
+  const [x, y] = c, ch = cur.map[y][x], ei = enemyAt(x, y);
+  const parts = [`(${x},${y})`, `${JSON.stringify(ch)} ${NAME[ch] || "未知字符"}`];
+  if (ei >= 0) parts.push("敌人 " + ename(cur.enemies[ei].kind));
+  const pr = cur.props?.[`${x},${y}`]; if (pr) parts.push("家具 " + pr);
+  hv.textContent = parts.join("  ·  ");
+}
+document.addEventListener("pointerdown", e => {
+  if (!e.target.closest?.("#grid")) return;
+  const c = cellOf(e); if (!c || !cur) return;
+  e.preventDefault();
+  const right = e.button === 2;
+  if (ui.mode === "enemy") { toggleEnemy(c[0], c[1], right); commit(); touch(); return; }
+  if (ui.mode === "prop") { toggleProp(c[0], c[1], right); commit(); touch(); return; }
+  stroke = { ch: right ? R().floor : ui.brush, last: c };
+  $("#grid").setPointerCapture(e.pointerId);
+  if (setCh(c[0], c[1], stroke.ch)) touch();
+});
+document.addEventListener("pointermove", e => {
+  if (!cur || !$("#grid")) return;
+  const c = cellOf(e);
+  if (e.target.closest?.("#grid") || stroke) hoverInfo(c);
+  if (stroke && c) {
+    // 鼠标移得快时补上中间跳过的格子
+    const [x0, y0] = stroke.last, n = Math.max(Math.abs(c[0] - x0), Math.abs(c[1] - y0));
+    let ch = false;
+    for (let i = 1; i <= n; i++) {
+      const x = Math.round(x0 + (c[0] - x0) * i / n), y = Math.round(y0 + (c[1] - y0) * i / n);
+      if (cur.map[y] && setCh(x, y, stroke.ch)) ch = true;
+    }
+    stroke.last = c;
+    if (ch) touch();
+  }
+});
+document.addEventListener("pointerup", () => { if (stroke) { stroke = null; commit(); touch(); } });
+document.addEventListener("contextmenu", e => { if (e.target.closest?.("#grid")) e.preventDefault(); });
+
+// ---------- 点击 ----------
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const a = b.dataset.act;
+  switch (a) {
+    case "save": return save();
+    case "undo": return undo();
+    case "redo": return redo();
+    case "new": return newMap();
+    case "copy": return copyMap();
+    case "del": return deleteMap();
+    case "open": if (e.target.closest("button")) return; if (!cur || b.dataset.id !== cur.id) return openMap(b.dataset.id); return;
+    case "unlist": {
+      const it = b.closest(".mi"); const data = clone(CAMP.data);
+      data[it.dataset.list].splice(+it.dataset.idx, 1); return saveCampaign(data);
+    }
+    case "brush": ui.mode = "paint"; ui.brush = b.dataset.ch; return refreshPalette();
+    case "ekind": ui.mode = "enemy"; ui.ekind = b.dataset.k; return refreshPalette();
+    case "prop": ui.mode = "prop"; ui.prop = b.dataset.p; return refreshPalette();
+    case "rz": return resize(b.dataset.side, +b.dataset.d);
+    case "fixlen": { const w = W(); cur.map = cur.map.map(s => s.padEnd(w, R().floor)); commit(); return touch(); }
+    case "goal": cur.goal = b.dataset.g; if (cur.goal !== "sweep" && !(+cur.rounds > 0)) cur.rounds = 5; commit(); return renderProps();
+    case "music": cur.music_base = +b.dataset.n; commit(); return renderProps();
+    case "copycmd": {
+      const inp = $("#playCmd");
+      try { await navigator.clipboard.writeText(inp.value); } catch { inp.select(); document.execCommand("copy"); }
+      return setState("试玩命令已复制", "ok");
+    }
+    case "addround": {
+      const rs = [...Object.keys(cur.waves || {}), ...Object.keys(cur.target_count || {}), ...ui.extra].map(Number);
+      ui.extra.add(String(rs.length ? Math.max(...rs) + 1 : 1)); return renderProps();
+    }
+    case "delround": {
+      const r = b.dataset.r;
+      if (cur.waves) delete cur.waves[r];
+      if (cur.target_count) delete cur.target_count[r];
+      ui.extra.delete(r); commit(); return renderProps();
+    }
+    case "unwave": {
+      const r = b.dataset.r; cur.waves[r].splice(+b.dataset.i, 1);
+      if (!cur.waves[r].length) { delete cur.waves[r]; ui.extra.add(r); }
+      commit(); return renderProps();
+    }
+  }
+});
+document.addEventListener("input", e => {
+  const t = e.target; if (!cur || !t.closest?.("#props")) return;
+  const f = t.dataset.f;
+  if (f) { cur[f] = t.type === "number" ? (t.value === "" ? 0 : +t.value) : t.value; touch(); }
+});
+document.addEventListener("change", e => {
+  const t = e.target; if (!cur || !t.closest?.("#props")) return;
+  if (t.dataset.f) return commit();
+  if (t.hasAttribute("data-id-input")) return renameMap(t.value.trim(), t);
+  if (t.dataset.addwave) {
+    const r = t.dataset.addwave;
+    if (t.value) { cur.waves ||= {}; (cur.waves[r] ||= []).push(t.value); ui.extra.delete(r); commit(); }
+    return renderProps();
+  }
+  if (t.dataset.tc) {
+    const r = t.dataset.tc;
+    if (t.value === "") { if (cur.target_count) delete cur.target_count[r]; ui.extra.add(r); }
+    else { cur.target_count ||= {}; cur.target_count[r] = +t.value; }
+    commit(); return renderProps();
+  }
+  if (t.dataset.round) {
+    const from = t.dataset.round, to = String(Math.max(1, Math.floor(+t.value || 0)));
+    if (to === from) return;
+    const taken = cur.waves?.[to] || cur.target_count?.[to] !== undefined || ui.extra.has(to);
+    if (taken) { setState(`第 ${to} 回合已经有了`, "err"); return renderProps(); }
+    for (const k of ["waves", "target_count"]) if (cur[k] && from in cur[k]) { cur[k][to] = cur[k][from]; delete cur[k][from]; }
+    if (ui.extra.delete(from)) ui.extra.add(to);
+    commit(); return renderProps();
+  }
+});
+document.addEventListener("mouseover", e => {
+  const it = e.target.closest?.("[data-issue]");
+  const next = it ? new Set(issues[+it.dataset.issue]?.cells.map(([x, y]) => x + "," + y)) : null;
+  if ((next && next.size) || ui.flash) { ui.flash = next && next.size ? next : null; renderGrid(); }
+});
+document.addEventListener("keydown", e => {
+  const typing = e.target.closest?.("input,select,textarea");
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); return save(); }
+  if (typing || !cur || $("#modal").innerHTML) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); return redo(); }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[1-9]$/.test(e.key) && !(e.key in ROLE) && ENEMIES[+e.key - 1]) { ui.mode = "enemy"; ui.ekind = ENEMIES[+e.key - 1].kind; return refreshPalette(); }
+  if (e.key.length === 1 && e.key in ROLE) { ui.mode = "paint"; ui.brush = e.key; refreshPalette(); }
+});
+// 切回这个页面时看看文件有没有在别处被改
+window.addEventListener("focus", async () => {
+  if (!cur || $("#modal").innerHTML) return;
+  try { await refreshList(); } catch { return; }
+  renderSide();
+  const m = LIST.find(x => x.id === cur.id);
+  if (m && m.rev !== curRev) {
+    if (!isDirty()) { await openMap(cur.id, true); setState(`${cur.id} 在别处更新过，已重新载入`, "ok"); }
+    else setState(`${cur.id} 在别处更新过（rev ${m.rev}），保存时会提示冲突`, "err");
+  }
+});
+window.addEventListener("resize", () => cur && renderGrid());
+window.addEventListener("beforeunload", e => { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
+
+boot();
+</script>
+</body>
+</html>
