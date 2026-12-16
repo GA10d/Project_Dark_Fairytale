@@ -1,0 +1,69 @@
+{
+ "schema": 1,
+ "id": "bathroom_demo",
+ "room": "浴室",
+ "title": "第二夜",
+ "sub": "浴室",
+ "goal": "survive",
+ "rounds": 5,
+ "motto": "SURVIVE",
+ "motto_sub": "撑过 5 回合",
+ "music_base": 1,
+ "map": [
+  "#.S...S.#",
+  "....~....",
+  ".~~...#..",
+  ".~..#..~.",
+  "......~~.",
+  "#..~....#",
+  "...~~.#.S",
+  ".........",
+  "##PPPPP##"
+ ],
+ "enemies": [
+  {
+   "kind": "roller",
+   "pos": [
+    2,
+    1
+   ]
+  },
+  {
+   "kind": "lamplighter",
+   "pos": [
+    6,
+    1
+   ]
+  },
+  {
+   "kind": "roller",
+   "pos": [
+    7,
+    5
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "lamplighter"
+  ],
+  "2": [
+   "roller",
+   "lamplighter"
+  ],
+  "3": [
+   "roller",
+   "lamplighter"
+  ],
+  "4": [
+   "roller",
+   "lamplighter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 5,
+  "4": 5
+ }
+}

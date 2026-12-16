@@ -1,0 +1,54 @@
+{
+ "schema": 1,
+ "id": "nursery_demo",
+ "room": "儿童房",
+ "title": "第一夜",
+ "sub": "儿童房",
+ "goal": "sweep",
+ "rounds": 0,
+ "motto": "PURGE",
+ "motto_sub": "消灭所有怪物",
+ "music_base": 1,
+ "map": [
+  "##S..S##",
+  "#......#",
+  "..\"\"..,.",
+  "..\",#...",
+  ".,..#,,.",
+  "..\"...S.",
+  "#......#",
+  "##PPPP##"
+ ],
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    2,
+    1
+   ]
+  },
+  {
+   "kind": "spitter",
+   "pos": [
+    5,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    4
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter",
+   "crawler"
+  ]
+ }
+}

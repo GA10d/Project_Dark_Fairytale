@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "id": "dream_demo",
+ "room": "梦的中心",
+ "title": "第三夜",
+ "sub": "梦的中心",
+ "goal": "guard",
+ "rounds": 5,
+ "motto": "PROTECT",
+ "motto_sub": "别让玻璃球被打碎",
+ "music_base": 2,
+ "map": [
+  "##S....S##",
+  "#..\"\"....#",
+  "..\",.~~...",
+  ".,..#.~.=.",
+  "S...#...=.",
+  "..~....^.S",
+  ".=...%%...",
+  "#....G...#",
+  "#..PP.PP.#",
+  "###....###"
+ ],
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    2,
+    1
+   ]
+  },
+  {
+   "kind": "spitter",
+   "pos": [
+    7,
+    1
+   ]
+  },
+  {
+   "kind": "roller",
+   "pos": [
+    1,
+    4
+   ]
+  },
+  {
+   "kind": "lamplighter",
+   "pos": [
+    8,
+    5
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler",
+   "lamplighter"
+  ],
+  "2": [
+   "spitter",
+   "roller"
+  ],
+  "3": [
+   "crawler",
+   "lamplighter"
+  ],
+  "4": [
+   "roller",
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 5,
+  "4": 5
+ }
+}

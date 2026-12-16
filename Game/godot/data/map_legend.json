@@ -1,0 +1,28 @@
+{
+ "schema": 1,
+ "note": "地图字符。新增地形时在 ground 里加一个字符；字符必须唯一。",
+ "block": "#",
+ "floor": ".",
+ "spawn": "S",
+ "deploy": "P",
+ "guard": "G",
+ "ground": {
+  ",": "低草",
+  "\"": "高草",
+  "~": "水洼",
+  "=": "毒池",
+  "%": "雾",
+  "^": "荆棘",
+  "f": "火焰",
+  "n": "毒雾",
+  "c": "乌云"
+ },
+ "props": [
+  "prop_wardrobe",
+  "prop_bed",
+  "prop_desk",
+  "prop_toybox",
+  "prop_blocks",
+  "prop_rocking_horse"
+ ]
+}
