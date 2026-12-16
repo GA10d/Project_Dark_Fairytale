@@ -148,12 +148,12 @@ func _build_top() -> void:
 	hp.add_theme_stylebox_override("panel", panel_style(0.72, 22))
 	heart_panel = hp
 	hp.custom_minimum_size = Vector2(232, 0)
-	hp.tooltip_text = "心力：每回合 +2，触发元素反应 +1（每回合最多 +3），上限 6"
+	hp.tooltip_text = "心力：每回合 +%d，触发元素反应 +1（每回合最多 +%d），上限 %d" % [Rules.param("heart_per_turn"), Rules.param("heart_gain_per_turn"), Rules.param("heart_cap")]
 	heart_box = HBoxContainer.new()
 	heart_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	heart_box.add_theme_constant_override("separation", 6)
 	hp.add_child(heart_box)
-	for i in Rules.HEART_CAP:
+	for i in Rules.param("heart_cap"):
 		var g := _icon("heart", 26, Color(0.25, 0.2, 0.3))
 		g.pivot_offset = Vector2(13, 13)
 		heart_box.add_child(g)

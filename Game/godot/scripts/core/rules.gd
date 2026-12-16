@@ -3,13 +3,90 @@ extends RefCounted
 ## 结算引擎：在 GState 上执行一个行动，产出事件列表（画面按事件播放演出）。
 ## 结算顺序：伤害 → 元素 → 推动（05、07）。数值和范围读技能配置（Data）。
 
+## 规则数据读 res://data/rules.json（参数、地形、地面反应、单位反应）和 res://data/units.json（免疫、被动）。
+## 字段说明见 文本/策划案/11_规则数据层.md 第 5 节。
+
 const D4 := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const DG := [Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1)]
-const FLAMMABLE := ["高草", "低草", "荆棘"]
-const CONDUCT_GROUND := ["水洼", "毒池", "乌云"]
-const DURATION := {"火焰": 2, "雾": 3, "毒雾": 3, "乌云": 2}
-const DANGER := ["火焰", "毒雾", "毒池", "乌云"]
-const HEART_CAP := 6
+const RULES_PATH := "res://data/rules.json"
+const UNITS_PATH := "res://data/units.json"
+
+static var DB: Dictionary = _load_db()
+static var TPROPS: Dictionary = _index_props(DB.get("terrain", {}))   # 地形名 -> {prop: true}
+static var UDB: Dictionary = _load_json(UNITS_PATH).get("units", {})
+
+static func _load_json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_error("读不到规则数据 " + path)
+		return {}
+	var v = JSON.parse_string(f.get_as_text())
+	if typeof(v) != TYPE_DICTIONARY:
+		push_error("规则数据 JSON 格式不对：" + path)
+		return {}
+	return _ints(v)
+
+## JSON 的数字都是浮点；规则里全是整数，读进来统一转成 int，免得事件里出现 2.0
+static func _ints(v):
+	match typeof(v):
+		TYPE_FLOAT:
+			return int(v) if v == floorf(v) else v
+		TYPE_ARRAY:
+			var a := []
+			for x in v: a.append(_ints(x))
+			return a
+		TYPE_DICTIONARY:
+			var d := {}
+			for k in v: d[k] = _ints(v[k])
+			return d
+	return v
+
+static func _load_db() -> Dictionary:
+	return _load_json(RULES_PATH)
+
+static func _index_props(terrain: Dictionary) -> Dictionary:
+	var out := {}
+	for gname in terrain:
+		var pset := {}
+		for pr in terrain[gname].get("props", []): pset[pr] = true
+		out[gname] = pset
+	return out
+
+## 新开一局用的参数副本（GState.params；遗物以后在一局里改它）
+static func new_params() -> Dictionary:
+	return DB.get("params", {}).duplicate(true)
+
+## 默认参数（没有 GState 的地方用，例如 HUD 搭界面）
+static func param(key: String) -> int:
+	return int(DB.get("params", {}).get(key, 0))
+
+static func terrain(gname: String) -> Dictionary:
+	return DB.get("terrain", {}).get(gname, {})
+
+static func has_prop(gname: String, prop: String) -> bool:
+	return TPROPS.has(gname) and TPROPS[gname].has(prop)
+
+## 地形有没有某个场景回合效果（spread_fire / zap）
+static func has_scene(gname: String, special: String) -> bool:
+	return special in terrain(gname).get("scene", [])
+
+static func duration_of(gname: String) -> int:
+	return int(terrain(gname).get("duration", 0))
+
+static func has_duration(gname: String) -> bool:
+	return terrain(gname).has("duration")
+
+static func unit_rule(kind: String) -> Dictionary:
+	return UDB.get(kind, {})
+
+static func unit_immune(kind: String, dmg_kind: String) -> bool:
+	return dmg_kind in unit_rule(kind).get("immune", [])
+
+static func unit_has_passive(kind: String, passive: String) -> bool:
+	return passive in unit_rule(kind).get("passives", [])
+
+static func unit_has_prop(kind: String, prop: String) -> bool:
+	return prop in unit_rule(kind).get("props", [])
 
 var s: GState
 var ev: Array = []
@@ -20,6 +97,15 @@ var preview := false
 
 func _init(state: GState) -> void:
 	s = state
+
+## 这一局的参数（GState.params）
+func prm(key: String) -> int:
+	return int(s.params[key])
+
+## 数据里的数值：整数直接用，字符串当成 params 的键
+func num(v) -> int:
+	if v is String: return prm(v)
+	return int(v)
 
 # ---------------------------------------------------------------- 几何
 static func rot(v: Vector2i, d: Vector2i) -> Vector2i:
@@ -62,22 +148,22 @@ static func move_vec(m: String, cx: int, cy: int, diag: bool) -> Vector2i:
 
 # ---------------------------------------------------------------- 地面与状态
 func hidden(u) -> bool:
-	return s.g(u.pos) == "高草"
+	return has_prop(s.g(u.pos), "hide")
 
 func blind(u) -> bool:
-	return s.g(u.pos) in ["雾", "毒雾"]
+	return has_prop(s.g(u.pos), "blind")
 
 func set_ground(c: Vector2i, gname: String, why := "") -> void:
 	if s.blocked(c): return
 	var old := s.g(c)
 	if old == gname:
-		if DURATION.has(gname): s.gtime[c] = DURATION[gname]
+		if has_duration(gname): s.gtime[c] = duration_of(gname)
 		return
 	if gname == "":
 		s.ground.erase(c); s.gtime.erase(c)
 	else:
 		s.ground[c] = gname
-		if DURATION.has(gname): s.gtime[c] = DURATION[gname]
+		if has_duration(gname): s.gtime[c] = duration_of(gname)
 		else: s.gtime.erase(c)
 	ev.append({"t": "ground", "cell": c, "from": old, "to": gname, "why": why})
 
@@ -85,7 +171,7 @@ func react(kind: String, cell := Vector2i(-99, -99)) -> void:
 	if actor == null or actor.side != "hero": return
 	if reacted.has(kind): return
 	reacted[kind] = true
-	if s.heart_gain < 3 and s.heart < HEART_CAP:
+	if s.heart_gain < prm("heart_gain_per_turn") and s.heart < prm("heart_cap"):
 		s.heart += 1; s.heart_gain += 1
 		ev.append({"t": "heart", "value": s.heart, "gain": 1, "cell": cell, "kind": kind})
 
@@ -94,12 +180,7 @@ func status_ev(u, what: String) -> void:
 
 # ---------------------------------------------------------------- 伤害
 func immune(u, kind: String) -> bool:
-	match u.kind:
-		"fire01": return kind in ["火", "爆炸"]
-		"water01": return kind == "水"
-		"elec01": return kind == "电"
-		"poison01": return kind == "中毒"
-	return false
+	return unit_immune(u.kind, kind)
 
 func damage(u, amount: int, kind: String) -> void:
 	if u == null or not u.alive or amount <= 0: return
@@ -126,68 +207,96 @@ func kill(u) -> void:
 	u.alive = false; u.hp = 0
 	ev.append({"t": "death", "uid": u.uid, "kind": u.kind, "side": u.side, "cell": u.pos})
 
+# ---------------------------------------------------------------- 效果行（单位反应、地形进入/离开/站立共用）
+## 条件：when = burning / wet / dry；passive = 单位被动名
+func _fx_match(u, row: Dictionary) -> bool:
+	match row.get("when", ""):
+		"burning": if u.burn <= 0: return false
+		"wet": if not u.wet: return false
+		"dry": if u.wet: return false
+	if row.has("passive") and not unit_has_passive(u.kind, row["passive"]): return false
+	return true
+
+## 执行一行效果。顺序固定：event → set → add → damage → react → status → apply → special
+func _fx_apply(u, row: Dictionary, c: Vector2i, n: int) -> void:
+	if row.has("event"): ev.append({"t": row["event"], "uid": u.uid, "cell": c})
+	var st: Dictionary = row.get("set", {})
+	for k in st: u.set(k, st[k])
+	if row.has("add"): u.set(row["add"], u.get(row["add"]) + n)
+	if row.has("damage"): damage(u, num(row["damage"]), row.get("kind", "物理"))
+	if row.has("react"): react(row["react"], c)
+	if row.has("status"): status_ev(u, row["status"])
+	if row.has("apply"): unit_react(u, row["apply"], num(row.get("n", 1)))
+	match row.get("special", ""):
+		"": pass
+		"explode": explode(c)
+		"add_poison": add_poison(u, n)
+		var sp: push_error("未知的效果 special：" + str(sp))
+
+## 地形效果：逐行执行（不是只取第一条）；条件不满足时执行 else
+func run_fx(u, rows: Array, c: Vector2i) -> void:
+	for row in rows:
+		if _fx_match(u, row): _fx_apply(u, row, c, num(row.get("n", 1)))
+		elif row.has("else"): run_fx(u, row["else"], c)
+
+## 单位反应：元素 el 打到单位，按 unit_reactions 的顺序取第一条匹配的。n < 0 时用表里的 n
+func unit_react(u, el: String, n := -1) -> void:
+	if u.side == "target": return   # D58：守护目标不吃状态
+	if el in unit_rule(u.kind).get("reaction_immune", []): return
+	for row in DB["unit_reactions"]:
+		if row["el"] != el or not _fx_match(u, row): continue
+		_fx_apply(u, row, u.pos, n if n >= 0 else num(row.get("n", 1)))
+		return
+
 # ---------------------------------------------------------------- 元素
 func add_burn(u, n: int) -> void:
-	if u.kind == "fire01" or u.side == "target": return   # D58：守护目标不吃状态
-	if u.kind == "water01":
-		u.wet = true; status_ev(u, "wet"); return  # 水体：叠燃烧立刻熄灭变潮湿（本来就湿也保持潮湿）
-	if u.wet:
-		u.wet = false; react("蒸发", u.pos); status_ev(u, "dry"); return
-	u.burn += n
-	status_ev(u, "burn")
+	unit_react(u, "火", n)
 
 func add_poison(u, n: int, depth := 0) -> void:
 	if not u.alive or u.side == "target": return
 	u.poison += n
 	status_ev(u, "poison")
-	if u.poison >= 5:
+	if u.poison >= prm("poison_burst_at"):
 		poison_burst(u, depth)
 
 func poison_burst(u, depth := 0) -> void:
-	u.poison = 1
+	u.poison = prm("poison_burst_reset")
 	ev.append({"t": "burst", "uid": u.uid, "cell": u.pos})
 	react("毒爆", u.pos)
-	if u.kind == "poison01": heal(u, 1)
-	else: damage(u, 3, "毒爆")
+	if unit_has_passive(u.kind, "burst_heal"): heal(u, prm("poison_burst_heal"))
+	else: damage(u, prm("poison_burst_dmg"), "毒爆")
 	status_ev(u, "poison")
-	if depth > 3: return
+	if depth > prm("poison_burst_depth"): return
 	for d in D4:
 		var o = s.unit_at(u.pos + d)
-		if o: add_poison(o, 1, depth + 1)
+		if o: add_poison(o, prm("poison_burst_spread"), depth + 1)
 
 func element_unit(u, el: String) -> void:
 	if u == null or not u.alive or u.side == "target": return
-	match el:
-		"火": add_burn(u, 1)
-		"水":
-			if u.burn > 0:
-				u.burn = 0; u.wet = true; react("灭火", u.pos); status_ev(u, "extinguish")
-			elif not u.wet:
-				u.wet = true; status_ev(u, "wet")
-		"毒": add_poison(u, 1)
+	unit_react(u, el)
 
+## 地面反应：按 ground_reactions 的顺序取第一条匹配的
 func element_ground(c: Vector2i, el: String) -> void:
 	var gn := s.g(c)
-	match el:
-		"火":
-			if gn in ["毒池", "毒雾"]: explode(c)
-			elif gn == "水洼": set_ground(c, "雾", "蒸汽"); react("蒸汽", c)
-			elif gn in FLAMMABLE: set_ground(c, "火焰", "点燃"); react("点燃", c)
-		"水":
-			if gn == "火焰": set_ground(c, "", "浇灭"); react("浇灭", c)
-			elif gn == "低草": set_ground(c, "高草", "生长"); react("生长", c)
-			elif gn == "荆棘":
-				react("荆棘蔓延", c)
+	for row in DB["ground_reactions"]:
+		if row["el"] != el: continue
+		if row.has("ground"):
+			var g = row["ground"]
+			if not ((gn in g) if g is Array else (gn == g)): continue
+		if row.has("ground_prop") and not has_prop(gn, row["ground_prop"]): continue
+		match row.get("special", ""):
+			"":
+				set_ground(c, row["to"], row.get("why", ""))
+				if row.has("react"): react(row["react"], c)
+			"explode": explode(c)
+			"thorn_spread":
+				if row.has("react"): react(row["react"], c)
 				for d in D4:
 					var n: Vector2i = c + d
-					if not s.blocked(n) and s.g(n) in ["", "低草", "高草"]:
-						set_ground(n, "荆棘", "蔓延")
-		"毒":
-			if gn == "水洼": set_ground(c, "毒池", "污染"); react("毒池", c)
-			elif gn in ["高草", "低草"]: set_ground(c, "荆棘", "污染"); react("荆棘", c)
-			elif gn in ["雾", "乌云"]: set_ground(c, "毒雾", "污染"); react("毒雾", c)
-		"电":
-			if gn in ["雾", "毒雾"]: set_ground(c, "乌云", "电离"); react("乌云", c)
+					if not s.blocked(n) and s.g(n) in row["onto"]:
+						set_ground(n, row["to"], row.get("why", ""))
+			var sp: push_error("未知的地面反应 special：" + str(sp))
+		return
 
 func explode(c: Vector2i) -> void:
 	var todo := [c]
@@ -199,19 +308,19 @@ func explode(c: Vector2i) -> void:
 		cells.append(x)
 		for d in D4:
 			var n: Vector2i = x + d
-			if not seen.has(n) and s.g(n) in ["毒池", "毒雾"]:
+			if not seen.has(n) and has_prop(s.g(n), "explosive"):
 				seen[n] = true; todo.append(n)
 	for x in cells:
 		set_ground(x, "", "爆炸")
 		ev.append({"t": "explode", "cell": x})
 		var u = s.unit_at(x)
-		if u: damage(u, 2, "爆炸")
+		if u: damage(u, prm("explode_dmg"), "爆炸")
 
 # ---------------------------------------------------------------- 导电
 func is_conductor(c: Vector2i) -> bool:
-	if s.g(c) in CONDUCT_GROUND: return true
+	if has_prop(s.g(c), "conductor"): return true
 	var u = s.unit_at(c)
-	return u != null and (u.wet or u.kind == "elec01")
+	return u != null and (u.wet or unit_has_prop(u.kind, "conductor"))
 
 func links(c: Vector2i) -> Array:
 	var out := []
@@ -251,31 +360,22 @@ func elec_at(c: Vector2i, dmg: int) -> void:
 		var u = s.unit_at(x)
 		if u and u.alive and not elec_hit.has(u.uid):
 			elec_hit[u.uid] = true
-			var d := dmg * (2 if u.wet else 1)
+			var d := dmg * (prm("wet_elec_mult") if u.wet else 1)
 			if u.wet and dmg > 0: react("潮湿翻倍", x)
 			damage(u, d, "电")
 	element_ground(c, "电")
 
 # ---------------------------------------------------------------- 移动 / 推动
+## 离开一格：地形的 leave 效果（荆棘扣血）
 func leave(u, c: Vector2i) -> void:
-	if s.g(c) == "荆棘":
-		ev.append({"t": "thorn", "uid": u.uid, "cell": c})
-		damage(u, 1, "荆棘")
+	var rows: Array = terrain(s.g(c)).get("leave", [])
+	if rows.size(): run_fx(u, rows, c)
 
+## 走进一格：地形的 enter 效果
 func enter(u, c: Vector2i) -> void:
 	if not u.alive or u.side == "target": return   # D58：守护目标不吃地形带来的状态
-	match s.g(c):
-		"水洼":
-			if u.burn > 0:
-				u.burn = 0; react("灭火", c)
-			if not u.wet:
-				u.wet = true
-			status_ev(u, "wet")
-		"火焰": add_burn(u, 1)
-		"毒雾":
-			if u.burn > 0: explode(c)
-			else: add_poison(u, 1)
-		"毒池": add_poison(u, 1)
+	var rows: Array = terrain(s.g(c)).get("enter", [])
+	if rows.size(): run_fx(u, rows, c)
 
 func push(u, dir: Vector2i, dist := 1) -> void:
 	if u == null or not u.alive or dir == Vector2i.ZERO: return
@@ -284,8 +384,8 @@ func push(u, dir: Vector2i, dist := 1) -> void:
 		var o = s.unit_at(to)
 		if s.blocked(to) or o != null or u.side == "target":
 			ev.append({"t": "bump", "uid": u.uid, "dir": dir, "cell": u.pos, "other": o.uid if o else -1})
-			damage(u, 1, "撞击")
-			if o: damage(o, 1, "撞击")
+			damage(u, prm("bump_dmg"), "撞击")
+			if o: damage(o, prm("bump_dmg"), "撞击")
 			return
 		var from: Vector2i = u.pos
 		leave(u, from)
@@ -622,14 +722,14 @@ func dot_phase() -> Array:
 		if not u.alive: continue
 		if u.burn > 0:
 			ev.append({"t": "burn_tick", "uid": u.uid})
-			damage(u, 1, "燃烧")
-			u.burn -= 1
+			damage(u, prm("burn_tick_dmg"), "燃烧")
+			u.burn -= prm("burn_decay")
 			if u.alive: status_ev(u, "burn")
 	var spread := []
 	for u in s.units:
 		if not u.alive or u.poison <= 0: continue
 		ev.append({"t": "poison_tick", "uid": u.uid})
-		damage(u, 1, "中毒")
+		damage(u, prm("poison_tick_dmg"), "中毒")
 		var got := {}
 		for n in links(u.pos):
 			var o = s.unit_at(n)
@@ -637,7 +737,7 @@ func dot_phase() -> Array:
 				got[o.uid] = true
 				spread.append(o)
 	for o in spread:
-		if o.alive: add_poison(o, 1)
+		if o.alive: add_poison(o, prm("poison_spread"))
 	return ev
 
 ## 敌人宣告的攻击格（相对它当前的位置）
@@ -728,54 +828,51 @@ func execute_intent(e) -> Array:
 	ev.append({"t": "end"})
 	return ev
 
-## 场景回合：火焰蔓延和引爆 → 乌云放电 → 地面效果 → 持续时间
+## 场景回合：spread_fire（火焰蔓延和引爆）→ zap（乌云放电）→ 站立效果（stand）→ 持续时间（duration / expire_to）
 func scene_phase() -> Array:
 	actor = null; ev = []; elec_hit = {}
-	var fires := s.ground.keys().filter(func(c): return s.g(c) == "火焰")
-	var to_ignite := {}
+	var fires := s.ground.keys().filter(func(c): return has_scene(s.g(c), "spread_fire"))
+	var to_ignite := {}   # 格子 -> 蔓延成的地形（就是火源本身的地形）
 	var to_explode := []
 	for c in fires:
 		for d in D4:
 			var n: Vector2i = c + d
-			if s.g(n) in FLAMMABLE: to_ignite[n] = true
-			elif s.g(n) in ["毒雾", "毒池"]: to_explode.append(n)
+			if has_prop(s.g(n), "flammable"): to_ignite[n] = s.g(c)
+			elif has_prop(s.g(n), "explosive"): to_explode.append(n)
 	for n in to_explode:
-		if s.g(n) in ["毒雾", "毒池"]: explode(n)
+		if has_prop(s.g(n), "explosive"): explode(n)
 	for n in to_ignite.keys():
-		if s.g(n) in FLAMMABLE: set_ground(n, "火焰", "蔓延")
+		if has_prop(s.g(n), "flammable"): set_ground(n, to_ignite[n], "蔓延")
 	elec_hit = {}   # 一个场景回合里，每个单位最多被乌云电一次
-	for c in s.ground.keys().filter(func(c): return s.g(c) == "乌云"):
+	for c in s.ground.keys().filter(func(c): return has_scene(s.g(c), "zap")):
 		ev.append({"t": "lightning", "cell": c})
-		elec_at(c, 1)
+		elec_at(c, prm("cloud_zap_dmg"))
 	for u in s.units:
 		if not u.alive: continue
-		match s.g(u.pos):
-			"火焰": add_burn(u, 1)
-			"毒池", "毒雾": add_poison(u, 1)
+		var rows: Array = terrain(s.g(u.pos)).get("stand", [])
+		if rows.size(): run_fx(u, rows, u.pos)
 	for c in s.gtime.keys():
 		if not s.ground.has(c): continue
-		if to_ignite.has(c) and s.g(c) == "火焰": continue   # 本轮刚蔓延过来的火：持续时间从下一轮开始算
+		if to_ignite.has(c) and s.g(c) == to_ignite[c]: continue   # 本轮刚蔓延过来的火：持续时间从下一轮开始算
 		s.gtime[c] -= 1
 		if s.gtime[c] <= 0:
-			match s.g(c):
-				"乌云": set_ground(c, "雾", "消散"); s.gtime[c] = DURATION["雾"]
-				_: set_ground(c, "", "消散")
+			set_ground(c, str(terrain(s.g(c)).get("expire_to", "")), "消散")
 	return ev
 
 ## 本轮场景回合会变成危险地形的格子（AI 避开）
 func danger_cells() -> Dictionary:
 	var out := {}
 	for c in s.ground.keys():
-		if s.g(c) in DANGER: out[c] = true
-		if s.g(c) == "火焰":
+		if has_prop(s.g(c), "danger"): out[c] = true
+		if has_scene(s.g(c), "spread_fire"):
 			for d in D4:
-				if s.g(c + d) in FLAMMABLE: out[c + d] = true
+				if has_prop(s.g(c + d), "flammable"): out[c + d] = true
 	return out
 
 func start_player_turn() -> Array:
 	actor = null; ev = []
 	s.turn_no += 1
-	s.heart = 2 if s.turn_no == 1 else mini(HEART_CAP, s.heart + 2)
+	s.heart = prm("heart_start") if s.turn_no == 1 else mini(prm("heart_cap"), s.heart + prm("heart_per_turn"))
 	s.heart_gain = 0
 	ev.append({"t": "heart", "value": s.heart, "gain": 0})
 	for u in s.units:

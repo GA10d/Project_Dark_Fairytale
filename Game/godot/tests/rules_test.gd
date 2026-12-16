@@ -134,7 +134,7 @@ func test_spread_fire_full_duration() -> void:
 	s.ground[Vector2i(4, 3)] = "低草"
 	Rules.new(s).scene_phase()
 	ok(s.g(Vector2i(4, 3)) == "火焰", "火应该蔓延到低草")
-	ok(int(s.gtime.get(Vector2i(4, 3), 0)) == Rules.DURATION["火焰"], "刚蔓延的火持续时间应是满的 %d，实际 %s" % [Rules.DURATION["火焰"], s.gtime.get(Vector2i(4, 3))])
+	ok(int(s.gtime.get(Vector2i(4, 3), 0)) == Rules.duration_of("火焰"), "刚蔓延的火持续时间应是满的 %d，实际 %s" % [Rules.duration_of("火焰"), s.gtime.get(Vector2i(4, 3))])
 
 # ---------------------------------------------------------------- 吸火（审计 #10 #11）
 func test_absorb_cost_and_victim() -> void:

@@ -76,14 +76,15 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0) -> GState:
 			elif ground.has(ch):
 				var gname: String = ground[ch]
 				s.ground[c] = gname
-				if Rules.DURATION.has(gname): s.gtime[c] = Rules.DURATION[gname]
+				if Rules.has_duration(gname): s.gtime[c] = Rules.duration_of(gname)
 			elif ch == lg.get("spawn", "S"):
 				s.spawn_points.append(c)
 			elif ch == lg.get("deploy", "P"):
 				deploy.append(c)
 			elif ch == lg.get("guard", "G"):
 				var g := s.add_unit("globe", "target", c)
-				g.hp = 5; g.max_hp = 5; g.move = 0
+				var ghp := int(s.params["guard_hp"])
+				g.hp = ghp; g.max_hp = ghp; g.move = 0
 	# 我方从中间的部署格开始放
 	deploy.sort_custom(func(a, b): return abs(a.x - s.w / 2.0) < abs(b.x - s.w / 2.0))
 	var placed := deploy.slice(0, heroes.size())

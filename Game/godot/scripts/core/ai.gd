@@ -11,7 +11,7 @@ const RANGED := ["吐丝", "抛灯"]   # 射击 / 抛射：受致盲、隐匿影
 static func dmg_on(t, skill: String) -> int:
 	if t.side == "target" or t.side == "enemy": return DMG[skill]
 	var el: String = ELEM.get(skill, "")
-	if el == "火" and t.kind == "fire01": return 0
+	if el != "" and Rules.unit_immune(t.kind, el): return 0
 	return DMG[skill]
 
 static func options(e) -> Array:
@@ -46,7 +46,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 		var vetoed: bool = danger.has(c) or claimed.has(c) or s.spawn_points.has(c)
 		if vetoed and c != home: continue
 		if not can_move: vetoed = false   # 刚钻出来、不能动：原地就是唯一选择
-		var blind_here: bool = s.g(c) in ["雾", "毒雾"]
+		var blind_here: bool = Rules.has_prop(s.g(c), "blind")
 		var pos_score := 0
 		if c.x == 0 or c.y == 0 or c.x == s.w - 1 or c.y == s.h - 1: pos_score -= 2
 		var near := 999

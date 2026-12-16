@@ -1,0 +1,71 @@
+{
+ "schema": 1,
+ "_doc": "规则数据层（阶段 A）。字段说明见 文本/策划案/11_规则数据层.md 第 5 节。数值字段可以写整数，也可以写 params 里的键名。",
+ "params": {
+  "wet_elec_mult": 2,
+  "explode_dmg": 2,
+  "bump_dmg": 1,
+  "thorn_dmg": 1,
+  "poison_burst_at": 5,
+  "poison_burst_dmg": 3,
+  "poison_burst_reset": 1,
+  "poison_burst_depth": 3,
+  "poison_burst_spread": 1,
+  "poison_burst_heal": 1,
+  "heart_cap": 6,
+  "heart_gain_per_turn": 3,
+  "heart_start": 2,
+  "heart_per_turn": 2,
+  "cloud_zap_dmg": 1,
+  "burn_tick_dmg": 1,
+  "burn_decay": 1,
+  "poison_tick_dmg": 1,
+  "poison_spread": 1,
+  "spawn_block_dmg": 1,
+  "guard_hp": 5
+ },
+ "terrain": {
+  "低草": {"props": ["flammable"]},
+  "高草": {"props": ["flammable", "hide"]},
+  "荆棘": {"props": ["flammable"],
+   "leave": [{"event": "thorn", "damage": "thorn_dmg", "kind": "荆棘"}]},
+  "火焰": {"props": ["danger"], "duration": 2, "expire_to": "",
+   "enter": [{"apply": "火", "n": 1}],
+   "stand": [{"apply": "火", "n": 1}],
+   "scene": ["spread_fire"]},
+  "水洼": {"props": ["conductor", "liquid"],
+   "enter": [
+    {"when": "burning", "set": {"burn": 0}, "react": "灭火"},
+    {"set": {"wet": true}, "status": "wet"}
+   ]},
+  "毒池": {"props": ["conductor", "liquid", "explosive", "danger"],
+   "enter": [{"apply": "毒", "n": 1}],
+   "stand": [{"apply": "毒", "n": 1}]},
+  "雾": {"props": ["blind"], "duration": 3, "expire_to": ""},
+  "毒雾": {"props": ["blind", "explosive", "danger"], "duration": 3, "expire_to": "",
+   "enter": [{"when": "burning", "special": "explode", "else": [{"apply": "毒", "n": 1}]}],
+   "stand": [{"apply": "毒", "n": 1}]},
+  "乌云": {"props": ["conductor", "danger", "cloud"], "duration": 2, "expire_to": "雾",
+   "scene": ["zap"]}
+ },
+ "ground_reactions": [
+  {"el": "火", "ground_prop": "explosive", "special": "explode"},
+  {"el": "火", "ground": "水洼", "to": "雾", "why": "蒸汽", "react": "蒸汽"},
+  {"el": "火", "ground_prop": "flammable", "to": "火焰", "why": "点燃", "react": "点燃"},
+  {"el": "水", "ground": "火焰", "to": "", "why": "浇灭", "react": "浇灭"},
+  {"el": "水", "ground": "低草", "to": "高草", "why": "生长", "react": "生长"},
+  {"el": "水", "ground": "荆棘", "special": "thorn_spread", "react": "荆棘蔓延", "onto": ["", "低草", "高草"], "to": "荆棘", "why": "蔓延"},
+  {"el": "毒", "ground": "水洼", "to": "毒池", "why": "污染", "react": "毒池"},
+  {"el": "毒", "ground": ["高草", "低草"], "to": "荆棘", "why": "污染", "react": "荆棘"},
+  {"el": "毒", "ground": ["雾", "乌云"], "to": "毒雾", "why": "污染", "react": "毒雾"},
+  {"el": "电", "ground": ["雾", "毒雾"], "to": "乌云", "why": "电离", "react": "乌云"}
+ ],
+ "unit_reactions": [
+  {"el": "火", "passive": "water_body", "set": {"wet": true}, "status": "wet"},
+  {"el": "火", "when": "wet", "set": {"wet": false}, "react": "蒸发", "status": "dry"},
+  {"el": "火", "n": 1, "add": "burn", "status": "burn"},
+  {"el": "水", "when": "burning", "set": {"burn": 0, "wet": true}, "react": "灭火", "status": "extinguish"},
+  {"el": "水", "when": "dry", "set": {"wet": true}, "status": "wet"},
+  {"el": "毒", "n": 1, "special": "add_poison"}
+ ]
+}

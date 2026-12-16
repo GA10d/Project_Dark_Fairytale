@@ -842,7 +842,7 @@ func _test_step(step: String, dir: String) -> void:
 		"ground":
 			var c := Vector2i(int(a[1]), int(a[2]))
 			s.ground[c] = a[3]
-			if a[3] in Rules.DURATION: s.gtime[c] = Rules.DURATION[a[3]]
+			if Rules.has_duration(a[3]): s.gtime[c] = Rules.duration_of(a[3])
 			board.set_ground(c, a[3])
 		"tp":
 			var u = _hero(a[1])
@@ -931,32 +931,31 @@ func _best_target(h, sk):
 func _terrain_reach(c: Vector2i) -> void:
 	var g := s.g(c)
 	var r := Rules.new(s)
-	match g:
-		"火焰":
-			var spread := []
-			var boom := []
+	if Rules.has_scene(g, "spread_fire"):
+		var spread := []
+		var boom := []
+		for d in Rules.D4:
+			var n: Vector2i = c + d
+			if Rules.has_prop(s.g(n), "flammable"): spread.append(n)
+			elif Rules.has_prop(s.g(n), "explosive"): boom.append(n)
+		board.mark("terrain", spread, Color(1, 0.5, 0.15), 3, 1.4, 1.0, 0.045)
+		board.mark("terrain", boom, Color(1, 0.25, 0.2), 2, 1.6, 1.0, 0.045)
+	elif Rules.has_prop(g, "explosive"):
+		# 爆炸会连锁到相连的易爆地形（毒池/毒雾）；导电的（毒池）同时画导电网
+		var chain := [c]
+		var seen := {c: true}
+		var i := 0
+		while i < chain.size():
 			for d in Rules.D4:
-				var n: Vector2i = c + d
-				if s.g(n) in Rules.FLAMMABLE: spread.append(n)
-				elif s.g(n) in ["毒池", "毒雾"]: boom.append(n)
-			board.mark("terrain", spread, Color(1, 0.5, 0.15), 3, 1.4, 1.0, 0.045)
-			board.mark("terrain", boom, Color(1, 0.25, 0.2), 2, 1.6, 1.0, 0.045)
-		"水洼", "乌云":
-			board.mark("terrain", r.conductor_net(c), Color(1, 0.9, 0.35), 0, 0.9, 1.0, 0.045)
-		"毒池", "毒雾":
-			# 爆炸会连锁到相连的毒池/毒雾；同时毒池也导电
-			var chain := [c]
-			var seen := {c: true}
-			var i := 0
-			while i < chain.size():
-				for d in Rules.D4:
-					var n: Vector2i = chain[i] + d
-					if not seen.has(n) and s.g(n) in ["毒池", "毒雾"]:
-						seen[n] = true; chain.append(n)
-				i += 1
-			board.mark("terrain", chain, Color(1, 0.35, 0.15), 2, 1.3, 1.0, 0.045)
-			if g == "毒池":
-				board.mark("terrain", r.conductor_net(c), Color(1, 0.9, 0.35), 3, 0.8, 1.0, 0.05)
+				var n: Vector2i = chain[i] + d
+				if not seen.has(n) and Rules.has_prop(s.g(n), "explosive"):
+					seen[n] = true; chain.append(n)
+			i += 1
+		board.mark("terrain", chain, Color(1, 0.35, 0.15), 2, 1.3, 1.0, 0.045)
+		if Rules.has_prop(g, "conductor"):
+			board.mark("terrain", r.conductor_net(c), Color(1, 0.9, 0.35), 3, 0.8, 1.0, 0.05)
+	elif Rules.has_prop(g, "conductor"):
+		board.mark("terrain", r.conductor_net(c), Color(1, 0.9, 0.35), 0, 0.9, 1.0, 0.045)
 
 const INTENT_ICON := {"撕咬": "claw", "吐丝": "web", "滚撞": "roll", "抛灯": "lantern"}
 

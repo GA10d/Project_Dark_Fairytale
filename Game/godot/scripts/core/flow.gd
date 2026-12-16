@@ -101,7 +101,7 @@ func emerge_one(sp: Dictionary) -> Dictionary:
 	var c: Vector2i = sp["cell"]
 	var blocker := s.unit_at(c)
 	if blocker:
-		r.damage(blocker, 1, "堵门")
+		r.damage(blocker, r.prm("spawn_block_dmg"), "堵门")
 		return {"ev": r.ev, "unit": null}
 	var u := s.add_unit(sp["kind"], "enemy", c)
 	r.enter(u, c)

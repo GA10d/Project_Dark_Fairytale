@@ -30,7 +30,7 @@ class GUnit:
 		return u
 
 	func move_range() -> int:
-		if kind == "poison01":
+		if Rules.unit_has_passive(kind, "silence"):
 			return move + poison      # 噤声：每层中毒 +1 移动
 		if kind == "fire01" and rage > 0:
 			return move + 1           # 狂怒形态：移动 3 → 4
@@ -49,6 +49,7 @@ var marks: Array = []          # 众口标记
 var spawn_points: Array = []
 var pending_spawns: Array = [] # [{cell, kind}]
 var next_uid := 1
+var params: Dictionary = Rules.new_params()   # 这一局的规则参数（data/rules.json 的副本；遗物可以在一局里改）
 
 func clone() -> GState:
 	var s := GState.new()
@@ -59,6 +60,7 @@ func clone() -> GState:
 	s.heart = heart; s.heart_gain = heart_gain; s.turn_no = turn_no
 	s.marks = marks.duplicate(); s.spawn_points = spawn_points.duplicate()
 	s.pending_spawns = pending_spawns.duplicate(true); s.next_uid = next_uid
+	s.params = params.duplicate(true)
 	return s
 
 func in_bounds(c: Vector2i) -> bool:

@@ -200,15 +200,15 @@ func _check(where: String) -> bool:
 		if u.side != "hero" and u.rage > 0: return _fail("%s：非我方单位有狂怒" % where)
 	for u in s.units:
 		if not u.alive and u.hp > 0 and u.max_hp > 0: return _fail("%s：%s#%d 标记死亡但血量 %d" % [where, u.kind, u.uid, u.hp])
-	if s.heart < 0 or s.heart > Rules.HEART_CAP: return _fail("%s：心力越界 %d" % [where, s.heart])
-	if s.heart_gain < 0 or s.heart_gain > 3: return _fail("%s：本回合反应心力超过 3：%d" % [where, s.heart_gain])
+	if s.heart < 0 or s.heart > int(s.params["heart_cap"]): return _fail("%s：心力越界 %d" % [where, s.heart])
+	if s.heart_gain < 0 or s.heart_gain > int(s.params["heart_gain_per_turn"]): return _fail("%s：本回合反应心力超过 3：%d" % [where, s.heart_gain])
 	for c in s.ground:
 		if not s.in_bounds(c): return _fail("%s：地形在界外 %s" % [where, c])
 		if s.props.has(c): return _fail("%s：地形长在障碍上 %s" % [where, c])
 		if not (s.ground[c] in GROUNDS): return _fail("%s：未知地形 %s" % [where, s.ground[c]])
 		if s.ground[c] == "": return _fail("%s：空字符串地形残留 %s" % [where, c])
 	for c in s.gtime:
-		if s.ground.has(c) and s.gtime[c] < 1 and s.ground[c] in Rules.DURATION: return _fail("%s：持续时间到了地形还在 %s %s" % [where, c, s.ground[c]])
+		if s.ground.has(c) and s.gtime[c] < 1 and Rules.has_duration(s.ground[c]): return _fail("%s：持续时间到了地形还在 %s %s" % [where, c, s.ground[c]])
 	for m in s.marks:
 		if not s.in_bounds(m): return _fail("%s：众口标记在界外 %s" % [where, m])
 	if s.marks.size() > 2: return _fail("%s：众口标记超过 2 个" % where)

@@ -397,7 +397,7 @@ func ground_change(e: Dictionary) -> void:
 			FX.bolt(m.board, p + Vector3(0, 1.2, 0), p, EL_COL["电"], 0.2, 0.1, 0.03)
 			Audio.sfx("thunder", -8.0)
 		"生成", "冲浪":
-			if e["to"] == "乌云":
+			if Rules.has_prop(e["to"], "cloud"):
 				Audio.sfx("thunder", -10.0, 0.1, 0.8)
 			else:
 				FX.one_shot(m.board, FX.splash(20), p, 1.0)
