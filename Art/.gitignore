@@ -1,0 +1,7 @@
+/lab/
+/_shots/
+/cache/
+**/__pycache__/
+*.log
+*.blend1
+

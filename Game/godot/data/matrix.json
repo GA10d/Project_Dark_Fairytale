@@ -1,0 +1,813 @@
+{
+  "version": 1,
+  "elements": [
+    {
+      "id": "base",
+      "name": "基础",
+      "color": "#8a8a93",
+      "builtin": true,
+      "description": "内置的兜底目标，不能删除。用来写“打到无状态的单位 / 空地上会怎样”。",
+      "tags": [
+        {
+          "id": "unit",
+          "name": "单位",
+          "category": "单位状态",
+          "builtin": true,
+          "description": "站在格子上的单位本身。攻击打中单位、又没有被更具体的状态反应接住时，用这一条（例：毒攻＋单位 → 中毒）。模拟器里它永远不会被消耗。",
+          "effects": []
+        },
+        {
+          "id": "empty_ground",
+          "name": "空地",
+          "category": "地面效果",
+          "builtin": true,
+          "description": "没有任何地面效果的格子（例：「X攻＋空地」= 落在空地上的效果）。格子上出现其他地面效果后自动消失。",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "e_qv9q6m",
+      "name": "火",
+      "color": "#e2553d",
+      "description": "燃烧dot",
+      "tags": [
+        {
+          "id": "t_y3n5ri",
+          "name": "火攻",
+          "category": "攻击",
+          "effects": [],
+          "props": []
+        },
+        {
+          "id": "t_2nzewx",
+          "name": "燃烧",
+          "category": "单位状态",
+          "effects": [
+            {
+              "id": "fx_v7mkn0",
+              "type": "turn",
+              "text": "造成1点伤害：烧掉的是血量上限（变成灰烬❤，普通回血无法回复）。之后燃烧减1层，减到0层熄灭。"
+            },
+            {
+              "id": "fx_grgzvj",
+              "type": "passive",
+              "text": "层数 = 还要烧几回合。每回合只造成1点，不随层数增加。"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_u46pev",
+          "name": "火焰",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_m76avh",
+              "type": "stand",
+              "text": "每回合给单位叠1层燃烧"
+            },
+            {
+              "id": "fx_8ko004",
+              "type": "turn",
+              "text": "向相邻带 [可燃] 的格子蔓延；相邻有毒雾或毒池时会引爆它"
+            },
+            {
+              "id": "fx_pnllrt",
+              "type": "passive",
+              "text": "持续 2 轮，烧完变空地（暂定）"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_kgk9d4",
+          "name": "爆炸",
+          "category": "攻击",
+          "effects": [
+            {
+              "id": "fx_cvwotr",
+              "type": "note",
+              "text": "对所在格造成2点伤害，敌我不分。连锁爆炸时每一格各炸一次"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_fpmk1g",
+          "name": "可燃",
+          "category": "属性",
+          "effects": [
+            {
+              "id": "fx_jpgcpr",
+              "type": "note",
+              "text": "可以被点燃、会被火焰蔓延到的地形"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e_dc8a47",
+      "name": "水",
+      "color": "#10e4f5",
+      "description": "",
+      "tags": [
+        {
+          "id": "t_59ro7w",
+          "name": "水攻",
+          "category": "攻击",
+          "effects": [],
+          "props": []
+        },
+        {
+          "id": "t_l8omrl",
+          "name": "潮湿",
+          "category": "单位状态",
+          "effects": [],
+          "props": [
+            "t_gxcdxx"
+          ]
+        },
+        {
+          "id": "t_6zwxki",
+          "name": "水洼",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_k7cbmt",
+              "type": "stand",
+              "text": "获得潮湿tag"
+            },
+            {
+              "id": "fx_zek8ph",
+              "type": "note",
+              "text": "由地图预先摆放、特殊道具或技能（例：水01 冲浪）产生，不由反应生成"
+            }
+          ],
+          "props": [
+            "t_gxcdxx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e_idcuh2",
+      "name": "雾",
+      "color": "#757667",
+      "description": "",
+      "tags": [
+        {
+          "id": "t_t706kx",
+          "name": "雾",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_x0dsjo",
+              "type": "stand",
+              "text": "获得致盲 tag"
+            },
+            {
+              "id": "fx_f3l6f9",
+              "type": "passive",
+              "text": "3 轮后消散（暂定）"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_jrxhrf",
+          "name": "致盲",
+          "category": "单位状态",
+          "effects": [
+            {
+              "id": "fx_5nik15",
+              "type": "passive",
+              "text": "无法使用远程攻击"
+            },
+            {
+              "id": "fx_9giycp",
+              "type": "passive",
+              "text": "离开雾、毒雾就解除（暂定）"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_5940q0",
+          "name": "毒雾",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_tb0xs4",
+              "type": "stand",
+              "text": "获得致盲和中毒 tag"
+            },
+            {
+              "id": "fx_qxlijr",
+              "type": "passive",
+              "text": "3 轮后消散（暂定）"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_6smvi5",
+          "name": "乌云",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_8r5onh",
+              "type": "turn",
+              "text": "对当前格子造成一次1点电攻"
+            },
+            {
+              "id": "fx_7iwdts",
+              "type": "passive",
+              "text": "2 轮后变回雾（暂定）"
+            }
+          ],
+          "props": []
+        }
+      ]
+    },
+    {
+      "id": "e_0cekup",
+      "name": "草",
+      "color": "#bffd75",
+      "description": "",
+      "tags": [
+        {
+          "id": "t_sej6sx",
+          "name": "草攻",
+          "category": "攻击",
+          "effects": [],
+          "props": []
+        },
+        {
+          "id": "t_021416",
+          "name": "高草",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_zvo68i",
+              "type": "stand",
+              "text": "获得隐匿tag"
+            }
+          ],
+          "props": [
+            "t_fpmk1g"
+          ]
+        },
+        {
+          "id": "t_nrkgdu",
+          "name": "隐匿",
+          "category": "单位状态",
+          "effects": [
+            {
+              "id": "fx_hsip77",
+              "type": "passive",
+              "text": "无法被远程攻击选中（可以被aoe命中）"
+            },
+            {
+              "id": "fx_ozzpfi",
+              "type": "passive",
+              "text": "离开高草就解除（暂定）"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_xnhwun",
+          "name": "低草",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_45sxh9",
+              "type": "note",
+              "text": "只能由地图预先摆放或特殊道具产生，不由反应生成"
+            }
+          ],
+          "props": [
+            "t_fpmk1g"
+          ]
+        },
+        {
+          "id": "t_cif520",
+          "name": "荆棘",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_jzhf71",
+              "type": "stand",
+              "text": "单位离开时扣1生命值"
+            }
+          ],
+          "props": [
+            "t_fpmk1g"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e_sd7raf",
+      "name": "毒",
+      "color": "#2f4929",
+      "description": "",
+      "tags": [
+        {
+          "id": "t_jzmedy",
+          "name": "毒攻",
+          "category": "攻击",
+          "effects": [],
+          "props": []
+        },
+        {
+          "id": "t_0n6dd5",
+          "name": "中毒",
+          "category": "单位状态",
+          "effects": [
+            {
+              "id": "fx_713vdh",
+              "type": "turn",
+              "text": "敌方回合开始时（DoT 结算）造成1点伤害，并向相邻的单位传递1层中毒。站在毒池、毒雾里每回合补1层"
+            },
+            {
+              "id": "fx_8mcuhj",
+              "type": "passive",
+              "text": "层数不会自然减少。叠满5层时触发「毒爆」，之后中毒层数变回1（以后可能有别的机制能减少层数）"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_85w8to",
+          "name": "毒池",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_jpi0fv",
+              "type": "stand",
+              "text": "获得1层中毒"
+            }
+          ],
+          "props": [
+            "t_gxcdxx"
+          ]
+        },
+        {
+          "id": "t_n6py95",
+          "name": "毒爆",
+          "category": "攻击",
+          "props": [],
+          "effects": [
+            {
+              "id": "fx_3k3okn",
+              "type": "note",
+              "text": "中毒叠满5层时触发：对这个单位造成3点伤害，中毒层数变回1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e_shkj2g",
+      "name": "风",
+      "color": "#e8e3e3",
+      "description": "",
+      "tags": [
+        {
+          "id": "t_y1cy91",
+          "name": "风攻",
+          "category": "攻击",
+          "effects": [],
+          "props": []
+        }
+      ]
+    },
+    {
+      "id": "e_uf0z16",
+      "name": "电",
+      "color": "#7d46fd",
+      "description": "",
+      "tags": [
+        {
+          "id": "t_n233p7",
+          "name": "电攻",
+          "category": "攻击",
+          "effects": [],
+          "props": []
+        },
+        {
+          "id": "t_gxcdxx",
+          "name": "导体",
+          "category": "属性",
+          "effects": [
+            {
+              "id": "fx_mdsa58",
+              "type": "note",
+              "text": "受到电攻时，电流沿相邻相连的导体无限传导，连通的每一格都受到一次电攻伤害"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "reactions": [
+    {
+      "id": "r_w0600g",
+      "a": "t_u46pev",
+      "b": "t_5940q0",
+      "consume": "both",
+      "products": [
+        "t_kgk9d4"
+      ],
+      "priority": 91,
+      "effect": "火焰蔓延到毒雾：毒雾爆炸（相邻毒雾连锁）并消失变为空地",
+      "status": "确认",
+      "note": ""
+    },
+    {
+      "id": "r_8kqzqg",
+      "a": "t_u46pev",
+      "b": "t_85w8to",
+      "consume": "both",
+      "products": [
+        "t_kgk9d4"
+      ],
+      "priority": 91,
+      "effect": "火焰蔓延到毒池：毒池爆炸（相邻毒池连锁）并消失变为空地",
+      "status": "确认",
+      "note": ""
+    },
+    {
+      "id": "r_kdqwix",
+      "a": "t_y3n5ri",
+      "b": "t_85w8to",
+      "consume": "both",
+      "products": [
+        "t_kgk9d4"
+      ],
+      "priority": 90,
+      "effect": "相邻的毒池爆炸并且毒池消失变为空地",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_3041xz",
+      "a": "t_y3n5ri",
+      "b": "t_5940q0",
+      "consume": "both",
+      "products": [
+        "t_kgk9d4"
+      ],
+      "priority": 90,
+      "effect": "相邻的毒雾爆炸并消失变为空地",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_6eircc",
+      "a": "t_2nzewx",
+      "b": "t_5940q0",
+      "consume": "b",
+      "products": [
+        "t_kgk9d4"
+      ],
+      "priority": 90,
+      "effect": "燃烧的单位进入毒雾：毒雾爆炸并消失变为空地，单位身上的燃烧保留",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_yckyqj",
+      "a": "t_y1cy91",
+      "b": "t_u46pev",
+      "consume": "both",
+      "products": [],
+      "priority": 80,
+      "effect": "吹灭火焰形成空地",
+      "status": "确认",
+      "note": ""
+    },
+    {
+      "id": "r_4b1x6y",
+      "a": "t_59ro7w",
+      "b": "t_2nzewx",
+      "consume": "both",
+      "products": [
+        "t_l8omrl"
+      ],
+      "priority": 80,
+      "effect": "水熄灭燃烧，单位变潮湿",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_iflm5z",
+      "a": "t_59ro7w",
+      "b": "t_u46pev",
+      "consume": "both",
+      "products": [],
+      "priority": 80,
+      "effect": "水浇灭火焰，变回空地",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_zjmymh",
+      "a": "t_2nzewx",
+      "b": "t_6zwxki",
+      "consume": "a",
+      "products": [
+        "t_l8omrl"
+      ],
+      "priority": 80,
+      "effect": "燃烧的单位走进水洼：熄灭，变潮湿",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_l2wuxt",
+      "a": "t_y3n5ri",
+      "b": "t_6zwxki",
+      "consume": "both",
+      "products": [
+        "t_t706kx"
+      ],
+      "priority": 70,
+      "effect": "水洼变成雾地形",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_kw7s0n",
+      "a": "t_sej6sx",
+      "b": "t_6zwxki",
+      "consume": "both",
+      "products": [
+        "t_021416"
+      ],
+      "priority": 70,
+      "effect": "生成草地",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_0l15in",
+      "a": "t_59ro7w",
+      "b": "t_xnhwun",
+      "consume": "both",
+      "products": [
+        "t_021416"
+      ],
+      "priority": 70,
+      "effect": "",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_jt0iaw",
+      "a": "t_jzmedy",
+      "b": "t_6zwxki",
+      "consume": "both",
+      "products": [
+        "t_85w8to"
+      ],
+      "priority": 70,
+      "effect": "",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_633k1i",
+      "a": "t_jzmedy",
+      "b": "t_t706kx",
+      "consume": "both",
+      "products": [
+        "t_5940q0"
+      ],
+      "priority": 70,
+      "effect": "",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_0rf51k",
+      "a": "t_jzmedy",
+      "b": "t_021416",
+      "consume": "both",
+      "products": [
+        "t_cif520"
+      ],
+      "priority": 70,
+      "effect": "",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_06krw3",
+      "a": "t_jzmedy",
+      "b": "t_xnhwun",
+      "consume": "both",
+      "products": [
+        "t_cif520"
+      ],
+      "priority": 70,
+      "effect": "",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_d656yd",
+      "a": "t_59ro7w",
+      "b": "t_cif520",
+      "consume": "a",
+      "products": [],
+      "priority": 70,
+      "effect": "荆棘往四周蔓延一次",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_k8c0zw",
+      "a": "t_y1cy91",
+      "b": "t_t706kx",
+      "consume": "both",
+      "products": [],
+      "priority": 70,
+      "effect": "将雾整体往对应方向吹一格",
+      "status": "确认",
+      "note": ""
+    },
+    {
+      "id": "r_jhywsx",
+      "a": "t_y1cy91",
+      "b": "t_5940q0",
+      "consume": "both",
+      "products": [],
+      "priority": 70,
+      "effect": "将毒雾整体往对应方向吹一格",
+      "status": "确认",
+      "note": ""
+    },
+    {
+      "id": "r_al144x",
+      "a": "t_n233p7",
+      "b": "t_t706kx",
+      "consume": "both",
+      "products": [
+        "t_6smvi5"
+      ],
+      "priority": 70,
+      "effect": "",
+      "status": "确认",
+      "note": ""
+    },
+    {
+      "id": "r_o9qvj6",
+      "a": "t_y1cy91",
+      "b": "t_6smvi5",
+      "consume": "both",
+      "products": [],
+      "priority": 70,
+      "effect": "将乌云整体往对应方向吹一格",
+      "status": "确认",
+      "note": ""
+    },
+    {
+      "id": "r_9ritnb",
+      "a": "t_jzmedy",
+      "b": "t_6smvi5",
+      "consume": "both",
+      "products": [
+        "t_5940q0"
+      ],
+      "priority": 70,
+      "effect": "",
+      "status": "确认",
+      "note": ""
+    },
+    {
+      "id": "r_1mx28o",
+      "a": "t_n233p7",
+      "b": "t_5940q0",
+      "consume": "both",
+      "products": [
+        "t_6smvi5"
+      ],
+      "priority": 70,
+      "effect": "",
+      "status": "确认",
+      "note": ""
+    },
+    {
+      "id": "r_t9lxvv",
+      "a": "t_y3n5ri",
+      "b": "t_fpmk1g",
+      "consume": "both",
+      "products": [
+        "t_u46pev"
+      ],
+      "priority": 60,
+      "effect": "点燃可燃的地形，变成火焰",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_zimqhx",
+      "a": "t_n233p7",
+      "b": "t_gxcdxx",
+      "consume": "none",
+      "products": [],
+      "priority": 60,
+      "effect": "导电：电流沿相邻相连的导体一直传下去，没有上限；连通的每一格都受到一次电攻伤害（每格只算一次）",
+      "status": "确认",
+      "note": ""
+    },
+    {
+      "id": "r_sz3id4",
+      "a": "t_y3n5ri",
+      "b": "t_l8omrl",
+      "consume": "both",
+      "products": [],
+      "priority": 55,
+      "effect": "抵消潮湿状态（不叠燃烧）",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_smjlxz",
+      "a": "t_n233p7",
+      "b": "t_l8omrl",
+      "consume": "a",
+      "products": [],
+      "priority": 50,
+      "effect": "双倍伤害，单位仍然潮湿",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_3ws8xh",
+      "a": "t_y3n5ri",
+      "b": "t_2nzewx",
+      "consume": "a",
+      "products": [],
+      "priority": 50,
+      "effect": "燃烧叠1层",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_7jdcs2",
+      "a": "t_jzmedy",
+      "b": "t_0n6dd5",
+      "consume": "a",
+      "products": [],
+      "priority": 50,
+      "effect": "中毒叠1层（叠满5层触发毒爆，见「中毒」）",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_lt04lj",
+      "a": "t_y3n5ri",
+      "b": "unit",
+      "consume": "both",
+      "products": [
+        "t_2nzewx"
+      ],
+      "priority": 5,
+      "effect": "",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_0o5i2f",
+      "a": "t_59ro7w",
+      "b": "unit",
+      "consume": "both",
+      "products": [
+        "t_l8omrl"
+      ],
+      "priority": 5,
+      "effect": "",
+      "status": "草案",
+      "note": ""
+    },
+    {
+      "id": "r_p6mz98",
+      "a": "t_jzmedy",
+      "b": "unit",
+      "consume": "a",
+      "products": [
+        "t_0n6dd5"
+      ],
+      "priority": 5,
+      "effect": "打中无状态的单位：中毒1层",
+      "status": "草案",
+      "note": ""
+    }
+  ],
+  "rev": 11
+}

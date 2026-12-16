@@ -1,0 +1,131 @@
+{
+  "bpm": 90,
+  "beats_per_bar": 4,
+  "bars": 16,
+  "loop_samples": 1881600,
+  "sample_rate": 44100,
+  "key": "D minor",
+  "progression": [
+    "Dm",
+    "Bb",
+    "Gm",
+    "A",
+    "Dm",
+    "F",
+    "C",
+    "A",
+    "Bb",
+    "C",
+    "Dm",
+    "Gm",
+    "Bb",
+    "Gm",
+    "Asus4",
+    "A"
+  ],
+  "loops": {
+    "m_lullaby": {
+      "role": "calm"
+    },
+    "m_pad": {
+      "role": "calm"
+    },
+    "m_pulse": {
+      "role": "tension"
+    },
+    "m_bass": {
+      "role": "drive"
+    },
+    "m_strings": {
+      "role": "tension_high"
+    },
+    "m_drums": {
+      "role": "climax"
+    },
+    "h_fire": {
+      "role": "hero",
+      "hero": "fire01"
+    },
+    "h_poison": {
+      "role": "hero",
+      "hero": "poison01"
+    },
+    "h_water": {
+      "role": "hero",
+      "hero": "water01"
+    },
+    "h_elec": {
+      "role": "hero",
+      "hero": "elec01"
+    }
+  },
+  "stingers": [
+    "st_fire_transform",
+    "st_heavy_hit",
+    "st_poison",
+    "st_water",
+    "st_elec",
+    "st_player_turn",
+    "st_enemy_turn",
+    "st_victory",
+    "st_defeat",
+    "st_level_start"
+  ],
+  "sfx": [
+    "ui_click",
+    "ui_hover",
+    "ui_confirm",
+    "ui_cancel",
+    "ui_deny",
+    "intent_tick",
+    "step_light",
+    "step_heavy",
+    "whoosh",
+    "hit_light",
+    "hit_heavy",
+    "push_collide",
+    "death",
+    "spawn",
+    "heartbeat",
+    "fire_ignite",
+    "fire_loop",
+    "fire_burst",
+    "explosion",
+    "burn_tick",
+    "water_splash",
+    "water_wave",
+    "water_slap",
+    "water_bubble",
+    "poison_bubble",
+    "poison_gas",
+    "poison_burst",
+    "whisper",
+    "zap",
+    "zap_chain",
+    "thunder",
+    "storm_loop",
+    "shield",
+    "teleport",
+    "lantern_smash",
+    "chrysalis_form",
+    "chrysalis_crack",
+    "chrysalis_burst",
+    "wings_unfurl",
+    "flash_impact",
+    "crawler_bite",
+    "spit",
+    "roll",
+    "lamp_throw",
+    "globe_hit",
+    "globe_crack",
+    "globe_shatter"
+  ],
+  "sfx_loops": [
+    "fire_loop",
+    "storm_loop"
+  ],
+  "files": {
+    "music_dir": "res://assets/audio/music/",
+    "sfx_dir": "res://assets/audio/sfx/"
+  }
+}

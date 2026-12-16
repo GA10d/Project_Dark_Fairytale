@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>元素反应矩阵</title>
+<style>
+  :root {
+    --bg: #17171b; --panel: #202026; --panel2: #2a2a31; --line: #383840;
+    --text: #e6e4df; --dim: #9a98a0; --accent: #e2a54b; --danger: #d9534f; --ok: #6fbf73;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px;
+    padding: 10px 20px; background: #121215; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: 1px; }
+  nav { display: flex; gap: 4px; }
+  header h1, nav button, #saveState { white-space: nowrap; }
+  header { flex-wrap: wrap; }
+  nav button { background: transparent; border: 1px solid transparent; color: var(--dim); }
+  nav button.active { color: var(--text); border-color: var(--line); background: var(--panel2); }
+  #saveState { margin-left: auto; color: var(--dim); font-size: 12px; }
+  #saveState.err { color: var(--danger); }
+  main { padding: 20px; }
+  button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #1a1408; border-color: var(--accent); font-weight: 600; }
+  button.danger { color: var(--danger); }
+  button.small { padding: 2px 8px; font-size: 12px; }
+  input, select, textarea { font: inherit; color: var(--text); background: #141418; border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 8px; }
+  textarea { width: 100%; resize: vertical; min-height: 34px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .hint { color: var(--dim); font-size: 12px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .banner { padding: 10px 14px; border-radius: var(--radius); background: #3a2020; color: #f3c3c1; margin-bottom: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px;
+    font-size: 12px; border: 1px solid; white-space: nowrap; }
+  .chip.toggle { cursor: pointer; opacity: .45; }
+  .chip.toggle.on { opacity: 1; }
+
+  /* 元素卡片 */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 14px; margin-top: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); border-top: 4px solid; padding: 12px; }
+  .card .head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .card .head input[type=text] { font-size: 16px; font-weight: 600; width: 140px; }
+  .card .head input[type=color] { width: 34px; height: 30px; padding: 0; border: none; background: none; }
+  .tagblock { border-top: 1px solid var(--line); padding: 8px 0 8px; margin-top: 8px; }
+  .taghead { display: grid; grid-template-columns: 120px 100px 1fr 34px; gap: 6px; align-items: center; }
+  .props { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; color: var(--dim); }
+  .props select { width: auto; font-size: 12px; padding: 1px 4px; }
+  .fx.via { opacity: .75; border-style: dashed; }
+  .taghead input { font-weight: 600; }
+  .fxlist { margin: 6px 0 0 14px; display: flex; flex-direction: column; gap: 5px; }
+  .fx.react { background: #1b1b20; border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; }
+  .fx.react textarea { margin-top: 4px; }
+  .fx.draft { border-style: dashed; }
+  .fxline { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .fxline textarea { flex: 1; min-width: 160px; }
+  .fxline select { max-width: 130px; }
+  .fxline .addprod { max-width: 80px; color: var(--dim); }
+  .fxlabel { font-size: 12px; color: var(--accent); white-space: nowrap; }
+  .fxmeta { font-size: 11px; color: var(--dim); white-space: nowrap; }
+  .grow { flex: 1; }
+  .fxtail { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .fxadd { margin: 6px 0 0 14px; display: flex; gap: 4px; flex-wrap: wrap; }
+  .fxadd button { font-size: 11px; padding: 1px 8px; color: var(--dim); }
+  .tagrow { display: grid; grid-template-columns: 104px 92px 74px 1fr 28px; gap: 6px; align-items: start; margin-top: 6px; }
+  .cat-攻击 { color: #f08a6c; } .cat-单位状态 { color: #8fc3ef; } .cat-地面效果 { color: #b9d47c; } .cat-属性 { color: #e0c36a; }
+  .catbadge { font-size: 11px; padding: 0 5px; border-radius: 4px; background: #2c2c33; }
+  .tagrow input, .tagrow select { width: 100%; }
+  textarea { field-sizing: content; }
+
+  /* 矩阵 */
+  .matrix-wrap { overflow: auto; max-height: calc(100vh - 210px); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 12px; }
+  table.matrix { border-collapse: separate; border-spacing: 0; }
+  table.matrix th, table.matrix td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  table.matrix thead th { position: sticky; top: 0; background: #1b1b20; z-index: 2; font-weight: 500; padding: 4px 6px; }
+  table.matrix thead tr:nth-child(2) th { top: 27px; writing-mode: vertical-rl; text-orientation: upright;
+    letter-spacing: 1px; height: 84px; vertical-align: bottom; font-size: 12px; }
+  table.matrix tbody th { position: sticky; left: 0; background: #1b1b20; z-index: 1; text-align: left; padding: 3px 8px;
+    white-space: nowrap; font-weight: 500; font-size: 12px; }
+  table.matrix thead th.corner { left: 0; z-index: 3; }
+  table.matrix td { width: 74px; min-width: 74px; height: 44px; padding: 2px 4px; font-size: 11px; cursor: pointer;
+    vertical-align: top; line-height: 1.3; }
+  table.matrix td:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
+  table.matrix td.diag { background: repeating-linear-gradient(45deg, #1d1d22, #1d1d22 4px, #212127 4px, #212127 8px); }
+  table.matrix td.has { background: #262a24; }
+  table.matrix td.has.s-待讨论 { background: #2e2a1e; }
+  table.matrix td.has.s-确认 { background: #1f2b22; }
+  .pri { float: right; color: var(--accent); font-weight: 600; }
+  .prod { color: var(--text); }
+  .eff { color: var(--dim); }
+
+  /* 列表 */
+  table.list { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  table.list th, table.list td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.list th { color: var(--dim); font-weight: 500; position: sticky; top: 49px; background: var(--bg); }
+  table.list tbody tr { cursor: pointer; }
+  table.list tbody tr:hover { background: var(--panel); }
+
+  /* 模拟器 */
+  .sim { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 18px; margin-top: 12px; }
+  @media (max-width: 820px) { .sim { grid-template-columns: 1fr; } .cards { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .panel h3 { margin: 0 0 8px; font-size: 14px; }
+  .group { margin-bottom: 10px; }
+  .group .gname { font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+  .group .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .step { border-left: 3px solid var(--accent); padding: 6px 10px; margin-bottom: 10px; background: var(--panel2); border-radius: 0 6px 6px 0; }
+  .step.warn { border-color: var(--danger); }
+  .step.info { border-color: var(--dim); }
+  .step .alt { color: var(--dim); font-size: 12px; margin-top: 3px; }
+
+  /* 弹窗 */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .modal { width: min(620px, 94vw); max-height: 90vh; overflow: auto; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 18px 20px; }
+  .modal h2 { margin: 0 0 12px; font-size: 16px; }
+  .field { margin-bottom: 12px; }
+  .field > label { display: block; color: var(--dim); font-size: 12px; margin-bottom: 4px; }
+  .prodpick { display: flex; flex-wrap: wrap; gap: 5px; max-height: 150px; overflow: auto; padding: 6px; background: #141418;
+    border: 1px solid var(--line); border-radius: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>元素反应矩阵</h1>
+  <nav id="tabs">
+    <button data-tab="elements">元素与 Tag</button>
+    <button data-tab="matrix">反应矩阵</button>
+    <button data-tab="list">反应列表</button>
+    <button data-tab="sim">模拟器</button>
+    <button data-tab="rules">规则说明</button>
+  </nav>
+  <span id="saveState">加载中…</span>
+</header>
+<main id="view"></main>
+<div id="modalRoot"></div>
+
+<script>
+"use strict";
+
+const CATEGORIES = ["攻击", "单位状态", "地面效果", "属性", "其他"];
+const STATUSES = ["草案", "待讨论", "确认"];
+let catFilter = JSON.parse(localStorage.getItem("erm.cats") || "null") || { rows: [...CATEGORIES], cols: [...CATEGORIES] };
+if (!catFilter.v2) { for (const ax of ["rows", "cols"]) if (!catFilter[ax].includes("属性")) catFilter[ax].push("属性"); catFilter.v2 = true; }
+
+function catLabel(t) {
+  return t ? (t.category || "其他") : "";
+}
+// 内置兜底目标：用来写"打到无状态的单位 / 空地上会怎样"
+const BUILTIN_EL = {
+  id: "base", name: "基础", color: "#8a8a93", builtin: true,
+  description: "内置的兜底目标，不能删除。用来写\u201c打到无状态的单位 / 空地上会怎样\u201d。",
+  tags: [
+    { id: "unit", name: "单位", category: "单位状态", builtin: true,
+      description: "站在格子上的单位本身。攻击打中单位、又没有被更具体的状态反应接住时，用这一条（例：毒攻＋单位 → 中毒）。模拟器里它永远不会被消耗。" },
+    { id: "empty_ground", name: "空地", category: "地面效果", builtin: true,
+      description: "没有任何地面效果的格子（例：「X攻＋空地」= 落在空地上的效果）。格子上出现其他地面效果后自动消失。" }
+  ]
+};
+const isBuiltin = id => id === "unit" || id === "empty_ground";
+function ensureBuiltin() {
+  let el = data.elements.find(e => e.id === BUILTIN_EL.id);
+  if (!el) { data.elements.unshift(JSON.parse(JSON.stringify(BUILTIN_EL))); return; }
+  el.builtin = true;
+  for (const bt of BUILTIN_EL.tags) {
+    const t = el.tags.find(x => x.id === bt.id);
+    if (!t) el.tags.push({ ...bt });
+    else { Object.assign(t, { builtin: true, category: bt.category, description: bt.description }); delete t.layer; }
+  }
+}
+
+// 旧数据迁移：layer → category；地面层 / 覆盖层合并
+function migrate() {
+  ensureBuiltin();
+  for (const el of data.elements) for (const t of el.tags) {
+    if (!Array.isArray(t.effects)) t.effects = (!t.builtin && t.description) ? [{ id: uid("fx"), type: "note", text: t.description }] : [];
+    if (!t.builtin) delete t.description;
+  }
+  for (const el of data.elements) for (const t of el.tags) {
+    if (!t.category) {
+      const old = t.layer;
+      t.category = (old === "地面" || old === "覆盖") ? "地面效果" : ({ "瞬时": "攻击", "单位状态": "单位状态" }[old] || "其他");
+    }
+    delete t.layer; // 一个格子只有一种地面效果，不再分地面层 / 覆盖层
+    if (!t.builtin && t.category !== "属性") t.props ||= [];
+    else delete t.props;
+  }
+}
+let data = { version: 1, elements: [], reactions: [] };
+let serverOk = true;
+let tab = localStorage.getItem("erm.tab") || "matrix";
+let matrixFilter = JSON.parse(localStorage.getItem("erm.filter") || "null"); // 选中的元素 id 列表
+let simState = { have: [], incoming: "", groundUnique: true, hasUnit: true, dual: true };
+
+// ---------- 工具函数 ----------
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = p => p + "_" + Math.random().toString(36).slice(2, 8);
+
+function allTags() {
+  const out = [];
+  for (const el of data.elements) for (const t of el.tags) out.push({ ...t, el });
+  return out;
+}
+function tagInfo(id) {
+  for (const el of data.elements) for (const t of el.tags) if (t.id === id) return { ...t, el };
+  return null;
+}
+function tagName(id) { const t = tagInfo(id); return t ? t.name : "<缺失>"; }
+function chip(id, extra = "") {
+  const t = tagInfo(id);
+  if (!t) return `<span class="chip" style="border-color:#666">缺失</span>`;
+  return `<span class="chip ${extra}" data-tag="${t.id}" title="${esc(catLabel(t))}" style="border-color:${t.el.color};color:${t.el.color}">${esc(dispName(t))}</span>`;
+}
+function findReaction(a, b) {
+  return data.reactions.find(r => (r.a === a && r.b === b) || (r.a === b && r.b === a));
+}
+// 属性：Tag 的特性（可燃、导体…）。以属性为目标的反应对所有带这个属性的 Tag 成立
+const isProp = id => tagInfo(id)?.category === "属性";
+const propsOf = id => tagInfo(id)?.props || [];
+const matchesTag = (inst, rid) => inst === rid || propsOf(inst).includes(rid);
+function propOwners(pid) { return allTags().filter(t => (t.props || []).includes(pid)); }
+
+// ---------- 保存 ----------
+let saveTimer = null, retryTimer = null, dirty = false, saving = false, stale = false;
+function changed(rerender = false) {
+  if (rerender) render();
+  dirty = true;
+  if (stale) return setSave("这个页面的数据已过期，改动不会保存。请刷新页面。", true);
+  clearTimeout(saveTimer);
+  setSave("未保存…");
+  saveTimer = setTimeout(save, 500);
+}
+function setSave(text, err = false) {
+  const s = $("#saveState");
+  s.textContent = text;
+  s.classList.toggle("err", err);
+}
+async function save() {
+  clearTimeout(retryTimer);
+  if (stale) return;
+  if (saving) { saveTimer = setTimeout(save, 300); return; } // 上一次还没存完，等它带回新的 rev
+  saving = true;
+  const snapshot = JSON.stringify(data);
+  try {
+    let res;
+    try {
+      res = await fetch("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: snapshot });
+    } catch (e) {
+      // 服务断开时每 3 秒自动重试；不要关闭或刷新页面
+      setSave("保存失败：连不上本地服务。请运行 启动.bat，恢复后会自动保存（先别刷新页面）", true);
+      retryTimer = setTimeout(save, 3000);
+      return;
+    }
+    const j = await res.json();
+    if (j.conflict) {
+      stale = true;
+      setSave("数据文件已在别处更新（比如 Claude 改过）。为避免覆盖，这个页面不再保存，请刷新。", true);
+      return;
+    }
+    if (!j.ok) { setSave("保存失败：" + (j.error || "未知错误"), true); return; }
+    data.rev = j.rev;
+    if (JSON.stringify({ ...data, rev: undefined }) === JSON.stringify({ ...JSON.parse(snapshot), rev: undefined })) dirty = false;
+    setSave("已保存并导出 " + j.time);
+  } finally {
+    saving = false;
+  }
+}
+window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+async function load() {
+  try {
+    const res = await fetch("/api/data", { cache: "no-store" });
+    data = await res.json();
+    data.elements ||= []; data.reactions ||= [];
+    migrate();
+    setSave("已加载");
+  } catch (e) {
+    serverOk = false;
+    setSave("未连接服务器", true);
+  }
+  render();
+}
+
+// ---------- 渲染入口 ----------
+function render() {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  const v = $("#view");
+  const banner = serverOk ? "" :
+    `<div class="banner">没有连接到本地服务，改动无法保存。请双击 <b>启动.bat</b>（或运行 <code>python server.py</code>）打开本工具。</div>`;
+  const views = { elements: viewElements, matrix: viewMatrix, list: viewList, sim: viewSim, rules: viewRules };
+  v.innerHTML = banner + (views[tab] || viewMatrix)();
+  bindView();
+}
+$("#tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  tab = b.dataset.tab; localStorage.setItem("erm.tab", tab); render();
+});
+
+// ---------- 元素与 Tag ----------
+
+// ---------- Tag 的效果条目 ----------
+// 文字条目存在 tag.effects；"打中 / 被…打中 / 遇到"条目就是反应本身（和矩阵同一份数据）
+const FX_TEXT = { turn: "每回合", stand: "单位站在上面", passive: "持续效果", note: "其他" };
+const FX_REACT = { hit: "打中", hitBy: "被", meet: "遇到" };
+const FX_BUTTONS = {
+  "攻击": [["hit", "打中…"], ["note", "其他"]],
+  "单位状态": [["hitBy", "被…打中"], ["meet", "遇到…"], ["turn", "每回合"], ["passive", "持续效果"], ["note", "其他"]],
+  "地面效果": [["hitBy", "被…打中"], ["meet", "遇到…"], ["stand", "单位站在上面"], ["turn", "每回合"], ["note", "其他"]],
+  "属性": [["hitBy", "被…打中"], ["meet", "遇到…"], ["note", "说明"]],
+  "其他": [["hit", "打中…"], ["hitBy", "被…打中"], ["meet", "遇到…"], ["turn", "每回合"], ["passive", "持续效果"], ["note", "其他"]]
+};
+let fxDrafts = {}; // tagId -> [kind]：还没选目标的反应条目
+
+const isAttack = id => tagInfo(id)?.category === "攻击";
+function reactionKind(tid, other) {
+  if (isAttack(tid) && !isAttack(other)) return "hit";
+  if (!isAttack(tid) && isAttack(other)) return "hitBy";
+  return "meet";
+}
+function effectsText(t) {
+  return (t?.effects || []).filter(f => f.text).map(f => f.type === "note" || !FX_TEXT[f.type] ? f.text : `${FX_TEXT[f.type]}：${f.text}`).join("；");
+}
+const dispName = t => t.category === "属性" ? `[${t.name}]` : t.name;
+function tagOptions(filter, current, selfId, placeholder) {
+  return `<option value="">${placeholder}</option>` + data.elements.map(el => {
+    const o = el.tags.filter(t => filter(t) || t.id === current)
+      .map(t => `<option value="${t.id}" ${t.id === current ? "selected" : ""}>${esc(dispName(t))}${t.id === selfId ? "（自己）" : ""}</option>`).join("");
+    return o ? `<optgroup label="${esc(el.name)}">${o}</optgroup>` : "";
+  }).join("");
+}
+function targetFilter(kind) {
+  return kind === "hitBy" ? (t => t.category === "攻击") : (t => t.category !== "攻击");
+}
+function reactRow(t, kind, r, other, draftIdx) {
+  const sel = `<select ${r ? `data-rtarget="${r.id}"` : `data-draft="${draftIdx}"`} data-kind="${kind}">${tagOptions(targetFilter(kind), other, t.id, "（选择目标）")}</select>`;
+  const head = kind === "hitBy"
+    ? `<span class="fxlabel">被</span>${sel}<span class="fxlabel">打中</span>`
+    : `<span class="fxlabel">${FX_REACT[kind]}</span>${sel}`;
+  if (!r) return `
+    <div class="fx react draft">
+      <div class="fxline">${head}<span class="hint">先选目标</span>
+        <span class="grow"></span><button class="small danger" data-act="delDraft" data-idx="${draftIdx}" title="删除">✕</button></div>
+    </div>`;
+  const prods = r.products.map(p => {
+    const pt = tagInfo(p);
+    return `<span class="chip" data-rmprod="${r.id}|${p}" title="点击移除" style="cursor:pointer;border-color:${pt?.el.color};color:${pt?.el.color}">${esc(pt?.name || "缺失")} ×</span>`;
+  }).join("");
+  return `
+    <div class="fx react">
+      <div class="fxline">${head}
+        <span class="fxlabel">造成</span>${prods}
+        <select data-addprod="${r.id}" class="addprod">${tagOptions(x => !x.builtin && x.category !== "属性" && !r.products.includes(x.id), "", "", "+ Tag")}</select>
+        <span class="fxtail"><span class="fxmeta" title="优先级">优先级 ${r.priority}</span>
+        <button class="small" data-act="openR" data-a="${r.a}" data-b="${r.b}" title="完整编辑：消耗、优先级、状态、备注">⋯</button>
+        <button class="small danger" data-act="delR" data-rid="${r.id}" title="删除这条反应">✕</button></span>
+      </div>
+      <textarea data-reff="${r.id}" rows="1" placeholder="效果说明（自然语言，可选）">${esc(r.effect)}</textarea>
+    </div>`;
+}
+function tagBlock(el, t) {
+  const rows = [];
+  for (const fx of t.effects || []) rows.push(`
+    <div class="fx">
+      <div class="fxline"><span class="fxlabel">${FX_TEXT[fx.type] || "其他"}</span>
+        <textarea data-fx="${fx.id}" rows="1" placeholder="效果（自然语言）">${esc(fx.text)}</textarea>
+        <button class="small danger" data-act="delFx" data-fxid="${fx.id}" title="删除">✕</button></div>
+    </div>`);
+  const order = { hit: 0, hitBy: 1, meet: 2 };
+  data.reactions.filter(r => r.a === t.id || r.b === t.id)
+    .map(r => { const other = r.a === t.id ? r.b : r.a; return { r, other, kind: reactionKind(t.id, other) }; })
+    .sort((p, q) => (order[p.kind] - order[q.kind]) || (q.r.priority - p.r.priority))
+    .forEach(({ r, other, kind }) => rows.push(reactRow(t, kind, r, other)));
+  (fxDrafts[t.id] || []).forEach((kind, i) => rows.push(reactRow(t, kind, null, "", i)));
+  // 经由属性得到的反应（只读，去属性那里改）
+  for (const pid of t.props || []) for (const r of data.reactions.filter(r => r.a === pid || r.b === pid)) {
+    const other = r.a === pid ? r.b : r.a;
+    const kind = reactionKind(t.id, other);
+    const head = kind === "hitBy" ? `被 ${chip(other)} 打中` : `${FX_REACT[kind]} ${chip(other)}`;
+    rows.push(`<div class="fx react via"><div class="fxline"><span class="fxlabel">因为 [${esc(tagName(pid))}]</span>${head}
+      <span class="fxlabel">造成</span>${r.products.map(p => chip(p)).join(" ") || '<span class="hint">—</span>'}
+      <span class="fxtail"><span class="fxmeta">优先级 ${r.priority}</span><button class="small" data-act="openR" data-a="${r.a}" data-b="${r.b}" title="编辑这条属性反应">⋯</button></span></div>
+      ${r.effect ? `<div class="hint" style="margin-top:4px">${esc(r.effect)}</div>` : ""}</div>`);
+  }
+  const buttons = (FX_BUTTONS[t.category] || FX_BUTTONS["其他"]).map(([k, label]) =>
+    FX_REACT[k] ? `<button data-act="addDraft" data-kind="${k}">+ ${label}</button>` : `<button data-act="addFx" data-type="${k}">+ ${label}</button>`).join("");
+  return `
+    <div class="tagblock" data-tag="${t.id}">
+      <div class="taghead">
+        <input type="text" value="${esc(t.name)}" data-f="tag.name" ${t.builtin ? "readonly" : ""}>
+        <select data-f="tag.category" class="cat-${esc(t.category)}" ${t.builtin ? "disabled" : ""}>${CATEGORIES.map(c => `<option ${c === t.category ? "selected" : ""}>${c}</option>`).join("")}</select>
+        ${propsCell(t)}
+        ${t.builtin ? '<span class="hint">内置</span>' : '<button class="small danger" data-act="delTag" title="删除 Tag">✕</button>'}
+      </div>
+      ${t.builtin ? `<div class="hint" style="margin:4px 0 0 14px">${esc(t.description)}</div>` : ""}
+      <div class="fxlist">${rows.join("") || '<span class="hint">还没有效果。</span>'}</div>
+      <div class="fxadd">${buttons}</div>
+    </div>`;
+}
+
+function propsCell(t) {
+  if (t.builtin) return "<span></span>";
+  if (t.category === "属性") {
+    const own = propOwners(t.id);
+    return `<span class="props">拥有者：${own.map(o => chip(o.id)).join(" ") || "还没有 Tag 带这个属性（在 Tag 旁边的「+ 属性」里添加）"}</span>`;
+  }
+  const allProps = allTags().filter(x => x.category === "属性");
+  const mine = (t.props || []).map(pid =>
+    `<span class="chip" data-rmattr="${pid}" title="点击移除" style="cursor:pointer;border-color:#e0c36a;color:#e0c36a">[${esc(tagName(pid))}] ×</span>`).join("");
+  const opts = allProps.filter(x => !(t.props || []).includes(x.id));
+  return `<span class="props">${mine}${opts.length ? `<select data-addattr="1"><option value="">+ 属性</option>${opts.map(x => `<option value="${x.id}">[${esc(x.name)}]</option>`).join("")}</select>` : ""}</span>`;
+}
+
+function viewElements() {
+  const cards = data.elements.map(el => `
+    <div class="card" style="border-top-color:${el.color}" data-el="${el.id}">
+      <div class="head">
+        <input type="color" value="${el.color}" data-f="el.color">
+        <input type="text" value="${esc(el.name)}" data-f="el.name" placeholder="元素名" ${el.builtin ? "readonly" : ""}>
+        <span class="hint">${el.tags.length} 个 Tag</span>
+        <span style="margin-left:auto"></span>
+        ${el.builtin ? '<span class="hint">内置</span>' : '<button class="small danger" data-act="delEl">删除元素</button>'}
+      </div>
+      <textarea data-f="el.description" placeholder="这个元素整体的定位、在生态里的角色……">${esc(el.description)}</textarea>
+      ${el.tags.map(t => tagBlock(el, t)).join("")}
+      ${el.builtin ? "" : '<div style="margin-top:8px"><button class="small" data-act="addTag">+ 新 Tag</button></div>'}
+    </div>`).join("");
+  return `
+    <div class="row">
+      <button class="primary" data-act="addEl">+ 新元素</button>
+      <span class="hint">「类别」：<b>攻击</b>（攻击、爆炸这类一次性的，结算完就消失）/ <b>单位状态</b>（挂在敌人或队友身上）/
+      <b>地面效果</b>（留在格子上的地形，一格只有一种）/ <b>属性</b>（可燃、导体这类特性：给别的 Tag 打上，反应写一次对所有带它的 Tag 生效）/ 其他。</span>
+    </div>
+    <div class="cards">${cards || '<p class="hint">还没有元素。</p>'}</div>`;
+}
+
+// ---------- 矩阵 ----------
+function viewMatrix() {
+  const ids = data.elements.map(e => e.id);
+  const sel = (matrixFilter || ids).filter(id => ids.includes(id));
+  const els = data.elements.filter(e => sel.includes(e.id));
+  const pick = cats => {
+    const out = [];
+    for (const el of els) for (const t of el.tags) if (cats.includes(t.category)) out.push({ ...t, el });
+    return out;
+  };
+  const rows = pick(catFilter.rows), cols = pick(catFilter.cols);
+
+  const pairs = new Set();
+  let defined = 0;
+  for (const r of rows) for (const c of cols) {
+    const k = [r.id, c.id].sort().join("|");
+    if (pairs.has(k)) continue;
+    pairs.add(k); if (findReaction(r.id, c.id)) defined++;
+  }
+
+  const filter = data.elements.map(e =>
+    `<span class="chip toggle ${sel.includes(e.id) ? "on" : ""}" data-filter="${e.id}" style="border-color:${e.color};color:${e.color}">${esc(e.name)}</span>`
+  ).join(" ");
+  const catChips = axis => CATEGORIES.map(c =>
+    `<span class="chip toggle cat-${c} ${catFilter[axis].includes(c) ? "on" : ""}" data-cat="${axis}:${c}" style="border-color:currentColor">${c}</span>`
+  ).join(" ");
+
+  let head1 = `<th class="corner" rowspan="2"></th>`;
+  for (const el of els) {
+    const n = cols.filter(t => t.el.id === el.id).length;
+    if (n) head1 += `<th colspan="${n}" style="color:${el.color};border-bottom:2px solid ${el.color}">${esc(el.name)}</th>`;
+  }
+  let head2 = cols.map(t => `<th style="color:${t.el.color}" title="${esc(catLabel(t))}">${esc(dispName(t))}</th>`).join("");
+
+  const tags = cols;
+  const body = rows.map(row => {
+    const cells = tags.map(col => {
+      const r = findReaction(row.id, col.id);
+      const diag = row.id === col.id ? " diag" : "";
+      if (!r) return `<td class="${diag}" data-a="${row.id}" data-b="${col.id}"></td>`;
+      const prod = r.products.length ? "→" + r.products.map(tagName).join("、") : "";
+      const eff = r.effect ? r.effect.slice(0, 14) + (r.effect.length > 14 ? "…" : "") : "";
+      return `<td class="has s-${esc(r.status)}${diag}" data-a="${row.id}" data-b="${col.id}" title="${esc(r.effect)}">
+        <span class="pri">${r.priority}</span><span class="prod">${esc(prod)}</span><br><span class="eff">${esc(prod ? "" : eff)}</span></td>`;
+    }).join("");
+    return `<tr><th style="border-left:3px solid ${row.el.color}">${esc(dispName(row))} <span class="catbadge cat-${esc(row.category)}">${esc(catLabel(row))}</span></th>${cells}</tr>`;
+  }).join("");
+
+  return `
+    <div class="row">
+      <span class="hint">元素：</span>${filter}
+      <span class="hint" style="margin-left:16px">行：</span>${catChips("rows")}
+      <span class="hint" style="margin-left:16px">列：</span>${catChips("cols")}
+    </div>
+    <div class="row" style="margin-top:6px">
+      <span class="hint">已定义 ${defined} / ${pairs.size} 个组合（含同 Tag 自身）。点格子编辑；对角线 = 同一 Tag 再次叠加；右上角数字是优先级。
+      例：行只选「攻击」、列只选「地面效果」，就是"攻击打到地面上会怎样"的表。</span>
+    </div>
+    ${rows.length && cols.length ? `<div class="matrix-wrap"><table class="matrix">
+      <thead><tr>${head1}</tr><tr>${head2}</tr></thead><tbody>${body}</tbody></table></div>`
+      : '<p class="hint">没有可显示的 Tag。</p>'}`;
+}
+
+// ---------- 列表 ----------
+let listQuery = "", listStatus = "";
+function viewList() {
+  const q = listQuery.trim();
+  const rows = data.reactions
+    .map((r, i) => ({ r, i }))
+    .filter(({ r }) => !listStatus || r.status === listStatus)
+    .filter(({ r }) => !q || [tagName(r.a), tagName(r.b), r.effect, r.note, ...r.products.map(tagName)].join(" ").includes(q))
+    .sort((x, y) => (y.r.priority - x.r.priority) || (x.i - y.i));
+  return `
+    <div class="row">
+      <input id="listQ" placeholder="搜索 Tag 或效果…" value="${esc(listQuery)}" style="width:240px">
+      <select id="listS"><option value="">全部状态</option>${STATUSES.map(s => `<option ${s === listStatus ? "selected" : ""}>${s}</option>`).join("")}</select>
+      <button data-act="newReaction">+ 新反应</button>
+      <span class="hint">共 ${data.reactions.length} 条，按优先级从高到低。点一行编辑。</span>
+    </div>
+    <table class="list">
+      <thead><tr><th>优先级</th><th>A</th><th>B</th><th>消耗</th><th>产物</th><th>效果</th><th>状态</th></tr></thead>
+      <tbody>${rows.map(({ r }) => `
+        <tr data-rid="${r.id}">
+          <td>${r.priority}</td><td>${chip(r.a)}</td><td>${chip(r.b)}</td>
+          <td class="hint">${esc(consumeText(r))}</td>
+          <td>${r.products.map(p => chip(p)).join(" ") || '<span class="hint">—</span>'}</td>
+          <td>${esc(r.effect)}${r.note ? `<div class="hint">备注：${esc(r.note)}</div>` : ""}</td>
+          <td>${esc(r.status)}</td>
+        </tr>`).join("")}</tbody>
+    </table>`;
+}
+function consumeText(r) {
+  return { both: "两者", a: "仅 " + tagName(r.a), b: "仅 " + tagName(r.b), none: "都不消耗" }[r.consume] || "两者";
+}
+
+// ---------- 反应编辑弹窗 ----------
+function openReaction(a, b) {
+  const existing = a && b ? findReaction(a, b) : null;
+  const r = existing ? JSON.parse(JSON.stringify(existing))
+    : { id: uid("r"), a: a || "", b: b || "", consume: "both", products: [], priority: 50, effect: "", status: "草案", note: "" };
+  const isNew = !existing;
+  const tags = allTags();
+  const opts = sel => `<option value="">（选择 Tag）</option>` + data.elements.map(el =>
+    `<optgroup label="${esc(el.name)}">${el.tags.map(t => `<option value="${t.id}" ${t.id === sel ? "selected" : ""}>${esc(dispName(t))}</option>`).join("")}</optgroup>`).join("");
+
+  const root = $("#modalRoot");
+  root.innerHTML = `
+    <div class="modal-bg"><div class="modal">
+      <h2>${isNew ? "新反应" : "编辑反应"}</h2>
+      <div class="field row">
+        <select id="mA">${opts(r.a)}</select><span>＋</span><select id="mB">${opts(r.b)}</select>
+      </div>
+      <div class="field"><label>效果（自然语言，写清楚发生了什么、伤害、范围、持续时间……）</label>
+        <textarea id="mEff" rows="3">${esc(r.effect)}</textarea></div>
+      <div class="field"><label>产物（会加入格子，并可以继续反应）</label>
+        <div class="prodpick" id="mProd">${tags.filter(t => t.category !== "属性").map(t =>
+          `<span class="chip toggle ${r.products.includes(t.id) ? "on" : ""}" data-prod="${t.id}" style="border-color:${t.el.color};color:${t.el.color}">${esc(t.name)}</span>`).join("")}</div></div>
+      <div class="field row">
+        <label style="margin:0">消耗</label>
+        <select id="mCon"></select>
+        <label style="margin:0 0 0 12px">优先级</label>
+        <input id="mPri" type="number" value="${r.priority}" style="width:80px">
+        <label style="margin:0 0 0 12px">状态</label>
+        <select id="mSt">${STATUSES.map(s => `<option ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}</select>
+      </div>
+      <div class="field"><label>备注（疑问、待讨论的点）</label><textarea id="mNote" rows="2">${esc(r.note)}</textarea></div>
+      <div class="row">
+        ${isNew ? "" : '<button class="danger" id="mDel">删除这条反应</button>'}
+        <span style="margin-left:auto"></span>
+        <button id="mCancel">取消</button><button class="primary" id="mOk">保存</button>
+      </div>
+      <p class="hint" id="mMsg"></p>
+    </div></div>`;
+
+  const fillConsume = () => {
+    const A = $("#mA").value, B = $("#mB").value;
+    const cur = $("#mCon").value || r.consume;
+    $("#mCon").innerHTML = [["both", "两者"], ["a", "仅 " + (A ? tagName(A) : "A")], ["b", "仅 " + (B ? tagName(B) : "B")], ["none", "都不消耗"]]
+      .map(([v, t]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(t)}</option>`).join("");
+  };
+  fillConsume();
+  $("#mA").onchange = fillConsume; $("#mB").onchange = fillConsume;
+  $("#mProd").onclick = e => { const c = e.target.closest("[data-prod]"); if (c) c.classList.toggle("on"); };
+  const close = () => root.innerHTML = "";
+  $("#mCancel").onclick = close;
+  root.querySelector(".modal-bg").addEventListener("mousedown", e => { if (e.target.classList.contains("modal-bg")) close(); });
+  if (!isNew) $("#mDel").onclick = () => {
+    if (!confirm("删除这条反应？")) return;
+    data.reactions = data.reactions.filter(x => x.id !== r.id); close(); changed(true);
+  };
+  $("#mOk").onclick = () => {
+    const A = $("#mA").value, B = $("#mB").value;
+    if (!A || !B) { $("#mMsg").textContent = "请选好两个 Tag。"; return; }
+    const clash = findReaction(A, B);
+    if (clash && clash.id !== r.id) { $("#mMsg").textContent = "这两个 Tag 之间已经有一条反应了，请直接编辑那一条。"; return; }
+    Object.assign(r, {
+      a: A, b: B, consume: $("#mCon").value, effect: $("#mEff").value.trim(),
+      priority: Number($("#mPri").value) || 0, status: $("#mSt").value, note: $("#mNote").value.trim(),
+      products: [...document.querySelectorAll("#mProd .chip.on")].map(c => c.dataset.prod)
+    });
+    const i = data.reactions.findIndex(x => x.id === r.id);
+    if (i >= 0) data.reactions[i] = r; else data.reactions.push(r);
+    close(); changed(true);
+  };
+  $("#mEff").focus();
+}
+
+// ---------- 模拟器 ----------
+const isGround = id => tagInfo(id)?.category === "地面效果";
+// dual：攻击同时作用于单位和地面——拆成两份，一份只和单位状态反应，一份只和其余（地面效果等）反应
+function simulate(haveIds, incomingId, groundUnique, hasUnit = true, dual = false) {
+  let seq = 0;
+  const base = haveIds.filter(id => !isBuiltin(id));
+  let state = base.map(t => ({ key: ++seq, tag: t, fresh: false }));
+  if (hasUnit) state.push({ key: ++seq, tag: "unit", fresh: false });
+  if (!base.some(isGround)) state.push({ key: ++seq, tag: "empty_ground", fresh: false });
+  if (dual && hasUnit && tagInfo(incomingId)?.category === "攻击") {
+    state.push({ key: ++seq, tag: incomingId, fresh: true, side: "unit" });
+    state.push({ key: ++seq, tag: incomingId, fresh: true, side: "ground" });
+  } else state.push({ key: ++seq, tag: incomingId, fresh: true });
+  const isUnitSide = id => tagInfo(id)?.category === "单位状态";
+  const sideOK = (e, other) => !e.side || (e.side === "unit") === isUnitSide(other.tag);
+  const fired = new Set();
+  const log = [];
+  for (let step = 1; step <= 30; step++) {
+    const cands = [];
+    for (let i = 0; i < state.length; i++) for (let j = i + 1; j < state.length; j++) {
+      const x = state[i], y = state[j];
+      if (!x.fresh && !y.fresh) continue;
+      if (!sideOK(x, y) || !sideOK(y, x)) continue;
+      data.reactions.forEach((r, order) => {
+        let ea, eb;
+        if (matchesTag(x.tag, r.a) && matchesTag(y.tag, r.b)) { ea = x; eb = y; }
+        else if (matchesTag(y.tag, r.a) && matchesTag(x.tag, r.b)) { ea = y; eb = x; }
+        else return;
+        const pk = x.key + "|" + y.key + "|" + r.id;
+        if (fired.has(pk)) return;
+        const exact = (ea.tag === r.a ? 1 : 0) + (eb.tag === r.b ? 1 : 0);
+        cands.push({ r, x, y, ea, eb, pk, exact, order });
+      });
+    }
+    if (!cands.length) break;
+    // 优先级高的先；同优先级时具体的 Tag 反应先于属性反应，再按列表顺序
+    cands.sort((p, q) => (q.r.priority - p.r.priority) || (q.exact - p.exact) || (p.order - q.order));
+    const best = cands[0];
+    const { ea, eb } = best;
+    const remove = ({ both: [ea, eb], a: [ea], b: [eb], none: [] }[best.r.consume] || [ea, eb]).filter(s => s.tag !== "unit");
+    // 只有要用到本次反应所消耗的 Tag 的候选，才算被抢先 / 冲突
+    const clash = c => c !== best && c.r !== best.r && [c.x, c.y].some(e => remove.includes(e));
+    const ties = cands.filter(c => clash(c) && c.r.priority === best.r.priority && c.exact === best.exact);
+    const others = cands.filter(clash);
+    const side = best.x.side || best.y.side || "";
+    fired.add(best.pk);
+    state = state.filter(s => !remove.includes(s));
+    for (const p of best.r.products) state.push({ key: ++seq, tag: p, fresh: true });
+    const via = [[ea, best.r.a], [eb, best.r.b]].filter(([e, rid]) => e.tag !== rid).map(([e, rid]) => `「${tagName(e.tag)}」带 [${tagName(rid)}]`);
+    log.push({ kind: ties.length ? "warn" : "step", step, r: best.r, ties, others, side, via, removed: remove.map(s => s.tag) });
+  }
+  if (log.length >= 30) log.push({ kind: "warn", text: "超过 30 步仍在反应，可能存在循环。" });
+
+  // 收尾：出现其他地面效果后，「空地」消失
+  if (state.some(s => s.tag !== "empty_ground" && isGround(s.tag))) state = state.filter(s => s.tag !== "empty_ground");
+  // 收尾：同 Tag 合并
+  const seen = new Map();
+  for (const s of [...state]) {
+    if (tagInfo(s.tag)?.category === "攻击") continue; // 攻击稍后统一移除
+    if (seen.has(s.tag)) { state = state.filter(x => x !== s); log.push({ kind: "info", text: `「${tagName(s.tag)}」重复，合并为一个（叠层效果见对应反应的说明）。` }); }
+    else seen.set(s.tag, s);
+  }
+  // 一个格子只有一种地面效果：新的替换旧的
+  if (groundUnique) {
+    const grounds = state.filter(s => isGround(s.tag));
+    if (grounds.length > 1) {
+      const keep = grounds.reduce((a, b) => (b.key > a.key ? b : a));
+      for (const s of grounds) if (s !== keep) {
+        state = state.filter(x => x !== s);
+        log.push({ kind: "info", text: `一个格子只能有一种地面效果：「${tagName(keep.tag)}」替换了「${tagName(s.tag)}」。` });
+      }
+    }
+  }
+  // 攻击类 Tag 结算后移除（拆成两份的只记一次）
+  const loggedAtk = new Set();
+  for (const s of [...state]) {
+    const t = tagInfo(s.tag);
+    if (t?.category === "攻击") {
+      state = state.filter(x => x !== s);
+      if (loggedAtk.has(t.id)) continue;
+      loggedAtk.add(t.id);
+      log.push({ kind: "info", text: `攻击「${t.name}」结算后移除。自身效果：${effectsText(t) || "（未填写）"}` });
+    }
+  }
+  return { log, final: state.map(s => s.tag).filter(t => t !== "unit") };
+}
+
+function viewSim() {
+  const groups = data.elements.filter(el => !el.builtin && el.tags.some(t => t.category !== "属性")).map(el => `
+    <div class="group"><div class="gname">${esc(el.name)}</div><div class="chips">
+      ${el.tags.filter(t => t.category !== "属性").map(t => `<span class="chip toggle ${simState.have.includes(t.id) ? "on" : ""}" data-have="${t.id}"
+        style="border-color:${el.color};color:${el.color}">${esc(t.name)}</span>`).join("")}
+    </div></div>`).join("");
+  const opts = `<option value="">（选择）</option>` + data.elements.filter(el => !el.builtin).map(el =>
+    `<optgroup label="${esc(el.name)}">${el.tags.filter(t => t.category !== "属性").map(t => `<option value="${t.id}" ${t.id === simState.incoming ? "selected" : ""}>${esc(t.name)}（${esc(catLabel(t))}）</option>`).join("")}</optgroup>`).join("");
+
+  let out = '<p class="hint">选好格子上已有的 Tag 和新加入的 Tag，结果会自动显示在这里。</p>';
+  if (simState.incoming) {
+    const { log, final } = simulate(simState.have, simState.incoming, simState.groundUnique, simState.hasUnit, simState.dual);
+    const steps = log.map(e => {
+      if (e.text) return `<div class="step ${e.kind}">${esc(e.text)}</div>`;
+      const r = e.r;
+      const tieText = e.ties.length ? `<div class="alt">⚠ 优先级相同（${r.priority}）的还有：${e.ties.map(c => `${tagName(c.r.a)}＋${tagName(c.r.b)}`).join("；")}。目前按列表顺序取了这一条，建议调整优先级。</div>` : "";
+      const otherText = e.others.length ? `<div class="alt">被抢先的候选：${e.others.map(c => `${tagName(c.r.a)}＋${tagName(c.r.b)}（${c.r.priority}）`).join("；")}</div>` : "";
+      return `<div class="step ${e.kind}">
+        <b>第 ${e.step} 步</b>${e.side ? `<span class="hint">（${e.side === "unit" ? "打单位" : "打地面"}）</span>` : ""}　${chip(r.a)} ＋ ${chip(r.b)} → ${r.products.map(p => chip(p)).join(" ") || '<span class="hint">无产物</span>'}
+        <span class="hint">（优先级 ${r.priority}，消耗：${esc(consumeText(r))}）</span>
+        ${e.via.length ? `<div class="hint">按属性触发：${esc(e.via.join("，"))}</div>` : ""}
+        <div>${esc(r.effect || "（未填写效果）")}</div>${tieText}${otherText}</div>`;
+    }).join("") || '<div class="step info">没有触发任何反应。</div>';
+    out = steps + `<div class="panel" style="margin-top:12px"><h3>最终格子状态</h3>${final.map(t => chip(t)).join(" ") || '<span class="hint">（空）</span>'}</div>`;
+  }
+  return `
+    <div class="sim">
+      <div class="panel">
+        <h3>1. 格子上已有的 Tag</h3>
+        <p class="hint">格子和站在上面的单位算在一起。点选切换。没选任何地面效果时，格子自动算作「空地」。</p>
+        <label class="row" style="margin-bottom:10px"><input type="checkbox" id="simUnit" ${simState.hasUnit ? "checked" : ""}>
+          格子上站着一个单位（自动加入「单位」）</label>
+        <label class="row" style="margin-bottom:10px"><input type="checkbox" id="simDual" ${simState.dual ? "checked" : ""}>
+          攻击同时作用于单位和地面（各结算一次）</label>
+        ${groups}
+        <h3 style="margin-top:14px">2. 新加入的 Tag</h3>
+        <select id="simIn" style="width:100%">${opts}</select>
+        <label class="row" style="margin-top:12px"><input type="checkbox" id="simLU" ${simState.groundUnique ? "checked" : ""}>
+          一个格子只能有一种地面效果（新的替换旧的）</label>
+        <div class="row" style="margin-top:12px"><button data-act="simClear">清空</button></div>
+      </div>
+      <div>${out}</div>
+    </div>`;
+}
+
+// ---------- 规则说明 ----------
+function viewRules() {
+  return `<div class="panel" style="max-width:820px">
+    <h3>反应如何结算</h3>
+    <ol>
+      <li>一个格子（连同站在上面的单位）身上的所有 Tag 放在一起看。新加入一个 Tag 时开始结算。</li>
+      <li>每一步找出所有<b>可触发</b>的反应：两个输入 Tag 都在场，且至少有一个是本次结算中新出现的；同一对 Tag 只会反应一次。</li>
+      <li>取<b>优先级数字最大</b>的反应执行：移除被消耗的输入，加入产物。产物算新出现，可以继续反应（例：水＋火→雾，雾＋毒→毒雾）。</li>
+      <li>优先级相同、又在抢同一个 Tag 时，按列表顺序执行，模拟器会标红提示，说明需要讨论优先级。</li>
+      <li><b>攻击同时作用于单位和地面</b>（模拟器选项，默认开）：格子上站着单位时，一次攻击拆成两份，一份只和单位状态反应，一份只和地面效果等反应，各结算一次。关掉后整次攻击只触发一个反应。</li>
+      <li><b>属性</b>（写作 [可燃]、[导体]）：在 Tag 旁边的「+ 属性」里给 Tag 打上。以属性为目标的反应对所有带这个属性的 Tag 都成立，比如「火攻 打中 [可燃] → 火焰」一条就覆盖高草、低草、荆棘。同一对 Tag 既有具体反应又有属性反应时，按优先级都可能触发（没被消耗的话）；优先级相同时具体的先。</li>
+      <li><b>内置的「单位」和「空地」</b>（元素「基础」下）是兜底目标：在矩阵里写"攻击＋单位""攻击＋空地"，就是打到无状态的单位、空地上的效果。优先级通常设得很低，让更具体的反应先结算。模拟器会自动加入它们：「单位」永远不会被消耗；格子上出现其他地面效果后，「空地」自动消失。</li>
+      <li>没有可触发的反应时结束。之后：同一 Tag 重复的合并为一个；一个格子只能有一种地面效果，新的替换旧的（可关闭）；「攻击」类 Tag 按自身效果结算后移除。</li>
+    </ol>
+    <h3>Tag 的效果条目（「元素与 Tag」页）</h3>
+    <ul>
+      <li><b>打中 / 被…打中 / 遇到 [目标] → 造成 [Tag]</b>：这类条目就是一条反应，和矩阵是同一份数据，在哪边改都一样。"打中""被…打中"按两边是不是攻击自动判断。</li>
+      <li><b>每回合 / 单位站在上面 / 持续效果 / 其他</b>：Tag 自己的文字说明，不参与模拟。</li>
+      <li>条目右边的 ⋯ 打开完整编辑：消耗、优先级、状态、备注。新建的条目默认优先级 50，目标是「单位」或「空地」时默认 5。</li>
+    </ul>
+    <h3>字段</h3>
+    <ul>
+      <li><b>元素攻击只是 Tag</b>：火攻、水攻这类元素攻击 Tag 只代表“这一下带什么元素”，伤害数值和覆盖多少格由具体角色的技能决定，不写在矩阵里。矩阵只管"带这个元素的攻击打到什么上会发生什么"；爆炸、毒爆这类由反应产生的攻击，数值写在它们自己的效果里。</li>
+      <li><b>类别</b>：攻击（攻击、爆炸这类一次性的，结算完就消失）/ 单位状态（挂在敌人或队友身上）/ 地面效果（留在格子上的地形，一格只有一种）/ 属性（可燃、导体这类特性）/ 其他。</li>
+      <li><b>消耗</b>：反应后哪个输入消失。「都不消耗」适合只产生效果的反应（比如风把雾吹走一格）。</li>
+      <li><b>同一 Tag 自身</b>（矩阵对角线）：表示再次获得同一个 Tag，适合写叠层规则（比如燃烧再叠 1 层）。</li>
+    </ul>
+    <h3>文件</h3>
+    <ul>
+      <li><code>data/元素反应.json</code>：数据本体，每次保存前会备份为 <code>.json.bak</code>。文件里的 <code>rev</code> 每保存一次加 1；页面带着旧的 rev 保存会被拒绝，避免旧页面覆盖新数据（直接改文件时请把 rev 加 1）。</li>
+      <li><code>元素反应_导出.md</code>：每次保存自动生成的可读版本。</li>
+    </ul></div>`;
+}
+
+// ---------- 事件绑定 ----------
+function bindView() {
+  const v = $("#view");
+  v.oninput = e => {
+    const ds = e.target.dataset;
+    if (ds.fx) {
+      const t = tagInfo(e.target.closest("[data-tag]").dataset.tag);
+      const tag = data.elements.flatMap(x => x.tags).find(x => x.id === t.id);
+      const fx = tag.effects.find(x => x.id === ds.fx); if (fx) { fx.text = e.target.value; changed(false); }
+      return;
+    }
+    if (ds.reff) {
+      const r = data.reactions.find(x => x.id === ds.reff); if (r) { r.effect = e.target.value; changed(false); }
+      return;
+    }
+    const f = ds.f; if (!f) return;
+    const card = e.target.closest("[data-el]");
+    const el = data.elements.find(x => x.id === card?.dataset.el); if (!el) return;
+    if (f.startsWith("el.")) {
+      el[f.slice(3)] = e.target.value;
+      if (f === "el.color") card.style.borderTopColor = e.target.value;
+    } else {
+      const t = el.tags.find(x => x.id === e.target.closest("[data-tag]").dataset.tag);
+      t[f.slice(4)] = e.target.value;
+      if (f === "tag.category") {
+        if (t.category === "属性") {
+          delete t.props;
+          data.reactions.forEach(r => r.products = r.products.filter(p => p !== t.id));
+        } else {
+          t.props ||= [];
+          for (const x of data.elements.flatMap(y => y.tags)) if (x.props) x.props = x.props.filter(p => p !== t.id);
+        }
+        return changed(true);
+      }
+    }
+    changed(false);
+  };
+  v.onchange = e => {
+    const ds = e.target.dataset;
+    const tagId = e.target.closest("[data-tag]")?.dataset.tag;
+    if (ds.rtarget) {
+      const r = data.reactions.find(x => x.id === ds.rtarget);
+      const v2 = e.target.value;
+      if (!r || !v2) return render();
+      const clash = findReaction(tagId, v2);
+      if (clash && clash !== r) { alert(`「${tagName(tagId)}」和「${tagName(v2)}」之间已经有一条反应了。`); return render(); }
+      if (r.a === tagId) r.b = v2; else r.a = v2;
+      return changed(true);
+    }
+    if (ds.draft !== undefined) {
+      const v2 = e.target.value; if (!v2) return;
+      const kind = ds.kind;
+      (fxDrafts[tagId] || []).splice(Number(ds.draft), 1);
+      if (findReaction(tagId, v2)) { alert(`「${tagName(tagId)}」和「${tagName(v2)}」之间已经有一条反应了，已列在下面。`); return render(); }
+      data.reactions.push({
+        id: uid("r"), a: kind === "hitBy" ? v2 : tagId, b: kind === "hitBy" ? tagId : v2,
+        consume: "both", products: [], priority: isBuiltin(v2) ? 5 : 50, effect: "", status: "草案", note: ""
+      });
+      return changed(true);
+    }
+    if (ds.addattr && e.target.value) {
+      const t = data.elements.flatMap(x => x.tags).find(x => x.id === tagId);
+      if (t && !(t.props ||= []).includes(e.target.value)) t.props.push(e.target.value);
+      return changed(true);
+    }
+    if (ds.addprod) {
+      const r = data.reactions.find(x => x.id === ds.addprod);
+      if (r && e.target.value && !r.products.includes(e.target.value)) r.products.push(e.target.value);
+      return changed(true);
+    }
+    if (e.target.id === "simIn") { simState.incoming = e.target.value; render(); }
+    if (e.target.id === "simLU") { simState.groundUnique = e.target.checked; render(); }
+    if (e.target.id === "simUnit") { simState.hasUnit = e.target.checked; render(); }
+    if (e.target.id === "simDual") { simState.dual = e.target.checked; render(); }
+    if (e.target.id === "listS") { listStatus = e.target.value; render(); }
+  };
+  const q = $("#listQ");
+  if (q) q.oninput = () => { listQuery = q.value; const pos = q.selectionStart; render(); const n = $("#listQ"); n.focus(); n.setSelectionRange(pos, pos); };
+
+  v.onclick = e => {
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    const card = e.target.closest("[data-el]");
+    const el = card && data.elements.find(x => x.id === card.dataset.el);
+    if (act === "addEl") {
+      const palette = ["#4aa3df", "#e2553d", "#9ccc3a", "#3f9e4d", "#a9b8c9", "#9a7fd1", "#d4a24c", "#d46fa8"];
+      data.elements.push({ id: uid("e"), name: "新元素", color: palette[data.elements.length % palette.length], description: "", tags: [] });
+      return changed(true);
+    }
+    if (act === "delEl" && el) {
+      const ids = el.tags.map(t => t.id);
+      const n = data.reactions.filter(r => ids.includes(r.a) || ids.includes(r.b)).length;
+      if (!confirm(`删除元素「${el.name}」及其 ${el.tags.length} 个 Tag？相关的 ${n} 条反应也会删除。`)) return;
+      data.elements = data.elements.filter(x => x !== el);
+      purgeTags(ids);
+      return changed(true);
+    }
+    if (act === "addTag" && el) { el.tags.push({ id: uid("t"), name: "新 Tag", category: "单位状态", props: [], effects: [] }); return changed(true); }
+    if (act === "delTag" && el) {
+      const tid = e.target.closest("[data-tag]").dataset.tag;
+      const t = el.tags.find(x => x.id === tid);
+      const n = data.reactions.filter(r => r.a === tid || r.b === tid).length;
+      if (!confirm(`删除 Tag「${t.name}」？相关的 ${n} 条反应也会删除。`)) return;
+      el.tags = el.tags.filter(x => x.id !== tid);
+      purgeTags([tid]);
+      return changed(true);
+    }
+    if (act === "newReaction") return openReaction();
+    const tb = e.target.closest(".tagblock");
+    const tagObj = tb && el && el.tags.find(x => x.id === tb.dataset.tag);
+    const btn = e.target.closest("[data-act]");
+    if (act === "addFx" && tagObj) {
+      const fx = { id: uid("fx"), type: btn.dataset.type, text: "" };
+      (tagObj.effects ||= []).push(fx);
+      changed(true);
+      return $(`[data-fx="${fx.id}"]`)?.focus();
+    }
+    if (act === "delFx" && tagObj) {
+      const fx = tagObj.effects.find(x => x.id === btn.dataset.fxid);
+      if (fx?.text && !confirm("删除这条效果？")) return;
+      tagObj.effects = tagObj.effects.filter(x => x !== fx);
+      return changed(true);
+    }
+    if (act === "addDraft" && tagObj) { (fxDrafts[tagObj.id] ||= []).push(btn.dataset.kind); return render(); }
+    if (act === "delDraft" && tagObj) { fxDrafts[tagObj.id].splice(Number(btn.dataset.idx), 1); return render(); }
+    if (act === "openR") return openReaction(btn.dataset.a, btn.dataset.b);
+    if (act === "delR") {
+      if (!confirm("删除这条反应？（矩阵里也会一起删除）")) return;
+      data.reactions = data.reactions.filter(x => x.id !== btn.dataset.rid);
+      return changed(true);
+    }
+    const ra = e.target.closest("[data-rmattr]");
+    if (ra && tagObj) { tagObj.props = (tagObj.props || []).filter(x => x !== ra.dataset.rmattr); return changed(true); }
+    const rm = e.target.closest("[data-rmprod]");
+    if (rm) {
+      const [rid, pid] = rm.dataset.rmprod.split("|");
+      const r = data.reactions.find(x => x.id === rid);
+      if (r) { r.products = r.products.filter(x => x !== pid); return changed(true); }
+    }
+    if (act === "simClear") { simState = { ...simState, have: [], incoming: "" }; return render(); }
+
+    const f = e.target.closest("[data-filter]");
+    if (f) {
+      const all = data.elements.map(x => x.id);
+      let sel = matrixFilter || all;
+      sel = sel.includes(f.dataset.filter) ? sel.filter(x => x !== f.dataset.filter) : [...sel, f.dataset.filter];
+      matrixFilter = sel; localStorage.setItem("erm.filter", JSON.stringify(sel)); return render();
+    }
+    const cf = e.target.closest("[data-cat]");
+    if (cf) {
+      const [axis, c] = cf.dataset.cat.split(":");
+      const cur = catFilter[axis];
+      catFilter[axis] = cur.includes(c) ? cur.filter(x => x !== c) : CATEGORIES.filter(x => cur.includes(x) || x === c);
+      localStorage.setItem("erm.cats", JSON.stringify(catFilter)); return render();
+    }
+    const td = e.target.closest("td[data-a]");
+    if (td) return openReaction(td.dataset.a, td.dataset.b);
+    const tr = e.target.closest("tr[data-rid]");
+    if (tr) { const r = data.reactions.find(x => x.id === tr.dataset.rid); return openReaction(r.a, r.b); }
+    const h = e.target.closest("[data-have]");
+    if (h) {
+      const id = h.dataset.have;
+      simState.have = simState.have.includes(id) ? simState.have.filter(x => x !== id) : [...simState.have, id];
+      return render();
+    }
+  };
+}
+function purgeTags(ids) {
+  data.reactions = data.reactions.filter(r => !ids.includes(r.a) && !ids.includes(r.b));
+  for (const r of data.reactions) r.products = r.products.filter(p => !ids.includes(p));
+  for (const t of data.elements.flatMap(x => x.tags)) if (t.props) t.props = t.props.filter(p => !ids.includes(p));
+  simState.have = simState.have.filter(x => !ids.includes(x));
+  if (ids.includes(simState.incoming)) simState.incoming = "";
+}
+
+load();
+</script>
+</body>
+</html>

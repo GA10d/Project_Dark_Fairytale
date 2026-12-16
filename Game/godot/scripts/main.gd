@@ -1,0 +1,1051 @@
+extends Node3D
+## 主控：场景、回合流程、输入、选点预览、敌人意图、增援、胜负、音乐强度。
+
+var level_i := 0
+var hero_kinds: Array = ["fire01", "poison01", "water01"]
+var s: GState
+var L: Dictionary
+var flow: Flow
+var board: BoardView
+var rig: CamRig
+var hud: HUD
+var sfx: ScreenFX
+var show: Show
+var views := {}
+var env: Environment
+var phase := "idle"          # select / player / busy / over
+var sel_uid := -1
+var sel_skill := {}
+var targets: Array = []
+var first_mark = null
+var hover := Vector2i(-99, -99)
+var reach := {}
+var test_mode := ""
+var over := false
+static var next_room := {}
+
+func _ready() -> void:
+	_build_world()
+	rig = CamRig.new(); add_child(rig)
+	board = BoardView.new(); add_child(board)
+	sfx = ScreenFX.new(); add_child(sfx)
+	hud = HUD.new(); add_child(hud)
+	var timeline = Show.new(self)
+	if timeline is Node: add_child(timeline)
+	show = timeline
+	var pause_menu := preload("res://scripts/view/pause_menu.gd").new()
+	add_child(pause_menu)
+	pause_menu.shade.theme = hud.root.theme
+	pause_menu.restart_requested.connect(func(): _change_room(level_i, phase != "select"))
+	pause_menu.level_requested.connect(func(index: int): _change_room(index, false))
+	pause_menu.cancel_handler = func() -> bool:
+		if phase == "player" and not sel_skill.is_empty():
+			_cancel_skill(); return true
+		return false
+	hud.skill_pressed.connect(_on_skill)
+	hud.end_turn_pressed.connect(_end_turn)
+	hud.hero_pressed.connect(func(uid): _select(uid))
+	hud.heroes_chosen.connect(func(k): hero_kinds = k; _start_level())
+	hud.result_closed.connect(_on_result)
+	Audio.start_music()
+	Audio.set_intensity(0)
+	var args := OS.get_cmdline_user_args()
+	for a in args:
+		if a.begins_with("--test="): test_mode = a.substr(7)
+	if not next_room.is_empty():
+		level_i = next_room.level
+		hero_kinds = next_room.party
+		var enter: bool = next_room.enter
+		next_room = {}
+		if enter: _start_level()
+		else: _begin_select()
+	elif test_mode != "":
+		_run_test()
+	else:
+		_begin_select()
+
+func _change_room(index: int, enter: bool) -> void:
+	next_room = {"level": index, "party": hero_kinds.duplicate(), "enter": enter}
+	Engine.time_scale = 1.
+	Audio.hero_hold.clear()
+	Audio.hero_until.clear()
+	var tree := get_tree()
+	tree.change_scene_to_file("res://scenes/main.tscn")
+	tree.paused = false
+
+# ---------------------------------------------------------------- 世界
+func _build_world() -> void:
+	var we := WorldEnvironment.new()
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.015, 0.013, 0.025)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.3, 0.32, 0.5)
+	env.ambient_light_energy = 0.4
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.9
+	env.glow_enabled = true
+	env.glow_intensity = 0.85
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 1.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	for i in 7: env.set_glow_level(i, i in [1, 2, 3, 4])
+	env.ssao_enabled = true
+	env.ssao_radius = 1.0
+	env.ssao_intensity = 1.8
+	env.ssr_enabled = true
+	env.ssr_max_steps = 48
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.008
+	env.volumetric_fog_albedo = Color(0.55, 0.6, 0.85)
+	env.volumetric_fog_emission = Color(0.01, 0.01, 0.025)
+	env.volumetric_fog_anisotropy = 0.5
+	env.volumetric_fog_length = 40.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 0.95
+	we.environment = env
+	add_child(we)
+	# 月光从窗外斜射进来
+	var moon := DirectionalLight3D.new()
+	moon.light_color = Color(0.62, 0.7, 1.0)
+	moon.light_energy = 0.75
+	moon.shadow_enabled = true
+	moon.shadow_blur = 1.5
+	moon.light_volumetric_fog_energy = 0.5
+	moon.rotation_degrees = Vector3(-48, -35, 0)
+	add_child(moon)
+	# 角落里一盏小夜灯（暖光）
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.62, 0.3)
+	lamp.light_energy = 1.4
+	lamp.omni_range = 9.0
+	lamp.shadow_enabled = true
+	lamp.position = Vector3(-6, 2.2, 5)
+	add_child(lamp)
+	# 窗户的光柱
+	var beam := SpotLight3D.new()
+	beam.light_color = Color(0.6, 0.7, 1.0)
+	beam.light_energy = 6.0
+	beam.spot_range = 22.0
+	beam.spot_angle = 16.0
+	beam.light_volumetric_fog_energy = 0.8
+	beam.shadow_enabled = true
+	beam.position = Vector3(8, 9, -8)
+	add_child(beam)
+	beam.look_at(Vector3(0, 0, 0))
+
+# ---------------------------------------------------------------- 关卡
+func _begin_select() -> void:
+	phase = "select"
+	over = false
+	var LL: Dictionary = Levels.LIST[level_i]
+	Audio.set_intensity(0)
+	var gt: String = HUD.GOAL_TEXT[LL["goal"]]
+	if "%d" in gt: gt = gt % LL["rounds"]
+	hud.set_visible_hud(false)
+	hud.show_select("%s · %s" % [LL["title"], LL["sub"]], HUD.GOAL_ICON[LL["goal"]], gt, hero_kinds)
+
+func _start_level() -> void:
+	L = Levels.LIST[level_i]
+	s = Levels.build(level_i, hero_kinds)
+	flow = Flow.new(s, L)
+	over = false
+	hud.set_visible_hud(false)
+	hud.title_card(L.get("motto", ""), L.get("motto_sub", ""))
+	board.setup(s)
+	for v in views.values(): v.queue_free()
+	views.clear()
+	for u in s.units: _spawn_view(u)
+	rig.frame_board(s.w, s.h)
+	hud.set_level("%s" % L["title"], L["goal"], L["rounds"])
+	_update_goal()
+	hud.set_heart(s.heart)
+	phase = "busy"
+	Audio.set_intensity(L["music_base"])
+	# 开场镜头：低角度扫过棋盘再升起（先摆好机位，藏在黑幕后面）
+	sfx.letterbox(true, 0.01)
+	rig.yaw = rig.home["yaw"] - 50.0; rig.pitch = -14.0; rig.dist = rig.home["dist"] * 0.6
+	rig.cine = true
+	await hud.card_revealing
+	hud.set_visible_hud(true)
+	Audio.stinger("st_level_start", 1.0)
+	hud.show_banner(L["title"], HUD.GOAL_ICON[L["goal"]], Color(0.92, 0.85, 1.0), L["sub"], 1.6)
+	await rig.restore(2.2)
+	sfx.letterbox(false, 0.6)
+	await _enemy_plan(false)
+	_schedule_spawns()
+	await _player_turn()
+
+func _spawn_view(u) -> UnitView:
+	var v := UnitView.new()
+	board.add_child(v)
+	v.position = board.cell_pos(u.pos)
+	v.setup(u, rig.cam)
+	views[u.uid] = v
+	return v
+
+func _update_goal() -> void:
+	match L["goal"]:
+		"sweep":
+			var left := s.alive_units("enemy").size() + s.pending_spawns.size()
+			for r in L["waves"]:
+				if r > s.turn_no or (r == s.turn_no and s.pending_spawns.is_empty() and phase != "player"): pass
+			var future := 0
+			for r in L["waves"]:
+				if r > s.turn_no: future += L["waves"][r].size()
+			hud.set_goal("×%d" % (left + future), Color(1, 0.6, 0.5))
+			hud.set_round(maxi(1, s.turn_no))
+		"survive":
+			hud.set_goal("%d/%d" % [maxi(1, s.turn_no), L["rounds"]], Color(0.9, 0.85, 1.0))
+			hud.set_round(maxi(1, s.turn_no), L["rounds"])
+		"guard":
+			var g := s.alive_units("target")
+			hud.set_goal("%d" % (g[0].hp if g.size() else 0), Color(0.7, 0.9, 1.0))
+			hud.set_round(maxi(1, s.turn_no), L["rounds"])
+
+# ---------------------------------------------------------------- 我方回合
+func _player_turn() -> void:
+	var r := Rules.new(s)
+	var ev := r.start_player_turn()
+	_update_goal()
+	_music()
+	Audio.stinger("st_player_turn", 1.0, -4.0)
+	hud.show_banner("我方回合", "moon", Color(0.75, 0.85, 1.0), "", 0.9)
+	await show.perform(ev)
+	_sync_all()
+	if await _check_end(): return
+	phase = "player"
+	var first := s.alive_units("hero")
+	sel_uid = -1
+	if first.size(): _select(first[0].uid)
+	refresh_intents()
+	_refresh_hud()
+	if test_mode != "": return
+
+func _select(uid: int) -> void:
+	if phase != "player": return
+	var u := s.unit(uid)
+	if u == null or not u.alive or u.side != "hero": return
+	if sel_uid != uid: Audio.sfx("ui_click", -6.0)
+	sel_uid = uid
+	sel_skill = {}
+	first_mark = null
+	_show_move()
+	_refresh_hud()
+
+func _show_move() -> void:
+	board.clear_marks("move"); board.clear_marks("target"); board.clear_marks("preview"); board.clear_marks("sel")
+	reach = {}
+	var u := s.unit(sel_uid)
+	if u == null: return
+	board.mark("sel", [u.pos], UnitView.ELEM_COL[u.kind], 1, 1.6, 1.0, 0.03)
+	if not u.moved:
+		reach = Rules.new(s).reachable(u)
+		board.mark("move", reach.keys(), Color(0.35, 0.6, 1.0), 0, 0.7)
+
+func _skills_of(u) -> Array:
+	var out := []
+	for sk in Data.skills_of(u.kind):
+		if sk.get("kind") == "被动": continue
+		if u.kind == "fire01":
+			if sk["name"] == "扑火" and u.rage <= 0: continue
+			if sk["name"] == "火蛾" and u.rage > 0: continue
+		out.append(sk)
+	return out
+
+func _refresh_hud() -> void:
+	if s == null: return
+	hud.set_roster(s.units.filter(func(x): return x.side == "hero"), sel_uid)
+	hud.set_heart(s.heart, int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
+	var u := s.unit(sel_uid)
+	var list := []
+	if u and u.alive:
+		var r := Rules.new(s)
+		var col: Color = UnitView.ELEM_COL[u.kind]
+		for sk in _skills_of(u):
+			var cost := int(sk.get("costAmount", 0)) if sk.get("cost") == "心力" else 0
+			var dmg := "+".join(Data.hits_of(sk).map(func(x): return str(x)))
+			var tipt := "[b]%s[/b]   [color=#ff8899]%s[/color]\n[color=#aaaab8]%s[/color]" % [sk["name"], "◆".repeat(cost), sk.get("effect", "")]
+			list.append({"name": sk["name"], "icon": HUD.SKILL_ICON.get(sk["name"], "area"), "col": col, "cost": cost,
+				"usable": phase == "player" and not u.acted and r.skill_usable(u, sk), "active": sel_skill.get("id") == sk.get("id"),
+				"basic": sk.get("kind") == "普攻", "tip": tipt})
+	hud.set_skills(list)
+	var all_done := s.alive_units("hero").all(func(h): return h.acted)
+	hud.end_ready(all_done)
+	_update_goal()
+
+func _on_skill(i: int) -> void:
+	if phase != "player": return
+	var u := s.unit(sel_uid)
+	if u == null or u.acted: return
+	var list := _skills_of(u)
+	if i >= list.size(): return
+	var sk: Dictionary = list[i]
+	if not Rules.new(s).skill_usable(u, sk):
+		Audio.sfx("ui_deny"); return
+	if sel_skill.get("id") == sk.get("id"):
+		_cancel_skill(); return
+	Audio.sfx("ui_click")
+	sel_skill = sk
+	first_mark = null
+	targets = Rules.new(s).targets(u, sk)
+	board.clear_marks("move"); board.clear_marks("preview")
+	board.clear_marks("target")
+	var cells := {}
+	for t in targets: cells[t["cell"]] = true
+	board.mark("target", cells.keys(), Color(1.0, 0.65, 0.25), 1, 1.0, 0.5)
+	# 自身 / 全场技能：直接预览
+	var mode: String = sk.get("target", {}).get("mode", "格子")
+	if targets.size() == 1 and (mode in ["自身", "全场"]) and sk["name"] != "恐惧":
+		_preview(targets[0])
+	_refresh_hud()
+
+func _cancel_skill() -> void:
+	sel_skill = {}
+	first_mark = null
+	board.clear_marks("target"); board.clear_marks("preview")
+	_show_move()
+	_refresh_hud()
+
+func _target_for(c: Vector2i):
+	for t in targets:
+		if t["cell"] == c: return t
+	return null
+
+# ---------------------------------------------------------------- 预览（不能撤销，所以结果要完整）
+func _preview(t) -> void:
+	board.clear_marks("preview")
+	if t == null: return
+	var u := s.unit(sel_uid)
+	var sim := s.clone()
+	var su := sim.unit(u.uid)
+	var r := Rules.new(sim)
+	var extra := {}
+	if sel_skill["name"] == "众口":
+		extra["cells"] = [first_mark, t["cell"]] if first_mark != null else [t["cell"]]
+	if t.has("victim"): extra["victim"] = t["victim"]
+	var ev := r.cast(su, sel_skill, t["cell"], t["dir"], extra)
+	var cells := {}
+	var el := ""
+	for e in ev:
+		match e["t"]:
+			"area":
+				for c in e["cells"]: cells[c] = true
+				el = e["el"]
+			"zap":
+				for c in e["cells"]: cells[c] = true
+				el = "电"
+			"explode": cells[e["cell"]] = true
+	var col: Color = Show.EL_COL.get(el, Color(1, 0.9, 0.8))
+	board.mark("preview", cells.keys(), col, 0, 1.3, 1.0, 0.035)
+	# 每个单位的最终结果
+	for orig in s.units:
+		if not orig.alive: continue
+		var after := sim.unit(orig.uid)
+		var lost: int = (orig.hp - after.hp)
+		var p := board.cell_pos(orig.pos, UnitView.HEIGHT.get(orig.kind, 1.0) + 0.75)
+		var items := []
+		if not after.alive: items.append(["skull", Color(1, 0.3, 0.3), ""])
+		elif lost > 0: items.append(["hp", Color(1, 0.3, 0.3), "-%d" % lost])
+		elif lost < 0: items.append(["hp", Color(0.4, 1, 0.5), "+%d" % -lost])
+		if after.shield != orig.shield: items.append(["shield", Color(1, 0.7, 0.25), "%+d" % (after.shield - orig.shield)])
+		if after.burn != orig.burn: items.append(["burn", Color(1, 0.5, 0.15), "%+d" % (after.burn - orig.burn)])
+		if after.poison != orig.poison: items.append(["poison", Color(0.6, 1, 0.2), "→%d" % after.poison])
+		if after.wet != orig.wet: items.append(["wet", Color(0.4, 0.75, 1) if after.wet else Color(0.5, 0.5, 0.5), ""])
+		if after.rage > orig.rage: items.append(["rage", Color(1, 0.4, 0.1), ""])
+		if items.size() > 0: _float_icons("preview", p, items)
+		if after.alive and after.pos != orig.pos:
+			_arrow("preview", orig.pos, after.pos, Color(1, 1, 1))
+	for e in ev:
+		if e["t"] == "ground":
+			var gi := {"低草": "grass", "高草": "grass", "火焰": "fire", "水洼": "puddle", "毒池": "pool", "雾": "fog", "毒雾": "fog", "乌云": "cloud", "荆棘": "thorns", "": "self"}
+			var gc := {"火焰": Color(1, 0.5, 0.15), "水洼": Color(0.4, 0.7, 1), "毒池": Color(0.6, 0.9, 0.2), "雾": Color(0.85, 0.85, 0.9), "毒雾": Color(0.6, 0.9, 0.3), "乌云": Color(0.6, 0.65, 0.85), "荆棘": Color(0.8, 0.3, 0.4), "高草": Color(0.4, 0.7, 0.2), "": Color(0.6, 0.6, 0.6)}
+			_float_icons("preview", board.cell_pos(e["cell"], 0.35), [[gi.get(e["to"], "self"), gc.get(e["to"], Color.WHITE), ""]], 0.0032)
+		if e["t"] == "bump":
+			var c: Vector2i = sim.unit(e["uid"]).pos if sim.unit(e["uid"]) else e["cell"]
+			_float_icons("preview", board.cell_pos(e["cell"], 0.5) + Vector3(e["dir"].x, 0, e["dir"].y) * 0.4, [["area", Color(1, 0.9, 0.6), ""]], 0.0025)
+	var gain := sim.heart - s.heart + (int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
+	hud.set_heart(s.heart, int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
+	if gain > 0:
+		_float_icons("preview", board.cell_pos(t["cell"], 1.6), [["heart", Color(1, 0.45, 0.55), "+%d" % gain]])
+
+func _float_icons(layer: String, p: Vector3, items: Array, px := 0.0042) -> void:
+	var root := Node3D.new()
+	board.add_label(layer, root)
+	root.position = p
+	var w := 0.0
+	for it in items:
+		w += 0.28 + (0.12 * str(it[2]).length())
+	var x := -w * 0.5
+	for it in items:
+		var sp := Sprite3D.new()
+		sp.texture = Icons.tex(it[0])
+		sp.modulate = it[1]
+		sp.pixel_size = px
+		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sp.no_depth_test = true
+		sp.render_priority = 30
+		sp.position = Vector3(x + 0.12, 0, 0)
+		root.add_child(sp)
+		x += 0.28
+		if str(it[2]) != "":
+			var l := Label3D.new()
+			l.text = it[2]
+			l.font_size = 52; l.outline_size = 16
+			l.modulate = it[1]; l.outline_modulate = Color(0, 0, 0, 0.95)
+			l.pixel_size = 0.0042
+			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			l.no_depth_test = true
+			l.render_priority = 31; l.outline_render_priority = 30
+			l.position = Vector3(x + 0.06 * str(it[2]).length(), 0, 0)
+			root.add_child(l)
+			x += 0.12 * str(it[2]).length()
+	# 让一组图标跟着镜头旋转排成一行
+	var follow := func():
+		pass
+	root.set_meta("billboard_row", true)
+
+func _arrow(layer: String, a: Vector2i, b: Vector2i, col: Color) -> void:
+	var pa := board.cell_pos(a, 0.08)
+	var pb := board.cell_pos(b, 0.08)
+	var n := maxi(3, int(pa.distance_to(pb) / 0.18))
+	var root := Node3D.new()
+	board.add_label(layer, root)
+	for i in n + 1:
+		var k := float(i) / n
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new(); sm.radius = 0.035 + 0.03 * k; sm.height = sm.radius * 2
+		mi.mesh = sm
+		mi.material_override = FX.glow_mat(col, 2.0)
+		(mi.material_override as StandardMaterial3D).billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+		mi.position = pa.lerp(pb, k) + Vector3(0, sin(k * PI) * 0.25, 0)
+		root.add_child(mi)
+	var tip := Sprite3D.new()
+	tip.texture = Icons.tex("arrow")
+	tip.modulate = col
+	tip.pixel_size = 0.004
+	tip.axis = Vector3.AXIS_Y
+	tip.no_depth_test = true
+	tip.position = pb + Vector3(0, 0.02, 0)
+	var d := Vector2(b - a)
+	tip.rotation.y = atan2(-d.x, -d.y)
+	root.add_child(tip)
+
+# ---------------------------------------------------------------- 输入
+func _unhandled_input(e: InputEvent) -> void:
+	if phase != "player": return
+	if e is InputEventMouseMotion:
+		var c := _mouse_cell(e.position)
+		if c != hover:
+			hover = c
+			_on_hover(c)
+	elif e is InputEventMouseButton and e.pressed:
+		if e.button_index == MOUSE_BUTTON_LEFT: _click(_mouse_cell(e.position))
+		elif e.button_index == MOUSE_BUTTON_RIGHT:
+			if not sel_skill.is_empty(): _cancel_skill()
+	elif e is InputEventKey and e.pressed and not e.echo:
+		match e.keycode:
+			KEY_SPACE, KEY_ENTER: _end_turn()
+			KEY_TAB: _cycle_hero()
+			_:
+				if e.keycode >= KEY_1 and e.keycode <= KEY_9: _on_skill(e.keycode - KEY_1)
+
+func _mouse_cell(sp: Vector2) -> Vector2i:
+	var o := rig.cam.project_ray_origin(sp)
+	var d := rig.cam.project_ray_normal(sp)
+	if abs(d.y) < 0.0001: return Vector2i(-99, -99)
+	var t := -o.y / d.y
+	var p := o + d * t
+	var c := board.world_cell(p)
+	return c if s and s.in_bounds(c) else Vector2i(-99, -99)
+
+func _cycle_hero() -> void:
+	var hs := s.alive_units("hero")
+	if hs.is_empty(): return
+	var i := 0
+	for k in hs.size():
+		if hs[k].uid == sel_uid: i = (k + 1) % hs.size()
+	_select(hs[i].uid)
+
+func _on_hover(c: Vector2i) -> void:
+	board.clear_marks("hover")
+	if not s.in_bounds(c):
+		hud.show_info(null, "")
+		return
+	board.mark("hover", [c], Color(1, 1, 1), 1, 0.6, 0.0, 0.04)
+	var u := s.unit_at(c)
+	hud.show_info(u, s.g(c), "", int(s.gtime.get(c, 0)) if s.ground.has(c) else 0, _unit_extra(u))
+	board.clear_marks("terrain")
+	if not sel_skill.is_empty():
+		_preview(_target_for(c))
+	else:
+		board.clear_marks("preview")
+		_terrain_reach(c)
+		if u and u.side == "enemy": _highlight_intent(u)
+		elif u: _highlight_attackers(u)
+		elif sel_uid != -1 and reach.has(c) and s.unit(sel_uid) and not s.unit(sel_uid).moved:
+			_path_preview(reach[c])
+
+func _path_preview(path: Array) -> void:
+	var u := s.unit(sel_uid)
+	var prev: Vector2i = u.pos
+	for c in path:
+		_arrow("preview", prev, c, Color(0.5, 0.75, 1.0))
+		prev = c
+
+func _highlight_intent(e) -> void:
+	var r := Rules.new(s)
+	board.mark("preview", r.intent_cells(e), Color(1, 0.2, 0.15), 0, 1.6, 1.0, 0.04)
+
+func _click(c: Vector2i) -> void:
+	if not s.in_bounds(c): return
+	if not sel_skill.is_empty():
+		var t = _target_for(c)
+		if t == null:
+			var u0 := s.unit_at(c)
+			if u0 and u0.side == "hero": _select(u0.uid)
+			else: Audio.sfx("ui_deny", -6.0)
+			return
+		if sel_skill["name"] == "众口" and first_mark == null:
+			first_mark = c
+			board.mark("target", [c], Color(0.6, 1.0, 0.3), 0, 1.5, 1.0)
+			Audio.sfx("ui_click")
+			return
+		await _do_skill(t)
+		return
+	var u := s.unit_at(c)
+	if u and u.side == "hero":
+		_select(u.uid); return
+	var me := s.unit(sel_uid)
+	if me and not me.moved and reach.has(c) and c != me.pos:
+		await _do_move(me, reach[c])
+
+func _do_move(u, path: Array) -> void:
+	phase = "busy"
+	board.clear_marks("move"); board.clear_marks("preview"); board.clear_marks("hover"); board.clear_marks("terrain")
+	var r := Rules.new(s)
+	r.actor = u
+	r.walk(u, path)
+	u.moved = true
+	await show.perform(r.ev)
+	_after_action()
+
+func _do_skill(t: Dictionary) -> void:
+	phase = "busy"
+	var u := s.unit(sel_uid)
+	var sk := sel_skill
+	if sk.is_empty() or u == null or u.acted:
+		phase = "player"; return
+	var extra := {}
+	if sk["name"] == "众口": extra["cells"] = [first_mark, t["cell"]]
+	if t.has("victim"): extra["victim"] = t["victim"]
+	board.clear_marks("target"); board.clear_marks("preview"); board.clear_marks("move"); board.clear_marks("hover"); board.clear_marks("sel")
+	sel_skill = {}
+	first_mark = null
+	hud.set_skills([])
+	var ev := Rules.new(s).cast(u, sk, t["cell"], t["dir"], extra)
+	await show.perform(ev)
+	_after_action()
+
+func _after_action() -> void:
+	_sync_all()
+	refresh_intents()
+	refresh_marks()
+	if await _check_end(): return
+	phase = "player"
+	var u := s.unit(sel_uid)
+	if u == null or not u.alive or (u.acted and u.moved):
+		for h in s.alive_units("hero"):
+			if not h.acted:
+				_select(h.uid); break
+	if s.unit(sel_uid): _select(sel_uid)
+	_music()
+	_refresh_hud()
+
+func _sync_all() -> void:
+	for u in s.units:
+		var v: UnitView = views.get(u.uid)
+		if v == null: continue
+		if u.alive:
+			v.position = board.cell_pos(u.pos)
+			v.sync(u)
+		elif not v.dead:
+			v.die()
+	_update_goal()
+
+# ---------------------------------------------------------------- 敌人意图
+func refresh_intents() -> void:
+	board.clear_marks("intent")
+	board.clear_marks("intent_path")
+	if s == null: return
+	var r := Rules.new(s)
+	for e in s.alive_units("enemy"):
+		if e.intent.is_empty(): continue
+		var cells := r.intent_cells(e)
+		board.mark("intent", cells, Color(1.0, 0.15, 0.12), 2, 1.3, 1.0, 0.025)
+		var path := r.intent_path(e)
+		if path.size(): board.mark("intent_path", path, Color(1.0, 0.5, 0.2), 3, 1.0, 0.0, 0.022)
+		for c in cells:
+			var icon: String = {"撕咬": "claw", "吐丝": "web", "滚撞": "roll", "抛灯": "lantern"}.get(e.intent["skill"], "claw")
+			var dmg: int = EnemyAI.DMG.get(e.intent["skill"], 1)
+			_float_icons("intent", board.cell_pos(c, 0.55), [[icon, Color(1, 0.35, 0.3), str(dmg)]], 0.0034)
+			_arrow("intent", e.pos, c, Color(1.0, 0.3, 0.25))
+	# 增援：出生点显示裂缝和将要钻出的敌人
+	board.clear_marks("spawn")
+	for sp in s.pending_spawns:
+		board.mark("spawn", [sp["cell"]], Color(0.8, 0.2, 0.9), 2, 1.0, 1.0, 0.026)
+		var icon: String = {"crawler": "claw", "spitter": "web", "roller": "roll", "lamplighter": "lantern"}[sp["kind"]]
+		_float_icons("spawn", board.cell_pos(sp["cell"], 0.4), [["spawn", Color(0.85, 0.35, 1.0), ""], [icon, Color(0.85, 0.35, 1.0), ""]], 0.0034)
+
+func refresh_marks() -> void:
+	board.clear_marks("marks")
+	if s and s.marks.size():
+		board.mark("marks", s.marks, Color(0.55, 1.0, 0.25), 3, 1.2, 1.0, 0.03)
+		for c in s.marks:
+			_float_icons("marks", board.cell_pos(c, 0.25), [["mouth", Color(0.6, 1.0, 0.3), ""]], 0.003)
+
+func _enemy_plan(can_move: bool) -> void:
+	flow.begin_plan()
+	for e in flow.enemies_in_order():
+		var ev := flow.plan_one(e, can_move)
+		if ev.size() > 0:
+			await show.perform(ev)
+			_sync_all()
+		if e.alive and not e.intent.is_empty():
+			var v: UnitView = views.get(e.uid)
+			if v: v.face(e.facing)
+			Audio.sfx("intent_tick", -8.0)
+		refresh_intents()
+		await get_tree().create_timer(0.06, false).timeout
+
+# ---------------------------------------------------------------- 增援
+func _schedule_spawns() -> void:
+	flow.schedule_spawns()
+
+func _emerge() -> void:
+	for sp in s.pending_spawns:
+		var c: Vector2i = sp["cell"]
+		var p := board.cell_pos(c)
+		var res := flow.emerge_one(sp)
+		if res["unit"] == null:
+			# 堵门：出生取消，站着的单位受 1 点伤害
+			FX.one_shot(board, FX.smoke(14, Vector3(0.3, 0.05, 0.3), Color(0.2, 0.1, 0.25, 0.7), 1.0, 1.0), p, 2.5)
+			Audio.sfx("push_collide")
+			await show.perform(res["ev"])
+			continue
+		var v := _spawn_view(res["unit"])
+		v.position.y = -1.2
+		Audio.sfx("spawn")
+		FX.one_shot(board, FX.smoke(16, Vector3(0.35, 0.05, 0.35), Color(0.12, 0.06, 0.15, 0.75), 1.2, 1.0), p, 3.0)
+		FX.one_shot(board, FX.sparks(Color(0.8, 0.3, 1.0), 30, 2.5, 0.7, -5.0), p, 1.5)
+		rig.shake(0.4, 0.3)
+		var tw := v.create_tween()
+		tw.tween_property(v, "position:y", 0.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		await tw.finished
+		await show.perform(res["ev"])
+	s.pending_spawns = []
+	_sync_all()
+
+# ---------------------------------------------------------------- 敌方回合 + 场景回合
+func _end_turn() -> void:
+	if phase != "player": return
+	phase = "busy"
+	Audio.sfx("ui_confirm")
+	sel_skill = {}
+	for l in ["move", "target", "preview", "hover", "sel", "terrain"]: board.clear_marks(l)
+	hud.set_skills([])
+	hud.show_info(null, "")
+	Audio.set_intensity(mini(4, _base_intensity() + 1))
+	Audio.stinger("st_enemy_turn", 1.0)
+	sfx.tint(Color(0.25, 0.0, 0.05, 0.1), 0.6)
+	hud.show_banner("敌方回合", "skull", Color(1, 0.45, 0.4), "", 0.9)
+	await get_tree().create_timer(0.9, false).timeout
+	var r := Rules.new(s)
+	# 1 DoT
+	await show.perform(r.dot_phase())
+	_sync_all()
+	if await _check_end(): return
+	# 2 执行宣告的攻击
+	for e in flow.enemies_in_order():
+		if not e.alive or e.intent.is_empty(): continue
+		await show.perform(flow.execute(e))
+		_sync_all()
+		refresh_intents()
+		if await _check_end(): return
+		await get_tree().create_timer(0.12, false).timeout
+	# 3 移动并宣告下回合
+	await _enemy_plan(true)
+	# 4 增援
+	await _emerge()
+	await _enemy_plan_new()
+	# 场景回合
+	sfx.tint(Color(0.25, 0.0, 0.05, 0.0), 0.5)
+	await show.perform(flow.scene_round())
+	_sync_all()
+	refresh_intents()
+	if await _check_end(): return
+	if flow.rounds_done():
+		await _finish(true); return
+	_schedule_spawns()
+	refresh_intents()
+	await _player_turn()
+
+## 新钻出来的敌人：原地宣告
+func _enemy_plan_new() -> void:
+	flow.plan_new()
+	refresh_intents()
+
+# ---------------------------------------------------------------- 胜负
+func _check_end() -> bool:
+	if over: return true
+	var res := flow.result()
+	if res == "": return false
+	await _finish(res == "win")
+	return true
+
+func _finish(win: bool) -> void:
+	print("FINISH win=", win, " turn=", s.turn_no, " heroes=", s.alive_units("hero").size(), " enemies=", s.alive_units("enemy").size())
+	over = true
+	phase = "over"
+	for l in ["move", "target", "preview", "hover", "sel", "terrain", "intent", "intent_path", "spawn"]: board.clear_marks(l)
+	hud.set_skills([])
+	Audio.set_intensity(0 if win else 0)
+	Audio.stinger("st_victory" if win else "st_defeat", 0.0, 0.0)
+	if win:
+		sfx.tint(Color(1, 0.9, 0.7, 0.12), 1.5)
+	else:
+		sfx.desat(0.9, 1.5)
+	await get_tree().create_timer(1.2, false).timeout
+	hud.show_result(win, level_i >= Levels.LIST.size() - 1)
+	if test_mode != "": return
+
+func _on_result(retry: bool) -> void:
+	sfx.tint(Color(1, 1, 1, 0), 0.3)
+	sfx.desat(0.0, 0.3)
+	if not retry:
+		level_i = (level_i + 1) % Levels.LIST.size()
+	_begin_select()
+
+# ---------------------------------------------------------------- 音乐强度
+func _base_intensity() -> int:
+	return L.get("music_base", 1) if L else 1
+
+func _music() -> void:
+	if s == null: return
+	var lvl := _base_intensity()
+	var enemies := s.alive_units("enemy").size()
+	if enemies >= 4: lvl += 1
+	var r := Rules.new(s)
+	var lethal := 0
+	for e in s.alive_units("enemy"):
+		for c in r.intent_cells(e):
+			var t := s.unit_at(c)
+			if t and t.side != "enemy" and t.hp <= EnemyAI.DMG.get(e.intent.get("skill", ""), 1): lethal += 1
+	if lethal > 0: lvl += 1
+	if L["goal"] in ["survive", "guard"] and s.turn_no >= L["rounds"]: lvl = 4
+	if s.alive_units("hero").any(func(h): return h.rage > 0): lvl = maxi(lvl, 3)
+	Audio.set_intensity(mini(lvl, 4))
+
+# ---------------------------------------------------------------- 自测（命令行 -- --test=xxx）
+func _run_test() -> void:
+	await get_tree().process_frame
+	var dir := ProjectSettings.globalize_path("res://").path_join("../_shots")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var parts := test_mode.split(",")
+	if parts[0] == "sel":
+		_begin_select()
+		await get_tree().create_timer(1.5).timeout
+		await _shot(dir, "select")
+		get_tree().quit(); return
+	var head := parts[0].split("@")
+	var lv := int(head[0]) if head[0].is_valid_int() else 0
+	level_i = lv
+	hero_kinds = ["fire01", "poison01", "water01"] if lv != 1 else ["fire01", "water01", "elec01"]
+	if head.size() > 1: hero_kinds = Array(head[1].split("+"))
+	_start_level()
+	if "cardshot" in parts:
+		# 开场标题卡：大字完全出来以后截一张
+		await get_tree().create_timer(1.9).timeout
+		await _shot(dir, "L%d_card" % lv)
+		await get_tree().create_timer(2.6).timeout
+	else:
+		await get_tree().create_timer(4.5).timeout
+	await _shot(dir, "L%d_start" % lv)
+	for step in parts.slice(1):
+		if step == "cardshot": continue
+		await _test_step(step, dir)
+	await get_tree().create_timer(0.5).timeout
+	get_tree().quit()
+
+func _shot(dir: String, nm: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(dir.path_join(nm + ".png"))
+	print("SHOT ", nm)
+
+func _test_step(step: String, dir: String) -> void:
+	# 形如 skill:火01:吸火:x:y  /  wait:秒  /  shot:名字  /  end  /  burn:x:y:层数
+	var a := step.split(":")
+	match a[0]:
+		"wait": await get_tree().create_timer(float(a[1])).timeout
+		"later":
+			var nm := a[2]
+			get_tree().create_timer(float(a[1]), true, false, true).timeout.connect(func(): _shot(dir, nm))
+		"shot": await _shot(dir, a[1])
+		"esc":
+			for pressed in [true, false]:
+				var k := InputEventKey.new()
+				k.keycode = KEY_ESCAPE; k.pressed = pressed
+				get_viewport().push_input(k)
+			await get_tree().process_frame
+		"end":
+			_end_turn()
+			while phase != "player" and not over:
+				await get_tree().create_timer(0.2).timeout
+		"burn":
+			var u := s.unit_at(Vector2i(int(a[1]), int(a[2])))
+			if u: u.burn = int(a[3]); views[u.uid].sync(u)
+		"heart": s.heart = int(a[1]); hud.set_heart(s.heart)
+		"rec":
+			Audio.log_cues = true
+			Audio.rec_start()
+		"recstop":
+			Audio.rec_stop(dir.path_join(a[1] + ".wav"))
+			print("REC saved ", a[1])
+		"stat":
+			# stat:kind:字段:值  —— 给第一个该种类的单位设状态
+			for x in s.units:
+				if x.alive and x.kind == a[1]:
+					if a[2] == "wet": x.wet = a[3] == "1"
+					else: x.set(a[2], int(a[3]))
+					views[x.uid].sync(x)
+					break
+		"hoverunit":
+			for x in s.units:
+				if x.alive and x.kind == a[1]:
+					hover = x.pos
+					_on_hover(x.pos)
+					break
+		"clear":
+			var last := 0
+			for r in L["waves"]: last = maxi(last, r)
+			s.turn_no = last
+			s.pending_spawns = []
+			var rr := Rules.new(s)
+			for e in s.alive_units("enemy"): rr.damage(e, 99, "物理")
+			await show.perform(rr.ev)
+			_after_action()
+			await get_tree().create_timer(2.0).timeout
+		"ground":
+			var c := Vector2i(int(a[1]), int(a[2]))
+			s.ground[c] = a[3]
+			if a[3] in Rules.DURATION: s.gtime[c] = Rules.DURATION[a[3]]
+			board.set_ground(c, a[3])
+		"tp":
+			var u = _hero(a[1])
+			if u: u.pos = Vector2i(int(a[2]), int(a[3])); views[u.uid].position = board.cell_pos(u.pos)
+		"skill":
+			var u = _hero(a[1])
+			if u == null: return
+			_select(u.uid)
+			var list := _skills_of(u)
+			for i in list.size():
+				if list[i]["name"] == a[2]:
+					_on_skill(i)
+			var c := Vector2i(-1, -1)
+			if a[3] == "best":
+				var bt = _best_target(u, _skills_of(u).filter(func(x): return x["name"] == a[2])[0])
+				if bt: c = bt["cell"]
+			else: c = Vector2i(int(a[3]), int(a[4]))
+			_on_hover(c)
+			hover = c
+			if a.size() > 5: await _shot(dir, a[5])
+			var t = _target_for(c)
+			if t: await _do_skill(t)
+			else: print("TEST: 目标无效 ", step)
+		"hover":
+			_on_hover(Vector2i(int(a[1]), int(a[2])))
+		"fast":
+			show.speed = float(a[1])
+			Engine.time_scale = float(a[1])
+		"auto":
+			# 自动打 N 轮：每个英雄挑一个能打中敌人的技能（轮流尝试不同技能），然后结束回合
+			var rounds := int(a[1])
+			var k := 0
+			for rr in rounds:
+				if over: break
+				while phase != "player" and not over:
+					await get_tree().create_timer(0.2).timeout
+				if over: break
+				for h in s.alive_units("hero"):
+					if over or not h.alive or h.acted: continue
+					var plan := _best_plan(h)
+					if plan.is_empty(): continue
+					print("AUTO ", h.kind, " move ", plan["path"].size(), " ", plan["sk"]["name"], " -> ", plan["t"]["cell"], " score ", plan["score"])
+					if plan["path"].size() > 0:
+						_select(h.uid)
+						await _do_move(h, plan["path"])
+						if over or not h.alive: continue
+					_select(h.uid)
+					var list := _skills_of(h)
+					var idx := -1
+					for i in list.size():
+						if list[i]["name"] == plan["sk"]["name"]: idx = i
+					if idx < 0: continue
+					_on_skill(idx)
+					var t: Variant = _target_for(plan["t"]["cell"])
+					if t == null: continue
+					if plan["sk"]["name"] == "众口":
+						first_mark = t["cell"]
+						var c2: Vector2i = t["cell"] + Vector2i(1, 0)
+						if _target_for(c2) != null: t = _target_for(c2)
+					await _do_skill(t)
+					if over: break
+				if dir != "": await _shot(dir, "auto_L%d_r%d" % [level_i, rr])
+				if over: break
+				_end_turn()
+				await get_tree().create_timer(0.3).timeout
+				while phase != "player" and not over:
+					await get_tree().create_timer(0.2).timeout
+			print("AUTO DONE over=", over, " turn=", s.turn_no)
+
+func _hero(kind: String):
+	for u in s.alive_units("hero"):
+		if u.kind == kind: return u
+	return null
+
+func _best_target(h, sk):
+	var r := Rules.new(s)
+	var best = null
+	var best_score := -999
+	for t in r.targets(h, sk):
+		var sim := s.clone()
+		var ev := Rules.new(sim).cast(sim.unit(h.uid), sk, t["cell"], t["dir"], {"cells": [t["cell"], t["cell"] + Vector2i(1, 0)]})
+		var score := 0
+		for e in ev:
+			if e["t"] == "damage":
+				var vu := s.unit(e["uid"])
+				if vu: score += (e["amount"] if vu.side == "enemy" else -2 * e["amount"])
+			if e["t"] == "death": score += 5 if e["side"] == "enemy" else -20
+			if e["t"] in ["ground", "status"]: score += 1
+		score += 6 * (_threats(s) - _threats(sim))
+		if score > best_score:
+			best_score = score; best = t
+	_last_score = best_score
+	return best
+
+var _last_score := 0
+## 有多少条敌人意图会打到我方/守护目标
+func _threats(st: GState) -> int:
+	var n := 0
+	var r := Rules.new(st)
+	for e in st.alive_units("enemy"):
+		if e.intent.is_empty(): continue
+		for c in r.intent_cells(e):
+			var t := st.unit_at(c)
+			if t and t.side != "enemy": n += 2 if t.side == "target" else 1
+	return n
+
+## 自测用：遍历"走到哪 × 放什么 × 打哪"，挑分最高的
+func _best_plan(h) -> Dictionary:
+	var best := {}
+	var cells := {h.pos: []}
+	if not h.moved:
+		var rc := Rules.new(s).reachable(h)
+		for c in rc: cells[c] = rc[c]
+	var base_threat := _threats(s)
+	for c in cells:
+		var sim := s.clone()
+		var su := sim.unit(h.uid)
+		su.pos = c
+		su.moved = true
+		var r0 := Rules.new(sim)
+		for sk in _skills_of(su):
+			if not r0.skill_usable(su, sk): continue
+			for t in r0.targets(su, sk):
+				var sim2 := sim.clone()
+				var ev := Rules.new(sim2).cast(sim2.unit(h.uid), sk, t["cell"], t["dir"], {"cells": [t["cell"], t["cell"] + Vector2i(1, 0)]})
+				var score := 0
+				for e in ev:
+					if e["t"] == "damage":
+						var vu := s.unit(e["uid"])
+						if vu: score += (e["amount"] if vu.side == "enemy" else (-12 if vu.side == "target" else -2) * e["amount"])
+					if e["t"] == "death": score += 5 if e["side"] == "enemy" else -20
+					if e["t"] in ["ground", "status"]: score += 1
+				score += 6 * (base_threat - _threats(sim2))
+				score -= cells[c].size() / 4
+				if best.is_empty() or score > best["score"]:
+					best = {"path": cells[c], "sk": sk, "t": t, "score": score}
+	return best
+
+## 悬停地形时，在棋盘上画出它会影响到哪里
+func _terrain_reach(c: Vector2i) -> void:
+	var g := s.g(c)
+	var r := Rules.new(s)
+	match g:
+		"火焰":
+			var spread := []
+			var boom := []
+			for d in Rules.D4:
+				var n: Vector2i = c + d
+				if s.g(n) in Rules.FLAMMABLE: spread.append(n)
+				elif s.g(n) in ["毒池", "毒雾"]: boom.append(n)
+			board.mark("terrain", spread, Color(1, 0.5, 0.15), 3, 1.4, 1.0, 0.045)
+			board.mark("terrain", boom, Color(1, 0.25, 0.2), 2, 1.6, 1.0, 0.045)
+		"水洼", "乌云":
+			board.mark("terrain", r.conductor_net(c), Color(1, 0.9, 0.35), 0, 0.9, 1.0, 0.045)
+		"毒池", "毒雾":
+			# 爆炸会连锁到相连的毒池/毒雾；同时毒池也导电
+			var chain := [c]
+			var seen := {c: true}
+			var i := 0
+			while i < chain.size():
+				for d in Rules.D4:
+					var n: Vector2i = chain[i] + d
+					if not seen.has(n) and s.g(n) in ["毒池", "毒雾"]:
+						seen[n] = true; chain.append(n)
+				i += 1
+			board.mark("terrain", chain, Color(1, 0.35, 0.15), 2, 1.3, 1.0, 0.045)
+			if g == "毒池":
+				board.mark("terrain", r.conductor_net(c), Color(1, 0.9, 0.35), 3, 0.8, 1.0, 0.05)
+
+const INTENT_ICON := {"撕咬": "claw", "吐丝": "web", "滚撞": "roll", "抛灯": "lantern"}
+
+## 悬停单位时要给面板的额外信息（规则相关的都在这里算）
+func _unit_extra(u) -> Dictionary:
+	if u == null: return {}
+	var r := Rules.new(s)
+	var ex := {"hidden": r.hidden(u), "blind": r.blind(u)}
+	if u.side == "enemy" and not u.intent.is_empty():
+		var cells := r.intent_cells(u)
+		var tgt := ""
+		for c in cells:
+			var t := s.unit_at(c)
+			if t and t != u:
+				tgt = HUD.HERO_ICON.get(t.kind, "globe" if t.side == "target" else "skull")
+				break
+		var sk: String = u.intent["skill"]
+		ex["intent"] = {"icon": INTENT_ICON.get(sk, "claw"), "dmg": EnemyAI.DMG.get(sk, 1), "name": sk,
+			"effect": str(Data.skill(u.kind, sk).get("effect", "")), "target": tgt}
+	elif u.side != "enemy":
+		var inc := 0
+		for e in _attackers(u):
+			inc += EnemyAI.DMG.get(e.intent["skill"], 1)
+		if inc > 0:
+			ex["incoming"] = inc
+			ex["lethal"] = inc >= u.hp + u.shield
+	return ex
+
+func _attackers(u) -> Array:
+	var out := []
+	var r := Rules.new(s)
+	for e in s.alive_units("enemy"):
+		if e.intent.is_empty(): continue
+		if u.pos in r.intent_cells(e): out.append(e)
+	return out
+
+func _highlight_attackers(u) -> void:
+	var cells := []
+	for e in _attackers(u): cells.append(e.pos)
+	if cells.size(): board.mark("preview", cells, Color(1, 0.2, 0.15), 1, 1.8, 1.0, 0.05)

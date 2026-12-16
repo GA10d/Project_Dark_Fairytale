@@ -1,0 +1,21 @@
+# ---- Godot
+.godot/
+*.tmp
+# 构建产物和截图（随时可以重新生成）
+Game/dist/
+Game/_shots/
+Game/godot/assets/models/_preview/
+Game/godot/tools/audio/_preview/
+# ---- 美术工作区里的缓存、实验和日志
+Art/cache/
+Art/_shots/
+Art/lab/
+Art/preview/
+Art/backup/
+*.log
+# ---- 其他
+__pycache__/
+*.pyc
+.claude/settings.local.json
+Thumbs.db
+desktop.ini

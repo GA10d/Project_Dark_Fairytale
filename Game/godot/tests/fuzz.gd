@@ -1,0 +1,247 @@
+extends Node
+## 规则压力测试：随机打很多局，每一步之后检查状态是否合法，并检查"预览 = 实际结果"。
+## 运行：Godot --headless --path Game/godot res://tests/fuzz.tscn -- [局数] [种子]
+## 走的是和游戏一样的 Rules + Flow，不创建任何画面。
+
+const GROUNDS := ["", "低草", "高草", "火焰", "水洼", "毒池", "雾", "毒雾", "乌云", "荆棘"]
+const HEROES := ["fire01", "poison01", "water01", "elec01"]
+
+var rng := RandomNumberGenerator.new()
+var fails := 0
+var stats := {}
+var step_log: Array = []      # 当前这局的最近几步，出错时打印
+var all_events := 0
+var reactions := {}           # 统计触发过哪些反应 / 事件，看覆盖面
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	var games := int(args[0]) if args.size() > 0 else 200
+	var seed0 := int(args[1]) if args.size() > 1 else 1
+	var t0 := Time.get_ticks_msec()
+	for gi in games:
+		var sd := seed0 + gi
+		rng.seed = sd
+		var li := gi % Levels.LIST.size()
+		var team := HEROES.duplicate()
+		_shuffle(team)
+		team = team.slice(0, 3)
+		var res := _play(li, team, sd)
+		var key := "L%d" % (li + 1)
+		if not stats.has(key): stats[key] = {"win": 0, "lose": 0, "timeout": 0, "error": 0}
+		stats[key][res] += 1
+	print("FUZZ games=%d seed0=%d time=%.1fs events=%d" % [games, seed0, (Time.get_ticks_msec() - t0) / 1000.0, all_events])
+	for k in stats: print("  ", k, " ", stats[k])
+	var keys := reactions.keys()
+	keys.sort()
+	print("  覆盖到的事件/反应：", ", ".join(keys.map(func(x): return "%s×%d" % [x, reactions[x]])))
+	print("FUZZ_RESULT ", "FAIL %d" % fails if fails > 0 else "PASS")
+	get_tree().quit(1 if fails > 0 else 0)
+
+func _shuffle(a: Array) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t = a[i]; a[i] = a[j]; a[j] = t
+
+# ---------------------------------------------------------------- 一局
+var s: GState
+var flow: Flow
+var globe_pos := {}
+var cur := ""
+
+func _play(li: int, team: Array, sd: int) -> String:
+	var L: Dictionary = Levels.LIST[li]
+	s = Levels.build(li, team)
+	flow = Flow.new(s, L)
+	step_log = []
+	globe_pos = {}
+	for g in s.alive_units("target"): globe_pos[g.uid] = g.pos
+	cur = "L%d seed %d team %s" % [li + 1, sd, "+".join(team)]
+	# 开局：敌人原地宣告，排第一波增援
+	flow.begin_plan()
+	for e in flow.enemies_in_order(): _ev("开局宣告", flow.plan_one(e, false))
+	flow.schedule_spawns()
+	if not _check("开局"): return "error"
+	for round_i in 12:
+		# ---- 我方回合
+		_ev("回合开始", Rules.new(s).start_player_turn())
+		if not _check("回合开始"): return "error"
+		var r0 := flow.result()
+		if r0 != "": return r0
+		var hs := s.alive_units("hero")
+		_shuffle(hs)
+		for h in hs:
+			if not h.alive: continue
+			var move_first := rng.randf() < 0.6
+			if move_first and not _random_move(h): return "error"
+			if flow.result() != "": return flow.result()
+			if h.alive and rng.randf() < 0.9 and not _random_skill(h): return "error"
+			if flow.result() != "": return flow.result()
+			if h.alive and not move_first and rng.randf() < 0.5 and not _random_move(h): return "error"
+			if flow.result() != "": return flow.result()
+		# ---- 敌方回合
+		_ev("DoT", Rules.new(s).dot_phase())
+		if not _check("DoT"): return "error"
+		if flow.result() != "": return flow.result()
+		for e in flow.enemies_in_order():
+			_ev("执行意图 %s#%d" % [e.kind, e.uid], flow.execute(e))
+			if not _check("执行意图"): return "error"
+			if flow.result() != "": return flow.result()
+		flow.begin_plan()
+		for e in flow.enemies_in_order():
+			_ev("移动宣告 %s#%d" % [e.kind, e.uid], flow.plan_one(e, true))
+			if not _check("移动宣告"): return "error"
+		for sp in s.pending_spawns:
+			_ev("增援 %s@%s" % [sp["kind"], sp["cell"]], flow.emerge_one(sp)["ev"])
+		s.pending_spawns = []
+		flow.plan_new()
+		if not _check("增援"): return "error"
+		if not _check_intents(): return "error"
+		if flow.result() != "": return flow.result()
+		# ---- 场景回合
+		_ev("场景回合", flow.scene_round())
+		if not _check("场景回合"): return "error"
+		var r1 := flow.result()
+		if r1 != "": return r1
+		if flow.rounds_done(): return "win"
+		flow.schedule_spawns()
+		if not _check("排增援"): return "error"
+	return "timeout"
+
+func _random_move(h) -> bool:
+	if h.moved: return true
+	var reach := Rules.new(s).reachable(h)
+	var keys := reach.keys().filter(func(c): return c != h.pos)
+	if keys.is_empty(): return true
+	var c: Vector2i = keys[rng.randi_range(0, keys.size() - 1)]
+	var r := Rules.new(s)
+	r.actor = h
+	r.walk(h, reach[c])
+	h.moved = true
+	_ev("%s 移动到 %s" % [h.kind, c], r.ev)
+	return _check("移动")
+
+func _skills(h) -> Array:
+	var out := []
+	var r := Rules.new(s)
+	for sk in Data.skills_of(h.kind):
+		if r.skill_usable(h, sk): out.append(sk)
+	return out
+
+func _random_skill(h) -> bool:
+	if h.acted: return true
+	var list := _skills(h)
+	if list.is_empty(): return true
+	var sk: Dictionary = list[rng.randi_range(0, list.size() - 1)]
+	var ts := Rules.new(s).targets(h, sk)
+	if ts.is_empty():
+		return _fail("skill_usable 为真但没有可选目标：%s" % sk["name"])
+	var t: Dictionary = ts[rng.randi_range(0, ts.size() - 1)]
+	var extra := {}
+	if sk["name"] == "众口":
+		var t2: Dictionary = ts[rng.randi_range(0, ts.size() - 1)]
+		extra["cells"] = [t["cell"], t2["cell"]]
+	if t.has("victim"): extra["victim"] = t["victim"]
+	var heart_before := s.heart
+	# 预览：在副本上结算
+	var sim := s.clone()
+	var pev := Rules.new(sim).cast(sim.unit(h.uid), sk, t["cell"], t["dir"], extra.duplicate(true))
+	# 实际结算
+	var ev := Rules.new(s).cast(h, sk, t["cell"], t["dir"], extra)
+	_ev("%s 放 %s → %s" % [h.kind, sk["name"], t["cell"]], ev)
+	var a := _dump(sim)
+	var b := _dump(s)
+	if a != b:
+		return _fail("预览和实际结果不一致：%s\n预览：%s\n实际：%s" % [sk["name"], a, b])
+	if pev.size() != ev.size():
+		return _fail("预览和实际的事件数量不同：%s %d vs %d" % [sk["name"], pev.size(), ev.size()])
+	var cost := int(sk.get("costAmount", 0)) if sk.get("cost") == "心力" else 0
+	if cost > heart_before:
+		return _fail("心力不够也放出来了：%s 需要 %d 只有 %d" % [sk["name"], cost, heart_before])
+	if not h.acted and h.alive:
+		return _fail("放完技能后 acted 没有置为 true：%s" % sk["name"])
+	return _check("放技能 " + sk["name"])
+
+# ---------------------------------------------------------------- 检查
+func _ev(what: String, ev: Array) -> void:
+	step_log.append(what)
+	if step_log.size() > 12: step_log.pop_front()
+	all_events += ev.size()
+	for e in ev:
+		if not e.has("t"):
+			_fail("事件缺少类型字段：%s" % e); continue
+		var k: String = e["t"]
+		if k == "heart" and e.has("kind"): k = "反应:" + str(e["kind"])
+		reactions[k] = reactions.get(k, 0) + 1
+		if e["t"] == "damage":
+			var u := s.unit(e["uid"])
+			if u == null: continue
+			var kind: String = e["kind"]
+			var bad := (u.kind == "fire01" and kind in ["火", "爆炸"]) or (u.kind == "water01" and kind == "水") \
+				or (u.kind == "elec01" and kind == "电") or (u.kind == "poison01" and kind == "中毒")
+			if bad: _fail("免疫失效：%s 受到了 %s 伤害" % [u.kind, kind])
+			if e["amount"] <= 0: _fail("出现了 0 或负数伤害事件：%s" % e)
+
+func _check(where: String) -> bool:
+	var seen := {}
+	for u in s.units:
+		if not u.alive: continue
+		if seen.has(u.pos): return _fail("%s：两个单位站在同一格 %s" % [where, u.pos])
+		seen[u.pos] = true
+		if not s.in_bounds(u.pos): return _fail("%s：单位出界 %s#%d %s" % [where, u.kind, u.uid, u.pos])
+		if s.props.has(u.pos): return _fail("%s：单位站在障碍上 %s#%d %s" % [where, u.kind, u.uid, u.pos])
+		if u.hp < 1 or u.hp > u.max_hp: return _fail("%s：血量不合法 %s#%d hp=%d/%d" % [where, u.kind, u.uid, u.hp, u.max_hp])
+		if u.shield < 0 or u.burn < 0: return _fail("%s：护盾或燃烧为负 %s#%d" % [where, u.kind, u.uid])
+		if u.poison < 0 or u.poison >= 5: return _fail("%s：中毒层数不合法 %s#%d poison=%d（满 5 应该毒爆）" % [where, u.kind, u.uid, u.poison])
+		if u.rage < 0 or u.rage > 2: return _fail("%s：狂怒回合数不合法 %d" % [where, u.rage])
+		if u.kind == "fire01" and u.burn > 0: return _fail("%s：火01 身上有燃烧" % where)
+		if u.side == "target":
+			if u.burn > 0 or u.poison > 0 or u.wet: return _fail("%s：玻璃球吃到了状态（违反 D58）" % where)
+			if globe_pos.get(u.uid, u.pos) != u.pos: return _fail("%s：玻璃球被移动了" % where)
+		if u.side != "hero" and u.rage > 0: return _fail("%s：非我方单位有狂怒" % where)
+	for u in s.units:
+		if not u.alive and u.hp > 0 and u.max_hp > 0: return _fail("%s：%s#%d 标记死亡但血量 %d" % [where, u.kind, u.uid, u.hp])
+	if s.heart < 0 or s.heart > Rules.HEART_CAP: return _fail("%s：心力越界 %d" % [where, s.heart])
+	if s.heart_gain < 0 or s.heart_gain > 3: return _fail("%s：本回合反应心力超过 3：%d" % [where, s.heart_gain])
+	for c in s.ground:
+		if not s.in_bounds(c): return _fail("%s：地形在界外 %s" % [where, c])
+		if s.props.has(c): return _fail("%s：地形长在障碍上 %s" % [where, c])
+		if not (s.ground[c] in GROUNDS): return _fail("%s：未知地形 %s" % [where, s.ground[c]])
+		if s.ground[c] == "": return _fail("%s：空字符串地形残留 %s" % [where, c])
+	for c in s.gtime:
+		if s.ground.has(c) and s.gtime[c] < 1 and s.ground[c] in Rules.DURATION: return _fail("%s：持续时间到了地形还在 %s %s" % [where, c, s.ground[c]])
+	for m in s.marks:
+		if not s.in_bounds(m): return _fail("%s：众口标记在界外 %s" % [where, m])
+	if s.marks.size() > 2: return _fail("%s：众口标记超过 2 个" % where)
+	return true
+
+func _check_intents() -> bool:
+	var r := Rules.new(s)
+	var on_target := {}
+	for e in s.alive_units("enemy"):
+		if e.intent.is_empty(): continue
+		if not (e.intent.get("skill", "") in EnemyAI.DMG): return _fail("未知的敌人意图：%s" % e.intent)
+		if s.spawn_points.has(e.pos) and false: pass
+		var cells := r.intent_cells(e)
+		var t = s.unit_at(cells[0]) if cells.size() else null
+		if t and t.side == "target": on_target[t.uid] = on_target.get(t.uid, 0) + 1
+	for k in on_target:
+		if on_target[k] > 2: return _fail("玻璃球同时被 %d 个敌人瞄准（上限 2）" % on_target[k])
+	return true
+
+func _fail(msg: String) -> bool:
+	fails += 1
+	if fails <= 15:
+		print("FAIL [%s] %s" % [cur, msg])
+		print("     最近几步：", " | ".join(step_log))
+	return false
+
+## 把状态写成字符串，用来比对预览和实际
+func _dump(st: GState) -> String:
+	var parts := []
+	for u in st.units:
+		parts.append("%d:%s:%s:%s:%d/%d:sh%d:b%d:p%d:w%s:r%d:%s:%s:%s" % [u.uid, u.kind, u.side, u.pos, u.hp, u.max_hp, u.shield, u.burn, u.poison, u.wet, u.rage, u.alive, u.acted, u.intent])
+	var gk := st.ground.keys()
+	gk.sort()
+	for c in gk: parts.append("%s=%s(%s)" % [c, st.ground[c], st.gtime.get(c, "-")])
+	parts.append("heart=%d gain=%d marks=%s" % [st.heart, st.heart_gain, st.marks])
+	return ";".join(parts)

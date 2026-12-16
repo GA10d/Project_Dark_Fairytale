@@ -1,0 +1,100 @@
+class_name GState
+extends RefCounted
+## 一场战斗的完整状态（纯数据，不含画面）。预览时整份克隆后在副本上结算。
+
+class GUnit:
+	extends RefCounted
+	var uid := 0
+	var kind := ""
+	var side := "hero"        # hero / enemy / target
+	var pos := Vector2i.ZERO
+	var hp := 1
+	var max_hp := 1
+	var move := 3
+	var shield := 0
+	var burn := 0
+	var poison := 0
+	var wet := false
+	var rage := 0
+	var moved := false
+	var acted := false
+	var alive := true
+	var intent := {}          # {skill, dir:Vector2i, offset:Vector2i}
+	var facing := Vector2i(0, 1)
+
+	func clone() -> GUnit:
+		var u := GUnit.new()
+		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing"]:
+			u.set(k, get(k))
+		u.intent = intent.duplicate(true)
+		return u
+
+	func move_range() -> int:
+		if kind == "poison01":
+			return move + poison      # 噤声：每层中毒 +1 移动
+		if kind == "fire01" and rage > 0:
+			return move + 1           # 狂怒形态：移动 3 → 4
+		return move
+
+var w := 8
+var h := 8
+var ground := {}      # Vector2i -> 地面名
+var gtime := {}       # Vector2i -> 剩余轮数
+var props := {}       # Vector2i -> 障碍模型名
+var units: Array = [] # GUnit
+var heart := 2
+var heart_gain := 0
+var turn_no := 0
+var marks: Array = []          # 众口标记
+var spawn_points: Array = []
+var pending_spawns: Array = [] # [{cell, kind}]
+var next_uid := 1
+
+func clone() -> GState:
+	var s := GState.new()
+	s.w = w; s.h = h
+	s.ground = ground.duplicate(); s.gtime = gtime.duplicate(); s.props = props.duplicate()
+	for u in units:
+		s.units.append(u.clone())
+	s.heart = heart; s.heart_gain = heart_gain; s.turn_no = turn_no
+	s.marks = marks.duplicate(); s.spawn_points = spawn_points.duplicate()
+	s.pending_spawns = pending_spawns.duplicate(true); s.next_uid = next_uid
+	return s
+
+func in_bounds(c: Vector2i) -> bool:
+	return c.x >= 0 and c.y >= 0 and c.x < w and c.y < h
+
+func unit_at(c: Vector2i) -> GUnit:
+	for u in units:
+		if u.alive and u.pos == c:
+			return u
+	return null
+
+func unit(uid: int) -> GUnit:
+	for u in units:
+		if u.uid == uid:
+			return u
+	return null
+
+func g(c: Vector2i) -> String:
+	return ground.get(c, "")
+
+func blocked(c: Vector2i) -> bool:
+	return not in_bounds(c) or props.has(c)
+
+func is_free(c: Vector2i) -> bool:
+	return not blocked(c) and unit_at(c) == null
+
+func alive_units(side: String) -> Array:
+	return units.filter(func(u): return u.alive and u.side == side)
+
+func add_unit(kind: String, side: String, pos: Vector2i) -> GUnit:
+	var d: Dictionary = Data.unit_def(kind)
+	var u := GUnit.new()
+	u.uid = next_uid; next_uid += 1
+	u.kind = kind; u.side = side; u.pos = pos
+	u.hp = int(d.get("hp", 3)); u.max_hp = u.hp
+	u.move = int(d.get("move", 3))
+	u.facing = Vector2i(0, -1) if side == "hero" else Vector2i(0, 1)
+	units.append(u)
+	return u

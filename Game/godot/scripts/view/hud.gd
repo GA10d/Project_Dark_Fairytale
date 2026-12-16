@@ -1,0 +1,807 @@
+class_name HUD
+extends CanvasLayer
+## 界面：以图标为主，文字只出现在悬停卡片和回合横幅里。
+
+signal skill_pressed(index: int)
+signal end_turn_pressed
+signal hero_pressed(uid: int)
+signal heroes_chosen(kinds: Array)
+signal result_closed(retry: bool)
+
+const SKILL_ICON := {
+	"火蛾": "moth", "扑火": "sweep", "吸火": "chrysalis", "爆燃": "flare", "重击": "fist", "恐惧": "fear",
+	"低语": "whisper", "众口": "mouth", "众口同声": "scream", "毒气喷发": "gas",
+	"水弹": "bullet", "泼洒": "wave", "漩涡": "vortex", "冲浪": "surf", "拍打": "slap",
+	"触电": "zap", "积雨云": "cloud", "雷暴": "storm", "放电": "discharge", "引雷": "thunder",
+}
+const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap"}
+const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔"}
+const GOAL_ICON := {"sweep": "skull", "survive": "hourglass", "guard": "globe"}
+const GOAL_TEXT := {"sweep": "消灭所有敌人", "survive": "存活 %d 回合", "guard": "守护玻璃球 %d 回合"}
+
+var font: SystemFont
+var root: Control
+var heart_box: HBoxContainer
+var heart_gems: Array = []
+var goal_icon: TextureRect
+var goal_label: Label
+var round_label: Label
+var title_label: Label
+var roster: HBoxContainer
+var skill_bar: HBoxContainer
+var end_btn: Button
+var tip: PanelContainer
+var tip_label: RichTextLabel
+var info: PanelContainer
+var info_box: VBoxContainer
+var banner: Control
+var overlay: Control
+var heart_value := 0
+var heart_panel: PanelContainer
+
+func _layout() -> void:
+	if not is_inside_tree(): return
+	var sz := get_viewport().get_visible_rect().size
+	if heart_panel: heart_panel.position = Vector2(sz.x * 0.5 - heart_panel.size.x * 0.5, 14)
+	roster.position = Vector2(24, sz.y - 119)
+	skill_bar.reset_size()
+	skill_bar.size.x=skill_bar.get_combined_minimum_size().x
+	skill_bar.position = Vector2(sz.x * 0.5 - skill_bar.size.x * 0.5, sz.y - 104)
+	end_btn.position = Vector2(sz.x - 193, sz.y - 89)
+	info.position = Vector2(sz.x - info.size.x - 24, 18)
+
+func _ready() -> void:
+	layer = 5
+	font = SystemFont.new()
+	font.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "sans-serif"])
+	font.font_weight = 600
+	var th := Theme.new()
+	th.default_font = font
+	th.default_font_size = 18
+	root = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = th
+	add_child(root)
+	_build_top()
+	_build_bottom()
+	_build_tip()
+	_build_info()
+	root.resized.connect(_layout)
+	get_viewport().size_changed.connect(_layout)
+	_layout.call_deferred()
+
+static func panel_style(alpha := 0.72, radius := 14, border := Color(1, 1, 1, 0.08)) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.039, 0.063, 0.096, minf(alpha+.1, .97))
+	sb.set_corner_radius_all(mini(radius, 6))
+	sb.border_color = border
+	sb.set_border_width_all(1)
+	sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 8; sb.content_margin_bottom = 8
+	sb.shadow_color = Color(0, 0, 0, 0.35); sb.shadow_size = 8
+	return sb
+
+func _portrait(kind: String, width: int) -> TextureRect:
+	var im := TextureRect.new()
+	var atlas := AtlasTexture.new()
+	atlas.atlas = preload("res://night/guardians.png")
+	var size := atlas.atlas.get_size() * .5
+	var idx := ["fire01","poison01","water01","elec01"].find(kind)
+	atlas.region = Rect2(size * Vector2(idx % 2, floori(idx / 2.0)) + Vector2(3,3), size - Vector2(6,6))
+	atlas.filter_clip = true
+	im.texture = atlas
+	im.custom_minimum_size = Vector2(width,width)
+	im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	im.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	im.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return im
+
+func _icon(name: String, size := 32, col := Color.WHITE) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = Icons.tex(name)
+	tr.custom_minimum_size = Vector2(size, size)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.modulate = col
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
+
+func _label(txt: String, size := 18, col := Color(0.92, 0.9, 0.95)) -> Label:
+	var l := Label.new()
+	l.text = txt
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("outline_size", 2)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+# ---------------------------------------------------------------- 顶部
+func _build_top() -> void:
+	var top := HBoxContainer.new()
+	top.position = Vector2(24, 18)
+	top.add_theme_constant_override("separation", 10)
+	root.add_child(top)
+	var lv := PanelContainer.new()
+	lv.add_theme_stylebox_override("panel", panel_style())
+	var lvb := HBoxContainer.new(); lvb.add_theme_constant_override("separation", 10)
+	lv.add_child(lvb)
+	title_label = _label("", 18, Color("f9d8a1"))
+	lvb.add_child(title_label)
+	goal_icon = _icon("skull", 30)
+	lvb.add_child(goal_icon)
+	goal_label = _label("", 24)
+	lvb.add_child(goal_label)
+	top.add_child(lv)
+	var rd := PanelContainer.new()
+	rd.add_theme_stylebox_override("panel", panel_style())
+	var rdb := HBoxContainer.new(); rdb.add_theme_constant_override("separation", 6)
+	rd.add_child(rdb)
+	rdb.add_child(_icon("moon", 26, Color("ffda99")))
+	round_label = _label("1", 24)
+	rdb.add_child(round_label)
+	rd.tooltip_text = "回合"
+	top.add_child(rd)
+	# 心力：居中一排宝石
+	var hp := PanelContainer.new()
+	hp.add_theme_stylebox_override("panel", panel_style(0.72, 22))
+	heart_panel = hp
+	hp.custom_minimum_size = Vector2(232, 0)
+	hp.tooltip_text = "心力：每回合 +2，触发元素反应 +1（每回合最多 +3），上限 6"
+	heart_box = HBoxContainer.new()
+	heart_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	heart_box.add_theme_constant_override("separation", 6)
+	hp.add_child(heart_box)
+	for i in Rules.HEART_CAP:
+		var g := _icon("heart", 26, Color(0.25, 0.2, 0.3))
+		g.pivot_offset = Vector2(13, 13)
+		heart_box.add_child(g)
+		heart_gems.append(g)
+	root.add_child(hp)
+
+func set_level(title: String, goal: String, rounds: int) -> void:
+	title_label.text = title
+	goal_icon.texture = Icons.tex(GOAL_ICON[goal])
+	goal_icon.get_parent().get_parent().tooltip_text = GOAL_TEXT[goal] % rounds if "%d" in GOAL_TEXT[goal] else GOAL_TEXT[goal]
+
+func set_goal(txt: String, col := Color(0.92, 0.9, 0.95)) -> void:
+	goal_label.text = txt
+	goal_label.add_theme_color_override("font_color", col)
+
+func set_round(n: int, total := 0) -> void:
+	round_label.text = str(n) if total <= 0 else "%d/%d" % [n, total]
+
+func set_heart(v: int, preview_cost := 0) -> void:
+	var gained := v > heart_value
+	heart_value = v
+	for i in heart_gems.size():
+		var g: TextureRect = heart_gems[i]
+		var on := i < v
+		var col := Color("ff9b68") if on else Color("534556")
+		if on and i >= v - preview_cost: col = Color(1.0, 0.85, 0.9, 0.55)   # 将被花掉的
+		g.modulate = col
+	if gained and v > 0:
+		var g: TextureRect = heart_gems[mini(v, heart_gems.size()) - 1]
+		var tw := g.create_tween()
+		g.scale = Vector2(1.6, 1.6)
+		tw.tween_property(g, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK)
+
+func heart_screen_pos() -> Vector2:
+	var i := clampi(heart_value - 1, 0, heart_gems.size() - 1)
+	var g: TextureRect = heart_gems[i]
+	return g.global_position + g.size * 0.5
+
+# ---------------------------------------------------------------- 底部
+func _build_bottom() -> void:
+	roster = HBoxContainer.new()
+	roster.add_theme_constant_override("separation", 10)
+	root.add_child(roster)
+	skill_bar = HBoxContainer.new()
+	skill_bar.add_theme_constant_override("separation", 14)
+	root.add_child(skill_bar)
+	skill_bar.minimum_size_changed.connect(_layout.call_deferred)
+	end_btn = Button.new()
+	end_btn.icon = Icons.tex("moon", 1.6)
+	end_btn.custom_minimum_size = Vector2(164, 58)
+	end_btn.text = "结束回合"
+	end_btn.add_theme_font_size_override("font_size",19)
+	end_btn.add_theme_color_override("icon_normal_color", Color("ffcf87"))
+	end_btn.add_theme_color_override("font_color",Color("ffdc9c"))
+	end_btn.expand_icon = true
+	end_btn.tooltip_text = "结束回合（空格）"
+	end_btn.add_theme_stylebox_override("normal", _round_style(Color("141921"), Color("b78b4d")))
+	end_btn.add_theme_stylebox_override("hover", _round_style(Color(0.18, 0.18, 0.3, 0.95), Color(0.7, 0.75, 1.0, 0.9)))
+	end_btn.add_theme_stylebox_override("pressed", _round_style(Color(0.25, 0.25, 0.4, 1), Color(1, 1, 1, 1)))
+	end_btn.add_theme_stylebox_override("disabled", _round_style(Color(0.08, 0.08, 0.1, 0.6), Color(0.3, 0.3, 0.3, 0.3)))
+	end_btn.pressed.connect(func(): end_turn_pressed.emit())
+	root.add_child(end_btn)
+
+func _round_style(bg: Color, border: Color, radius := 48) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg.lerp(Color(0.025,0.050,0.098,0.93),0.29)
+	sb.set_corner_radius_all(mini(radius, 6))
+	sb.border_color = border
+	sb.set_border_width_all(2 if border.a > .8 else 1)
+	sb.shadow_color = Color(0, 0, 0, 0.45); sb.shadow_size = 10
+	sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 14; sb.content_margin_bottom = 14
+	return sb
+
+func end_ready(all_done: bool) -> void:
+	end_btn.add_theme_color_override("icon_normal_color", Color("ffcf87"))
+	if all_done:
+		var tw := end_btn.create_tween().set_loops(3)
+		tw.tween_property(end_btn, "modulate", Color(1.4, 1.4, 1.8), 0.4)
+		tw.tween_property(end_btn, "modulate", Color.WHITE, 0.4)
+
+func set_roster(heroes: Array, selected: int) -> void:
+	for c in roster.get_children(): c.queue_free()
+	for u in heroes:
+		var col: Color = UnitView.ELEM_COL.get(u.kind, Color.WHITE)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(88, 99)
+		var sel: bool = u.uid == selected
+		b.add_theme_stylebox_override("normal", _round_style(Color(0.07, 0.06, 0.09, 0.85) if u.alive else Color(0.03, 0.03, 0.03, 0.6), col * Color(1, 1, 1, 1.0 if sel else 0.35), 18))
+		b.add_theme_stylebox_override("hover", _round_style(Color(0.12, 0.1, 0.14, 0.9), col, 18))
+		b.add_theme_stylebox_override("pressed", _round_style(Color(0.15, 0.12, 0.18, 0.95), col, 18))
+		b.tooltip_text = HERO_NAME.get(u.kind, u.kind)
+		b.disabled = not u.alive
+		var v := VBoxContainer.new()
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_theme_constant_override("separation", 4)
+		b.add_child(v)
+		var ic := _portrait(u.kind, 52)
+		ic.modulate = Color.WHITE if u.alive else Color(0.3,0.3,0.3)
+		v.add_child(ic)
+		var pips := HBoxContainer.new()
+		pips.alignment = BoxContainer.ALIGNMENT_CENTER
+		pips.add_theme_constant_override("separation", 2)
+		pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for i in u.max_hp:
+			pips.add_child(_icon("hp", 12, Color("50d8bd") if i < u.hp else Color(0.25, 0.12, 0.12)))
+		for i in u.shield:
+			pips.add_child(_icon("shield", 13, Color(1, 0.7, 0.25)))
+		v.add_child(pips)
+		var st := HBoxContainer.new()
+		st.alignment = BoxContainer.ALIGNMENT_CENTER
+		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		st.add_child(_icon("move", 16, Color(0.8, 0.85, 1.0, 0.25 if u.moved else 1.0)))
+		st.add_child(_icon("act", 16, Color(1.0, 0.8, 0.4, 0.25 if u.acted else 1.0)))
+		v.add_child(st)
+		var uid: int = u.uid
+		b.pressed.connect(func(): hero_pressed.emit(uid))
+		roster.add_child(b)
+
+## skills: [{name, icon, col, cost, usable, active, tip}]
+func set_skills(skills: Array) -> void:
+	for c in skill_bar.get_children():
+		c.hide()
+		c.queue_free()
+	_layout.call_deferred()
+	for i in skills.size():
+		var sk: Dictionary = skills[i]
+		var col: Color = sk["col"].lerp(Color("f1c98a"), .33)
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 4)
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(67, 67)
+		b.icon = Icons.tex(sk["icon"], 1.3)
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var active: bool = sk.get("active", false)
+		var basic: bool = sk.get("basic", false)
+		b.add_theme_stylebox_override("normal", _round_style(Color(0.08, 0.07, 0.1, 0.9), col * Color(1, 1, 1, 1.0 if active else (0.75 if basic else 0.45)), 40 if not basic else 18))
+		b.add_theme_stylebox_override("hover", _round_style(Color(0.14, 0.12, 0.16, 0.95), col, 40 if not basic else 18))
+		b.add_theme_stylebox_override("pressed", _round_style(col * Color(0.4, 0.4, 0.4, 1), Color.WHITE, 40 if not basic else 18))
+		b.add_theme_stylebox_override("disabled", _round_style(Color(0.05, 0.05, 0.06, 0.7), Color(0.3, 0.3, 0.3, 0.25), 40 if not basic else 18))
+		b.add_theme_color_override("icon_normal_color", col.lightened(.24))
+		b.add_theme_color_override("icon_hover_color", col.lightened(0.3))
+		b.add_theme_color_override("icon_pressed_color", Color.WHITE)
+		b.add_theme_color_override("icon_disabled_color", Color(0.35, 0.35, 0.38))
+		b.disabled = not sk["usable"]
+		if active:
+			b.add_theme_stylebox_override("normal", _round_style(col * Color(0.35, 0.35, 0.35, 1), Color.WHITE, 40 if not basic else 18))
+		var idx := i
+		b.pressed.connect(func(): skill_pressed.emit(idx))
+		b.mouse_entered.connect(func(): show_tip(sk["tip"], b))
+		b.mouse_exited.connect(func(): tip.visible = false)
+		box.add_child(b)
+		var cost := HBoxContainer.new()
+		cost.alignment = BoxContainer.ALIGNMENT_CENTER
+		cost.add_theme_constant_override("separation", 1)
+		cost.custom_minimum_size = Vector2(0, 16)
+		for k in int(sk["cost"]):
+			cost.add_child(_icon("heart", 15, Color(1, 0.4, 0.5) if sk["usable"] else Color(0.4, 0.3, 0.35)))
+		if sk["cost"] == 0:
+			cost.add_child(_label(str(i + 1), 12, Color(1, .93, .8, .83)))
+		box.add_child(cost)
+		skill_bar.add_child(box)
+
+# ---------------------------------------------------------------- 悬停卡片
+func _build_tip() -> void:
+	tip = PanelContainer.new()
+	tip.add_theme_stylebox_override("panel", panel_style(0.92, 10, Color(1, 1, 1, 0.15)))
+	tip.custom_minimum_size = Vector2(300, 0)
+	tip.visible = false
+	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_label = RichTextLabel.new()
+	tip_label.bbcode_enabled = true
+	tip_label.fit_content = true
+	tip_label.scroll_active = false
+	tip_label.custom_minimum_size = Vector2(300, 0)
+	tip_label.add_theme_font_size_override("normal_font_size", 16)
+	tip_label.add_theme_font_size_override("bold_font_size", 19)
+	tip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip.add_child(tip_label)
+	root.add_child(tip)
+
+func show_tip(bb: String, near: Control) -> void:
+	tip_label.text = bb
+	tip.visible = true
+	tip.reset_size()
+	await get_tree().process_frame
+	var r := near.get_global_rect()
+	tip.position = Vector2(clampf(r.position.x + r.size.x * 0.5 - tip.size.x * 0.5, 8, root.size.x - tip.size.x - 8), r.position.y - tip.size.y - 14)
+
+func _build_info() -> void:
+	info = PanelContainer.new()
+	info.add_theme_stylebox_override("panel", panel_style(0.85, 12))
+	info.custom_minimum_size = Vector2(236, 0)
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_box = VBoxContainer.new()
+	info_box.add_theme_constant_override("separation", 6)
+	info.add_child(info_box)
+	info.visible = false
+	root.add_child(info)
+
+## 悬停在格子上：单位（名字、血、状态）+ 地形
+## 地形说明：图标为主。每行 = 一串图标/数字 + 一句很短的说明
+const C_FIRE := Color(1, 0.5, 0.15)
+const C_WATER := Color(0.4, 0.72, 1)
+const C_POISON := Color(0.6, 0.95, 0.2)
+const C_ELEC := Color(1, 0.9, 0.3)
+const C_BAD := Color(1, 0.35, 0.35)
+const TERRAIN := {
+	"低草": {"icon": "grass", "col": Color(0.6, 0.8, 0.3), "rows": [
+		[[["fire", C_FIRE], "→", ["fire", C_FIRE]], "可燃，相邻火焰会蔓延过来"],
+		[[["wet", C_WATER], "→", ["grass", Color(0.4, 0.65, 0.2)]], "浇水长成高草"],
+		[[["poison", C_POISON], "→", ["thorns", Color(0.8, 0.3, 0.4)]], "染毒变荆棘"]]},
+	"高草": {"icon": "grass", "col": Color(0.4, 0.65, 0.2), "rows": [
+		[[["eye", Color(0.7, 0.9, 0.6)], ["shot", C_BAD], ["lob", C_BAD]], "藏身其中：不会被射击、抛射选中"],
+		[[["fire", C_FIRE], "→", ["fire", C_FIRE]], "可燃"],
+		[[["poison", C_POISON], "→", ["thorns", Color(0.8, 0.3, 0.4)]], "染毒变荆棘"]]},
+	"火焰": {"icon": "fire", "col": C_FIRE, "rows": [
+		[[["move", Color(0.8, 0.85, 1)], ["burn", C_FIRE], "+1"], "踩进去、回合结束站在上面：燃烧 +1"],
+		[[["fire", C_FIRE], "→", ["grass", Color(0.5, 0.75, 0.3)]], "每回合烧到相邻的草和荆棘"],
+		[[["fire", C_FIRE], "→", ["pool", C_POISON], "=", ["flare", C_BAD], "2"], "碰到毒池/毒雾：爆炸"],
+		[[["wet", C_WATER], "→", "✕"], "水能浇灭"]]},
+	"水洼": {"icon": "puddle", "col": C_WATER, "rows": [
+		[[["move", Color(0.8, 0.85, 1)], ["wet", C_WATER], ["burn", Color(0.5, 0.5, 0.5)], "✕"], "进入：变潮湿，扑灭身上的燃烧"],
+		[[["zap", C_ELEC], "⇄"], "导电：电会沿相连的导电格传开"],
+		[[["fire", C_FIRE], "→", ["fog", Color(0.85, 0.85, 0.9)]], "遇火蒸发成雾"],
+		[[["poison", C_POISON], "→", ["pool", C_POISON]], "染毒变毒池"]]},
+	"毒池": {"icon": "pool", "col": C_POISON, "rows": [
+		[[["move", Color(0.8, 0.85, 1)], ["poison", C_POISON], "+1"], "踩进去、回合结束站在上面：中毒 +1"],
+		[[["zap", C_ELEC], "⇄"], "导电"],
+		[[["fire", C_FIRE], "→", ["flare", C_BAD], "2"], "遇火爆炸，相连的毒池/毒雾一起炸"]]},
+	"雾": {"icon": "fog", "col": Color(0.85, 0.85, 0.9), "rows": [
+		[[["shot", C_BAD], ["lob", C_BAD], "✕"], "雾里的单位不能射击、抛射"],
+		[[["poison", C_POISON], "→", ["fog", C_POISON]], "染毒变毒雾"],
+		[[["zap", C_ELEC], "→", ["cloud", Color(0.65, 0.7, 0.9)]], "通电变乌云"]]},
+	"毒雾": {"icon": "fog", "col": C_POISON, "rows": [
+		[[["move", Color(0.8, 0.85, 1)], ["poison", C_POISON], "+1"], "踩进去、回合结束站在上面：中毒 +1"],
+		[[["shot", C_BAD], ["lob", C_BAD], "✕"], "雾里的单位不能射击、抛射"],
+		[[["burn", C_FIRE], "→", ["flare", C_BAD], "2"], "火或燃烧中的单位进入：爆炸"],
+		[[["zap", C_ELEC], "→", ["cloud", Color(0.65, 0.7, 0.9)]], "通电变乌云"]]},
+	"乌云": {"icon": "cloud", "col": Color(0.65, 0.7, 0.9), "rows": [
+		[[["zap", C_ELEC], "1", "⇄"], "回合结束落雷：电击下方，并沿导电格传开"],
+		[[["cloud", Color(0.65, 0.7, 0.9)], "→", ["fog", Color(0.85, 0.85, 0.9)]], "散去后留下雾"]]},
+	"荆棘": {"icon": "thorns", "col": Color(0.8, 0.3, 0.4), "rows": [
+		[[["move", Color(0.8, 0.85, 1)], ["hp", C_BAD], "-1"], "离开这格时受 1 点伤害"],
+		[[["fire", C_FIRE], "→", ["fire", C_FIRE]], "可燃"],
+		[[["wet", C_WATER], "→", ["thorns", Color(0.8, 0.3, 0.4)], "+"], "浇水会向四周蔓延"]]},
+}
+
+func _terrain_card(ground: String, turns: int) -> void:
+	var d: Dictionary = TERRAIN.get(ground, {})
+	if d.is_empty(): return
+	var col: Color = d["col"]
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	head.add_child(_icon(d["icon"], 26, col))
+	head.add_child(_label(ground, 19, col))
+	if turns > 0:
+		head.add_child(_icon("hourglass", 16, Color(0.8, 0.8, 0.9)))
+		head.add_child(_label(str(turns), 16, Color(0.8, 0.8, 0.9)))
+	info_box.add_child(head)
+	for row in d["rows"]:
+		var line := VBoxContainer.new()
+		line.add_theme_constant_override("separation", 0)
+		var chips := HBoxContainer.new()
+		chips.add_theme_constant_override("separation", 4)
+		for it in row[0]:
+			if it is String: chips.add_child(_label(it, 18, Color(0.95, 0.95, 1)))
+			else: chips.add_child(_icon(it[0], 24, it[1]))
+		line.add_child(chips)
+		var cap := _label(row[1], 13, Color(0.68, 0.68, 0.76))
+		cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cap.custom_minimum_size.x = 220
+		line.add_child(cap)
+		info_box.add_child(line)
+
+func _row(items: Array, caption: String) -> void:
+	var line := VBoxContainer.new()
+	line.add_theme_constant_override("separation", 0)
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 4)
+	for it in items:
+		if it is String: chips.add_child(_label(it, 18, Color(0.95, 0.95, 1)))
+		else: chips.add_child(_icon(it[0], 24, it[1]))
+	line.add_child(chips)
+	if caption != "":
+		var cap := _label(caption, 13, Color(0.68, 0.68, 0.76))
+		cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cap.custom_minimum_size.x = 220
+		line.add_child(cap)
+	info_box.add_child(line)
+
+const UNIT_NAME := {"crawler": "爬行者", "spitter": "吐丝者", "roller": "滚动者", "lamplighter": "点灯者", "globe": "玻璃球"}
+const IMMUNE := {"fire01": [["fire", "flare"], "免疫火焰和爆炸伤害，自己不会燃烧"], "water01": [["wet"], "免疫水伤害；被点燃会立刻变潮湿"],
+	"elec01": [["zap"], "免疫电伤害"], "poison01": [["poison"], "中毒不扣它的血；毒爆反而回 1 血"]}
+
+## extra: hidden, blind, intent{icon,dmg,name,effect,target}, incoming, lethal
+func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {}) -> void:
+	for c in info_box.get_children():
+		info_box.remove_child(c)
+		c.queue_free()
+	info.size = Vector2.ZERO
+	if unit == null and ground == "":
+		info.visible = false
+		return
+	info.visible = true
+	if unit:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var col: Color = UnitView.ELEM_COL.get(unit.kind, Color.WHITE)
+		if unit.side == "enemy": col = Color(1, 0.45, 0.4)
+		elif unit.side == "target": col = Color(0.7, 0.9, 1.0)
+		row.add_child(_icon(HERO_ICON.get(unit.kind, "globe" if unit.side == "target" else (intent_icon if intent_icon != "" else "skull")), 26, col))
+		row.add_child(_label(UNIT_NAME.get(unit.kind, HERO_NAME.get(unit.kind, unit.kind)), 20, col.lightened(0.2)))
+		info_box.add_child(row)
+		var pips := HBoxContainer.new()
+		pips.add_theme_constant_override("separation", 2)
+		for i in unit.max_hp:
+			pips.add_child(_icon("hp", 14, (Color("50d8bd") if unit.side != "enemy" else Color(0.95, 0.3, 0.3)) if i < unit.hp else Color(0.25, 0.12, 0.12)))
+		for i in unit.shield: pips.add_child(_icon("shield", 15, Color(1, 0.7, 0.25)))
+		if unit.side != "target":
+			pips.add_child(Control.new())
+			pips.add_child(_icon("move", 16, Color(0.8, 0.85, 1)))
+			pips.add_child(_label(str(unit.move_range()), 15))
+		info_box.add_child(pips)
+		# 下回合的攻击 / 将受到的伤害
+		var it: Dictionary = extra.get("intent", {})
+		if not it.is_empty():
+			var items := [[it["icon"], Color(1, 0.35, 0.3)], str(it["dmg"]), "→"]
+			if it.get("target", "") != "": items.append([it["target"], Color(0.9, 0.9, 1)])
+			_row(items, "下回合：%s。%s" % [it["name"], it.get("effect", "")])
+		var inc: int = extra.get("incoming", 0)
+		if inc > 0:
+			_row([["skull" if extra.get("lethal", false) else "hp", C_BAD], "-%d" % inc], "敌人下回合会打中它" + ("，会死" if extra.get("lethal", false) else ""))
+		# 状态
+		if unit.shield > 0: _row([["shield", Color(1, 0.7, 0.25)], str(unit.shield)], "护盾：先抵挡伤害，整场战斗有效")
+		if unit.burn > 0: _row([["burn", C_FIRE], str(unit.burn)], "燃烧：每回合 -1 血，并烧掉 1 点血量上限；层数每回合 -1；进水洼可扑灭")
+		if unit.poison > 0: _row([["poison", C_POISON], "%d/5" % unit.poison], "中毒：每回合 -1 血，并传给相邻单位 1 层；满 5 层毒爆 -3 血")
+		if unit.wet: _row([["wet", C_WATER]], "潮湿：受到的电伤害翻倍；下次着火只会被烘干")
+		if unit.rage > 0: _row([["rage", Color(1, 0.4, 0.1)], str(unit.rage)], "狂怒：还剩 %d 回合；每回合开始火翼灼烧周围 8 格" % unit.rage)
+		if extra.get("hidden", false): _row([["eye", Color(0.7, 0.9, 0.6)], ["shot", C_BAD], ["lob", C_BAD], "✕"], "藏在高草里：不会被射击、抛射选中")
+		if extra.get("blind", false): _row([["fog", Color(0.85, 0.85, 0.9)], ["shot", C_BAD], ["lob", C_BAD], "✕"], "在雾里：不能射击、抛射")
+		if IMMUNE.has(unit.kind):
+			var im: Array = IMMUNE[unit.kind]
+			var items := []
+			for ic in im[0]: items.append([ic, Color(0.75, 0.75, 0.8)])
+			items.append("✕")
+			_row(items, im[1])
+		if unit.side == "target":
+			_row([["globe", Color(0.7, 0.9, 1)]], "被打碎就输：不能移动，也不能被推动")
+			_row([["burn", Color(0.75, 0.75, 0.8)], ["poison", Color(0.75, 0.75, 0.8)], ["wet", Color(0.75, 0.75, 0.8)], "✕"], "不吃燃烧、中毒、潮湿：只有直接伤害能打碎它")
+	if ground != "":
+		if unit: info_box.add_child(HSeparator.new())
+		_terrain_card(ground, turns)
+	info.reset_size()
+	_layout.call_deferred()
+
+# ---------------------------------------------------------------- 横幅 / 全屏
+func show_banner(txt: String, icon: String, col: Color, sub := "", dur := 1.3) -> void:
+	if banner: banner.queue_free()
+	banner = Control.new()
+	banner.set_anchors_preset(Control.PRESET_FULL_RECT)
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(banner)
+	var band := ColorRect.new()
+	band.color = Color(.02, .04, .067, .79)
+	band.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+	band.offset_top = -62; band.offset_bottom = 62
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_child(band)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
+	row.offset_top = -50; row.offset_bottom = 50
+	row.add_theme_constant_override("separation", 22)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_child(row)
+	if icon != "": row.add_child(_icon(icon, 64, col))
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(_label(txt, 50, col))
+	if sub != "": v.add_child(_label(sub, 20, Color(0.85, 0.85, 0.9, 0.8)))
+	row.add_child(v)
+	banner.modulate = Color(1, 1, 1, 0)
+	band.scale = Vector2(1, 0.1)
+	band.pivot_offset = Vector2(0, 62)
+	var tw := banner.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(banner, "modulate:a", 1.0, 0.18)
+	tw.tween_property(band, "scale:y", 1.0, 0.25).set_trans(Tween.TRANS_EXPO)
+	tw.tween_property(row, "position:x", row.position.x, 0.4).from(row.position.x - 60).set_trans(Tween.TRANS_EXPO)
+	tw.chain().tween_interval(dur)
+	tw.chain().tween_property(banner, "modulate:a", 0.0, 0.3)
+	var b := banner
+	tw.chain().tween_callback(func(): if is_instance_valid(b): b.queue_free())
+
+## 关卡开场：黑屏，巨大的白字写这关的核心玩法，然后黑幕淡出露出棋盘。
+## 黑幕立刻盖上（挡住布置棋盘的那一帧）；黑幕开始淡出时发 card_revealing，镜头可以同时运镜。
+var card_layer: CanvasLayer
+signal card_revealing     # 黑幕开始淡出
+
+
+func title_card(word: String, sub: String) -> void:
+	if card_layer: card_layer.queue_free()
+	card_layer = CanvasLayer.new()
+	card_layer.layer = 20                      # 盖住 HUD 和遮幅，暂停菜单（30）仍在最上面
+	add_child(card_layer)
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	black.mouse_filter = Control.MOUSE_FILTER_STOP   # 开场期间挡住点击
+	black.theme = root.theme
+	card_layer.add_child(black)
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 0)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	black.add_child(box)
+	var big := Label.new()
+	big.text = word
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var vs := get_viewport().get_visible_rect().size
+	var h := vs.y
+	# 大字：英文单词，字号最大到画面高度 45%，按实际字宽收到画面宽度 88% 以内
+	var font: Font = root.theme.default_font if root.theme and root.theme.default_font else ThemeDB.fallback_font
+	var big_px := int(h * 0.45)
+	var w0: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, big_px).x
+	if w0 > vs.x * 0.88: big_px = int(big_px * vs.x * 0.88 / w0)
+	big.add_theme_font_size_override("font_size", big_px)
+	big.add_theme_color_override("font_color", Color.WHITE)
+	big.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(big)
+	var small := Label.new()
+	small.text = sub
+	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	small.add_theme_font_size_override("font_size", int(min(h * 0.09, vs.x * 0.85 / maxi(1, sub.length()))))
+	small.add_theme_color_override("font_color", Color(0.75, 0.75, 0.78))
+	small.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(small)
+	big.modulate.a = 0.0
+	small.modulate.a = 0.0
+	await get_tree().process_frame
+	if not is_inside_tree(): return      # 开场期间从暂停菜单换了关
+	big.pivot_offset = big.size / 2.0
+	# 黑屏上先一声心跳，再让大字砸出来
+	Audio.sfx("heartbeat", -4.0, 0.0)
+	await get_tree().create_timer(0.55, false).timeout
+	if not is_inside_tree(): return
+	Audio.sfx("flash_impact", -3.0, 0.0, 0.8)
+	big.scale = Vector2(1.12, 1.12)
+	var tw := big.create_tween().set_parallel(true)
+	tw.tween_property(big, "modulate:a", 1.0, 0.08)
+	tw.tween_property(big, "scale", Vector2(1.0, 1.0), 2.2).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(small, "modulate:a", 1.0, 0.6).set_delay(0.45)
+	await get_tree().create_timer(2.0, false).timeout
+	if not is_inside_tree(): return
+	# 黑幕淡出，字跟着散掉
+	var out := black.create_tween().set_parallel(true)
+	out.tween_property(box, "modulate:a", 0.0, 0.5)
+	out.tween_property(black, "color:a", 0.0, 1.1).set_delay(0.25).set_trans(Tween.TRANS_SINE)
+	var layer := card_layer
+	out.chain().tween_callback(func():
+		if is_instance_valid(layer): layer.queue_free())
+	await get_tree().create_timer(0.3, false).timeout
+	if not is_inside_tree(): return
+	card_revealing.emit()
+
+func float_text(screen_pos: Vector2, txt: String, col: Color, size := 34, icon := "") -> void:
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 2)
+	if icon != "": h.add_child(_icon(icon, size, col))
+	if txt != "": h.add_child(_label(txt, size, col))
+	root.add_child(h)
+	h.position = screen_pos - Vector2(30, 20)
+	h.scale = Vector2(0.4, 0.4)
+	var tw := h.create_tween()
+	tw.tween_property(h, "scale", Vector2(1.15, 1.15), 0.12).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(h, "scale", Vector2.ONE, 0.1)
+	tw.parallel().tween_property(h, "position:y", h.position.y - 46, 0.9).set_ease(Tween.EASE_OUT)
+	tw.tween_property(h, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(h.queue_free)
+
+## 一颗心力宝石从屏幕某处飞向顶部
+func fly_heart(from: Vector2) -> void:
+	var g := _icon("heart", 34, Color(1, 0.45, 0.55))
+	root.add_child(g)
+	g.position = from - Vector2(17, 17)
+	var to := heart_screen_pos() - Vector2(17, 17)
+	var tw := g.create_tween()
+	var mid := (g.position + to) * 0.5 + Vector2(0, -120)
+	tw.tween_method(func(k: float):
+		var a := g.position
+		var p := (1 - k) * (1 - k) * (from - Vector2(17, 17)) + 2 * (1 - k) * k * mid + k * k * to
+		g.position = p, 0.0, 1.0, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(g.queue_free)
+
+func clear_overlay() -> void:
+	if overlay: overlay.queue_free()
+	overlay = null
+
+func _overlay_base(alpha := 0.82) -> Control:
+	clear_overlay()
+	overlay = ColorRect.new()
+	(overlay as ColorRect).color = Color(1, 1, 1, alpha)
+	var dusk := ShaderMaterial.new()
+	dusk.shader = preload("res://night/dusk.gdshader")
+	overlay.material = dusk
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(overlay)
+	return overlay
+
+## 选 3 只出战
+func show_select(level_title: String, goal_icon_name: String, goal_txt: String, preselect: Array) -> void:
+	var o := _overlay_base(1.)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_CENTER)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 26)
+	v.position = Vector2(-599, -301)
+	v.custom_minimum_size = Vector2(1198, 602)
+	o.add_child(v)
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 16)
+	head.add_child(_label(level_title, 40, Color("faedda")))
+	head.add_child(_icon(goal_icon_name, 40, Color(1, 0.8, 0.5)))
+	head.add_child(_label(goal_txt, 22, Color(1, 0.85, 0.6)))
+	v.add_child(head)
+	var hint := _label("选择三位守护者", 19, Color("b2becc"))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hint)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 22)
+	v.add_child(row)
+	var chosen := preselect.duplicate()
+	var go := Button.new()
+	var cards := {}
+	var refresh := func():
+		for k in cards:
+			var col: Color = UnitView.ELEM_COL[k]
+			var on: bool = chosen.has(k)
+			cards[k].add_theme_stylebox_override("normal", _round_style(Color(0.08, 0.07, 0.1, 0.95) if on else Color(0.05, 0.05, 0.06, 0.8), Color("d9af71") if on else Color("475367"), 22))
+			cards[k].modulate = Color.WHITE if on else Color(0.56,0.59,0.68)
+			cards[k].get_node("Picked").visible = on
+		go.disabled = chosen.size() != 3
+	for k in ["fire01", "poison01", "water01", "elec01"]:
+		var col: Color = UnitView.ELEM_COL[k]
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(272, 362)
+		b.add_theme_stylebox_override("hover", _round_style(Color(0.12, 0.1, 0.14, 0.95), col, 22))
+		b.add_theme_stylebox_override("pressed", _round_style(Color(0.12, 0.1, 0.14, 0.95), Color.WHITE, 22))
+		var d: Dictionary = Data.unit_def(k)
+		b.tooltip_text = str(d.get("role", ""))
+		var cv := VBoxContainer.new()
+		cv.alignment = BoxContainer.ALIGNMENT_CENTER
+		cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.add_theme_constant_override("separation", 10)
+		b.add_child(cv)
+		cv.add_child(_portrait(k, 252))
+		var seal := HBoxContainer.new()
+		seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		seal.alignment = BoxContainer.ALIGNMENT_CENTER
+		seal.add_child(_icon(HERO_ICON[k], 22, col))
+		cv.add_child(seal)
+		var nl := _label(HERO_NAME[k], 23, Color("f5e6ca"))
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		seal.add_child(nl)
+		var stats := HBoxContainer.new()
+		stats.alignment = BoxContainer.ALIGNMENT_CENTER
+		stats.add_theme_constant_override("separation", 4)
+		stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for i in int(d.get("hp", 3)): stats.add_child(_icon("hp", 13, Color("50d8bd")))
+		stats.add_child(_label("  ", 10))
+		stats.add_child(_icon("move", 18, Color(0.8, 0.85, 1)))
+		stats.add_child(_label(str(int(d.get("move", 3))), 18))
+		cv.add_child(stats)
+		var kk: String = k
+		b.pressed.connect(func():
+			Audio.sfx("ui_click", -4.0)
+			if chosen.has(kk): chosen.erase(kk)
+			elif chosen.size() < 3: chosen.append(kk)
+			refresh.call())
+		var pick := PanelContainer.new()
+		pick.name = "Picked"
+		pick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pick.add_theme_stylebox_override("panel", panel_style(.96, 3, Color("bd985d")))
+		pick.position = Vector2(210,22)
+		pick.add_child(_icon("act",19,Color("ffd18a")))
+		b.add_child(pick)
+		cards[k] = b
+		row.add_child(b)
+	go.text = "进入房间    ›"
+	go.add_theme_font_size_override("font_size", 22)
+	go.custom_minimum_size = Vector2(200, 70)
+	go.add_theme_stylebox_override("normal", _round_style(Color("643e23"), Color("efbd72"), 35))
+	go.add_theme_stylebox_override("hover", _round_style(Color("8b5325"), Color("ffdfa8"), 35))
+	go.add_theme_stylebox_override("disabled", _round_style(Color(0.1, 0.1, 0.1, 0.6), Color(0.3, 0.3, 0.3, 0.3), 35))
+	go.pressed.connect(func():
+		Audio.sfx("ui_confirm")
+		var order := ["fire01", "poison01", "water01", "elec01"].filter(func(x): return chosen.has(x))
+		clear_overlay()
+		heroes_chosen.emit(order))
+	var gor := HBoxContainer.new()
+	gor.alignment = BoxContainer.ALIGNMENT_CENTER
+	gor.add_child(go)
+	v.add_child(gor)
+	refresh.call()
+
+func show_result(win: bool, last_level: bool) -> void:
+	var o := _overlay_base(0.0)
+	(o.material as ShaderMaterial).set_shader_parameter("dawn",1.0 if win else 0.0)
+	var tw := o.create_tween()
+	tw.tween_property(o, "color:a", 0.75, 1.0)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_CENTER)
+	v.position = Vector2(-300, -140)
+	v.custom_minimum_size = Vector2(600, 280)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 30)
+	o.add_child(v)
+	var col := Color(1.0, 0.85, 0.55) if win else Color(0.85, 0.3, 0.35)
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 18)
+	head.add_child(_icon("moon" if win else "skull", 72, col))
+	head.add_child(_label(("黎明" if last_level else "天亮了") if win else "梦碎了", 64, col))
+	v.add_child(head)
+	var b := Button.new()
+	b.text = ("下一夜    ›" if not last_level else "回到第一夜") if win else "再试一次"
+	b.add_theme_font_size_override("font_size", 22)
+	b.custom_minimum_size = Vector2(200, 70)
+	b.add_theme_stylebox_override("normal", _round_style(Color(0.15, 0.12, 0.2, 0.95), col, 35))
+	b.add_theme_stylebox_override("hover", _round_style(Color(0.25, 0.2, 0.3, 1), Color.WHITE, 35))
+	b.pressed.connect(func():
+		Audio.sfx("ui_confirm")
+		clear_overlay()
+		result_closed.emit(not win))
+	var br := HBoxContainer.new()
+	br.alignment = BoxContainer.ALIGNMENT_CENTER
+	br.add_child(b)
+	v.add_child(br)
+
+func set_visible_hud(on: bool) -> void:
+	for c in root.get_children():
+		if c != overlay and c != banner: c.visible = on and (c != info or info.visible) and c != tip

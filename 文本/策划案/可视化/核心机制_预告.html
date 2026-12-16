@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Project Dark Fairytale · 核心机制</title>
+<style>
+  body { margin: 0; background: #0d0c12; color: #e8e4f0; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 40px 24px 60px; }
+  h1 { font-size: 40px; letter-spacing: 6px; margin: 0; text-align: center; }
+  .sub { text-align: center; color: #9a93ad; margin: 8px 0 40px; letter-spacing: 2px; }
+  .shot { margin: 0 0 44px; padding: 22px; border: 1px solid #2a2635; border-radius: 14px; background: linear-gradient(180deg, #15131c, #0f0e15); }
+  .shot h2 { margin: 0 0 4px; font-size: 22px; }
+  .shot h2 span { color: #6d6680; font-size: 14px; margin-right: 10px; }
+  .shot p { margin: 0 0 16px; color: #a9a2bb; }
+  .frames { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .frame { text-align: center; }
+  .frame .cap { font-size: 13px; color: #cfc8de; margin-top: 6px; max-width: 230px; }
+  .arrow { font-size: 26px; color: #6d6680; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 20px; font-size: 13px; color: #a9a2bb; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; }
+  .anim { animation: pulse 1.6s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes pulse { 50% { opacity: .55; transform: scale(1.08); } }
+  .tag { font-size: 11px; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>场 地 即 武 器</h1>
+  <div class="sub">PROJECT DARK FAIRYTALE · 元素反应核心机制</div>
+  <div id="shots"></div>
+  <div class="legend" id="legend"></div>
+</div>
+<script>
+const C = { "": "#26232f", 草: "#3f7d3a", 火: "#e2553d", 雾: "#8b8f9c", 毒雾: "#8a5fb4", 水: "#3a7fc0", 毒池: "#5f9e45", 炸: "#ffb347", 云: "#4b5577" };
+const NAMES = { 草: "高草 [可燃]", 火: "火焰", 雾: "雾", 毒雾: "毒雾", 水: "水洼 [导体]", 毒池: "毒池 [导体]", 炸: "爆炸 2点", 云: "乌云" };
+const S = 42, COLS = 5, ROWS = 3;
+
+// 每格："地面" 或 "地面|单位|状态" ；单位：敌 / 我
+function grid(cells, fx = []) {
+  const w = COLS * S + 8, h = ROWS * S + 8;
+  let g = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
+  cells.forEach((row, y) => row.split(",").forEach((c, x) => {
+    const [ground, unit, status] = c.split("|");
+    const X = 4 + x * S, Y = 4 + y * S;
+    const hot = ground === "炸";
+    g += `<rect x="${X}" y="${Y}" width="${S - 3}" height="${S - 3}" rx="5" fill="${C[ground] ?? C[""]}" ${hot ? 'class="anim"' : ""}/>`;
+    if (hot) g += `<text x="${X + 19}" y="${Y + 26}" text-anchor="middle" font-size="18">💥</text>`;
+    if (unit) {
+      g += `<circle cx="${X + 19}" cy="${Y + 20}" r="12" fill="${unit === "我" ? "#e0c36a" : "#c94b5b"}" stroke="#0d0c12" stroke-width="2"/>`;
+      g += `<text x="${X + 19}" y="${Y + 25}" text-anchor="middle" font-size="12" fill="#0d0c12" font-weight="700">${unit}</text>`;
+      if (status) g += `<rect x="${X + 1}" y="${Y + 28}" width="${S - 5}" height="11" rx="3" fill="#0d0c12cc"/><text class="tag" x="${X + 19}" y="${Y + 37}" text-anchor="middle" fill="${status.includes("燃") ? "#ff9a6b" : status.includes("湿") ? "#8fc3ef" : "#c9a6ee"}">${status}</text>`;
+    }
+  }));
+  for (const f of fx) g += f;
+  return g + "</svg>";
+}
+const bolt = (x1, y1, x2, y2) => `<line x1="${4 + x1 * S + 19}" y1="${4 + y1 * S + 19}" x2="${4 + x2 * S + 19}" y2="${4 + y2 * S + 19}" stroke="#ffe75a" stroke-width="3" stroke-dasharray="4 3" class="anim"/>`;
+const push = (x1, y, x2) => `<line x1="${4 + x1 * S + 30}" y1="${4 + y * S + 19}" x2="${4 + x2 * S + 6}" y2="${4 + y * S + 19}" stroke="#fff" stroke-width="2.5" marker-end="url(#a)"/>`;
+
+const SHOTS = [
+  { t: "烧草连锁", n: "01", d: "火攻点燃 [可燃] 草地，火焰沿草地蔓延。燃烧烧掉的不是血，是血量上限。",
+    f: [[["草,草,草|敌,草,", ",草,草,草|敌,", ",,,,"], "火攻打中一格高草"],
+        [["火,火,草|敌,草,", ",火,草,草|敌,", ",,,,"], "火焰每回合向相邻 [可燃] 蔓延"],
+        [["火,火,火|敌|燃烧,火,", ",火,火,火|敌|燃烧,", ",,,,"], "站在火上的敌人叠燃烧：灰烬❤ 无法回复"]] },
+  { t: "毒雾炸弹", n: "02", d: "毒污染雾，风把它吹进敌群，一把火引爆。相连的毒雾逐格连锁。",
+    f: [[["雾,雾,,敌,", "雾,雾,,敌,敌", ",,,,"], "毒攻：雾 → 毒雾"],
+        [["毒雾,毒雾,,敌,", "毒雾,毒雾,,敌,敌", ",,,,"].map(r => r), "风攻：整片毒雾吹走一格"],
+        [[",毒雾,毒雾,毒雾|敌,", ",毒雾,毒雾,毒雾|敌,毒雾|敌", ",,,,"], "火攻点向任意一格……"],
+        [[",炸,炸,炸|敌,", ",炸,炸,炸|敌,炸|敌", ",,,,"], "相连毒雾全部爆炸，每格 2 点"]] },
+  { t: "人肉引信", n: "03", d: "着火的敌人就是一根火柴。把它推进毒雾——燃烧还在，毒雾炸了。",
+    f: [[[",敌|燃烧,毒雾,毒雾,", ",,毒雾,毒雾|敌,", ",我,,,"], "敌人身上带着燃烧"],
+        [[",敌|燃烧,毒雾,毒雾,", ",,毒雾,毒雾|敌,", ",我,,,"], "我方把它推进毒雾", [push(1, 0, 2)]],
+        [[",,炸|敌|燃烧,炸,", ",,炸,炸|敌,", ",我,,,"], "爆炸连锁，引信本人继续燃烧"]] },
+  { t: "导电网", n: "04", d: "潮湿、水洼、毒池都是 [导体]。一发电攻，沿相连的导体无限传导。",
+    f: [[["水|敌,水,,毒池|敌,", ",水,水,毒池,", ",,,,敌"], "水洼与毒池连成一片"],
+        [["水|敌|潮湿,水,,毒池|敌|潮湿,", ",水,水,毒池,", ",,,,敌"], "水攻把敌人打湿"],
+        [["水|敌|潮湿,水,,毒池|敌|潮湿,", ",水,水,毒池,", ",,,,敌"], "电攻一格：整张网通电，潮湿者双倍",
+          [bolt(0, 0, 1, 0), bolt(1, 0, 1, 1), bolt(1, 1, 2, 1), bolt(2, 1, 3, 1), bolt(3, 1, 3, 0)]]] },
+  { t: "雷雨云", n: "05", d: "电攻让雾变成乌云，乌云每回合对脚下放电；毒攻又能把它变回毒雾。",
+    f: [[["雾|敌,雾,,,", ",,,,", ",,,,"], "一片雾"],
+        [["云|敌,云,,,", ",,,,", ",,,,"], "电攻：雾 → 乌云"],
+        [["云|敌,云,,,", ",,,,", ",,,,"], "每回合 1 点电攻，遇导体还会传导", [bolt(0, 0, 0, 0)]]] },
+];
+document.getElementById("shots").innerHTML =
+  `<svg width="0" height="0"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#fff"/></marker></defs></svg>` +
+  SHOTS.map(s => `<section class="shot"><h2><span>${s.n}</span>${s.t}</h2><p>${s.d}</p><div class="frames">${
+    s.f.map(([cells, cap, fx], i) => (i ? '<div class="arrow">→</div>' : "") + `<div class="frame">${grid(cells, fx)}<div class="cap">${cap}</div></div>`).join("")
+  }</div></section>`).join("");
+document.getElementById("legend").innerHTML = Object.entries(NAMES).map(([k, v]) => `<span><i style="background:${C[k]}"></i>${v}</span>`).join("") +
+  `<span><i style="background:#c94b5b;border-radius:50%"></i>敌人</span><span><i style="background:#e0c36a;border-radius:50%"></i>我方</span>`;
+</script>
+</body>
+</html>

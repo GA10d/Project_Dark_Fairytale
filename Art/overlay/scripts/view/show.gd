@@ -1,0 +1,884 @@
+class_name Show
+extends Node
+## 演出：把结算事件播成动作、特效、音效和镜头。普通攻击干脆利落，大招按分镜做完整演出。
+
+const EL_COL := {"火": Color(1.0, 0.45, 0.12), "水": Color(0.35, 0.7, 1.0), "毒": Color(0.55, 0.95, 0.2), "电": Color(0.75, 0.85, 1.0), "": Color(0.95, 0.9, 0.85)}
+
+var m   # main
+var speed := 1.0
+
+func _init(main = null) -> void:
+	m = main
+
+func view(uid: int) -> UnitView:
+	return m.views.get(uid)
+
+func P(c: Vector2i, y := 0.0) -> Vector3:
+	return m.board.cell_pos(c, y)
+
+func wait(t: float) -> void:
+	await m.get_tree().create_timer(t / speed, false).timeout
+
+func wait_real(t: float) -> void:
+	await m.get_tree().create_timer(t, false, false, true).timeout
+
+func screen(p: Vector3) -> Vector2:
+	return m.rig.cam.unproject_position(p)
+
+func skill_type(kind: String, nm: String) -> String:
+	return Data.skill(kind, nm).get("type", "")
+
+# ---------------------------------------------------------------- 入口
+func perform(events: Array) -> void:
+	var i := 0
+	while i < events.size():
+		var e: Dictionary = events[i]
+		if e["t"] == "cast":
+			var j := i + 1
+			while j < events.size() and events[j]["t"] != "end": j += 1
+			await cast_group(events.slice(i, j + 1))
+			i = j + 1
+		else:
+			await one(e, {})
+			i += 1
+
+func cast_group(g: Array) -> void:
+	var c: Dictionary = g[0]
+	var v := view(c["uid"])
+	if v == null: return
+	if v.side == "hero":
+		Audio.hero_cue(v.kind, 4.0)
+	match c["skill"]:
+		"吸火": await absorb(g)
+		"重击": await heavy(g)
+		"引雷", "雷暴": await sky_lightning(g)
+		"冲浪": await surf(g)
+		"拍打": await slap(g)
+		"众口同声": await chorus(g)
+		"恐惧": await fear(g)
+		"滚撞": await roll(g)
+		_: await generic(g)
+
+func rest_events(g: Array, from := 1) -> Array:
+	return g.slice(from)
+
+## 通用：起手动作 → 弹道 → 命中 → 逐个事件
+func generic(g: Array) -> void:
+	var c: Dictionary = g[0]
+	var v := view(c["uid"])
+	var nm: String = c["skill"]
+	var tp := skill_type(v.kind, nm)
+	var tgt := P(c["cell"], 0.5)
+	if c["cell"] != Vector2i(-1, -1): v.face_point(tgt)
+	var ctx := {"skill": nm, "caster": v}
+	match tp:
+		"近战":
+			v.lunge(tgt)
+			await wait(0.17)
+		"射击", "抛射":
+			await v.throw_pose()
+		_:
+			if nm in ["毒气喷发", "低语", "众口", "爆燃", "积雨云", "泼洒", "漩涡", "放电"]:
+				await v.cast_pose(0.22)
+				if v.kind == "poison01": _mouths(v, 1.5)
+			else:
+				await wait(0.05)
+	for e in rest_events(g):
+		await one(e, ctx)
+	v.relax()
+
+# ---------------------------------------------------------------- 单个事件
+func one(e: Dictionary, ctx: Dictionary) -> void:
+	match e["t"]:
+		"move":
+			var v := view(e["uid"])
+			var pts := []
+			for c in e["path"]: pts.append(P(c))
+			await v.walk(pts)
+			m.board.rustle(e["path"][-1])
+			m.board.ripple(e["path"][-1])
+		"jump":
+			var v := view(e["uid"])
+			Audio.sfx("whoosh")
+			await v.hop(P(e["to"]), 0.45, 1.4)
+		"teleport":
+			var v := view(e["uid"])
+			FX.one_shot(m.board, FX.sparks(Color(1, 0.5, 0.15), 50, 3.0, 0.7, 1.0, 0.05), v.chest(), 1.2)
+			Audio.sfx("teleport")
+			v.visible = false
+			await wait(0.18)
+			v.global_position = P(e["to"])
+			v.visible = true
+			v.flash(Color(1, 0.6, 0.2), 0.3)
+			FX.one_shot(m.board, FX.sparks(Color(1, 0.5, 0.15), 50, 3.0, 0.7, 1.0, 0.05), v.chest(), 1.2)
+		"projectile":
+			await projectile(e["from"], e["to"], ctx.get("skill", ""), view(e["uid"]))
+		"lob":
+			await lob(e["from"], e["to"], ctx.get("skill", ""), view(e["uid"]))
+		"area":
+			await area_burst(e, ctx)
+		"hit":
+			var v := view(e["uid"])
+			if v:
+				var by := view(e.get("by", -1))
+				v.hurt((v.global_position - by.global_position) if by else Vector3.ZERO)
+				Audio.sfx("hit_light" if e.get("el", "") != "" else "hit_heavy", -2.0)
+				m.rig.shake(0.35, 0.18)
+		"damage":
+			var v := view(e["uid"])
+			if v == null: return
+			var amt: int = e["amount"] - e.get("absorbed", 0)
+			var col := Color(1.0, 0.35, 0.3)
+			match e["kind"]:
+				"燃烧": col = Color(1.0, 0.55, 0.2)
+				"中毒", "毒爆": col = Color(0.65, 1.0, 0.25)
+				"电": col = Color(0.75, 0.88, 1.0)
+				"爆炸": col = Color(1.0, 0.75, 0.3)
+			if e.get("absorbed", 0) > 0:
+				v.shield_hit()
+				m.hud.float_text(screen(v.top()) + Vector2(-30, 0), "-%d" % e["absorbed"], Color(1, 0.75, 0.3), 26, "shield")
+			if amt > 0:
+				m.hud.float_text(screen(v.top()), "-%d" % amt, col, 40 if e["hp"] <= 0 else 34)
+				v.flash(Color(1, 0.2, 0.15), 0.25, 0.6)
+			v.apply(e)
+			await wait(0.08)
+		"immune":
+			var v := view(e["uid"])
+			if v: m.hud.float_text(screen(v.top()), "0", Color(0.7, 0.7, 0.75), 26)
+		"heal":
+			var v := view(e["uid"])
+			if v:
+				m.hud.float_text(screen(v.top()), "+%d" % e["amount"], Color(0.4, 1.0, 0.5), 32)
+				v.apply(e)
+		"status":
+			var v := view(e["uid"])
+			if v == null: return
+			var before_burn := v.burn
+			v.apply(e)
+			match e["what"]:
+				"burn":
+					if e["burn"] > before_burn:
+						FX.one_shot(m.board, FX.sparks(Color(1, 0.5, 0.15), 20, 2.0, 0.5, 2.0), v.chest(), 1.0)
+						Audio.sfx("fire_ignite", -8.0)
+				"extinguish", "dry":
+					FX.one_shot(m.board, FX.gas(Color(0.85, 0.85, 0.9, 0.5), 12, Vector3(0.2, 0.2, 0.2), 0.7, 1.2, 0.8), v.chest(), 2.0)
+					Audio.sfx("poison_gas", -10.0, 0.1, 1.4)
+				"poison":
+					FX.one_shot(m.board, FX.sparks(Color(0.6, 1.0, 0.25), 14, 1.2, 0.6, -1.0, 0.05), v.chest(), 1.0)
+				"wet":
+					FX.one_shot(m.board, FX.splash(16), v.chest(), 1.0)
+		"ground":
+			await ground_change(e)
+		"heart":
+			m.hud.set_heart(e["value"])
+			if e.get("gain", 0) > 0 and e.has("cell") and e["cell"] != Vector2i(-99, -99):
+				m.hud.fly_heart(screen(P(e["cell"], 0.6)))
+				Audio.sfx("shield", -6.0, 0.05, 1.5)
+		"explode":
+			explosion(P(e["cell"]))
+			await wait(0.12)
+		"burst":
+			var p := P(e["cell"], 0.6)
+			FX.one_shot(m.board, FX.gas(Color(0.5, 0.95, 0.2, 0.75), 30, Vector3(0.3, 0.2, 0.3), 1.2, 1.2, 2.0), p, 2.0)
+			FX.one_shot(m.board, FX.sparks(Color(0.6, 1.0, 0.2), 60, 4.0, 0.6, -3.0, 0.07), p, 1.2)
+			FX.shockwave(m.board, P(e["cell"]), Color(0.5, 1.0, 0.2), 1.6)
+			FX.flash_light(m.board, p, Color(0.5, 1.0, 0.25), 8.0, 4.0, 0.4)
+			Audio.sfx("poison_burst")
+			m.rig.shake(0.7, 0.3)
+			await wait(0.25)
+		"zap":
+			await zap_chain(e["cells"], e["origin"])
+		"lightning":
+			sky_bolt(P(e["cell"]))
+			await wait(0.2)
+		"push":
+			var v := view(e["uid"])
+			Audio.sfx("whoosh", -6.0)
+			await v.slide(P(e["to"]), 0.2)
+			m.board.rustle(e["to"]); m.board.ripple(e["to"])
+		"bump":
+			var v := view(e["uid"])
+			var d: Vector2i = e["dir"]
+			Audio.sfx("push_collide")
+			m.rig.shake(0.6, 0.25)
+			FX.one_shot(m.board, FX.sparks(Color(1, 0.9, 0.7), 18, 2.5, 0.4, -6.0), v.chest() + Vector3(d.x, 0, d.y) * 0.4, 1.0)
+			await v.bump(Vector3(d.x, 0, d.y))
+		"death":
+			var v := view(e["uid"])
+			if v:
+				Audio.sfx("death")
+				if e["side"] == "target":
+					Audio.sfx("globe_shatter")
+					m.sfx.impact_frames(2)
+					m.rig.shake(1.2, 0.5)
+				await v.die()
+		"burn_tick":
+			var v := view(e["uid"])
+			if v:
+				FX.one_shot(m.board, FX.flames(10, Vector3(0.2, 0.3, 0.2), 1.2, 0.45), v.global_position + Vector3(0, 0.3, 0), 1.0)
+				Audio.sfx("burn_tick", -4.0)
+				await wait(0.15)
+		"poison_tick":
+			var v := view(e["uid"])
+			if v:
+				FX.one_shot(m.board, FX.sparks(Color(0.6, 1.0, 0.2), 16, 1.0, 0.8, 1.0, 0.05), v.chest(), 1.2)
+				Audio.sfx("poison_bubble", -4.0)
+				await wait(0.12)
+		"fear":
+			pass
+		"marks":
+			m.refresh_marks()
+			for c in e["cells"]:
+				FX.one_shot(m.board, FX.gas(Color(0.55, 0.9, 0.2, 0.6), 12, Vector3(0.3, 0.05, 0.3), 0.6, 1.5, 0.6), P(c, 0.2), 2.0)
+			Audio.sfx("whisper")
+			await wait(0.4)
+		"flare":
+			for c in e["cells"]:
+				FX.one_shot(m.board, FX.flames(20, Vector3(0.3, 0.05, 0.3), 2.4, 0.7), P(c), 1.2)
+			FX.flash_light(m.board, P(e["cells"][0], 1.0), Color(1, 0.5, 0.15), 10.0, 5.0, 0.6)
+			Audio.sfx("fire_burst")
+			m.rig.shake(0.5, 0.3)
+			await wait(0.35)
+		"wings":
+			var v := view(e["uid"])
+			if v:
+				Audio.sfx("fire_burst", -4.0)
+				v.set_wings_open(1.0)
+				for c in e["cells"]:
+					FX.one_shot(m.board, FX.flames(10, Vector3(0.3, 0.05, 0.3), 1.2, 0.5), P(c), 1.0)
+				FX.shockwave(m.board, v.global_position, Color(1, 0.45, 0.1), 1.6)
+				await wait(0.3)
+		"rage_end":
+			var v := view(e["uid"])
+			if v:
+				v.drop_wings()
+				Audio.hero_hold_layer("fire01", false)
+		"spawn":
+			pass
+
+# ---------------------------------------------------------------- 弹道与范围
+func projectile(a: Vector2i, b: Vector2i, nm: String, caster: UnitView) -> void:
+	var col: Color = EL_COL["水"] if nm == "水弹" else Color(0.9, 0.95, 0.9)
+	var orb := Node3D.new()
+	m.board.add_child(orb)
+	if nm == "吐丝":
+		var strand := FX.particles({"amount": 40, "life": 0.35, "dir": Vector3.ZERO, "spread": 0.0, "v0": 0.0, "v1": 0.0,
+			"s0": 0.03, "s1": 0.05, "colors": [Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)], "mat": FX.glow_mat(Color(0.9, 1.0, 0.85), 2.0)})
+		orb.add_child(strand)
+		Audio.sfx("spit")
+	else:
+		var core := FX.particles({"amount": 50, "life": 0.3, "sphere": 0.08, "dir": Vector3.UP, "spread": 180.0, "v0": 0.1, "v1": 0.4,
+			"s0": 0.06, "s1": 0.14, "colors": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)], "mat": FX.glow_mat(col, 3.0)})
+		orb.add_child(core)
+		Audio.sfx("water_bubble" if nm == "水弹" else "whoosh")
+	var h := caster.chest() if caster else P(a, 0.6)
+	await FX.fly(orb, h, P(b, 0.55), 0.2 + 0.04 * Rules.manhattan(a, b), 0.0).finished
+	for p in orb.find_children("*", "GPUParticles3D", true, false): p.emitting = false
+	m.get_tree().create_timer(0.5, false).timeout.connect(orb.queue_free)
+	if nm == "水弹":
+		FX.one_shot(m.board, FX.splash(60), P(b, 0.4), 1.2)
+		Audio.sfx("water_splash")
+
+func lob(a: Vector2i, b: Vector2i, nm: String, caster: UnitView) -> void:
+	var orb := Node3D.new()
+	m.board.add_child(orb)
+	var col := Color(1, 0.5, 0.15)
+	match nm:
+		"低语":
+			col = EL_COL["毒"]
+			orb.add_child(FX.gas(Color(0.5, 0.95, 0.25, 0.7), 30, Vector3(0.05, 0.05, 0.05), 0.35, 0.6, 0.1))
+			Audio.sfx("whisper")
+		"引雷", "积雨云":
+			col = EL_COL["电"]
+			orb.add_child(FX.gas(Color(0.2, 0.22, 0.3, 0.8), 20, Vector3(0.1, 0.05, 0.1), 0.5, 0.8, 0.05))
+		_:
+			# 火蛾 / 抛灯：一团火
+			orb.add_child(FX.flames(18, Vector3(0.05, 0.05, 0.05), 0.4, 0.4))
+			orb.add_child(FX.embers(20, Vector3(0.05, 0.05, 0.05)))
+			var l := OmniLight3D.new(); l.light_color = col; l.light_energy = 2.5; l.omni_range = 2.5
+			orb.add_child(l)
+			if nm == "火蛾": _moth_wings(orb)
+			Audio.sfx("lamp_throw" if nm == "抛灯" else "whoosh")
+	var start := caster.chest() + Vector3(0, 0.3, 0) if caster else P(a, 1.0)
+	var dist: float = Rules.manhattan(a, b)
+	await FX.fly(orb, start, P(b, 0.3), 0.32 + dist * 0.06, 1.0 + dist * 0.25).finished
+	for p in orb.find_children("*", "GPUParticles3D", true, false): p.emitting = false
+	for l in orb.find_children("*", "OmniLight3D", true, false): l.visible = false
+	m.get_tree().create_timer(0.8, false).timeout.connect(orb.queue_free)
+
+func _moth_wings(orb: Node3D) -> void:
+	for sg in [-1.0, 1.0]:
+		var w := MeshInstance3D.new()
+		var q := QuadMesh.new(); q.size = Vector2(0.35, 0.25)
+		w.mesh = q
+		w.material_override = FX.fire_mat(3.0)
+		(w.material_override as ShaderMaterial).set_shader_parameter("billboard", 0.0)
+		w.position = Vector3(0.18 * sg, 0.05, 0)
+		orb.add_child(w)
+		var tw := w.create_tween().set_loops()
+		tw.tween_property(w, "rotation:z", 0.9 * sg, 0.08)
+		tw.tween_property(w, "rotation:z", -0.4 * sg, 0.08)
+
+func area_burst(e: Dictionary, ctx: Dictionary) -> void:
+	var el: String = e.get("el", "")
+	var cells: Array = e["cells"]
+	var nm: String = e.get("skill", "")
+	var center := P(e["center"], 0.3)
+	match el:
+		"火":
+			Audio.sfx("fire_burst", -2.0)
+			FX.flash_light(m.board, center + Vector3(0, 0.6, 0), Color(1, 0.5, 0.15), 8.0, 4.0, 0.5)
+			for c in cells:
+				FX.one_shot(m.board, FX.flames(16, Vector3(0.28, 0.05, 0.28), 1.8, 0.6), P(c), 1.2)
+				FX.one_shot(m.board, FX.sparks(Color(1, 0.6, 0.2), 25, 3.0, 0.6, -4.0), P(c, 0.3), 1.0)
+			if nm == "扑火":
+				FX.shockwave(m.board, center, Color(1, 0.4, 0.1), 1.4, 0.3)
+				m.sfx.punch(0.01, 0.25, m.rig.screen_uv(center))
+		"水":
+			Audio.sfx("water_wave" if cells.size() > 2 else "water_splash")
+			var ordered := cells.duplicate()
+			for c in ordered:
+				FX.one_shot(m.board, FX.splash(45), P(c, 0.1), 1.2)
+				m.board.ripple(c)
+				if nm == "泼洒": await wait(0.07)
+			if nm == "漩涡":
+				var vort := FX.particles({"amount": 120, "life": 1.2, "ring": 1.3, "ring_in": 0.4, "dir": Vector3.UP, "spread": 10.0,
+					"v0": 0.2, "v1": 0.8, "tangent": 6.0, "radial": -2.5, "s0": 0.04, "s1": 0.1, "one_shot": true, "explode": 0.5,
+					"colors": [Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)], "mat": FX.glow_mat(EL_COL["水"], 2.0)})
+				FX.one_shot(m.board, vort, center, 2.0)
+				FX.shockwave(m.board, center, EL_COL["水"], 2.2, 0.6)
+				Audio.sfx("water_wave", 0.0, 0.0, 0.8)
+		"毒":
+			Audio.sfx("poison_gas" if cells.size() > 1 else "poison_bubble")
+			for c in cells:
+				FX.one_shot(m.board, FX.gas(Color(0.5, 0.9, 0.2, 0.6), 14, Vector3(0.3, 0.1, 0.3), 0.9, 1.4, 0.4), P(c, 0.3), 2.0)
+			if cells.size() > 3:
+				FX.shockwave(m.board, center, EL_COL["毒"], 1.8, 0.5)
+		"电":
+			Audio.sfx("zap")
+			if nm == "放电":
+				var caster: UnitView = ctx.get("caster")
+				var prev := caster.chest() if caster else center
+				for c in cells:
+					var p := P(c, 0.5)
+					FX.bolt(m.board, prev, p, EL_COL["电"], 0.3, 0.15, 0.04)
+					prev = p
+				FX.flash_light(m.board, center, EL_COL["电"], 6.0, 6.0, 0.3)
+				m.sfx.flash(Color(0.8, 0.9, 1.0), 0.15)
+		_:
+			if nm in ["撕咬", "重击"]:
+				for c in cells:
+					_claw(P(c, 0.5))
+			Audio.sfx("hit_light", -6.0)
+	if el == "" and e.has("skill") and nm == "积雨云": pass
+	await wait(0.12)
+
+func _claw(p: Vector3) -> void:
+	for i in 3:
+		var a := p + Vector3(-0.25 + i * 0.2, 0.35, 0.0)
+		FX.bolt(m.board, a, a + Vector3(0.25, -0.6, 0.05), Color(1, 0.3, 0.25), 0.18, 0.02, 0.025)
+
+func ground_change(e: Dictionary) -> void:
+	var c: Vector2i = e["cell"]
+	var p := P(c, 0.3)
+	match e.get("why", ""):
+		"点燃", "蔓延":
+			m.board.burn_grass(c)
+			Audio.sfx("fire_ignite", -4.0)
+			FX.one_shot(m.board, FX.sparks(Color(1, 0.55, 0.15), 30, 2.5, 0.6, 1.0), p, 1.0)
+			await wait(0.18)
+		"浇灭", "蒸汽":
+			FX.one_shot(m.board, FX.gas(Color(0.9, 0.9, 0.95, 0.6), 20, Vector3(0.3, 0.1, 0.3), 1.0, 1.6, 1.0), p, 2.5)
+			Audio.sfx("poison_gas", -6.0, 0.1, 1.5)
+		"污染":
+			FX.one_shot(m.board, FX.gas(Color(0.5, 0.9, 0.2, 0.6), 16, Vector3(0.3, 0.05, 0.3), 0.8, 1.4, 0.4), p, 2.0)
+			Audio.sfx("poison_bubble", -6.0)
+		"电离":
+			FX.bolt(m.board, p + Vector3(0, 1.2, 0), p, EL_COL["电"], 0.2, 0.1, 0.03)
+			Audio.sfx("thunder", -8.0)
+		"生成", "冲浪":
+			if e["to"] == "乌云":
+				Audio.sfx("thunder", -10.0, 0.1, 0.8)
+			else:
+				FX.one_shot(m.board, FX.splash(20), p, 1.0)
+		"生长":
+			Audio.sfx("water_bubble", -8.0)
+	m.board.set_ground(c, e["to"], true)
+
+func explosion(p: Vector3) -> void:
+	FX.one_shot(m.board, FX.flames(40, Vector3(0.35, 0.2, 0.35), 3.0, 1.1), p, 1.4)
+	FX.one_shot(m.board, FX.sparks(Color(1, 0.6, 0.2), 90, 7.0, 0.9, -8.0, 0.07), p + Vector3(0, 0.4, 0), 1.4)
+	FX.one_shot(m.board, FX.smoke(20, Vector3(0.4, 0.2, 0.4), Color(0.08, 0.06, 0.06, 0.7), 1.5, 1.4), p + Vector3(0, 0.5, 0), 3.5)
+	FX.shockwave(m.board, p, Color(1, 0.55, 0.2), 2.4, 0.4, 0.2)
+	FX.flash_light(m.board, p + Vector3(0, 1, 0), Color(1, 0.6, 0.25), 16.0, 7.0, 0.6)
+	Audio.sfx("explosion")
+	m.rig.shake(1.3, 0.45)
+	m.sfx.punch(0.015, 0.35, m.rig.screen_uv(p))
+	m.sfx.flash(Color(1, 0.8, 0.5), 0.18)
+
+func zap_chain(cells: Array, origin: Vector2i) -> void:
+	Audio.sfx("zap_chain" if cells.size() > 1 else "zap")
+	var prev := P(origin, 0.5)
+	FX.one_shot(m.board, FX.sparks(EL_COL["电"], 30, 3.0, 0.4, -4.0, 0.04), prev, 1.0)
+	for i in range(1, cells.size()):
+		var p := P(cells[i], 0.5)
+		FX.bolt(m.board, prev, p, EL_COL["电"], 0.35, 0.18, 0.04)
+		FX.one_shot(m.board, FX.sparks(EL_COL["电"], 24, 3.0, 0.4, -4.0, 0.04), p, 1.0)
+		FX.flash_light(m.board, p, Color(0.6, 0.8, 1.0), 4.0, 3.0, 0.25)
+		prev = p
+		await wait(0.05)
+	if cells.size() > 1:
+		m.sfx.flash(Color(0.75, 0.85, 1.0), 0.12)
+		m.rig.shake(0.4, 0.2)
+
+func sky_bolt(p: Vector3, big := false) -> void:
+	var top := p + Vector3(randf_range(-0.6, 0.6), 7.0, randf_range(-0.6, 0.6))
+	FX.bolt(m.board, top, p, Color(0.75, 0.85, 1.0), 0.32, 0.45 if big else 0.3, 0.09 if big else 0.06)
+	if big:
+		FX.bolt(m.board, top + Vector3(0.3, -1, 0), p + Vector3(randf_range(-0.6, 0.6), 0.2, randf_range(-0.6, 0.6)), Color(0.7, 0.8, 1.0), 0.25, 0.3, 0.03)
+	FX.flash_light(m.board, p + Vector3(0, 1.5, 0), Color(0.7, 0.8, 1.0), 18.0 if big else 9.0, 9.0, 0.45)
+	FX.one_shot(m.board, FX.sparks(Color(0.75, 0.85, 1.0), 60, 5.0, 0.5, -6.0, 0.05), p + Vector3(0, 0.2, 0), 1.0)
+	FX.shockwave(m.board, p, Color(0.7, 0.8, 1.0), 1.6, 0.35)
+	Audio.sfx("thunder", 0.0 if big else -4.0)
+	m.sfx.flash(Color(0.85, 0.9, 1.0), 0.2)
+	m.rig.shake(1.0 if big else 0.6, 0.35)
+
+func _mouths(v: UnitView, amt: float) -> void:
+	for i in 5:
+		var mo := v.part("Mouth_%d" % (i + 1))
+		if mo:
+			var tw := mo.create_tween()
+			tw.tween_property(mo, "scale", Vector3.ONE * amt, 0.12).set_delay(i * 0.04)
+			tw.tween_property(mo, "scale", Vector3.ONE, 0.5)
+
+# ---------------------------------------------------------------- 大招与专属演出
+## 吸火：砸灯 → 传送 → 燃烧化作火球环绕 → 收紧成蛹 → 薄膜包裹 → 震动 → 破蛹，火焰巨翼
+func absorb(g: Array) -> void:
+	var c: Dictionary = g[0]
+	var v := view(c["uid"])
+	var st: Dictionary = {}
+	for e in g:
+		if e["t"] == "absorb_start": st = e
+	if st.is_empty():
+		await generic(g); return
+	var victim := view(st["victim"])
+	var stacks: int = st["stacks"]
+	var to := P(st["to"])
+	m.hud.set_visible_hud(false)
+	m.sfx.letterbox(true, 0.5)
+	m.sfx.vignette(0.65, 0.6)
+	Audio.duck = 1.0
+	v.busy = true
+	await m.rig.focus(v.global_position + Vector3(0, 0.8, 0), 5.0, 0.6, -24.0, 0.0, 34.0)
+	# 1 高举灯笼，砸向地面
+	v.pose("ArmR", Vector3(-2.6, 0, 0.3), 0.35, Tween.TRANS_BACK)
+	v.pose("Body", Vector3(-0.2, 0, 0), 0.35)
+	await wait(0.45)
+	v.pose("ArmR", Vector3(0.6, 0, 0.1), 0.09, Tween.TRANS_EXPO)
+	v.pose("Body", Vector3(0.35, 0, 0), 0.09, Tween.TRANS_EXPO)
+	await wait(0.09)
+	var smash := v.global_position + (to - v.global_position).normalized() * 0.35
+	Audio.sfx("lantern_smash")
+	FX.one_shot(m.board, FX.sparks(Color(1, 0.6, 0.2), 80, 4.5, 0.8, -7.0, 0.05), smash + Vector3(0, 0.1, 0), 1.5)
+	FX.one_shot(m.board, FX.flames(30, Vector3(0.3, 0.05, 0.3), 2.0, 0.7), smash, 1.2)
+	FX.shockwave(m.board, smash, Color(1, 0.5, 0.15), 2.0, 0.4)
+	FX.flash_light(m.board, smash + Vector3(0, 0.5, 0), Color(1, 0.5, 0.2), 14.0, 6.0, 0.5)
+	var lan := v.part("Lantern")
+	if lan: lan.visible = false
+	m.rig.shake(0.8, 0.3)
+	await wait(0.4)
+	# 2 化作火星，出现在燃烧的敌人身旁
+	for e in g:
+		if e["t"] in ["teleport", "heart"]: await one(e, {})
+	await m.rig.focus((to + victim.global_position) * 0.5 + Vector3(0, 0.7, 0), 5.2, 0.5, -22.0, 20.0, 34.0)
+	v.face_point(victim.global_position)
+	# 3 燃烧化作红色小火球，环绕火01
+	var orbit := Node3D.new()
+	m.board.add_child(orbit)
+	orbit.global_position = to + Vector3(0, 0.8, 0)
+	var balls := []
+	var nb := clampi(stacks * 2, 4, 12)
+	for i in nb:
+		var b := Node3D.new()
+		b.add_child(FX.flames(8, Vector3(0.02, 0.02, 0.02), 0.25, 0.22))
+		var core := MeshInstance3D.new()
+		var sm := SphereMesh.new(); sm.radius = 0.05; sm.height = 0.1
+		core.mesh = sm; core.material_override = FX.glow_mat(Color(1, 0.25, 0.08), 5.0)
+		core.material_override = _solid_glow(Color(1, 0.3, 0.1), 6.0)
+		b.add_child(core)
+		m.board.add_child(b)
+		b.global_position = victim.chest() + Vector3(randf_range(-0.2, 0.2), randf_range(-0.2, 0.3), randf_range(-0.2, 0.2))
+		balls.append(b)
+	victim.flash(Color(1, 0.3, 0.1), 0.6, 0.9)
+	victim.hurt(victim.global_position - to)
+	Audio.sfx("fire_burst", -4.0)
+	for e in g:
+		if e["t"] in ["status", "damage"] and e.get("uid") == victim.uid: await one(e, {})
+	# 火球飞向火01 并开始环绕
+	var orbit_r := 0.75
+	var ang := 0.0
+	var spin := {"a": 0.0, "r": orbit_r, "h": 0.0, "speed": 3.0}
+	var place := func():
+		for i in balls.size():
+			var b = balls[i]
+			if not is_instance_valid(b): continue
+			var a: float = spin["a"] + TAU * i / balls.size()
+			var y: float = sin(a * 2.0 + i) * 0.35 + spin["h"]
+			b.global_position = orbit.global_position + Vector3(cos(a) * spin["r"], y, sin(a) * spin["r"])
+	var spinning := true
+	var spin_loop := func():
+		while spinning and is_instance_valid(orbit):
+			if m.get_tree().paused:
+				await m.get_tree().process_frame
+				continue
+			spin["a"] += m.get_process_delta_time() * spin["speed"]
+			place.call()
+			await m.get_tree().process_frame
+	for i in balls.size():
+		var b: Node3D = balls[i]
+		var a: float = TAU * i / balls.size()
+		var dest := orbit.global_position + Vector3(cos(a) * orbit_r, sin(a * 2.0 + i) * 0.35, sin(a) * orbit_r)
+		FX.fly(b, b.global_position, dest, 0.45 + i * 0.03, 0.6)
+	Audio.sfx("whoosh")
+	await wait(0.6)
+	spin_loop.call()
+	# 4 收紧身体：抱紧、低头、披风收拢
+	Audio.sfx("chrysalis_form")
+	m.sfx.desat(0.55, 0.8)
+	m.sfx.tint(Color(0.35, 0.0, 0.0, 0.18), 0.8)
+	v.pose("ArmL", Vector3(-1.2, 0.0, 1.4), 0.6)
+	v.pose("ArmR", Vector3(-1.2, 0.0, -1.4), 0.6)
+	v.pose("Head", Vector3(0.6, 0, 0), 0.6)
+	v.pose("Body", Vector3(0.25, 0, 0), 0.6)
+	var cloak := v.part("Cloak")
+	if cloak:
+		var ct := cloak.create_tween()
+		ct.tween_property(cloak, "scale", Vector3(0.55, 0.9, 1.0), 0.6)
+	var mtw := v.model.create_tween()
+	mtw.tween_property(v.model, "scale", Vector3(0.9, 0.82, 0.9), 0.6).set_trans(Tween.TRANS_SINE)
+	await m.rig.focus(to + Vector3(0, 0.8, 0), 3.8, 1.2, -14.0, 35.0, 30.0)
+	# 5 火球化作红色椭圆薄膜（蛹）
+	var cocoon := MeshInstance3D.new()
+	var cm := SphereMesh.new(); cm.radius = 0.5; cm.height = 1.6; cm.radial_segments = 32; cm.rings = 16
+	cocoon.mesh = cm
+	var mm := FX.smat("membrane", {"grow": 0.0, "crack": 0.0, "pulse": 0.0})
+	cocoon.material_override = mm
+	cocoon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.board.add_child(cocoon)
+	cocoon.global_position = to + Vector3(0, 0.8, 0)
+	var cl := OmniLight3D.new(); cl.light_color = Color(1, 0.2, 0.08); cl.light_energy = 0.0; cl.omni_range = 4.0
+	cocoon.add_child(cl)
+	var grow := cocoon.create_tween().set_parallel(true)
+	grow.tween_method(func(x): mm.set_shader_parameter("grow", x), 0.0, 1.05, 1.6).set_trans(Tween.TRANS_SINE)
+	grow.tween_property(cl, "light_energy", 3.0, 1.6)
+	var tw2: Tween = m.board.create_tween().set_parallel(true)
+	tw2.tween_method(func(x): spin["r"] = x, orbit_r, 0.2, 1.5).set_trans(Tween.TRANS_SINE)
+	tw2.tween_method(func(x): spin["speed"] = x, 3.0, 9.0, 1.5)
+	for b in balls:
+		var bt: Tween = b.create_tween()
+		bt.tween_property(b, "scale", Vector3(0.2, 0.2, 0.2), 1.5)
+	await wait(1.6)
+	spinning = false
+	for b in balls: b.queue_free()
+	# 心跳：薄膜搏动
+	for k in 2:
+		Audio.sfx("heartbeat", 2.0)
+		var pt := cocoon.create_tween()
+		pt.tween_method(func(x): mm.set_shader_parameter("pulse", x), 1.0, 0.0, 0.45)
+		cocoon.scale = Vector3(1.06, 1.03, 1.06)
+		cocoon.create_tween().tween_property(cocoon, "scale", Vector3.ONE, 0.4)
+		m.rig.shake(0.25, 0.2)
+		await wait(0.55)
+	# 6 画面震动，裂纹
+	Audio.sfx("chrysalis_crack")
+	var ck := cocoon.create_tween()
+	ck.tween_method(func(x): mm.set_shader_parameter("crack", x), 0.0, 1.0, 0.7).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	for k in 7:
+		m.rig.shake(0.3 + k * 0.12, 0.12)
+		await wait(0.1)
+	# 卡点：屏息到下一拍再破蛹，画面、变奏乐句、唢呐层同时落在拍上
+	var hold := Audio.time_to_beat()
+	if hold < 0.2: hold += Audio.beat_len
+	m.rig.shake(0.25, hold)
+	await wait_real(hold)
+	# 7 破蛹：黑白闪 + 慢动作 + 巨翼展开
+	Audio.stinger("st_fire_transform", 0.0, 2.0)
+	Audio.sfx("chrysalis_burst")
+	Audio.sfx("wings_unfurl")
+	Audio.sfx("flash_impact")
+	Audio.hero_hold_layer("fire01", true)
+	Audio.set_intensity(maxi(Audio.intensity, 3))
+	var shards := FX.sparks(Color(1, 0.25, 0.1), 140, 6.5, 1.1, -5.0, 0.07)
+	FX.one_shot(m.board, shards, cocoon.global_position, 2.0)
+	FX.one_shot(m.board, FX.flames(30, Vector3(0.35, 0.4, 0.35), 2.0, 0.5), to, 1.0)
+	FX.shockwave(m.board, to, Color(1, 0.4, 0.1), 3.5, 0.6, 0.2)
+	FX.flash_light(m.board, to + Vector3(0, 1.2, 0), Color(1, 0.55, 0.2), 22.0, 8.0, 0.35)
+	cocoon.queue_free()
+	m.sfx.desat(0.0, 0.1)
+	m.sfx.tint(Color(1, 1, 1, 0), 0.1)
+	m.rig.shake(2.0, 0.7)
+	Engine.time_scale = 0.3
+	v.reset_pose()
+	v.model.scale = Vector3(1.15, 1.2, 1.15)
+	if cloak: cloak.scale = Vector3(1.3, 1.1, 1.0)
+	v.pose("ArmL", Vector3(-0.3, 0, -1.3), 0.12, Tween.TRANS_EXPO)
+	v.pose("ArmR", Vector3(-0.3, 0, 1.3), 0.12, Tween.TRANS_EXPO)
+	v.pose("Head", Vector3(-0.45, 0, 0), 0.12, Tween.TRANS_EXPO)
+	v.pose("Body", Vector3(-0.2, 0, 0), 0.12, Tween.TRANS_EXPO)
+	if v.wings == null:
+		v.wings = v.make_wings()
+		v.model.add_child(v.wings)
+		v.wings.position = Vector3(0, UnitView.HEIGHT["fire01"] * 0.62, -0.15)
+	preload("res://night/metamorphosis.gd").play(m.sfx,v)
+	var wt := v.create_tween()
+	wt.tween_method(func(x): v.set_wings_open(x), 0.0, 1.0, 0.7).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	m.rig.focus(to + Vector3(0, 1.1, 0), 6.6, 0.8, -14.0, 35.0, 38.0)
+	# 翅膀展开这一段，火01始终正对镜头，两翼横向铺满画面
+	var turn := v.create_tween()
+	turn.tween_method(func(_x):
+		var cp: Vector3 = m.rig.cam.global_position - v.global_position
+		v.model.rotation.y = atan2(cp.x, cp.z), 0.0, 1.0, 1.6)
+	await wait_real(0.5)
+	Engine.time_scale = 1.0
+	# 火翼立刻扫过周围 8 格：草被点燃，敌人着火（D57）
+	var wi := -1
+	for i in g.size():
+		if g[i]["t"] == "wings": wi = i; break
+	if wi >= 0:
+		for e in g.slice(wi): await one(e, {})
+	var back := v.model.create_tween().set_parallel(true)
+	back.tween_property(v.model, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_ELASTIC)
+	if cloak: back.tween_property(cloak, "scale", Vector3.ONE, 0.5)
+	# 8 护盾、狂怒
+	for e in (g.slice(0, wi) if wi >= 0 else g):
+		if e["t"] in ["status", "transform", "heart"] and e.get("uid", -1) != victim.uid: await one(e, {})
+	var sh := 0
+	for e in g:
+		if e["t"] == "status" and e.get("uid") == v.uid: sh = e["shield"]
+	m.hud.float_text(screen(v.top()), "+%d" % stacks, Color(1, 0.75, 0.3), 40, "shield")
+	Audio.sfx("shield")
+	await wait(1.2)
+	v.relax(0.4)
+	if lan: lan.visible = true
+	m.sfx.letterbox(false, 0.5)
+	m.sfx.vignette(0.38, 0.6)
+	await m.rig.restore(0.8)
+	m.hud.set_visible_hud(true)
+
+func _solid_glow(c: Color, e: float) -> StandardMaterial3D:
+	var mt := StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.albedo_color = Color(c.r * e, c.g * e, c.b * e)
+	return mt
+
+## 重击：蓄力慢动作 → 命中瞬间卡点进鼓和唢呐 + 黑白打击帧
+func heavy(g: Array) -> void:
+	var c: Dictionary = g[0]
+	var v := view(c["uid"])
+	var tgt := P(c["cell"], 0.6)
+	var mid := (v.global_position + tgt) * 0.5 + Vector3(0, 0.6, 0)
+	m.sfx.letterbox(true, 0.25)
+	await m.rig.focus(mid, 6.0, 0.35, -26.0, -20.0, 32.0)
+	v.face_point(tgt)
+	v.busy = true
+	v.pose("ArmR", Vector3(-2.8, 0, 0.5), 0.35, Tween.TRANS_BACK)
+	v.pose("Body", Vector3(-0.35, 0, 0), 0.35)
+	Engine.time_scale = 0.45
+	Audio.sfx("whoosh", 0.0, 0.0, 0.6)
+	# 蓄力长度对齐节拍：落锤（再过 0.08 秒命中）正好在下一拍
+	var hold := Audio.time_to_beat() - 0.08
+	if hold < 0.3: hold += Audio.beat_len
+	await wait_real(hold)
+	Engine.time_scale = 1.0
+	v.pose("ArmR", Vector3(0.9, 0, 0.2), 0.07, Tween.TRANS_EXPO)
+	v.pose("Body", Vector3(0.45, 0, 0), 0.07, Tween.TRANS_EXPO)
+	v.lunge(tgt, 0.55)
+	await wait_real(0.08)
+	# 命中
+	Audio.stinger("st_heavy_hit", 0.0, 3.0)
+	Audio.sfx("hit_heavy", 2.0)
+	Audio.sfx("flash_impact")
+	FX.one_shot(m.board, FX.sparks(Color(1, 0.95, 0.85), 80, 7.0, 0.5, -8.0, 0.06), tgt, 1.0)
+	FX.shockwave(m.board, P(c["cell"]), Color(1, 0.9, 0.8), 2.2, 0.35, 0.25)
+	FX.flash_light(m.board, tgt, Color(1, 0.9, 0.8), 14.0, 5.0, 0.3)
+	m.rig.shake(1.8, 0.5)
+	Engine.time_scale = 0.05
+	await m.sfx.impact_frames(3, 0.04, m.rig.screen_uv(tgt))
+	Engine.time_scale = 1.0
+	for e in rest_events(g):
+		await one(e, {"skill": "重击", "caster": v})
+	await wait(0.35)
+	v.relax()
+	m.sfx.letterbox(false, 0.3)
+	await m.rig.restore(0.45)
+
+## 引雷 / 雷暴：天色压暗，闪电从天而降
+func sky_lightning(g: Array) -> void:
+	var c: Dictionary = g[0]
+	var v := view(c["uid"])
+	var ctx := {"skill": c["skill"], "caster": v}
+	m.sfx.tint(Color(0.05, 0.08, 0.2, 0.35), 0.4)
+	Audio.sfx("storm_loop", -6.0)
+	await v.cast_pose(0.3)
+	FX.one_shot(m.board, FX.sparks(Color(0.8, 0.9, 1.0), 40, 2.0, 0.6, 2.0, 0.04), v.top(), 1.0)
+	var area_cells := []
+	for e in g:
+		if e["t"] == "area": area_cells = e["cells"]
+	await wait(0.25)
+	if c["skill"] == "引雷":
+		sky_bolt(P(c["cell"]), true)
+		m.sfx.impact_frames(1, 0.04, m.rig.screen_uv(P(c["cell"])))
+	else:
+		for cell in area_cells:
+			sky_bolt(P(cell), cell == c["cell"])
+			await wait(0.09)
+	for e in rest_events(g):
+		if e["t"] == "area": continue
+		await one(e, ctx)
+	m.sfx.tint(Color(0.05, 0.08, 0.2, 0.0), 0.6)
+	v.relax()
+
+## 冲浪：踏浪冲出，身后留下水洼
+func surf(g: Array) -> void:
+	var c: Dictionary = g[0]
+	var v := view(c["uid"])
+	var sv: Dictionary = {}
+	var land: Dictionary = {}
+	for e in g:
+		if e["t"] == "surf": sv = e
+		if e["t"] == "surf_land": land = e
+	await v.cast_pose(0.15)
+	Audio.sfx("water_wave", 2.0)
+	var wave := FX.particles({"amount": 160, "life": 0.7, "box": Vector3(0.45, 0.1, 0.15), "dir": Vector3.UP, "spread": 30.0,
+		"v0": 1.5, "v1": 3.0, "gravity": Vector3(0, -7, 0), "s0": 0.05, "s1": 0.12,
+		"colors": [Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)], "mat": FX.glow_mat(EL_COL["水"], 1.6)})
+	v.add_child(wave)
+	var pts := [v.global_position]
+	for cell in sv.get("cells", []): pts.append(P(cell))
+	if not land.is_empty(): pts.append(P(land["to"]))
+	var handled := {}
+	var others := rest_events(g).filter(func(e): return e["t"] not in ["surf", "surf_land"])
+	for i in range(1, pts.size()):
+		var tw := v.create_tween()
+		tw.tween_property(v, "global_position", pts[i], 0.11)
+		await tw.finished
+		FX.one_shot(m.board, FX.splash(35), pts[i], 1.0)
+		# 这一格的事件（伤害、水洼）
+		var cell: Vector2i = m.board.world_cell(pts[i])
+		for e in others:
+			if handled.has(e): continue
+			if e.get("cell", Vector2i(-9, -9)) == cell or (e["t"] in ["hit", "damage", "status"] and view(e.get("uid", -1)) and m.board.world_cell(view(e["uid"]).global_position) == cell):
+				handled[e] = true
+				await one(e, {"skill": "冲浪", "caster": v})
+	wave.emitting = false
+	m.get_tree().create_timer(1.0, false).timeout.connect(wave.queue_free)
+	for e in others:
+		if not handled.has(e): await one(e, {"skill": "冲浪", "caster": v})
+	v.relax()
+
+## 拍打：高高跃起，落地拍出一圈水浪
+func slap(g: Array) -> void:
+	var c: Dictionary = g[0]
+	var v := view(c["uid"])
+	v.busy = true
+	v.pose("ArmL", Vector3(-2.7, 0, -0.3), 0.2)
+	v.pose("ArmR", Vector3(-2.7, 0, 0.3), 0.2)
+	for e in g:
+		if e["t"] == "jump":
+			Audio.sfx("whoosh")
+			await v.hop(P(e["to"]), 0.5, 1.6)
+	v.pose("ArmL", Vector3(0.4, 0, -0.6), 0.06, Tween.TRANS_EXPO)
+	v.pose("ArmR", Vector3(0.4, 0, 0.6), 0.06, Tween.TRANS_EXPO)
+	Audio.sfx("water_slap", 2.0)
+	FX.shockwave(m.board, v.global_position, EL_COL["水"], 2.2, 0.4, 0.25)
+	FX.one_shot(m.board, FX.splash(120), v.global_position + Vector3(0, 0.1, 0), 1.4)
+	m.rig.shake(0.9, 0.3)
+	for e in rest_events(g):
+		if e["t"] == "jump": continue
+		if e["t"] == "area": continue
+		await one(e, {"skill": "拍打", "caster": v})
+	v.relax()
+
+## 众口同声：所有的嘴一起尖叫
+func chorus(g: Array) -> void:
+	var c: Dictionary = g[0]
+	var v := view(c["uid"])
+	m.sfx.letterbox(true, 0.3)
+	await m.rig.focus(v.global_position + Vector3(0, 0.8, 0), 5.5, 0.4, -24.0, 0.0, 32.0)
+	v.busy = true
+	v.pose("Head", Vector3(-0.5, 0, 0), 0.3)
+	_mouths(v, 2.2)
+	Audio.stinger("st_poison", 0.0, 0.0)
+	Audio.sfx("whisper", 3.0)
+	Audio.sfx("poison_burst", -2.0, 0.0, 0.6)
+	m.sfx.tint(Color(0.2, 0.5, 0.0, 0.2), 0.3)
+	m.sfx.punch(0.02, 0.8, m.rig.screen_uv(v.chest()))
+	for k in 3:
+		FX.shockwave(m.board, v.global_position, EL_COL["毒"], 4.0 + k * 1.5, 0.7, 0.1)
+		await wait(0.15)
+	m.rig.shake(0.8, 0.5)
+	await m.rig.restore(0.4)
+	for e in rest_events(g):
+		await one(e, {"skill": "众口同声", "caster": v})
+	m.sfx.tint(Color(0.2, 0.5, 0.0, 0.0), 0.5)
+	m.sfx.letterbox(false, 0.3)
+	v.relax()
+
+## 恐惧：敌人一震，宣告的攻击掉头
+func fear(g: Array) -> void:
+	var c: Dictionary = g[0]
+	var v := view(c["uid"])
+	var target_v: UnitView = null
+	for e in g:
+		if e["t"] == "fear": target_v = view(e["uid"])
+	await v.cast_pose(0.2)
+	Audio.sfx("whisper", 0.0, 0.0, 0.7)
+	m.sfx.desat(0.8, 0.15)
+	if target_v:
+		var eye := Sprite3D.new()
+		eye.texture = Icons.tex("fear", 4.0)
+		eye.modulate = Color(1, 0.3, 0.2)
+		eye.pixel_size = 0.006
+		eye.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		eye.no_depth_test = true
+		m.board.add_child(eye)
+		eye.global_position = target_v.top() + Vector3(0, 0.3, 0)
+		eye.scale = Vector3(0.2, 0.2, 0.2)
+		var tw := eye.create_tween()
+		tw.tween_property(eye, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+		tw.tween_interval(0.5)
+		tw.tween_property(eye, "modulate:a", 0.0, 0.3)
+		tw.tween_callback(eye.queue_free)
+		target_v.flash(Color(0.6, 0.0, 0.0), 0.5)
+		await target_v.bump(-(v.global_position - target_v.global_position).normalized())
+		target_v.face(Vector2i(int(round(-target_v.model.basis.z.x)), int(round(-target_v.model.basis.z.z))))
+	m.sfx.desat(0.0, 0.4)
+	m.refresh_intents()
+	v.relax()
+
+## 滚动者：蜷成球滚过去
+func roll(g: Array) -> void:
+	var c: Dictionary = g[0]
+	var v := view(c["uid"])
+	var rv: Dictionary = {}
+	for e in g:
+		if e["t"] == "roll": rv = e
+	if rv.is_empty():
+		await generic(g); return
+	v.busy = true
+	Audio.sfx("roll")
+	var d: Vector2i = rv["dir"]
+	v.face(d)
+	var path: Array = rv["path"]
+	for i in range(1, path.size()):
+		var tw := v.create_tween().set_parallel(true)
+		tw.tween_property(v, "global_position", P(path[i]), 0.09)
+		tw.tween_property(v.model, "rotation:x", v.model.rotation.x + PI * 0.5, 0.09)
+		await tw.finished
+		FX.one_shot(m.board, FX.smoke(4, Vector3(0.2, 0.02, 0.2), Color(0.3, 0.28, 0.25, 0.5), 0.3, 0.5), P(path[i]), 2.0)
+		m.board.rustle(path[i]); m.board.ripple(path[i])
+	v.model.rotation.x = 0.0
+	for e in rest_events(g):
+		if e["t"] == "roll": continue
+		await one(e, {"skill": "滚撞", "caster": v})
+	v.busy = false

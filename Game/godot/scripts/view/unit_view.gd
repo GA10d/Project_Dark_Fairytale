@@ -1,0 +1,519 @@
+class_name UnitView
+extends Node3D
+## 单位画面：模型、待机动作、移动、受击、头顶状态图标、燃烧/潮湿/中毒/护盾特效、火焰翅膀、死亡溶解。
+
+const ELEM_COL := {
+	"fire01": Color(1.0, 0.45, 0.12), "poison01": Color(0.6, 0.9, 0.2), "water01": Color(0.3, 0.7, 1.0), "elec01": Color(1.0, 0.92, 0.35),
+	"crawler": Color(0.9, 0.2, 0.15), "spitter": Color(0.55, 0.95, 0.5), "roller": Color(0.85, 0.6, 0.25), "lamplighter": Color(1.0, 0.55, 0.15),
+	"globe": Color(0.75, 0.9, 1.0),
+}
+const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85}
+
+var uid := 0
+var kind := ""
+var side := ""
+var model: Node3D
+var hp := 1
+var max_hp := 1
+var shield := 0
+var burn := 0
+var poison := 0
+var wet := false
+var rage := 0
+var dead := false
+var t := 0.0
+var cam: Camera3D
+var status_root: Node3D
+var flash_mat: StandardMaterial3D
+var fx := {}
+var wings: Node3D
+var busy := false
+var rest := {}   # 部件的初始变换
+
+func setup(u, camera: Camera3D) -> void:
+	uid = u.uid; kind = u.kind; side = u.side
+	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage
+	cam = camera
+	t = randf() * 10.0
+	model = Models.make(kind)
+	add_child(model)
+	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Leg_1","Leg_2","Leg_3","Leg_4","Leg_5","Leg_6","Leg_7","Leg_8"]:
+		var n := Models.part(model, p)
+		if n: rest[p] = n.transform
+	flash_mat = StandardMaterial3D.new()
+	flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flash_mat.albedo_color = Color(1, 1, 1, 0)
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		mi.material_overlay = flash_mat
+	# 敌人：脚下一圈暗红光，我方：元素色
+	if kind in ["fire01","lamplighter","globe"]:
+		var socket := part("Sleeper" if kind == "globe" else "LanternCore")
+		if socket:
+			var spill := OmniLight3D.new()
+			spill.position.y = .09
+			spill.light_color = Color("ff993f")
+			spill.light_energy = .24 if kind == "globe" else .12
+			spill.omni_range = .85
+			socket.add_child(spill)
+	var footprint := MeshInstance3D.new()
+	var flat := PlaneMesh.new()
+	flat.size = Vector2(1.055,1.11)
+	footprint.mesh = flat
+	var contact := ShaderMaterial.new()
+	contact.shader = preload("res://night/contact.gdshader")
+	footprint.material_override = contact
+	footprint.position.y = .013
+	footprint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(footprint)
+	var ring := MeshInstance3D.new()
+	var pm := PlaneMesh.new(); pm.size = Vector2(0.95, 0.95)
+	ring.mesh = pm
+	ring.material_override = FX.smat("tile_mark", {"col": ELEM_COL.get(kind, Color.WHITE) * (0.55 if side == "hero" else 0.4), "mode": 1, "strength": 0.51})
+	ring.position.y = 0.015
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	fx["ring"] = ring
+	_build_status()
+	face(u.facing, true)
+	refresh_fx()
+
+func part(p: String) -> Node3D:
+	return Models.part(model, p)
+
+func top() -> Vector3:
+	return global_position + Vector3(0, HEIGHT.get(kind, 1.0), 0)
+
+func chest() -> Vector3:
+	return global_position + Vector3(0, HEIGHT.get(kind, 1.0) * 0.6, 0)
+
+func face(d: Vector2i, instant := false) -> void:
+	if d == Vector2i.ZERO: return
+	var ang := atan2(float(d.x), float(d.y))
+	if instant:
+		model.rotation.y = ang
+	else:
+		var tw := create_tween()
+		var cur := model.rotation.y
+		var diff := wrapf(ang - cur, -PI, PI)
+		tw.tween_property(model, "rotation:y", cur + diff, 0.15)
+
+func face_point(p: Vector3) -> void:
+	var v := p - global_position
+	if Vector2(v.x, v.z).length() < 0.01: return
+	var ang := atan2(v.x, v.z)
+	var tw := create_tween()
+	var diff := wrapf(ang - model.rotation.y, -PI, PI)
+	tw.tween_property(model, "rotation:y", model.rotation.y + diff, 0.12)
+
+# ---------------------------------------------------------------- 待机
+func _process(delta: float) -> void:
+	t += delta
+	if dead: return
+	if status_root and cam:
+		status_root.global_basis = cam.global_basis
+	if busy: return
+	var b := Models.part(model, "Body")
+	match kind:
+		"fire01":
+			_sway("Lantern", Vector3(0, 0, sin(t * 2.1) * 0.12 + sin(t * 3.7) * 0.04))
+			_sway("Cloak", Vector3(sin(t * 1.3) * 0.05, 0, 0))
+			_breathe(b, 0.015)
+		"poison01":
+			_breathe(Models.part(model, "Skirt"), 0.03)
+			for i in 5:
+				var m := Models.part(model, "Mouth_%d" % (i + 1))
+				if m: m.scale = Vector3.ONE * (1.0 + 0.12 * sin(t * 2.0 + i * 1.3))
+		"water01":
+			model.position.y = 0.06 + sin(t * 1.6) * 0.05
+			_sway("Tentacles", Vector3(sin(t * 2.2) * 0.18, 0, sin(t * 1.7) * 0.1))
+			_sway("ArmL", Vector3(0, 0, sin(t * 1.6) * 0.1))
+			_sway("ArmR", Vector3(0, 0, -sin(t * 1.6) * 0.1))
+		"elec01":
+			var k := Models.part(model, "Key")
+			if k and rest.has("Key"): k.transform = rest["Key"].rotated_local(Vector3.FORWARD, t * 3.0)
+			_sway("EarL", Vector3(0, 0, sin(t * 5.0) * 0.08))
+			_sway("EarR", Vector3(0, 0, -sin(t * 4.3) * 0.08))
+			_breathe(b, 0.02)
+		"crawler":
+			for i in 6:
+				_sway("Leg_%d" % (i + 1), Vector3(0, sin(t * 6.0 + i * 1.7) * 0.15, 0))
+			_sway("Jaw", Vector3(abs(sin(t * 3.0)) * 0.2, 0, 0))
+		"spitter":
+			_breathe(Models.part(model, "Abdomen"), 0.05)
+			for i in 8:
+				_sway("Leg_%d" % (i + 1), Vector3(0, 0, sin(t * 3.0 + i) * 0.05))
+		"roller":
+			_breathe(b, 0.02)
+		"lamplighter":
+			_sway("Lantern", Vector3(sin(t * 1.8) * 0.18, 0, 0))
+			_breathe(b, 0.02)
+		"globe":
+			var sl := Models.part(model, "Sleeper")
+			if sl: sl.position.y = rest["Sleeper"].origin.y + sin(t * 1.2) * .007
+
+func _sway(p: String, r: Vector3) -> void:
+	var n := Models.part(model, p)
+	if n and rest.has(p):
+		n.transform = rest[p] * Transform3D(Basis.from_euler(r), Vector3.ZERO)
+
+func _breathe(n: Node3D, amt: float) -> void:
+	if n: n.scale = Vector3(1.0 - amt * 0.5 * sin(t * 2.0), 1.0 + amt * sin(t * 2.0), 1.0 - amt * 0.5 * sin(t * 2.0))
+
+func reset_pose() -> void:
+	for p in rest:
+		var n := Models.part(model, p)
+		if n: n.transform = rest[p]
+
+## 摆一个部件（带补间），返回 tween
+func pose(p: String, euler: Vector3, dur := 0.15, trans := Tween.TRANS_QUAD) -> Tween:
+	var n := Models.part(model, p)
+	if n == null or not rest.has(p): return null
+	var to: Transform3D = rest[p] * Transform3D(Basis.from_euler(euler), Vector3.ZERO)
+	var tw := create_tween()
+	tw.tween_property(n, "transform", to, dur).set_trans(trans).set_ease(Tween.EASE_OUT)
+	return tw
+
+# ---------------------------------------------------------------- 动作
+func walk(points: Array, step_time := 0.17) -> void:
+	busy = true
+	for i in range(1, points.size()):
+		var a: Vector3 = points[i - 1]
+		var b: Vector3 = points[i]
+		face_point(b)
+		var tw := create_tween()
+		tw.tween_method(func(k: float):
+			var p := a.lerp(b, k)
+			var step := sin(k * PI)
+			var stride := step * (-1. if i%2==0 else 1.)
+			p.y = step * (.023 if kind in ["crawler","spitter","poison01","water01"] else .046)
+			match kind:
+				"crawler","spitter":
+					for leg in (6 if kind=="crawler" else 8):
+						var gait := stride * (-1. if leg%2==0 else 1.)
+						_sway("Leg_%d"%(leg+1),Vector3(0,gait*.21,gait*.14))
+				"fire01","lamplighter","elec01":
+					_sway("LegL",Vector3(stride*.41,0.,0.))
+					_sway("LegR",Vector3(-stride*.41,0.,0.))
+					_sway("Cloak",Vector3(step*.13,stride*.09,0.))
+					_sway("Lantern",Vector3(stride*.23,0.,step*.11))
+				"water01":
+					_sway("Tentacles",Vector3(step*.25,0.,stride*.08))
+				"poison01":
+					_sway("Head",Vector3(step*.042,stride*.085,0.))
+			global_position = p, 0.0, 1.0, step_time)
+		Audio.sfx("step_heavy" if kind in ["poison01", "roller"] else "step_light", -10.0, 0.15)
+		await tw.finished
+	busy = false
+
+func slide(to: Vector3, dur := 0.22) -> void:
+	var tw := create_tween()
+	tw.tween_property(self, "global_position", to, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await tw.finished
+
+func hop(to: Vector3, dur := 0.5, height := 1.2) -> void:
+	var a := global_position
+	var tw := create_tween()
+	tw.tween_method(func(k: float):
+		var p := a.lerp(to, k)
+		p.y += height * 4.0 * k * (1.0 - k)
+		global_position = p, 0.0, 1.0, dur).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+
+func lunge(target: Vector3, dist := 0.45) -> void:
+	busy = true
+	face_point(target)
+	var home := global_position
+	var dir := (target - home); dir.y = 0
+	dir = dir.normalized()
+	var tw := create_tween()
+	tw.tween_property(self, "global_position", home - dir * 0.12, 0.1)
+	tw.tween_property(self, "global_position", home + dir * dist, 0.07).set_trans(Tween.TRANS_EXPO)
+	await tw.finished
+	var back := create_tween()
+	back.tween_interval(0.06)
+	back.tween_property(self, "global_position", home, 0.2).set_trans(Tween.TRANS_CUBIC)
+	back.tween_callback(func(): busy = false)
+
+func cast_pose(dur := 0.25) -> void:
+	busy = true
+	pose("ArmL", Vector3(-1.6, 0, -0.3), dur)
+	pose("ArmR", Vector3(-1.6, 0, 0.3), dur)
+	await get_tree().create_timer(dur, false).timeout
+
+func throw_pose() -> void:
+	busy = true
+	pose("ArmR", Vector3(1.2, 0, 0.2), 0.12)
+	await get_tree().create_timer(0.12, false).timeout
+	pose("ArmR", Vector3(-2.2, 0, 0.2), 0.08, Tween.TRANS_EXPO)
+	await get_tree().create_timer(0.08, false).timeout
+
+func relax(dur := 0.3) -> void:
+	for p in rest:
+		var n := Models.part(model, p)
+		if n:
+			var tw := create_tween()
+			tw.tween_property(n, "transform", rest[p], dur)
+	await get_tree().create_timer(dur, false).timeout
+	busy = false
+
+func flash(col := Color(1, 1, 1), dur := 0.18, strength := 0.9) -> void:
+	flash_mat.albedo_color = Color(col.r, col.g, col.b, strength)
+	var tw := create_tween()
+	tw.tween_property(flash_mat, "albedo_color:a", 0.0, dur)
+
+func hurt(dir := Vector3.ZERO) -> void:
+	flash(Color(1, 1, 1), 0.2)
+	var home := model.position
+	var tw := create_tween()
+	var kick := dir.normalized() * 0.12 if dir != Vector3.ZERO else Vector3(0.06, 0, 0)
+	tw.tween_property(model, "position", home + kick, 0.05)
+	tw.tween_property(model, "position", home - kick * 0.4, 0.06)
+	tw.tween_property(model, "position", home, 0.1)
+
+func bump(dir: Vector3) -> void:
+	var home := global_position
+	var tw := create_tween()
+	tw.tween_property(self, "global_position", home + dir * 0.28, 0.08).set_trans(Tween.TRANS_EXPO)
+	tw.tween_property(self, "global_position", home, 0.18).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	await tw.finished
+
+func die() -> void:
+	dead = true
+	status_root.visible = false
+	fx["ring"].visible = false
+	_clear_status_fx()
+	var mats := []
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var src = mi.material_override if mi.material_override else (mi.mesh.surface_get_material(0) if mi.mesh and mi.mesh.get_surface_count() > 0 else null)
+		var col := Color(0.6, 0.6, 0.6)
+		if src is StandardMaterial3D: col = src.albedo_color
+		var dm := FX.smat("dissolve", {"albedo": col, "edge_col": Color(1.0, 0.35, 0.1) if side == "enemy" else Color(0.6, 0.8, 1.0)})
+		mi.material_override = dm
+		mi.material_overlay = null
+		mats.append(dm)
+	var ash := FX.particles({"amount": 60, "life": 1.6, "one_shot": true, "explode": 0.6, "box": Vector3(0.25, HEIGHT.get(kind, 1.0) * 0.5, 0.25),
+		"dir": Vector3.UP, "spread": 40.0, "v0": 0.3, "v1": 1.0, "s0": 0.02, "s1": 0.05, "turb": 1.0,
+		"colors": [Color(1, 1, 1, 1), Color(1, 0.4, 0.1, 0)], "mat": FX.glow_mat(Color(1, 0.5, 0.2), 4.0)})
+	FX.one_shot(get_parent(), ash, global_position + Vector3(0, HEIGHT.get(kind, 1.0) * 0.5, 0), 2.0)
+	var tw := create_tween()
+	tw.tween_method(func(v): for m in mats: m.set_shader_parameter("amount", v), 0.0, 1.0, 1.1)
+	await tw.finished
+	visible = false
+
+# ---------------------------------------------------------------- 头顶状态
+func _build_status() -> void:
+	status_root = Node3D.new()
+	add_child(status_root)
+	status_root.position = Vector3(0, HEIGHT.get(kind, 1.0) + 0.32, 0)
+	refresh_status()
+
+func _sprite(icon: String, col: Color, px := 0.0045) -> Sprite3D:
+	var sp := Sprite3D.new()
+	sp.texture = Icons.tex(icon)
+	sp.modulate = col
+	sp.pixel_size = px
+	sp.no_depth_test = true
+	sp.render_priority = 20
+	sp.shaded = false
+	sp.double_sided = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	return sp
+
+func _label(txt: String, col: Color, size := 46) -> Label3D:
+	var l := Label3D.new()
+	l.text = txt
+	l.modulate = col
+	l.outline_modulate = Color(0, 0, 0, 0.9)
+	l.outline_size = 14
+	l.font_size = size
+	l.pixel_size = 0.0045
+	l.no_depth_test = true
+	l.render_priority = 21
+	l.outline_render_priority = 20
+	l.fixed_size = false
+	return l
+
+func refresh_status() -> void:
+	for c in status_root.get_children(): c.queue_free()
+	if dead: return
+	# 血条：一格一个方块，护盾接在后面（金色）
+	var n := max_hp + shield
+	var w := 0.093
+	var x0 := -(n - 1) * w * 0.5
+	for i in n:
+		var col: Color
+		if i < max_hp:
+			col = Color("d74649") if i < hp else Color(0.22, 0.1, 0.1)
+			if side == "hero" and i < hp: col = Color("24bba8")
+			if side == "target" and i < hp: col = Color(0.7, 0.9, 1.0)
+		else:
+			col = Color(1.0, 0.7, 0.25)
+		var sp := _sprite("shield" if i >= max_hp else "hp", col, 0.00081 if i < max_hp else 0.0011)
+		sp.position = Vector3(x0 + i * w, 0, 0)
+		status_root.add_child(sp)
+	# 状态图标
+	var icons := []
+	if burn > 0: icons.append(["burn", Color(1, 0.5, 0.15), burn])
+	if poison > 0: icons.append(["poison", Color(0.6, 0.95, 0.2), poison])
+	if wet: icons.append(["wet", Color(0.4, 0.75, 1.0), 0])
+	if rage > 0: icons.append(["rage", Color(1, 0.4, 0.1), rage])
+	var ix0 := -(icons.size() - 1) * 0.2 * 0.5
+	for i in icons.size():
+		var e: Array = icons[i]
+		var sp := _sprite(e[0], e[1], 0.0036)
+		sp.position = Vector3(ix0 + i * 0.2, 0.2, 0)
+		status_root.add_child(sp)
+		if e[2] > 0:
+			var l := _label(str(e[2]), Color.WHITE, 38)
+			l.position = sp.position + Vector3(0.07, -0.05, 0.01)
+			status_root.add_child(l)
+
+func apply(ev: Dictionary) -> void:
+	if ev.has("hp"): hp = ev["hp"]
+	if ev.has("max_hp"): max_hp = ev["max_hp"]
+	if ev.has("shield"): shield = ev["shield"]
+	if ev.has("burn"): burn = ev["burn"]
+	if ev.has("poison"): poison = ev["poison"]
+	if ev.has("wet"): wet = ev["wet"]
+	if ev.has("rage"): rage = ev["rage"]
+	refresh_status()
+	refresh_fx()
+
+func sync(u) -> void:
+	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage
+	refresh_status(); refresh_fx()
+
+# ---------------------------------------------------------------- 状态特效
+func _clear_status_fx() -> void:
+	for k in ["burn", "wet", "poison", "shield"]:
+		if fx.has(k) and is_instance_valid(fx[k]): fx[k].queue_free()
+		fx.erase(k)
+
+func refresh_fx() -> void:
+	if dead: return
+	var h: float = HEIGHT.get(kind, 1.0)
+	_toggle("burn", burn > 0, func():
+		var n := Node3D.new()
+		var f := FX.flames(10, Vector3(0.15, h * 0.25, 0.15), 0.8, 0.32)
+		f.position.y = h * 0.45
+		n.add_child(f)
+		var l := OmniLight3D.new(); l.light_color = Color(1, 0.5, 0.2); l.light_energy = 1.2; l.omni_range = 1.6
+		l.position.y = h * 0.6
+		n.add_child(l)
+		return n)
+	_toggle("wet", wet, func():
+		var d := FX.particles({"amount": 8, "life": 0.7, "box": Vector3(0.18, h * 0.3, 0.18), "dir": Vector3.DOWN, "spread": 5.0,
+			"v0": 0.2, "v1": 0.5, "gravity": Vector3(0, -6, 0), "s0": 0.02, "s1": 0.035,
+			"colors": [Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)], "mat": FX.glow_mat(Color(0.45, 0.75, 1.0), 1.6)})
+		d.position.y = h * 0.5
+		return d)
+	_toggle("poison", poison > 0, func():
+		var b := FX.particles({"amount": 6 + poison * 2, "life": 1.3, "box": Vector3(0.2, h * 0.3, 0.2), "dir": Vector3.UP, "spread": 20.0,
+			"v0": 0.15, "v1": 0.35, "s0": 0.025, "s1": 0.06, "scale_curve": [[0, 0.3], [0.7, 1.0], [1, 1.5]],
+			"colors": [Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)], "mat": FX.glow_mat(Color(0.55, 0.95, 0.2), 2.0)})
+		b.position.y = h * 0.45
+		return b)
+	_toggle("shield", shield > 0, func():
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new(); sm.radius = 0.62; sm.height = h * 1.35; sm.radial_segments = 24; sm.rings = 12
+		mi.mesh = sm
+		mi.material_override = FX.smat("shield", {"col": Color(1.0, 0.5, 0.15), "strength": 0.7})
+		mi.position.y = h * 0.5
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return mi)
+
+func _toggle(key: String, on: bool, maker: Callable) -> void:
+	if on and not fx.has(key):
+		var n: Node3D = maker.call()
+		add_child(n)
+		fx[key] = n
+	elif not on and fx.has(key):
+		var n: Node3D = fx[key]
+		fx.erase(key)
+		for p in n.find_children("*", "GPUParticles3D", true, false): p.emitting = false
+		if n is GPUParticles3D: n.emitting = false
+		get_tree().create_timer(1.2, false).timeout.connect(n.queue_free)
+
+func shield_hit() -> void:
+	if fx.has("shield"):
+		var m: ShaderMaterial = fx["shield"].material_override
+		var tw := create_tween()
+		tw.tween_method(func(v): m.set_shader_parameter("hit", v), 1.0, 0.0, 0.4)
+
+# ---------------------------------------------------------------- 火焰翅膀（狂怒形态）
+func make_wings() -> Node3D:
+	var root := Node3D.new()
+	root.name = "FireWings"
+	var h: float = HEIGHT.get(kind, 1.4)
+	root.position = Vector3(0, h * 0.6, -0.14)
+	for side_sign in [-1.0, 1.0]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _wing_mesh(side_sign)
+		mi.material_override = FX.smat("wing", {"open": 0.0})
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.name = "WingL" if side_sign < 0 else "WingR"
+		root.add_child(mi)
+		var e := FX.embers(30, Vector3(0.9, 0.7, 0.15))
+		e.position = Vector3(1.1 * side_sign, 0.6, -0.35)
+		root.add_child(e)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1, 0.45, 0.15); l.light_energy = 3.0; l.omni_range = 4.5; l.shadow_enabled = true
+	l.position = Vector3(0, 0.3, -0.4)
+	root.add_child(l)
+	return root
+
+func _wing_mesh(sg: float) -> ArrayMesh:
+	# 一侧 9 根主羽，从肩后向外上方扇形展开；外侧的羽毛更长
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var K := 9
+	var L := 10
+	for k in K:
+		var f := float(k) / (K - 1)
+		var ang := deg_to_rad(lerp(-35.0, 72.0, f))     # 与水平线夹角：下垂的覆羽 → 上扬的飞羽
+		var length: float = lerp(1.15, 2.35, sin(f * PI * 0.5 + 0.35))
+		var width: float = lerp(0.34, 0.26, f)
+		var dir := Vector3(cos(ang), sin(ang), 0.0)
+		var side := Vector3(-sin(ang), cos(ang), 0.0)
+		var base := Vector3(0.12, 0.05 * f, -0.04 * k)
+		var rows := []
+		for i in L + 1:
+			var u := float(i) / L
+			var c := base + dir * length * u
+			c.z -= 0.35 * u * u + 0.05 * k * u          # 羽尖向后卷
+			c.y -= 0.12 * u * u * (1.0 - f)             # 下方羽毛略垂
+			var w: float = width * (0.35 + sin(min(u * 1.3, 1.0) * PI * 0.5) * 0.65) * (1.0 - 0.75 * pow(u, 3.0))
+			var a := c - side * w * 0.5
+			var b := c + side * w * 0.5
+			a.x *= sg; b.x *= sg
+			rows.append([a, b])
+		for i in L:
+			var u0 := float(i) / L
+			var u1 := float(i + 1) / L
+			var q := [[rows[i][0], Vector2(u0, 0)], [rows[i + 1][0], Vector2(u1, 0)], [rows[i + 1][1], Vector2(u1, 1)], [rows[i][1], Vector2(u0, 1)]]
+			for tri in [[0, 1, 2], [0, 2, 3]]:
+				for t in tri:
+					st.set_color(Color(f, 0, 0))
+					st.set_uv(q[t][1])
+					st.add_vertex(q[t][0])
+	st.generate_normals()
+	return st.commit()
+
+func set_wings_open(v: float) -> void:
+	if wings == null: return
+	for w in ["WingL", "WingR"]:
+		var mi: MeshInstance3D = wings.get_node(w)
+		(mi.material_override as ShaderMaterial).set_shader_parameter("open", v)
+
+func drop_wings() -> void:
+	if wings == null: return
+	var w := wings
+	wings = null
+	for p in w.find_children("*", "GPUParticles3D", true, false): p.emitting = false
+	var tw := w.create_tween()
+	tw.tween_method(func(v):
+		for nm in ["WingL", "WingR"]:
+			var mi = w.get_node_or_null(nm)
+			if mi: mi.material_override.set_shader_parameter("open", v), 1.0, 0.0, 0.8)
+	tw.tween_callback(w.queue_free)

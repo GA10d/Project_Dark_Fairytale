@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>怪物技能配置</title>
+<style>
+  :root {
+    --bg: #17171b; --panel: #202026; --panel2: #2a2a31; --line: #383840;
+    --text: #e6e4df; --dim: #9a98a0; --accent: #e2a54b; --danger: #d9534f; --ok: #6fbf73;
+    --radius: 8px; --cs: 22px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 10px 20px; background: #121215; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: 1px; white-space: nowrap; }
+  nav { display: flex; gap: 4px; }
+  nav button { background: transparent; border: 1px solid transparent; color: var(--dim); white-space: nowrap; }
+  nav button.active { color: var(--text); border-color: var(--line); background: var(--panel2); }
+  #saveState { margin-left: auto; color: var(--dim); font-size: 12px; white-space: nowrap; }
+  #saveState.err { color: var(--danger); white-space: normal; }
+  button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #1a1408; border-color: var(--accent); font-weight: 600; }
+  button.danger { color: var(--danger); }
+  button.small { padding: 1px 7px; font-size: 12px; }
+  button.on { border-color: var(--accent); color: var(--accent); background: #2f2a20; }
+  input, select, textarea { font: inherit; color: var(--text); background: #141418; border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 7px; }
+  input[type=number] { width: 58px; }
+  textarea { width: 100%; resize: vertical; min-height: 32px; field-sizing: content; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .hint { color: var(--dim); font-size: 12px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .lbl { font-size: 12px; color: var(--dim); white-space: nowrap; }
+
+  .layout { display: grid; grid-template-columns: 210px 1fr; min-height: calc(100vh - 50px); }
+  aside { border-right: 1px solid var(--line); padding: 14px 10px; background: #1a1a1e; }
+  aside h4 { margin: 10px 4px 6px; font-size: 12px; color: var(--dim); font-weight: 500; }
+  .ulist button { display: flex; width: 100%; align-items: center; gap: 8px; text-align: left; margin-bottom: 4px;
+    background: transparent; border-color: transparent; }
+  .ulist button.sel { background: var(--panel2); border-color: var(--line); }
+  .ulist .stat { margin-left: auto; color: var(--dim); font-size: 12px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1px solid #0006; }
+  main { padding: 18px 22px 60px; min-width: 0; }
+  .banner { padding: 10px 14px; border-radius: var(--radius); background: #3a2020; color: #f3c3c1; margin-bottom: 14px; }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; }
+  .panel h3 { margin: 0 0 8px; font-size: 14px; }
+  .unithead input.name { font-size: 18px; font-weight: 600; width: 140px; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 14px; margin-top: 10px; }
+  .fields label { display: flex; flex-direction: column; gap: 2px; }
+  .skill.passive { border-left-style: dashed; background: #1e1e23; }
+  .skill select.kind { font-weight: 600; }
+  .skill.passive select.kind { color: #8fc3ef; }
+  .skill.basic select.kind { color: var(--accent); }
+
+  .skill { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius);
+    margin-bottom: 10px; }
+  .skill .shead { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; }
+  .skill .shead input.sname { width: 110px; font-weight: 600; }
+  .skill .tog { width: 26px; padding: 2px 0; }
+  .skill .sum { color: var(--dim); font-size: 12px; margin-left: 4px; }
+  .skill .tail { margin-left: auto; display: flex; gap: 4px; }
+  .skill .sbody { border-top: 1px solid var(--line); padding: 10px 12px 12px; }
+  .texts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .texts label { display: flex; flex-direction: column; gap: 2px; }
+  .editors { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+  .ed { background: #1b1b20; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
+  .ed h5 { margin: 0 0 6px; font-size: 13px; }
+  .ed .tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 6px; max-width: 520px; }
+  .ed .tools input[type=number] { width: 44px; padding: 1px 4px; font-size: 12px; }
+  .ed .tools .lbl { margin-left: 4px; }
+
+  .grid { display: grid; gap: 1px; background: #101013; border: 1px solid #101013; width: max-content; user-select: none; }
+  .c { width: var(--cs); height: var(--cs); background: #25252b; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; line-height: 1; cursor: pointer; position: relative; color: #fff; }
+  .c:hover { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 1; }
+  .c.axis { background: #2a2a31; }
+  .c.on { background: #4a6a8a; }
+  .c.me { background: var(--accent) !important; color: #1a1408; font-weight: 700; }
+  .c.origin { box-shadow: inset 0 0 0 2px #fff8; }
+  .c.tgt { background: #34404c; }
+  .c.hov { box-shadow: inset 0 0 0 2px #fff; }
+  .c.meo { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 700; }
+  .c.gen::after { content: ""; position: absolute; inset: 3px; border: 1px dashed #fffa; border-radius: 3px; pointer-events: none; }
+  .c .d { font-weight: 700; text-shadow: 0 0 2px #000; }
+  .c .d.zero { opacity: .55; font-weight: 400; }
+  .c .d small { font-size: 8px; font-weight: 400; }
+  input.hits { width: 70px; }
+  .legend { font-size: 11px; color: var(--dim); margin-top: 6px; max-width: 520px; line-height: 1.6; }
+  .legend .sw { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; margin-right: 3px; border-radius: 2px; }
+  .pcap { font-size: 12px; color: var(--accent); margin-top: 6px; min-height: 18px; max-width: 520px; }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { border-right: none; border-bottom: 1px solid var(--line); }
+    .texts { grid-template-columns: 1fr; }
+    main { padding: 12px; }
+  }
+  .help { max-width: 860px; }
+  .help h2 { font-size: 16px; margin: 22px 0 8px; }
+  .help li { margin-bottom: 4px; }
+  code { background: #2a2a31; padding: 0 4px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>怪物技能配置</h1>
+  <nav>
+    <button data-act="view" data-v="edit" class="active">配置</button>
+    <button data-act="view" data-v="help">说明</button>
+  </nav>
+  <span id="saveState">加载中…</span>
+</header>
+<div id="app"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const uid = p => p + "_" + Math.random().toString(36).slice(2, 8);
+const clone = o => JSON.parse(JSON.stringify(o));
+
+const KINDS = ["普攻", "主动", "被动"];
+const TYPES = ["近战", "射击", "抛射", "范围", "冲锋", "全场", "无"];
+const COSTS = ["免费", "心力", "场地燃料", "无"];
+const MODES = { "格子": "选一个格子", "方向": "选上下左右一个方向", "斜向": "选一个斜向（四个对角）", "自身": "以自己为中心", "全场": "全场 / 按规则" };
+// 斜向模式：范围按"朝右上"画，转到其他斜向时用和上下左右一样的 90° 旋转
+const DIAG_ROT = { "右上": "上", "右下": "右", "左下": "下", "左上": "左" };
+function diagOf(x, y) { if (!x || !y) return null; return (x > 0 ? "右" : "左") + (y < 0 ? "上" : "下"); }
+const MOVES = ["前", "后", "左", "右", "离中心", "向中心"];
+const MOVE_TIP = { "前": "沿施法方向推", "后": "朝施法者方向拉", "左": "向施法方向的左边推", "右": "向施法方向的右边推", "离中心": "推离中心格", "向中心": "拉向中心格" };
+const ARROW = { "0,-1": "↑", "0,1": "↓", "-1,0": "←", "1,0": "→", "1,-1": "↗", "-1,-1": "↖", "1,1": "↘", "-1,1": "↙", "0,0": "•" };
+// 坐标：x 向右，y 向下；施法者在 (0,0)；生效范围按"朝上"定义
+const ROT = { "上": (x, y) => [x, y], "右": (x, y) => [-y, x], "下": (x, y) => [-x, -y], "左": (x, y) => [y, -x] };
+
+let data = { units: [] }, TAGS = { elements: [], tags: [] }, tagById = {};
+const ui = { view: "edit", unit: localStorage.getItem("skill.unit"), open: new Set(JSON.parse(localStorage.getItem("skill.open") || "[]")),
+  brush: {}, hover: {}, bmode: {}, example: {}, exDir: {} };
+
+const unitOf = id => data.units.find(u => u.id === id);
+function skillCtx(sid) { for (const u of data.units) { const s = (u.skills || []).find(s => s.id === sid); if (s) return { u, s }; } return {}; }
+const elColor = name => (TAGS.elements.find(e => e.name === name) || {}).color || "#555";
+const tagName = id => id ? (tagById[id]?.name || "<缺失>") : "无";
+const tagColor = id => id ? (tagById[id]?.color || "#777") : "#666";
+const tagsOf = cat => TAGS.tags.filter(t => t.category === cat);
+
+// ---------- 保存 ----------
+let saveTimer = null, retryTimer = null, dirty = false, saving = false, stale = false;
+function changed() {
+  dirty = true;
+  if (stale) return setSave("这个页面的数据已过期，改动不会保存。请刷新页面。", true);
+  clearTimeout(saveTimer);
+  setSave("未保存…");
+  saveTimer = setTimeout(save, 500);
+}
+function setSave(text, err = false) { const s = $("#saveState"); s.textContent = text; s.classList.toggle("err", err); }
+async function save() {
+  clearTimeout(retryTimer);
+  if (stale) return;
+  if (saving) { saveTimer = setTimeout(save, 300); return; }
+  saving = true;
+  const snapshot = JSON.stringify(data);
+  try {
+    let res;
+    try {
+      res = await fetch("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: snapshot });
+    } catch (e) {
+      setSave("保存失败：连不上本地服务。请运行 启动.bat，恢复后会自动保存（先别刷新页面）", true);
+      retryTimer = setTimeout(save, 3000);
+      return;
+    }
+    const j = await res.json();
+    if (j.conflict) { stale = true; setSave("数据文件已在别处更新（比如 Claude 改过）。为避免覆盖，这个页面不再保存，请刷新。", true); return; }
+    if (!j.ok) { setSave("保存失败：" + (j.error || "未知错误"), true); return; }
+    data.rev = j.rev;
+    if (JSON.stringify({ ...data, rev: undefined }) === JSON.stringify({ ...JSON.parse(snapshot), rev: undefined })) dirty = false;
+    setSave("已保存并导出 " + j.time);
+  } finally { saving = false; }
+}
+window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+async function load() {
+  try {
+    const [d, t] = await Promise.all([fetch("/api/data", { cache: "no-store" }).then(r => r.json()),
+                                      fetch("/api/tags", { cache: "no-store" }).then(r => r.json())]);
+    data = d; data.units ||= [];
+    const migrated = migrate();
+    TAGS = t; tagById = Object.fromEntries(TAGS.tags.map(x => [x.id, x]));
+    if (!unitOf(ui.unit)) ui.unit = data.units[0]?.id || null;
+    setSave("已加载");
+    render();
+    if (migrated) changed();
+  } catch (e) {
+    $("#app").innerHTML = `<main><div class="banner">连不上本地服务。请双击 启动.bat 打开编辑器。</div></main>`;
+    setSave("未连接", true);
+  }
+}
+
+// ---------- 结算辅助 ----------
+// 多段命中：hits = 每段伤害，每段都带一次元素（例：低语 0+0+0 = 三次 0 伤害的毒攻）
+const hitsOf = s => Array.isArray(s.hits) && s.hits.length ? s.hits : [s.damage ?? 0];
+function eff(s, c) {
+  const hits = c.dmg != null ? hitsOf(s).map(() => c.dmg) : hitsOf(s);
+  return {
+    hits, dmg: hits.reduce((a, b) => a + b, 0),
+    tag: c.tag === undefined || c.tag === "default" ? s.tag : c.tag,
+    ground: c.ground === undefined || c.ground === "default" ? s.ground : c.ground,
+    move: c.move || "", dist: c.dist || 1,
+  };
+}
+function moveVec(move, cx, cy, diag = false) {
+  if (diag) switch (move) { case "前": return [1, -1]; case "后": return [-1, 1]; case "左": return [-1, -1]; case "右": return [1, 1]; }
+  switch (move) {
+    case "前": return [0, -1]; case "后": return [0, 1]; case "左": return [-1, 0]; case "右": return [1, 0];
+    case "离中心": return [Math.sign(cx), Math.sign(cy)];
+    case "向中心": return [-Math.sign(cx), -Math.sign(cy)];
+  }
+  return null;
+}
+function dirOf(x, y) {
+  if (x === 0 && y < 0) return "上"; if (x === 0 && y > 0) return "下";
+  if (y === 0 && x > 0) return "右"; if (y === 0 && x < 0) return "左";
+  return null;
+}
+function dominantDir(x, y) {
+  if (x === 0 && y === 0) return null;
+  if (Math.abs(x) >= Math.abs(y)) return x > 0 ? "右" : "左";
+  return y > 0 ? "下" : "上";
+}
+// 返回 {origin:[x,y], dir, cells: Map("x,y" -> {e, arrow, src})}
+function placeArea(s, origin, dir) {
+  const out = new Map();
+  for (const c of s.area?.cells || []) {
+    const [rx, ry] = ROT[dir](c.x, c.y);
+    const e = eff(s, c);
+    let arrow = "";
+    const v = moveVec(e.move, c.x, c.y, s.target?.mode === "斜向");
+    if (v) { const [vx, vy] = ROT[dir](v[0], v[1]); arrow = ARROW[`${vx},${vy}`] || "?"; }
+    out.set(`${origin[0] + rx},${origin[1] + ry}`, { e, arrow, src: c });
+  }
+  return out;
+}
+function cellTitle(e) {
+  const p = [e.hits.length > 1 ? `伤害 ${e.hits.join("+")}（${e.hits.length} 段）` : `伤害 ${e.dmg}`, `元素 ${tagName(e.tag)}${e.hits.length > 1 && e.tag ? " ×" + e.hits.length : ""}`];
+  if (e.ground) p.push(`生成 ${tagName(e.ground)}`);
+  if (e.move) p.push(`${MOVE_TIP[e.move]} ${e.dist} 格`);
+  return p.join("，");
+}
+function cellView(info) {
+  const { e, arrow } = info;
+  const col = tagColor(e.tag);
+  const style = `background:${e.tag ? col + "aa" : "#6a6a72"};`;
+  const text = arrow ? `<span class="d">${arrow}${e.dist > 1 ? e.dist : ""}</span>`
+                     : `<span class="d ${e.dmg ? "" : "zero"}">${e.dmg}${e.hits.length > 1 ? `<small>×${e.hits.length}</small>` : ""}</span>`;
+  return { style, text, cls: e.ground ? "gen" : "", title: cellTitle(e) };
+}
+
+// ---------- 渲染 ----------
+function render() {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.v === ui.view));
+  if (ui.view === "help") { $("#app").innerHTML = `<main class="help">${HELP}</main>`; return; }
+  const u = unitOf(ui.unit);
+  $("#app").innerHTML = `<div class="layout"><aside id="side">${renderSide()}</aside>
+    <main id="content">${u ? renderUnit(u) : `<div class="hint">左边新建一个单位。</div>`}</main></div>`;
+}
+function renderSide() {
+  let h = "";
+  for (const side of ["我方", "敌人"]) {
+    h += `<h4>${side}</h4><div class="ulist">`;
+    for (const u of data.units.filter(u => (u.side || "我方") === side)) {
+      h += `<button data-act="selunit" data-uid="${u.id}" class="${u.id === ui.unit ? "sel" : ""}">
+        <span class="dot" style="background:${elColor(u.element)}"></span>${esc(u.name)}
+        <span class="stat">❤${esc(u.hp)} 👣${esc(u.move)}</span></button>`;
+    }
+    h += `</div><button class="small" data-act="addunit" data-side="${side}">＋ ${side}单位</button>`;
+  }
+  return h;
+}
+function opt(list, cur, labels) {
+  return list.map(v => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(labels ? labels[v] ?? v : v)}</option>`).join("");
+}
+function tagOpts(cat, cur) {
+  return `<option value="" ${!cur ? "selected" : ""}>无</option>` +
+    tagsOf(cat).map(t => `<option value="${t.id}" ${t.id === cur ? "selected" : ""}>${esc(t.name)}（${esc(t.element)}）</option>`).join("");
+}
+function renderUnit(u) {
+  const els = ["", ...TAGS.elements.map(e => e.name).filter(n => n !== "基础")];
+  let h = `<div class="panel unithead" style="border-top:4px solid ${elColor(u.element)}">
+    <div class="row">
+      <input class="name" data-uf="name" value="${esc(u.name)}">
+      <select data-uf="side">${opt(["我方", "敌人"], u.side || "我方")}</select>
+      <span class="lbl">元素</span><select data-uf="element">${opt(els, u.element || "", { "": "无" })}</select>
+      <span class="lbl">血量</span><input type="number" data-uf="hp" value="${esc(u.hp)}">
+      <span class="lbl">移动</span><input type="number" data-uf="move" value="${esc(u.move)}">
+      <span class="tail" style="margin-left:auto;display:flex;gap:6px">
+        <button class="small" data-act="dupunit">复制单位</button>
+        <button class="small danger" data-act="delunit">删除单位</button></span>
+    </div>
+    <div class="fields">
+      <label><span class="lbl">设计来源</span><input data-uf="source" value="${esc(u.source || "")}"></label>
+    </div>
+    <div class="texts" style="margin-top:8px">
+      <label><span class="lbl">定位</span><textarea data-uf="role">${esc(u.role || "")}</textarea></label>
+      <label><span class="lbl">备注（形态、特殊规则等）</span><textarea data-uf="note">${esc(u.note || "")}</textarea></label>
+    </div>
+  </div>
+  <div class="row" style="margin-bottom:8px"><h3 style="margin:0;font-size:14px">技能</h3>
+    <span class="hint">${KINDS.map(k => `${k} ${(u.skills || []).filter(x => (x.kind || "主动") === k).length}`).join(" · ")}</span>
+    <button class="small" data-act="addskill" data-kind="普攻">＋ 普攻</button>
+    <button class="small" data-act="addskill" data-kind="主动">＋ 主动技能</button>
+    <button class="small" data-act="addskill" data-kind="被动">＋ 被动技能</button>
+    <button class="small" data-act="openall">全部展开</button><button class="small" data-act="closeall">全部收起</button></div>`;
+  for (const s of u.skills || []) h += renderSkill(u, s);
+  return h;
+}
+function summary(s) {
+  const m = s.target?.mode || "格子";
+  const parts = [];
+  if (m === "格子") parts.push(`可选 ${s.target.cells?.length || 0} 格`);
+  else parts.push(MODES[m]);
+  if (m !== "全场") parts.push(`范围 ${s.area?.cells?.length || 0} 格`);
+  return parts.join(" · ");
+}
+function renderSkill(u, s) {
+  const open = ui.open.has(s.id);
+  const m = s.target?.mode || "格子";
+  let h = `<div class="skill ${s.kind === "被动" ? "passive" : s.kind === "普攻" ? "basic" : ""}" data-sid="${s.id}" style="border-left-color:${tagColor(s.tag || s.ground)}">
+  <div class="shead">
+    <button class="small tog" data-act="toggle" data-sid="${s.id}">${open ? "▾" : "▸"}</button>
+    <select class="kind" data-sf="kind" data-sid="${s.id}">${opt(KINDS, s.kind || "主动")}</select>
+    <input class="sname" data-sf="name" data-sid="${s.id}" value="${esc(s.name)}">
+    <span class="lbl">消耗</span><select data-sf="cost" data-sid="${s.id}">${opt(COSTS, s.cost || "免费")}</select>
+    ${s.cost === "心力" ? `<input type="number" min="0" data-sf="costAmount" data-sid="${s.id}" value="${esc(s.costAmount ?? 0)}">` : ""}
+    <span class="lbl">类型</span><select data-sf="type" data-sid="${s.id}">${opt(TYPES, s.type)}</select>
+    <span class="lbl" title="每段伤害，用 + 连接；每段都带一次元素。例：0+0+0 = 三次 0 伤害的毒攻">伤害</span><input class="hits" data-sf="hits" data-sid="${s.id}" value="${esc(hitsOf(s).join("+"))}" title="每段伤害，用 + 连接；每段都带一次元素。例：1+0 = 1 点伤害，元素命中两次">
+    <span class="lbl">元素攻击</span><select data-sf="tag" data-sid="${s.id}">${tagOpts("攻击", s.tag)}</select>
+    <span class="lbl">生成地面</span><select data-sf="ground" data-sid="${s.id}">${tagOpts("地面效果", s.ground)}</select>
+    <span class="sum">${summary(s)}</span>
+    <span class="tail">
+      <button class="small" data-act="upskill" data-sid="${s.id}" title="上移">↑</button>
+      <button class="small" data-act="downskill" data-sid="${s.id}" title="下移">↓</button>
+      <button class="small" data-act="dupskill" data-sid="${s.id}">复制</button>
+      <button class="small danger" data-act="delskill" data-sid="${s.id}">删除</button></span>
+  </div>`;
+  if (!open) return h + `</div>`;
+  h += `<div class="sbody">
+    <div class="texts">
+      <label><span class="lbl">效果说明</span><textarea data-sf="effect" data-sid="${s.id}">${esc(s.effect || "")}</textarea></label>
+      <label><span class="lbl">例子 / 典型输出</span><textarea data-sf="example" data-sid="${s.id}">${esc(s.example || "")}</textarea></label>
+      ${s.cost === "场地燃料" || s.costNote ? `<label><span class="lbl">消耗说明</span><input data-sf="costNote" data-sid="${s.id}" value="${esc(s.costNote || "")}"></label>` : ""}
+      <label><span class="lbl">备注</span><textarea data-sf="note" data-sid="${s.id}">${esc(s.note || "")}</textarea></label>
+    </div>
+    <div class="editors">${renderBoard(s)}</div>
+  </div></div>`;
+  return h;
+}
+
+const BR = 7; // 网格半径：15×15，角色在正中间
+const INV = { "上": "上", "右": "左", "下": "下", "左": "右" };
+function boardMode(s) {
+  const m = s.target?.mode || "格子";
+  if (m === "全场") return null;
+  let bm = ui.bmode[s.id];
+  if (bm === "t" && m !== "格子") bm = null;
+  if (bm === "o" && m === "自身") bm = null;
+  return bm || (m === "格子" ? "t" : "a");
+}
+function defaultExample(cells) {
+  const up = cells.filter(c => c[0] === 0 && c[1] < 0).sort((a, b) => b[1] - a[1])[0];
+  return up || cells[0] || null;
+}
+function exampleOf(s) {
+  const m = s.target?.mode || "格子";
+  if (m === "方向") { const d = DIAG_ROT[ui.exDir[s.id]] ? "上" : (ui.exDir[s.id] || "上"); return { origin: [0, 0], dir: d, label: d }; }
+  if (m === "斜向") { const l = DIAG_ROT[ui.exDir[s.id]] ? ui.exDir[s.id] : "右上"; return { origin: [0, 0], dir: DIAG_ROT[l], label: l }; }
+  if (m === "自身") return { origin: [0, 0], dir: "上" };
+  const cells = s.target.cells || [];
+  let o = ui.example[s.id];
+  if (!o || !cells.some(c => c[0] === o[0] && c[1] === o[1])) o = defaultExample(cells);
+  if (!o) return null;
+  const d = dirOf(o[0], o[1]);
+  return { origin: o, dir: s.area?.rotate === false ? "上" : (d || "上") };
+}
+function gridHTML(s, fn) {
+  let h = `<div class="grid" data-gridof="b" data-sid="${s.id}" style="grid-template-columns:repeat(${2 * BR + 1},var(--cs))">`;
+  for (let y = -BR; y <= BR; y++) for (let x = -BR; x <= BR; x++) {
+    const c = fn(x, y);
+    h += `<div class="c ${c.cls || ""}" data-g="b" data-sid="${s.id}" data-x="${x}" data-y="${y}" style="${c.style || ""}" title="${esc(c.title || "")}">${c.text || ""}</div>`;
+  }
+  return h + `</div>`;
+}
+function brushOf(sid) { return ui.brush[sid] ||= { kind: "toggle", value: null, dmg: 0, dist: 1 }; }
+function renderBoard(s) {
+  const m = s.target?.mode || "格子";
+  const bm = boardMode(s);
+  let h = `<div class="ed"><div class="tools"><span class="lbl">选点方式</span>
+    <select data-sf="target.mode" data-sid="${s.id}">${opt(Object.keys(MODES), m, MODES)}</select>
+    ${m === "格子" ? `<label class="lbl"><input type="checkbox" data-sf="area.rotate" data-sid="${s.id}" ${s.area?.rotate !== false ? "checked" : ""}> 范围跟着施法方向旋转</label>` : ""}</div>`;
+  if (m === "全场") return h + `<div class="legend">全场技能没有格子范围，按效果说明结算（例：所有中毒的敌人）。</div></div>`;
+  const mb = (k, label) => `<button class="small ${bm === k ? "on" : ""}" data-act="bmode" data-m="${k}" data-sid="${s.id}">${label}</button>`;
+  h += `<div class="tools"><span class="lbl">点格子用来</span>
+    ${m === "格子" ? mb("t", "① 选可选格") : ""}
+    ${m === "格子" ? mb("o", "② 换示范落点") : m === "方向" || m === "斜向" ? mb("o", "② 换示范方向") : ""}
+    ${mb("a", "③ 画生效范围")}</div>`;
+  if (bm === "t") {
+    h += `<div class="tools"><button class="small" data-act="tclear" data-sid="${s.id}">清空可选格</button></div>`;
+  }
+  if (bm === "a") {
+    const b = brushOf(s.id);
+    const on = (k, v) => b.kind === k && (v === undefined || b.value === v) ? "on" : "";
+    h += `<div class="tools"><span class="lbl">笔刷</span>
+      <button class="small ${on("toggle")}" data-act="brush" data-kind="toggle" data-sid="${s.id}">增删格子</button>
+      <span class="lbl">推拉</span>
+      ${MOVES.map(v => `<button class="small ${on("move", v)}" data-act="brush" data-kind="move" data-value="${v}" data-sid="${s.id}" title="${MOVE_TIP[v]}">${v}</button>`).join("")}
+      <button class="small ${on("move", "")}" data-act="brush" data-kind="move" data-value="" data-sid="${s.id}">不推</button>
+      <input type="number" min="1" data-bdist data-sid="${s.id}" value="${b.dist}" title="推拉格数">格</div>
+    <div class="tools">
+      <span class="lbl">伤害</span><input type="number" min="0" data-bdmg data-sid="${s.id}" value="${b.dmg}">
+      <button class="small ${on("dmg", "set")}" data-act="brush" data-kind="dmg" data-value="set" data-sid="${s.id}">刷伤害</button>
+      <button class="small ${on("dmg", "default")}" data-act="brush" data-kind="dmg" data-value="default" data-sid="${s.id}">默认伤害</button>
+      <span class="lbl">元素</span>
+      <button class="small ${on("tag", "default")}" data-act="brush" data-kind="tag" data-value="default" data-sid="${s.id}">默认</button>
+      <button class="small ${on("tag", "")}" data-act="brush" data-kind="tag" data-value="" data-sid="${s.id}">无</button>
+      <span class="lbl">地面</span>
+      <button class="small ${on("ground", "default")}" data-act="brush" data-kind="ground" data-value="default" data-sid="${s.id}">默认</button>
+      <button class="small ${on("ground", "")}" data-act="brush" data-kind="ground" data-value="" data-sid="${s.id}">不生成</button>
+      <button class="small" data-act="aclear" data-sid="${s.id}">清空范围</button></div>`;
+  }
+  h += `<div data-board="${s.id}">${boardInner(s)}</div>`;
+  return h + `<div class="legend">「我」是这个角色。蓝格 = 可以选的格子；彩色格 = 生效范围（数字是伤害，箭头是推拉方向，颜色是元素，虚线框 = 生成地面效果）；白框 = 示范落点。鼠标停在格子上能看到详细说明。</div></div>`;
+}
+function boardInner(s) {
+  const m = s.target?.mode || "格子";
+  const bm = boardMode(s);
+  const tset = new Set(m === "格子" ? (s.target.cells || []).map(c => c.join(",")) : []);
+  let ex = null, cap = "";
+  if (bm === "t") {
+    const hv = ui.hover[s.id];
+    if (hv && tset.has(hv.join(","))) {
+      const d = dirOf(hv[0], hv[1]);
+      ex = { origin: hv, dir: s.area?.rotate === false ? "上" : (d || "上") };
+      cap = `打 (${hv[0]}, ${hv[1]}) 时的范围。`;
+    } else cap = `点格子切换能不能选（共 ${tset.size} 格）。鼠标停在蓝格上，能看到打那里时的范围。`;
+  } else {
+    ex = exampleOf(s);
+    if (!ex) cap = "还没有可选格：先用 ① 点几个。";
+    else if (m === "格子") {
+      const d = dirOf(ex.origin[0], ex.origin[1]);
+      cap = `示范：打 (${ex.origin[0]}, ${ex.origin[1]})` + (s.area?.rotate === false ? "，范围不旋转。" : d ? `，朝${d}施放；打其他方向时范围自动旋转。` : "，斜向落点：范围不旋转。");
+      if (bm === "o") cap += " 点一个蓝格换示范落点。";
+    } else if (m === "方向" || m === "斜向") cap = `示范：朝${ex.label}施放；其他方向自动旋转。` + (bm === "o" ? (m === "斜向" ? " 点四个斜角区域里的格子换方向。" : " 点任意格子换方向。") : "");
+    else cap = "以自己为中心，不旋转。";
+  }
+  const map = ex ? placeArea(s, ex.origin, ex.dir) : new Map();
+  const grid = gridHTML(s, (x, y) => {
+    const key = `${x},${y}`;
+    const info = map.get(key);
+    let r = info ? cellView(info) : { cls: tset.has(key) ? (bm === "t" ? "on" : "tgt") : (x === 0 || y === 0 ? "axis" : ""), title: `(${x}, ${y})` };
+    if (x === 0 && y === 0) r = info ? { ...r, cls: (r.cls || "") + " meo", text: "我" } : { cls: "me" + (tset.has(key) ? " on" : ""), text: "我", title: tset.has(key) ? "自己（可选）" : "自己" };
+    if (ex && m === "格子" && ex.origin[0] === x && ex.origin[1] === y) r.cls = (r.cls || "") + " hov";
+    return r;
+  });
+  return grid + `<div class="pcap">${cap}</div>`;
+}
+function refreshCard(sid) {
+  const { u, s } = skillCtx(sid);
+  const el = document.querySelector(`.skill[data-sid="${sid}"]`);
+  if (el && s) el.outerHTML = renderSkill(u, s);
+}
+function refreshBoard(sid) {
+  const { s } = skillCtx(sid);
+  const el = document.querySelector(`[data-board="${sid}"]`);
+  if (el && s) el.innerHTML = boardInner(s);
+}
+function refreshSide() { const el = $("#side"); if (el) el.innerHTML = renderSide(); }
+
+// ---------- 编辑 ----------
+function setPath(o, path, v) { const k = path.split("."); let t = o; for (const p of k.slice(0, -1)) t = t[p] ||= {}; t[k.at(-1)] = v; }
+const NUM_U = new Set(["hp", "move"]), NUM_S = new Set(["damage", "costAmount"]);
+
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.uf) {
+    const u = unitOf(ui.unit);
+    u[t.dataset.uf] = NUM_U.has(t.dataset.uf) ? (t.value === "" ? 0 : +t.value) : t.value;
+    changed();
+    if (["name", "hp", "move", "element", "side"].includes(t.dataset.uf)) refreshSide();
+  } else if (t.dataset.sf) {
+    const { s } = skillCtx(t.dataset.sid);
+    const f = t.dataset.sf;
+    let v = t.type === "checkbox" ? t.checked : t.value;
+    if (NUM_S.has(f)) v = v === "" ? 0 : +v;
+    if (f === "hits") {
+      const arr = String(v).split(/[+＋,，\s]+/).filter(x => x !== "").map(Number);
+      if (!arr.length || arr.some(x => !Number.isFinite(x) || x < 0)) return; // 输入到一半，先不存
+      s.hits = arr; s.damage = arr[0]; changed(); return;
+    }
+    setPath(s, f, v);
+    if (f === "target.mode") s.target.cells ||= [];
+    changed();
+  } else if (t.dataset.bdmg !== undefined) { brushOf(t.dataset.sid).dmg = +t.value || 0; }
+  else if (t.dataset.bdist !== undefined) { brushOf(t.dataset.sid).dist = Math.max(1, +t.value || 1); }
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.sf && t.tagName !== "TEXTAREA" && t.dataset.sf !== "name") refreshCard(t.dataset.sid);
+  if (t.dataset.uf === "element") render();
+});
+
+function areaCell(s, x, y) { return (s.area.cells ||= []).find(c => c.x === x && c.y === y); }
+function applyT(s, x, y, val) {
+  const cells = s.target.cells ||= [];
+  const i = cells.findIndex(c => c[0] === x && c[1] === y);
+  if (val && i < 0) cells.push([x, y]);
+  if (!val && i >= 0) cells.splice(i, 1);
+}
+function applyA(s, x, y, val) {
+  s.area ||= { rotate: true, cells: [] };
+  const b = brushOf(s.id);
+  let c = areaCell(s, x, y);
+  if (b.kind === "toggle") {
+    if (val && !c) s.area.cells.push({ x, y });
+    if (!val && c) s.area.cells.splice(s.area.cells.indexOf(c), 1);
+    return;
+  }
+  if (!c) { c = { x, y }; s.area.cells.push(c); }
+  if (b.kind === "move") { if (b.value) { c.move = b.value; c.dist = b.dist; } else { delete c.move; delete c.dist; } }
+  if (b.kind === "dmg") { if (b.value === "set") c.dmg = b.dmg; else delete c.dmg; }
+  if (b.kind === "tag") { if (b.value === "default") delete c.tag; else c.tag = b.value; }
+  if (b.kind === "ground") { if (b.value === "default") delete c.ground; else c.ground = b.value; }
+}
+
+let paint = null;
+function boardToArea(s, x, y) {
+  const ex = exampleOf(s);
+  if (!ex) return null;
+  return ROT[INV[ex.dir]](x - ex.origin[0], y - ex.origin[1]);
+}
+function paintAt(s, x, y) {
+  if (paint.kind === "t") applyT(s, x, y, paint.val);
+  else { const p = boardToArea(s, x, y); if (p) applyA(s, p[0], p[1], paint.val); }
+}
+document.addEventListener("mousedown", e => {
+  const c = e.target.closest(".c[data-g='b']");
+  if (!c || e.button !== 0) return;
+  e.preventDefault();
+  const { s } = skillCtx(c.dataset.sid);
+  const x = +c.dataset.x, y = +c.dataset.y, bm = boardMode(s);
+  if (bm === "o") {
+    if ((s.target?.mode || "格子") === "格子") {
+      if ((s.target.cells || []).some(p => p[0] === x && p[1] === y)) ui.example[s.id] = [x, y];
+    } else { const d = s.target.mode === "斜向" ? diagOf(x, y) : dominantDir(x, y); if (d) ui.exDir[s.id] = d; }
+    refreshBoard(s.id);
+    return;
+  }
+  if (bm === "t") {
+    paint = { kind: "t", sid: s.id, val: !(s.target.cells || []).some(p => p[0] === x && p[1] === y) };
+  } else {
+    const p = boardToArea(s, x, y);
+    if (!p) return;
+    const b = brushOf(s.id);
+    paint = { kind: "a", sid: s.id, val: b.kind === "toggle" ? !areaCell(s, p[0], p[1]) : true };
+  }
+  paintAt(s, x, y);
+  changed(); refreshBoard(s.id);
+});
+document.addEventListener("mouseover", e => {
+  const c = e.target.closest(".c[data-g='b']");
+  if (paint) {
+    if (!c || c.dataset.sid !== paint.sid) return;
+    const { s } = skillCtx(paint.sid);
+    paintAt(s, +c.dataset.x, +c.dataset.y);
+    changed(); refreshBoard(paint.sid);
+    return;
+  }
+  if (c) {
+    const sid = c.dataset.sid, { s } = skillCtx(sid);
+    if (boardMode(s) !== "t") return;
+    const pt = [+c.dataset.x, +c.dataset.y], cur = ui.hover[sid];
+    if (!cur || cur[0] !== pt[0] || cur[1] !== pt[1]) { ui.hover[sid] = pt; refreshBoard(sid); }
+  }
+});
+document.addEventListener("mouseout", e => {
+  const g = e.target.closest?.(".grid[data-gridof='b']");
+  if (g && !g.contains(e.relatedTarget) && ui.hover[g.dataset.sid]) { delete ui.hover[g.dataset.sid]; refreshBoard(g.dataset.sid); }
+});
+document.addEventListener("mouseup", () => {
+  if (!paint) return;
+  const sid = paint.sid; paint = null; refreshCard(sid);
+});
+
+function newSkill(kind = "主动") {
+  if (kind === "被动") return { id: uid("s"), kind, name: "新被动", cost: "无", costAmount: 0, costNote: "", type: "无", damage: 0,
+    tag: "", ground: "", target: { mode: "全场", cells: [] }, area: { rotate: true, cells: [] }, effect: "", example: "", note: "" };
+  return { id: uid("s"), kind, name: kind === "普攻" ? "新普攻" : "新技能", cost: "免费", costAmount: 0, costNote: "", type: "近战", damage: 1,
+    tag: "", ground: "", target: { mode: "格子", cells: [[0, -1], [1, 0], [0, 1], [-1, 0]] },
+    area: { rotate: true, cells: [{ x: 0, y: 0 }] }, effect: "", example: "", note: "" };
+}
+// 旧数据：单独的 passives 列表并进技能列表；去掉"普攻 / 技能1"这类槽位
+function migrate() {
+  let n = 0;
+  for (const u of data.units) {
+    u.skills ||= [];
+    if (u.passives) {
+      u.skills.unshift(...u.passives.map(p => ({ ...newSkill("被动"), name: p.name, effect: p.text })));
+      delete u.passives; n++;
+    }
+    for (const sk of u.skills) {
+      if (!Array.isArray(sk.hits)) { sk.hits = [sk.damage ?? 0]; n++; }
+      if (!sk.kind) { sk.kind = "主动"; n++; }
+      if ("slot" in sk) { delete sk.slot; n++; }
+    }
+  }
+  return n;
+}
+function saveOpen() { localStorage.setItem("skill.open", JSON.stringify([...ui.open])); }
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const act = b.dataset.act, u = unitOf(ui.unit);
+  const ctx = b.dataset.sid ? skillCtx(b.dataset.sid) : {};
+  const s = ctx.s;
+  switch (act) {
+    case "view": ui.view = b.dataset.v; render(); break;
+    case "selunit": ui.unit = b.dataset.uid; localStorage.setItem("skill.unit", ui.unit); render(); break;
+    case "addunit": {
+      const nu = { id: uid("u"), name: b.dataset.side === "敌人" ? "新敌人" : "新怪物", side: b.dataset.side, element: "", hp: 3, move: 3,
+        role: "", source: "", note: "", skills: [newSkill()] };
+      data.units.push(nu); ui.unit = nu.id; changed(); render(); break;
+    }
+    case "dupunit": {
+      const nu = clone(u); nu.id = uid("u"); nu.name += " 副本"; nu.skills.forEach(x => x.id = uid("s"));
+      data.units.splice(data.units.indexOf(u) + 1, 0, nu); ui.unit = nu.id; changed(); render(); break;
+    }
+    case "delunit":
+      if (!confirm(`删除单位「${u.name}」和它的所有技能？`)) return;
+      data.units.splice(data.units.indexOf(u), 1); ui.unit = data.units[0]?.id || null; changed(); render(); break;
+    case "addskill": { const ns = newSkill(b.dataset.kind); (u.skills ||= []).push(ns); ui.open.add(ns.id); saveOpen(); changed(); render(); break; }
+    case "toggle": ui.open.has(s.id) ? ui.open.delete(s.id) : ui.open.add(s.id); saveOpen(); refreshCard(s.id); break;
+    case "openall": u.skills.forEach(x => ui.open.add(x.id)); saveOpen(); render(); break;
+    case "closeall": u.skills.forEach(x => ui.open.delete(x.id)); saveOpen(); render(); break;
+    case "dupskill": { const ns = clone(s); ns.id = uid("s"); ns.name += " 副本"; ctx.u.skills.splice(ctx.u.skills.indexOf(s) + 1, 0, ns); changed(); render(); break; }
+    case "delskill":
+      if (!confirm(`删除技能「${s.name}」？`)) return;
+      ctx.u.skills.splice(ctx.u.skills.indexOf(s), 1); changed(); render(); break;
+    case "upskill": case "downskill": {
+      const arr = ctx.u.skills, i = arr.indexOf(s), j = act === "upskill" ? i - 1 : i + 1;
+      if (j < 0 || j >= arr.length) return;
+      [arr[i], arr[j]] = [arr[j], arr[i]]; changed(); render(); break;
+    }
+    case "brush": {
+      const br = brushOf(s.id); br.kind = b.dataset.kind; br.value = b.dataset.value ?? null; refreshCard(s.id); break;
+    }
+    case "bmode": ui.bmode[s.id] = b.dataset.m; refreshCard(s.id); break;
+    case "tclear": s.target.cells = []; changed(); refreshCard(s.id); break;
+    case "aclear": s.area.cells = []; changed(); refreshCard(s.id); break;
+  }
+});
+
+const HELP = `
+<h2>这是什么</h2>
+<p>配置每只怪物（我方和敌人）的血量、移动和技能。每个技能自己标<b>普攻</b>、<b>主动</b>或<b>被动</b>，各几个可以自由配。技能的<b>选点范围</b>和<b>生效范围</b>直接在格子上画。每次改动自动保存到 <code>data/技能配置.json</code>，同时生成 <code>技能配置_导出.md</code>，策划案和 Claude 读的是导出文件。</p>
+<h2>怎么画</h2>
+<p>每个技能展开后有一张以角色为中心的网格，「我」就是这个角色。上下左右就是棋盘上的上下左右。用"点格子用来"切换点格子做什么：</p>
+<ul>
+  <li><b>① 选可选格</b>：点或拖动，标出这个技能能选哪些格子（蓝格）。点「我」可以切换能不能选自己脚下。鼠标停在蓝格上，会显示打那里时的生效范围。</li>
+  <li><b>② 换示范落点</b>：点一个蓝格，把它当成示范的落点。</li>
+  <li><b>③ 画生效范围</b>：在示范落点周围点或拖动，画出这一下会影响的格子。打别的方向时，范围会自动跟着转（不想转可以取消勾选）。斜向的落点不旋转。</li>
+</ul>
+<p>选点方式还可以是：<b>方向</b>（选上下左右一个方向，范围从自己算起，比如直线泼水；② 用来换示范方向）、<b>斜向</b>（选四个对角方向之一，范围按"朝右上"画）、<b>自身</b>（以自己为中心）、<b>全场</b>（没有格子，按说明结算）。</p>
+<h2>笔刷（③ 画生效范围时）</h2>
+<ul>
+  <li><b>增删格子</b>：把格子加进 / 移出范围。</li>
+  <li><b>推拉</b>：给格子上的单位加位移。前 = 沿施法方向推；后 = 朝施法者方向拉；左 / 右 = 相对施法方向；离中心 / 向中心 = 以落点为准，用于漩涡这类技能。右边的数字是格数。</li>
+  <li><b>多段命中</b>：标题栏的伤害可以写成 <code>1+0</code>、<code>0+0+0</code>，每段都带一次元素。例：低语 = 三次 0 伤害的毒攻（叠 3 层中毒）；以后有"+1 攻击"的道具，每段都 +1。格子里的数字是总伤害，小字 ×N 是段数。</li>
+  <li><b>伤害</b>：给某几格单独设每段伤害（比如漩涡外圈只拉人不伤害，刷 0）。"默认伤害"恢复成标题栏的数值。</li>
+  <li><b>元素 / 地面</b>：某几格不带元素，或不生成地面效果。</li>
+  <li>格子颜色 = 元素颜色；数字 = 伤害；箭头 = 推拉方向；虚线框 = 会生成地面效果。鼠标停在格子上能看到完整说明。</li>
+</ul>
+<h2>和元素反应矩阵的关系</h2>
+<p>"元素攻击"和"生成地面"的选项来自 <code>工具/元素反应矩阵</code> 的数据（只读）。在矩阵里新加了 Tag，刷新这个页面就能选到。反应怎么结算看矩阵，这里只配"打哪、打多少、带什么元素"。</p>
+<h2>保存</h2>
+<p>和矩阵工具一样：页面带着版本号保存。数据文件在别处被改过（比如 Claude 直接改了 JSON），这个页面会停止保存并提示刷新，不会覆盖。服务断开时每 3 秒自动重试，先别刷新页面。</p>
+`;
+
+load();
+</script>
+</body>
+</html>
