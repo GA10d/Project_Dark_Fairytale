@@ -72,6 +72,13 @@ func unit_at(c: Vector2i) -> GUnit:
 			return u
 	return null
 
+## 同一格的所有活单位（冲浪途中冲浪者会和被穿过的单位暂时同格）
+func units_at(c: Vector2i) -> Array:
+	var out := []
+	for u in units:
+		if u.alive and u.pos == c: out.append(u)
+	return out
+
 func unit(uid: int) -> GUnit:
 	for u in units:
 		if u.uid == uid:

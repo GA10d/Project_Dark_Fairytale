@@ -169,7 +169,7 @@ func _start_level() -> void:
 	rig.frame_board(s.w, s.h)
 	hud.set_level("%s" % L["title"], L["goal"], L["rounds"])
 	_update_goal()
-	hud.set_heart(s.heart)
+	_hud_heart(s.heart)
 	phase = "busy"
 	Audio.set_intensity(L["music_base"])
 	# 开场镜头：低角度扫过棋盘再升起（先摆好机位，藏在黑幕后面）
@@ -259,7 +259,7 @@ func _skills_of(u) -> Array:
 func _refresh_hud() -> void:
 	if s == null: return
 	hud.set_roster(s.units.filter(func(x): return x.side == "hero"), sel_uid)
-	hud.set_heart(s.heart, int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
+	_hud_heart(s.heart, int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
 	var u := s.unit(sel_uid)
 	var list := []
 	if u and u.alive:
@@ -368,7 +368,7 @@ func _preview(t) -> void:
 			var c: Vector2i = sim.unit(e["uid"]).pos if sim.unit(e["uid"]) else e["cell"]
 			_float_icons("preview", board.cell_pos(e["cell"], 0.5) + Vector3(e["dir"].x, 0, e["dir"].y) * 0.4, [["area", Color(1, 0.9, 0.6), ""]], 0.0025)
 	var gain := sim.heart - s.heart + (int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
-	hud.set_heart(s.heart, int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
+	_hud_heart(s.heart, int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
 	if gain > 0:
 		_float_icons("preview", board.cell_pos(t["cell"], 1.6), [["heart", Color(1, 0.45, 0.55), "+%d" % gain]])
 
@@ -590,7 +590,7 @@ func refresh_intents() -> void:
 		if path.size(): board.mark("intent_path", path, Color(1.0, 0.5, 0.2), 3, 1.0, 0.0, 0.022)
 		for c in cells:
 			var icon: String = {"撕咬": "claw", "吐丝": "web", "滚撞": "roll", "抛灯": "lantern"}.get(e.intent["skill"], "claw")
-			var dmg: int = EnemyAI.DMG.get(e.intent["skill"], 1)
+			var dmg: int = EnemyAI.dmg(e.intent["skill"])
 			_float_icons("intent", board.cell_pos(c, 0.55), [[icon, Color(1, 0.35, 0.3), str(dmg)]], 0.0034)
 			_arrow("intent", e.pos, c, Color(1.0, 0.3, 0.25))
 	# 增援：出生点显示裂缝和将要钻出的敌人
@@ -743,7 +743,7 @@ func _music() -> void:
 	for e in s.alive_units("enemy"):
 		for c in r.intent_cells(e):
 			var t := s.unit_at(c)
-			if t and t.side != "enemy" and t.hp <= EnemyAI.DMG.get(e.intent.get("skill", ""), 1): lethal += 1
+			if t and t.side != "enemy" and t.hp <= EnemyAI.dmg(e.intent.get("skill", "")): lethal += 1
 	if lethal > 0: lvl += 1
 	if L["goal"] in ["survive", "guard"] and s.turn_no >= L["rounds"]: lvl = 4
 	if s.alive_units("hero").any(func(h): return h.rage > 0): lvl = maxi(lvl, 3)
@@ -808,7 +808,7 @@ func _test_step(step: String, dir: String) -> void:
 		"burn":
 			var u := s.unit_at(Vector2i(int(a[1]), int(a[2])))
 			if u: u.burn = int(a[3]); views[u.uid].sync(u)
-		"heart": s.heart = int(a[1]); hud.set_heart(s.heart)
+		"heart": s.heart = int(a[1]); _hud_heart(s.heart)
 		"rec":
 			Audio.log_cues = true
 			Audio.rec_start()
@@ -973,12 +973,12 @@ func _unit_extra(u) -> Dictionary:
 				tgt = HUD.HERO_ICON.get(t.kind, "globe" if t.side == "target" else "skull")
 				break
 		var sk: String = u.intent["skill"]
-		ex["intent"] = {"icon": INTENT_ICON.get(sk, "claw"), "dmg": EnemyAI.DMG.get(sk, 1), "name": sk,
+		ex["intent"] = {"icon": INTENT_ICON.get(sk, "claw"), "dmg": EnemyAI.dmg(sk), "name": sk,
 			"effect": str(Data.skill(u.kind, sk).get("effect", "")), "target": tgt}
 	elif u.side != "enemy":
 		var inc := 0
 		for e in _attackers(u):
-			inc += EnemyAI.DMG.get(e.intent["skill"], 1)
+			inc += EnemyAI.dmg(e.intent["skill"])
 		if inc > 0:
 			ex["incoming"] = inc
 			ex["lethal"] = inc >= u.hp + u.shield
@@ -996,3 +996,8 @@ func _highlight_attackers(u) -> void:
 	var cells := []
 	for e in _attackers(u): cells.append(e.pos)
 	if cells.size(): board.mark("preview", cells, Color(1, 0.2, 0.15), 1, 1.8, 1.0, 0.05)
+
+## 心力 HUD：先按这一局的参数对齐格子数（遗物可能改了上限，B2），再刷新数值
+func _hud_heart(v: int, preview_cost := 0) -> void:
+	hud.set_heart_rules(s.params)
+	hud.set_heart(v, preview_cost)

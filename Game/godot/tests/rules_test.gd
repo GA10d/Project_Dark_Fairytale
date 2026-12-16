@@ -176,6 +176,43 @@ func test_surf_wets_on_puddle_path() -> void:
 	ok(w.alive and w.pos != Vector2i(3, 6), "冲浪应该冲出去")
 	ok(hp0 - w.hp <= 1, "冲浪路过荆棘最多受 1 点")
 
+## 现有冲浪会先把格子改成水洼，B1 只在不铺地形的冲浪（遗物、以后的技能）上暴露，所以测试用去掉 ground 的副本
+func _surf_no_ground() -> Dictionary:
+	var d: Dictionary = sk("water01", "冲浪").duplicate(true)
+	d["ground"] = ""
+	return d
+
+# B1：冲浪途中走进的格子结算时，单位应该已经在那一格（毒爆传给那一格的邻居，事件格也是那一格）
+func test_surf_poison_burst_at_path_cell() -> void:
+	var s := board()
+	var w := s.add_unit("water01", "hero", Vector2i(3, 6))
+	var near_start := s.add_unit("crawler", "enemy", Vector2i(2, 6))   # 起点的邻居
+	var near_pool := s.add_unit("crawler", "enemy", Vector2i(2, 4))    # 毒池格的邻居
+	s.ground[Vector2i(3, 4)] = "毒池"
+	w.poison = Rules.param("poison_burst_at") - 1
+	var r := Rules.new(s)
+	r.cast(w, _surf_no_ground(), Vector2i(3, 5), Vector2i(0, -1))
+	var burst_cell = null
+	for e in r.ev:
+		if e["t"] == "burst" and e["uid"] == w.uid: burst_cell = e["cell"]
+	ok(burst_cell == Vector2i(3, 4), "毒爆事件应该在毒池格 (3,4)，实际 %s" % [burst_cell])
+	ok(near_start.poison == 0, "起点的邻居不该被传毒，实际 %d" % near_start.poison)
+	ok(near_pool.poison > 0, "毒池格的邻居应该被传毒")
+
+# B1：着火的冲浪者冲进毒雾，爆炸要炸到冲浪者自己
+func test_surf_burning_into_fog_explodes_self() -> void:
+	var s := board()
+	var w := s.add_unit("water01", "hero", Vector2i(3, 6))
+	w.burn = 1
+	s.ground[Vector2i(3, 5)] = "毒雾"
+	var hp0 := w.hp
+	var r := Rules.new(s)
+	r.cast(w, _surf_no_ground(), Vector2i(3, 5), Vector2i(0, -1))
+	var hit_self := false
+	for e in r.ev:
+		if e["t"] == "damage" and e.get("uid", -1) == w.uid and e.get("kind", "") == "爆炸": hit_self = true
+	ok(hit_self or hp0 - w.hp >= Rules.param("explode_dmg"), "冲浪者在毒雾里引爆，应该被炸到")
+
 # ---------------------------------------------------------------- 中毒传递去重（审计 #14）
 func test_poison_spread_dedup() -> void:
 	var s := board()
@@ -215,3 +252,30 @@ func _units(s: GState) -> String:
 	var out := []
 	for u in s.units: out.append("%d:%s:%d:%s" % [u.uid, u.pos, u.hp, u.alive])
 	return ",".join(out)
+
+# ---------------------------------------------------------------- B2：HUD 心力格子跟随这一局的参数
+func test_hud_heart_follows_params() -> void:
+	var hud := HUD.new(); add_child(hud)
+	var p := Rules.new_params()
+	ok(hud.heart_gems.size() == int(p["heart_cap"]), "开局按默认上限画格子")
+	p["heart_cap"] = int(p["heart_cap"]) + 2
+	hud.set_heart_rules(p); hud.set_heart(int(p["heart_cap"]))
+	ok(hud.heart_gems.size() == int(p["heart_cap"]), "遗物加上限后格子数跟着变，实际 %d" % hud.heart_gems.size())
+	ok(str(p["heart_cap"]) in hud.heart_panel.tooltip_text, "提示里的上限也跟着变")
+	p["heart_cap"] = 3
+	hud.set_heart_rules(p)
+	ok(hud.heart_gems.size() == 3 and hud.heart_value <= 3, "上限降低时格子减少、当前值不超过上限")
+	hud.queue_free()
+
+# ---------------------------------------------------------------- B3：敌人伤害只有一份（技能配置）
+func test_enemy_damage_single_source() -> void:
+	for kind in EnemyAI.SKILL:
+		var name: String = EnemyAI.SKILL[kind]
+		ok(EnemyAI.dmg(name) == int(Data.hits_of(Data.skill(kind, name))[0]), "%s 的伤害应该等于技能配置" % name)
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 3))
+	var e := s.add_unit("roller", "enemy", Vector2i(3, 6))
+	e.intent = {"skill": "滚撞", "dir": Vector2i(0, -1), "offset": Vector2i(0, -1)}
+	var hp0 := h.hp
+	Rules.new(s).execute_intent(e)
+	ok(hp0 - h.hp == EnemyAI.dmg("滚撞"), "滚撞实际伤害 = 配置伤害，实际 %d" % (hp0 - h.hp))
