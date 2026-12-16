@@ -52,6 +52,15 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	for a in args:
 		if a.begins_with("--test="): test_mode = a.substr(7)
+		if a.begins_with("--map="):
+			# 直接试玩某张地图（地图编辑工具的"试玩"）：不在关卡序列里就临时加到末尾
+			var id := a.substr(6)
+			level_i = -1
+			for i in Levels.LIST.size():
+				if Levels.LIST[i].get("id", "") == id: level_i = i
+			if level_i < 0:
+				Levels.LIST.append(Levels.load_map(id))
+				level_i = Levels.LIST.size() - 1
 	if not next_room.is_empty():
 		level_i = next_room.level
 		hero_kinds = next_room.party
@@ -245,14 +254,7 @@ func _show_move() -> void:
 		board.mark("move", reach.keys(), Color(0.35, 0.6, 1.0), 0, 0.7)
 
 func _skills_of(u) -> Array:
-	var out := []
-	for sk in Data.skills_of(u.kind):
-		if sk.get("kind") == "被动": continue
-		if u.kind == "fire01":
-			if sk["name"] == "扑火" and u.rage <= 0: continue
-			if sk["name"] == "火蛾" and u.rage > 0: continue
-		out.append(sk)
-	return out
+	return Bot.skills_of(u)
 
 func _refresh_hud() -> void:
 	if s == null: return
@@ -915,69 +917,15 @@ func _hero(kind: String):
 		if u.kind == kind: return u
 	return null
 
-func _best_target(h, sk):
-	var r := Rules.new(s)
-	var best = null
-	var best_score := -999
-	for t in r.targets(h, sk):
-		var sim := s.clone()
-		var ev := Rules.new(sim).cast(sim.unit(h.uid), sk, t["cell"], t["dir"], {"cells": [t["cell"], t["cell"] + Vector2i(1, 0)]})
-		var score := 0
-		for e in ev:
-			if e["t"] == "damage":
-				var vu := s.unit(e["uid"])
-				if vu: score += (e["amount"] if vu.side == "enemy" else -2 * e["amount"])
-			if e["t"] == "death": score += 5 if e["side"] == "enemy" else -20
-			if e["t"] in ["ground", "status"]: score += 1
-		score += 6 * (_threats(s) - _threats(sim))
-		if score > best_score:
-			best_score = score; best = t
-	_last_score = best_score
-	return best
-
-var _last_score := 0
-## 有多少条敌人意图会打到我方/守护目标
+## 自动玩家在 scripts/core/bot.gd；这里只是包一层
 func _threats(st: GState) -> int:
-	var n := 0
-	var r := Rules.new(st)
-	for e in st.alive_units("enemy"):
-		if e.intent.is_empty(): continue
-		for c in r.intent_cells(e):
-			var t := st.unit_at(c)
-			if t and t.side != "enemy": n += 2 if t.side == "target" else 1
-	return n
+	return Bot.threats(st)
 
-## 自测用：遍历"走到哪 × 放什么 × 打哪"，挑分最高的
 func _best_plan(h) -> Dictionary:
-	var best := {}
-	var cells := {h.pos: []}
-	if not h.moved:
-		var rc := Rules.new(s).reachable(h)
-		for c in rc: cells[c] = rc[c]
-	var base_threat := _threats(s)
-	for c in cells:
-		var sim := s.clone()
-		var su := sim.unit(h.uid)
-		su.pos = c
-		su.moved = true
-		var r0 := Rules.new(sim)
-		for sk in _skills_of(su):
-			if not r0.skill_usable(su, sk): continue
-			for t in r0.targets(su, sk):
-				var sim2 := sim.clone()
-				var ev := Rules.new(sim2).cast(sim2.unit(h.uid), sk, t["cell"], t["dir"], {"cells": [t["cell"], t["cell"] + Vector2i(1, 0)]})
-				var score := 0
-				for e in ev:
-					if e["t"] == "damage":
-						var vu := s.unit(e["uid"])
-						if vu: score += (e["amount"] if vu.side == "enemy" else (-12 if vu.side == "target" else -2) * e["amount"])
-					if e["t"] == "death": score += 5 if e["side"] == "enemy" else -20
-					if e["t"] in ["ground", "status"]: score += 1
-				score += 6 * (base_threat - _threats(sim2))
-				score -= cells[c].size() / 4
-				if best.is_empty() or score > best["score"]:
-					best = {"path": cells[c], "sk": sk, "t": t, "score": score}
-	return best
+	return Bot.best_plan(s, h)
+
+func _best_target(h, sk):
+	return Bot.best_target(s, h, sk)
 
 ## 悬停地形时，在棋盘上画出它会影响到哪里
 func _terrain_reach(c: Vector2i) -> void:
