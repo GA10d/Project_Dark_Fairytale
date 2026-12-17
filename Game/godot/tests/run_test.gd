@@ -24,6 +24,7 @@ func _ready() -> void:
 	test_seed()
 	test_rules()
 	test_events()
+	test_guest_boss()
 	test_shop()
 	test_goals()
 	if args.size() > 4: Bot.set_level(args[4])     # novice / expert（22 §2）
@@ -382,7 +383,7 @@ func sim_bot(runs: int, calm_start := -1, seed_off := 0, asc := -1) -> void:
 # ---------------------------------------------------------------- 事件（14 §4）
 const OPS := ["gold", "calm", "calm_set", "relic", "relic_trade", "scar", "heal_scars", "bench", "next_battle", "boss_battle", "chain", "bond", "bond_change", "xp",
 	"shop_mod", "story", "flag", "recruit"]
-const MOD_OPS := ["hazard", "enemy_add", "enemy_status", "ground_add", "ground_convert", "track_loop", "hero_status", "hero_hp", "param", "no_bonus", "bonus_mult", "boss_boost", "formation"]
+const MOD_OPS := ["hazard", "enemy_add", "enemy_status", "ground_add", "ground_convert", "track_loop", "hero_status", "hero_hp", "param", "no_bonus", "bonus_mult", "boss_boost", "formation", "boss_guest"]
 
 ## 选一个能选的选项（随机），要选对象的随机选一个
 func _take_any_option(run: RunState, rng: RandomNumberGenerator) -> Dictionary:
@@ -439,7 +440,7 @@ func test_events() -> void:
 			for c in run.card_offer: _try_battle(c, RandomNumberGenerator.new(), run)
 			if o["effects"].any(func(e): return e["op"] == "next_battle"):
 				check(run.card_offer.all(func(c): return c.get("event_mods", []).size() > 0), "%s/%s 的修正写在两张卡上" % [id, o["id"]])
-			if o["effects"].any(func(e): return e["op"] == "gold" and int(e["v"]) > 0): check(run.gold > g0, "%s/%s 加了金" % [id, o["id"]])
+			if o["effects"].any(func(e): return e["op"] == "gold" and int(e.get("v", 1)) > 0): check(run.gold > g0, "%s/%s 加了金" % [id, o["id"]])
 	# 具体规则点
 	var run := RunState.start(77)
 	Expedition.begin(run, HEROES)
@@ -478,6 +479,95 @@ func test_events() -> void:
 	Expedition.enter_node(ref)
 	check(r2.card["enemies"].size() == ref.card["enemies"].size() + 1 and r2.card["enemies"][-1].get("elite", false), "连锁：首领战多 1 只精英")
 	check(int(r2.card["enemies"][0]["hp"]) == int(ref.card["enemies"][0]["hp"]) + 2, "连锁：首领血量 +2")
+
+# ---------------------------------------------------------------- 串门的首领（16 §7，ev_guest_boss）
+func _guest_run(sd: int, house: String, host_id: String) -> RunState:
+	var run := RunState.start(sd)
+	Expedition.begin(run, HEROES)
+	Expedition.choose_door(run, 0)
+	run.room()["type"] = house
+	run.room()["boss"] = host_id
+	run.room()["mod"] = ""
+	return run
+
+func test_guest_boss() -> void:
+	var pool := Expedition.guest_pool()
+	check(pool.size() >= 12, "能串门的首领至少 12 只（%d）" % pool.size())
+	var bad_props := ["warded_by", "lit_only", "dark_only", "hurt_only"]
+	for p in pool:
+		var b: Dictionary = p[1]
+		var k := str(b["kind"])
+		var guard := 0
+		while k != "" and guard < 8:      # 换阶段以后的种类也不能靠自己的图
+			guard += 1
+			for bp in bad_props: check(not Rules.UDB.get(k, {}).has(bp), "串门的 %s（%s）没有 %s" % [b["id"], k, bp])
+			k = str(EnemyAI.phase_of(k).get("to", ""))
+		var hm: Dictionary = Expedition.TEMPLATES.get(str(b["map"]), {})
+		# devices（电视）只是场景，沙发没有也能打；靠电视的（深夜电视）在 rooms.json 里 guest = false
+		for mk in ["objects", "zones", "boss_adds"]: check(not hm.has(mk), "串门的 %s 不靠自己图上的 %s" % [b["id"], mk])
+		check(not Expedition.ROOMS[p[0]].get("secret", false) and b.get("partners", []).is_empty() and not b.get("flee", false), "串门的 %s 不是故障房、双首领、逃跑者" % b["id"])
+	# 每个房子的每只 Boss 当主人，每只串门的首领都放得上去，不和主人重样
+	var placed := 0
+	var total := 0
+	for house in Expedition.ROOMS:
+		for hb in Expedition.ROOMS[house].get("bosses", []):
+			for ri in [1, 3]:
+				var run := _guest_run(900 + total, house, str(hb["id"]))
+				while run.rooms.size() <= ri: run.rooms.append(run.room().duplicate(true))
+				run.room_index = ri
+				var gb := Expedition.pick_guest(run)
+				check(not gb.is_empty() and gb["id"] != hb["id"] and gb["kind"] != hb["kind"], "%s 的首领战抽到别的首领（%s）" % [hb["id"], gb.get("id", "")])
+				for p in pool:
+					if str(p[1]["id"]) == str(hb["id"]): continue
+					total += 1
+					run.mods_boss = [{"op": "boss_guest", "id": str(p[1]["id"]), "house": p[0], "name": str(p[1]["name"]), "kind": str(p[1]["kind"]), "hp": 0, "src": "测试"}]
+					var c := Expedition.boss_card(run)
+					var gs: Array = c["enemies"].filter(func(e): return e.get("guest", false))
+					if not check(gs.size() == 1 and str(gs[0]["kind"]) == str(p[1]["kind"]), "%s 的 Boss 图放得下 %s" % [hb["id"], p[1]["id"]]): continue
+					placed += 1
+					check(int(gs[0]["hp"]) == Expedition.boss_hp(run, p[1]) and gs[0]["elite"] == Expedition.boss_elite(run), "%s 的血量按这个房间的首领成长算" % p[1]["id"])
+					if ri == 3 and (total % 7 == 0 or str(hb["id"]) == "boss_bed"):
+						var bs := BattleSim.new(Expedition.level_of(c, run), ["fire01", "water01", "elec01"])
+						var gu = bs.s.units.filter(func(u): return u.boss and u.kind == str(p[1]["kind"]))
+						check(gu.size() >= 1 and gu[0].pos == Vector2i(int(gs[0]["pos"][0]), int(gs[0]["pos"][1])), "%s 里的 %s 真的站在棋盘上" % [hb["id"], p[1]["id"]])
+	check(placed == total, "所有主人 × 客人都放得上（%d / %d）" % [placed, total])
+	# 选 A：金币、3 件遗物、修正写名字；首领战两只都要打倒；赢了两只都算打败过
+	var run := _guest_run(4242, "nursery", "boss_bed")
+	run.rooms.append(run.room().duplicate(true))
+	run.room_index = 1
+	run.event = "ev_guest_boss"
+	run.node_index = Expedition.layout_nodes(run).find("event")
+	run.phase = "event"
+	var g0 := run.gold
+	var r0 := run.relics.size()
+	var rep := RunEvents.choose(run, "ev_guest_boss", "A")
+	check(run.gold == g0 + 150 and run.relics.size() == r0 + 3, "串门的礼物：+150 金、3 件遗物（%d 金，%d 件）" % [run.gold - g0, run.relics.size() - r0])
+	var gm: Array = run.mods_boss.filter(func(m): return m["op"] == "boss_guest")
+	check(gm.size() == 1 and str(gm[0].get("id", "")) != "" and str(gm[0]["id"]) != "boss_bed", "选的时候就抽好串门的首领")
+	check(rep["lines"].any(func(l): return str(l[1]).contains(str(gm[0].get("name", "?")))), "报告里写了是谁要来")
+	var again := _guest_run(4242, "nursery", "boss_bed")
+	again.rooms.append(again.room().duplicate(true))
+	again.room_index = 1
+	check(Expedition.pick_guest(again)["id"] == gm[0]["id"], "同一个种子抽到同一只")
+	run.mods_boss = [{"op": "boss_guest", "id": "boss_trunk", "house": "attic", "name": "旧行李箱", "kind": "trunk", "hp": 0, "src": "串门的礼物"}]
+	run.node_index = Expedition.layout_nodes(run).find("boss")
+	Expedition.enter_node(run)
+	check(run.card.get("boss", false) and run.card["enemies"].filter(func(e): return e.get("boss", false)).size() == 2, "首领战有两只首领")
+	check(run.card.get("event_mods", []).any(func(t): return str(t).contains("旧行李箱")), "Boss 卡上写着串门的首领")
+	var bsim := BattleSim.new(Expedition.level_of(run.card, run), ["fire01", "water01", "elec01"])
+	bsim.open()
+	var bosses = bsim.s.units.filter(func(u): return u.boss)
+	check(bosses.size() == 2, "棋盘上两只首领")
+	var host = bosses.filter(func(u): return u.kind == "bedbeast")
+	var guest = bosses.filter(func(u): return u.kind == "trunk")
+	if check(host.size() == 1 and guest.size() == 1, "主人和客人都在"):
+		Rules.new(bsim.s).kill(host[0])
+		check(bsim.flow.result() == "", "只打倒一只还没赢")
+		Rules.new(bsim.s).kill(guest[0])
+		check(bsim.flow.result() == "win", "两只都打倒才赢")
+	var nb := run.beaten.size()
+	Expedition.battle_done(run, {"win": true, "stats": {}, "turn_no": 5})
+	check(run.beaten.size() == nb + 2 and run.beaten.any(func(b): return b["boss"] == "boss_trunk" and b["house"] == "attic"), "串门的首领也算打败过")
 
 # ---------------------------------------------------------------- 商店（14 §5.2）
 func _shop_random(run: RunState, rng: RandomNumberGenerator) -> void:

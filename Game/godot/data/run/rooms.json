@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "房间类型（14 §2.3）。enemies 按登场顺序（15 §4.3：3 种专属 + 4 种通用，专属的第一种排第 2 位）；intro_late 的敌人在房间 1 只出现在增援里。bosses：Boss 池（19 §1，D86）：选门时按种子抽一个，门上写名字。每行 id、name、kind、hp（血量加成）、map（Boss 战地图）、type（stat 拼血 / mechanic 机制怪）；partners = 同时上场的另一只 Boss（放在地图的 boss_pos2）；flee = Boss 本身是逃跑者（地图 zones.exit）；from_room = 第几个房间起才出现（默认 1）。elite_affixes：这个房间的精英从这几个词缀里抽（15 §6）。secret：故障房（26），不进普通门池，只由 Glitch.patch_doors 换进来。final：终局池（22 §1）：离开家的地方，前面的门里不出现，最后一个房间只从终局池里抽门（layout 的 doors_final）。ending：打赢以后的结局 {title, sub}，Boss 上写的优先。first_run_ok：账号第一局的房间 1 只从带水洼或雾的模板里抽（D69）。",
+ "_doc": "房间类型（14 §2.3）。enemies 按登场顺序（15 §4.3：3 种专属 + 4 种通用，专属的第一种排第 2 位）；intro_late 的敌人在房间 1 只出现在增援里。bosses：Boss 池（19 §1，D86）：选门时按种子抽一个，门上写名字。每行 id、name、kind、hp（血量加成）、map（Boss 战地图）、type（stat 拼血 / mechanic 机制怪）；partners = 同时上场的另一只 Boss（放在地图的 boss_pos2）；flee = Boss 本身是逃跑者（地图 zones.exit）；from_room = 第几个房间起才出现（默认 1）。elite_affixes：这个房间的精英从这几个词缀里抽（15 §6）。secret：故障房（26），不进普通门池，只由 Glitch.patch_doors 换进来。final：终局池（22 §1）：离开家的地方，前面的门里不出现，最后一个房间只从终局池里抽门（layout 的 doors_final）。ending：打赢以后的结局 {title, sub}，Boss 上写的优先。guest：false = 不能当「串门的首领」（事件 ev_guest_boss，策划案 16 §7）：机制靠自己那张 Boss 图（护符、出口、电视、车道、屋檐）或者要照亮；_guest 写原因。partners、flee、secret 房的也不来。first_run_ok：账号第一局的房间 1 只从带水洼或雾的模板里抽（D69）。",
  "rooms": [
   {"id": "nursery", "name": "儿童房", "element": "草", "element2": "风", "color": "7fbf6a", "icon": "grass", "mvp": true,
    "line": "孩子最熟悉、也最先变形的地方",
@@ -9,7 +9,7 @@
    "elite_affixes": ["moss", "sac"],
    "bosses": [
     {"id": "boss_bed", "name": "床底的大家伙", "kind": "bedbeast", "hp": 2, "map": "boss_nursery", "type": "stat"},
-    {"id": "boss_shade", "name": "窗帘后的影子", "kind": "shade", "hp": 2, "map": "boss_shade", "type": "mechanic"},
+    {"id": "boss_shade", "name": "窗帘后的影子", "kind": "shade", "hp": 2, "map": "boss_shade", "type": "mechanic", "guest": false, "_guest": "要火光照亮才打得动，别的图没有提灯"},
     {"id": "boss_kite", "name": "断线的风筝", "kind": "kite", "hp": 2, "map": "boss_kite", "type": "stat"}]},
   {"id": "bathroom", "name": "浴室", "element": "水", "element2": "电", "color": "5aa9ff", "icon": "wet", "mvp": true,
    "line": "水在不该满的地方满了",
@@ -27,7 +27,7 @@
    "elite_affixes": ["ember", "greasy", "steamy"],
    "bosses": [
     {"id": "boss_stove", "name": "灶台上的老妈子", "kind": "cook", "hp": 2, "map": "boss_kitchen", "type": "stat"},
-    {"id": "boss_shakers", "name": "盐罐和胡椒罐", "kind": "salt", "hp": 1, "map": "boss_shakers", "type": "mechanic", "partners": ["pepper"]},
+    {"id": "boss_shakers", "name": "盐罐和胡椒罐", "kind": "salt", "hp": 1, "map": "boss_shakers", "type": "mechanic", "guest": false, "_guest": "两只一起上（互相复活）", "partners": ["pepper"]},
     {"id": "boss_cooker", "name": "高压锅", "kind": "cooker", "hp": 2, "map": "boss_cooker", "type": "mechanic"}]},
   {"id": "basement", "name": "地下室", "element": "霜", "element2": "水", "color": "8fd0ff", "icon": "ice", "mvp": true,
    "line": "冷，而且门只能从外面开",
@@ -46,7 +46,7 @@
    "elite_affixes": ["moss", "thorny", "sac"],
    "bosses": [
     {"id": "boss_oak", "name": "抱着树屋的老橡树", "kind": "oak", "hp": 2, "map": "boss_treehouse", "type": "stat"},
-    {"id": "boss_scarecrow", "name": "稻草人", "kind": "scarecrow", "hp": 2, "map": "boss_scarecrow", "type": "mechanic",
+    {"id": "boss_scarecrow", "name": "稻草人", "kind": "scarecrow", "hp": 2, "map": "boss_scarecrow", "type": "mechanic", "guest": false, "_guest": "乌鸦护着它，乌鸦是它自己的图带的",
      "ending": {"sub": "稻草人烧成了一根光杆子，乌鸦全飞走了。孩子从玉米地里走出来，天亮了"}},
     {"id": "boss_shroom", "name": "仙女环的蘑菇王", "kind": "shroom", "hp": 2, "map": "boss_shroom", "type": "mechanic",
      "ending": {"sub": "蘑菇圈一个接一个地瘪了下去。孩子踩着露水跑回屋里，天亮了"}}]},
@@ -59,9 +59,9 @@
    "bosses": [
     {"id": "boss_vane", "name": "屋脊上的风向鸡", "kind": "vane", "hp": 2, "map": "boss_roof", "type": "stat",
      "ending": {"sub": "风停了。断了杆子的风向鸡指着天窗，孩子顺着它爬回了阁楼。天亮了"}},
-    {"id": "boss_snowking", "name": "堆了一冬的雪人", "kind": "snowking", "hp": 0, "map": "boss_snowking", "type": "mechanic",
+    {"id": "boss_snowking", "name": "堆了一冬的雪人", "kind": "snowking", "hp": 0, "map": "boss_snowking", "type": "mechanic", "guest": false, "_guest": "要火光照亮才打得动",
      "ending": {"sub": "雪人化成一摊水，顺着屋檐滴下去。孩子的手不冰了，天亮了"}},
-    {"id": "boss_blackcat", "name": "屋顶上的黑猫", "kind": "blackcat", "hp": -3, "map": "boss_blackcat", "type": "mechanic",
+    {"id": "boss_blackcat", "name": "屋顶上的黑猫", "kind": "blackcat", "hp": -3, "map": "boss_blackcat", "type": "mechanic", "guest": false, "_guest": "只有推下屋檐才疼，别的图没有屋檐",
      "ending": {"sub": "黑猫跳下屋檐，再也没回来。孩子坐在烟囱边上，看着天一点一点亮起来"}}]},
   {"id": "street", "name": "门外的路", "element": "电", "element2": "雾", "color": "ffd27a", "icon": "car", "mvp": true, "final": true,
    "line": "院门没关。孩子顺着门口的路，去追那辆开走的车",
@@ -72,9 +72,9 @@
    "bosses": [
     {"id": "boss_car", "name": "那辆开走的车", "kind": "car", "hp": 2, "map": "boss_car", "type": "stat",
      "ending": {"sub": "车熄了火，车门开着，里面空空的。孩子摸了摸冰凉的车灯，转身往家走。天亮了"}},
-    {"id": "boss_light", "name": "路口的红绿灯", "kind": "light_green", "hp": 0, "map": "boss_light", "type": "mechanic",
+    {"id": "boss_light", "name": "路口的红绿灯", "kind": "light_green", "hp": 0, "map": "boss_light", "type": "mechanic", "guest": false, "_guest": "靠自己的车道",
      "ending": {"sub": "红绿灯黑了。路口一辆车也没有，孩子牵着怪物们的手，慢慢走过斑马线，走回家。天亮了"}},
-    {"id": "boss_streetman", "name": "路灯下等车的人", "kind": "streetman", "hp": -1, "map": "boss_streetman", "type": "mechanic",
+    {"id": "boss_streetman", "name": "路灯下等车的人", "kind": "streetman", "hp": -1, "map": "boss_streetman", "type": "mechanic", "guest": false, "_guest": "靠路灯明暗",
      "ending": {"sub": "末班车来了，那个人上了车，没有回头。孩子没有上去。天亮了"}}]},
   {"id": "living", "name": "客厅", "element": "电", "element2": "风", "color": "8fd8ff", "icon": "tv", "mvp": true,
    "line": "大人看电视的地方。电视一直没关",
@@ -82,8 +82,8 @@
    "mods": ["static", "draft", "dry", "echo", "lullaby"],
    "elite_affixes": ["charged", "wired"],
    "bosses": [
-    {"id": "boss_crt", "name": "深夜没关的电视", "kind": "crt", "hp": 2, "map": "boss_crt", "type": "mechanic"},
-    {"id": "boss_octoplug", "name": "插线板章鱼", "kind": "octoplug", "hp": 0, "map": "boss_octoplug", "type": "mechanic"},
+    {"id": "boss_crt", "name": "深夜没关的电视", "kind": "crt", "hp": 2, "map": "boss_crt", "type": "mechanic", "guest": false, "_guest": "靠图上的电视"},
+    {"id": "boss_octoplug", "name": "插线板章鱼", "kind": "octoplug", "hp": 0, "map": "boss_octoplug", "type": "mechanic", "guest": false, "_guest": "插头护着它，插头是它自己的图带的"},
     {"id": "boss_sofa", "name": "沙发里的大家伙", "kind": "sofa", "hp": 0, "map": "boss_sofa", "type": "stat"}
    ]},
   {"id": "attic", "name": "阁楼", "element": "电", "element2": "风", "color": "ffe066", "icon": "zap", "mvp": true,
@@ -93,8 +93,8 @@
    "elite_affixes": ["charged", "dusty", "feathered"],
    "bosses": [
     {"id": "boss_trunk", "name": "旧行李箱", "kind": "trunk", "hp": 2, "map": "boss_attic", "type": "stat"},
-    {"id": "boss_rat", "name": "阁楼鼠王", "kind": "ratking", "hp": 2, "map": "boss_rat", "type": "mechanic", "flee": true},
-    {"id": "boss_spider", "name": "结网的蛛后", "kind": "spiderqueen", "hp": 2, "map": "boss_spider", "type": "mechanic"}]},
+    {"id": "boss_rat", "name": "阁楼鼠王", "kind": "ratking", "hp": 2, "map": "boss_rat", "type": "mechanic", "guest": false, "_guest": "逃跑者，靠自己的出口", "flee": true},
+    {"id": "boss_spider", "name": "结网的蛛后", "kind": "spiderqueen", "hp": 2, "map": "boss_spider", "type": "mechanic", "guest": false, "_guest": "卵囊护着它，卵囊是它自己的图带的"}]},
   {"id": "master", "name": "主卧", "element": "毒", "element2": "雾", "color": "b8a6ff", "icon": "fog", "mvp": true,
    "line": "深处。孩子很少进去。大人的香水味，和关不上的衣柜门",
    "enemies": ["crawler", "perfume", "spitter", "sheep", "slipper", "roller", "lamplighter"],
@@ -102,11 +102,11 @@
    "elite_affixes": ["steamy", "perfumed", "dusty"],
    "bosses": [
     {"id": "boss_sleeper", "name": "被子里的大人", "kind": "sleeper", "hp": 2, "map": "boss_master", "type": "stat"},
-    {"id": "boss_mirror", "name": "镜子里的妈妈", "kind": "mirror", "hp": 1, "map": "boss_mirror", "type": "mechanic", "partners": ["mirror2"]},
+    {"id": "boss_mirror", "name": "镜子里的妈妈", "kind": "mirror", "hp": 1, "map": "boss_mirror", "type": "mechanic", "guest": false, "_guest": "两只一起上（互相复活）", "partners": ["mirror2"]},
     {"id": "boss_hatstand", "name": "衣帽架", "kind": "hatstand", "hp": 2, "map": "boss_hatstand", "type": "mechanic"}]},
   {"id": "glitch", "name": "未完成的房间", "element": "电", "element2": "雾", "color": "ff00ff", "icon": "glitch", "mvp": false, "secret": true,
    "line": "这个房间本来不该被看见", "sub": "▒▓█ 0x0000 █▓▒", "enemies": ["glitch"], "mods": [], "elite_affixes": ["charged", "greasy", "frosty", "moss"],
-   "bosses": [{"id": "boss_glitch", "name": "未命名.glb", "kind": "glitch_boss", "hp": 12, "map": "boss_glitch", "type": "mechanic"}]}
+   "bosses": [{"id": "boss_glitch", "name": "未命名.glb", "kind": "glitch_boss", "hp": 12, "map": "boss_glitch", "type": "mechanic", "guest": false, "_guest": "故障房专属"}]}
  ],
  "intro_late": ["lamplighter"],
  "legacy_room": {"儿童房": "nursery", "浴室": "bathroom", "梦的中心": "master"}

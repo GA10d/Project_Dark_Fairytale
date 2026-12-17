@@ -17,3 +17,5 @@ props.gd 负责把既有障碍格映射为儿童房家具、浴室用具和天�
 ## 战斗可读性
 
 `data/scenery.json` 的 `readability`（调研见 `文本/research_notes/R19_战斗画面可读性/notes.md`）：棋盘里提亮、棋盘外压暗去饱和、格线和格缝、厨房/浴室的砖一块一格、棋盘上方一盏只照棋盘的柔光、曝光和环境光倍数，以及单位的阵营色边光和脚下圈。`default` 是底，按房子名覆盖；`on: false` 回到旧画面。安全屋和门画不用（BoardView.readable / stage.readable = false）。
+
+地形底座（`readability.default.terrain`，`shaders/terrain_base.gdshader`）：每种地形在地板上垫一块自己颜色 + 花纹的底，同种地形连成一片只描外圈。颜色表按地形本名写（水流↑ 等算 水流），没写的用 rules.json 的 ui.col。
