@@ -22,6 +22,7 @@ var hover := Vector2i(-99, -99)
 var reach := {}
 var test_mode := ""
 var over := false
+var pause_menu
 static var next_room := {}
 
 func _ready() -> void:
@@ -33,8 +34,11 @@ func _ready() -> void:
 	var timeline = Show.new(self)
 	if timeline is Node: add_child(timeline)
 	show = timeline
-	var pause_menu := preload("res://scripts/view/pause_menu.gd").new()
+	pause_menu = preload("res://scripts/view/pause_menu.gd").new()
+	pause_menu.run_mode = Meta.in_run()
+	pause_menu.room1_cleared = Meta.in_run() and Meta.run["room1_cleared"]
 	add_child(pause_menu)
+	pause_menu.home_requested.connect(func(): Meta.end_run("abandon"))
 	pause_menu.shade.theme = hud.root.theme
 	pause_menu.restart_requested.connect(func(): _change_room(level_i, phase != "select"))
 	pause_menu.level_requested.connect(func(index: int): _change_room(index, false))
@@ -47,6 +51,10 @@ func _ready() -> void:
 	hud.hero_pressed.connect(func(uid): _select(uid))
 	hud.heroes_chosen.connect(func(k): hero_kinds = k; _start_level())
 	hud.result_closed.connect(_on_result)
+	if Meta.in_run() and next_room.is_empty():
+		# 从安全屋出发：第一个房间，默认带队伍里的前 3 只上场
+		level_i = 0
+		hero_kinds = Meta.run["team"].slice(0, 3)
 	Audio.start_music()
 	Audio.set_intensity(0)
 	var args := OS.get_cmdline_user_args()
@@ -161,12 +169,17 @@ func _begin_select() -> void:
 	var delta := int(Relics.preview_params(RunState.current.relics).get("goal_rounds_delta", 0))
 	if "%d" in gt: gt = gt % maxi(1, int(LL["rounds"]) + delta)
 	hud.set_visible_hud(false)
-	hud.show_select("%s · %s" % [LL["title"], LL["sub"]], HUD.GOAL_ICON[LL["goal"]], gt, hero_kinds)
+	var pool: Array = Meta.run["team"] if Meta.in_run() else HUD.HERO_NAME.keys()
+	var los := {}
+	for k in pool: los[k] = Meta.battle_loadout(k)
+	hud.show_select("%s · %s" % [LL["title"], LL["sub"]], HUD.GOAL_ICON[LL["goal"]], gt, hero_kinds.filter(func(k): return pool.has(k)), pool, los)
 
 func _start_level() -> void:
 	L = Levels.LIST[level_i]
 	var run := RunState.current
 	s = Levels.build(level_i, hero_kinds, run.relics, run.battle_seed(level_i))
+	for u in s.alive_units("hero"): u.loadout = Meta.battle_loadout(u.kind)
+	Meta.note_battle(hero_kinds)
 	flow = Flow.new(s, L)
 	# 遗物的开战触发器：在搭棋盘之前结算，地形和状态直接画出来；遗物图标等开场以后再闪
 	var open_ev := flow.battle_start()
@@ -179,10 +192,9 @@ func _start_level() -> void:
 	for u in s.units: _spawn_view(u)
 	rig.frame_board(s.w, s.h)
 	hud.set_level("%s" % L["title"], L["goal"], flow.rounds())
-	hud.set_heart_cap(int(s.params["heart_cap"]), int(s.params["heart_per_turn"]), int(s.params["heart_gain_per_turn"]))
 	hud.set_relics(run.relics, run.gold)
 	_update_goal()
-	hud.set_heart(s.heart)
+	_hud_heart(s.heart)
 	phase = "busy"
 	Audio.set_intensity(L["music_base"])
 	# 开场镜头：低角度扫过棋盘再升起（先摆好机位，藏在黑幕后面）
@@ -278,7 +290,7 @@ func _skills_of(u) -> Array:
 func _refresh_hud() -> void:
 	if s == null: return
 	hud.set_roster(s.units.filter(func(x): return x.side == "hero"), sel_uid)
-	hud.set_heart(s.heart, int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
+	_hud_heart(s.heart, int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
 	var u := s.unit(sel_uid)
 	var list := []
 	if u and u.alive:
@@ -387,7 +399,7 @@ func _preview(t) -> void:
 			var c: Vector2i = sim.unit(e["uid"]).pos if sim.unit(e["uid"]) else e["cell"]
 			_float_icons("preview", board.cell_pos(e["cell"], 0.5) + Vector3(e["dir"].x, 0, e["dir"].y) * 0.4, [["area", Color(1, 0.9, 0.6), ""]], 0.0025)
 	var gain := sim.heart - s.heart + (int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
-	hud.set_heart(s.heart, int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
+	_hud_heart(s.heart, int(sel_skill.get("costAmount", 0)) if sel_skill.get("cost") == "心力" else 0)
 	if gain > 0:
 		_float_icons("preview", board.cell_pos(t["cell"], 1.6), [["heart", Color(1, 0.45, 0.55), "+%d" % gain]])
 
@@ -609,7 +621,7 @@ func refresh_intents() -> void:
 		if path.size(): board.mark("intent_path", path, Color(1.0, 0.5, 0.2), 3, 1.0, 0.0, 0.022)
 		for c in cells:
 			var icon: String = {"撕咬": "claw", "吐丝": "web", "滚撞": "roll", "抛灯": "lantern"}.get(e.intent["skill"], "claw")
-			var dmg: int = EnemyAI.DMG.get(e.intent["skill"], 1)
+			var dmg: int = EnemyAI.dmg(e.intent["skill"])
 			var dtxt := "?" if e.intent.get("masked", false) else str(dmg)    # 夜惊：第 1 回合不显示伤害
 			_float_icons("intent", board.cell_pos(c, 0.55), [[icon, Color(1, 0.35, 0.3), dtxt]], 0.0034)
 			_arrow("intent", e.pos, c, Color(1.0, 0.3, 0.25))
@@ -742,18 +754,27 @@ func _finish(win: bool) -> void:
 		sfx.tint(Color(1, 0.9, 0.7, 0.12), 1.5)
 	else:
 		sfx.desat(0.9, 1.5)
+	var downed := []
+	for u in s.units:
+		if u.side == "hero" and not u.alive: downed.append(u.kind)
+	Meta.note_battle_end(level_i, win, downed)
+	if Meta.in_run(): pause_menu.room1_cleared = Meta.run["room1_cleared"]
 	await get_tree().create_timer(1.2, false).timeout
-	hud.show_result(win, level_i >= Levels.LIST.size() - 1)
+	hud.show_result(win, level_i >= Levels.LIST.size() - 1, Meta.in_run())
 	if test_mode != "": return
 
-func _on_result(retry: bool) -> void:
+## action：next（下一夜）/ retry（再试一次）/ clear（通关回家）/ be（失败回家）
+func _on_result(action: String) -> void:
 	sfx.tint(Color(1, 1, 1, 0), 0.3)
 	sfx.desat(0.0, 0.3)
-	if not retry:
+	if action in ["clear", "be"]:
+		Meta.end_run(action)
+		return
+	if action == "next":
 		var run := RunState.current
 		run.gold += s.gold
 		if level_i >= Levels.LIST.size() - 1:
-			RunState.start(randi())        # 走完最后一个房间：这一局结束，下一夜是新的一局
+			RunState.start(randi())        # 不在一局里（直接试玩）走完最后一个房间：遗物清空重来
 		else:
 			await _rewards(run)
 		level_i = (level_i + 1) % Levels.LIST.size()
@@ -795,7 +816,7 @@ func _music() -> void:
 	for e in s.alive_units("enemy"):
 		for c in r.intent_cells(e):
 			var t := s.unit_at(c)
-			if t and t.side != "enemy" and t.hp <= EnemyAI.DMG.get(e.intent.get("skill", ""), 1): lethal += 1
+			if t and t.side != "enemy" and t.hp <= EnemyAI.dmg(e.intent.get("skill", "")): lethal += 1
 	if lethal > 0: lvl += 1
 	if L["goal"] in ["survive", "guard"] and s.turn_no >= flow.rounds(): lvl = 4
 	if s.alive_units("hero").any(func(h): return h.rage > 0): lvl = maxi(lvl, 3)
@@ -860,12 +881,12 @@ func _test_step(step: String, dir: String) -> void:
 		"burn":
 			var u := s.unit_at(Vector2i(int(a[1]), int(a[2])))
 			if u: u.burn = int(a[3]); views[u.uid].sync(u)
-		"heart": s.heart = int(a[1]); hud.set_heart(s.heart)
+		"heart": s.heart = int(a[1]); _hud_heart(s.heart)
 		"win":
 			# 直接判赢，弹出战后奖励（截遗物三选一界面用）
 			await _finish(true)
 			hud.clear_overlay()
-			_on_result(false)
+			_on_result("next")
 			await get_tree().create_timer(0.6).timeout
 		"pick":
 			# pick:序号 选第几件奖励；pick:skip 跳过
@@ -1037,12 +1058,12 @@ func _unit_extra(u) -> Dictionary:
 				tgt = HUD.HERO_ICON.get(t.kind, "globe" if t.side == "target" else "skull")
 				break
 		var sk: String = u.intent["skill"]
-		ex["intent"] = {"icon": INTENT_ICON.get(sk, "claw"), "dmg": EnemyAI.DMG.get(sk, 1), "name": sk,
+		ex["intent"] = {"icon": INTENT_ICON.get(sk, "claw"), "dmg": EnemyAI.dmg(sk), "name": sk,
 			"effect": str(Data.skill(u.kind, sk).get("effect", "")), "target": tgt}
 	elif u.side != "enemy":
 		var inc := 0
 		for e in _attackers(u):
-			inc += EnemyAI.DMG.get(e.intent["skill"], 1)
+			inc += EnemyAI.dmg(e.intent["skill"])
 		if inc > 0:
 			ex["incoming"] = inc
 			ex["lethal"] = inc >= u.hp + u.shield
@@ -1060,3 +1081,8 @@ func _highlight_attackers(u) -> void:
 	var cells := []
 	for e in _attackers(u): cells.append(e.pos)
 	if cells.size(): board.mark("preview", cells, Color(1, 0.2, 0.15), 1, 1.8, 1.0, 0.05)
+
+## 心力 HUD：先按这一局的参数对齐格子数（遗物可能改了上限，B2），再刷新数值
+func _hud_heart(v: int, preview_cost := 0) -> void:
+	hud.set_heart_rules(s.params)
+	hud.set_heart(v, preview_cost)

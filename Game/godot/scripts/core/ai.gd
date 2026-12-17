@@ -3,16 +3,31 @@ extends RefCounted
 ## 敌人 AI（06 第 5 节）：枚举"移动到哪 × 宣告什么攻击"打分，完全确定。
 
 const SKILL := {"crawler": "撕咬", "spitter": "吐丝", "roller": "滚撞", "lamplighter": "抛灯"}
-const DMG := {"撕咬": 1, "吐丝": 1, "滚撞": 2, "抛灯": 1}
+## 敌人攻击伤害只有一份：读技能配置里的 damage / hits（B3）。execute_intent、AI 打分、HUD 预告都走 dmg()
+static var _dmg_cache := {}
+static func dmg(skill: String) -> int:
+	if not _dmg_cache.has(skill):
+		var v := 1
+		for kind in SKILL:
+			if SKILL[kind] == skill:
+				var data: Dictionary = Data.skill(kind, skill)
+				if data.is_empty(): push_error("技能配置里找不到敌人技能：%s/%s" % [kind, skill])
+				else: v = int(Data.hits_of(data)[0])
+				break
+		_dmg_cache[skill] = v
+	return _dmg_cache[skill]
+
+static func is_skill(skill: String) -> bool:
+	return skill in SKILL.values()
 const ELEM := {"抛灯": "火"}
 const RANGED := ["吐丝", "抛灯"]   # 射击 / 抛射：受致盲、隐匿影响（D32）
 
 ## 这一下对 t 实际能造成多少伤害（算免疫）
 static func dmg_on(t, skill: String) -> int:
-	if t.side == "target" or t.side == "enemy": return DMG[skill]
+	if t.side == "target" or t.side == "enemy": return dmg(skill)
 	var el: String = ELEM.get(skill, "")
-	if el != "" and Rules.unit_immune(t.kind, el): return 0
-	return DMG[skill]
+	if el != "" and Rules.unit_immune(t, el): return 0
+	return dmg(skill)
 
 static func options(e) -> Array:
 	var sk: String = SKILL.get(e.kind, "")

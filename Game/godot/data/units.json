@@ -1,10 +1,10 @@
 {
- "schema": 1,
- "_doc": "游戏侧的单位规则属性（技能、血量、移动仍读技能配置）。immune：不受这些伤害类型；reaction_immune：这些元素对它不触发单位反应（不叠状态）；props：conductor = 本身导电；passives：被动名，代码里有对应处理。",
+ "schema": 2,
+ "_doc": "游戏侧的单位规则属性（技能、血量、移动仍读技能配置）。顶层字段是单位天生就有的；skills 下按被动技能 id 分组，只有带上这个被动时才生效（D67：被动可以卸下）。单位的 loadout 为空 = 全部被动都生效（敌人、测试、旧存档）。immune：不受这些伤害类型；reaction_immune：这些元素对它不触发单位反应（不叠状态）；props：conductor = 本身导电；passives：被动名，代码里有对应处理。",
  "units": {
-  "fire01": {"immune": ["火", "爆炸"], "reaction_immune": ["火"]},
-  "water01": {"immune": ["水"], "passives": ["water_body"]},
-  "elec01": {"immune": ["电"], "props": ["conductor"]},
-  "poison01": {"immune": ["中毒"], "passives": ["burst_heal", "silence"]}
+  "fire01": {"skills": {"s_100": {"immune": ["火", "爆炸"], "reaction_immune": ["火"]}}},
+  "water01": {"skills": {"s_103": {"immune": ["水"], "passives": ["water_body"]}}},
+  "elec01": {"skills": {"s_104": {"immune": ["电"], "props": ["conductor"]}}},
+  "poison01": {"skills": {"s_102": {"immune": ["中毒"], "passives": ["burst_heal", "silence"]}}}
  }
 }

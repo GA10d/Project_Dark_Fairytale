@@ -92,17 +92,37 @@ static func duration_of(gname: String) -> int:
 static func has_duration(gname: String) -> bool:
 	return terrain(gname).has("duration")
 
-static func unit_rule(kind: String) -> Dictionary:
-	return UDB.get(kind, {})
+## 一个单位实际生效的规则属性：天生的 + 带上的被动给的（units.json 的 skills 段）。
+## u 可以是 GUnit，也可以是单位种类名（字符串 = 全部被动都带上）。按"种类 + 配装"缓存。
+static var _rule_cache := {}
+static func unit_rule(u) -> Dictionary:
+	var kind: String = u if u is String else u.kind
+	var lo: Array = [] if u is String else u.loadout
+	var key := kind + "|" + ",".join(lo)
+	if _rule_cache.has(key): return _rule_cache[key]
+	var base: Dictionary = UDB.get(kind, {})
+	var out := {}
+	for k in base:
+		if k != "skills": out[k] = base[k].duplicate() if base[k] is Array else base[k]
+	var by_skill: Dictionary = base.get("skills", {})
+	for sid in by_skill:
+		if not lo.is_empty() and not lo.has(sid): continue
+		for k in by_skill[sid]:
+			var arr: Array = out.get(k, [])
+			for x in by_skill[sid][k]:
+				if not arr.has(x): arr.append(x)
+			out[k] = arr
+	_rule_cache[key] = out
+	return out
 
-static func unit_immune(kind: String, dmg_kind: String) -> bool:
-	return dmg_kind in unit_rule(kind).get("immune", [])
+static func unit_immune(u, dmg_kind: String) -> bool:
+	return dmg_kind in unit_rule(u).get("immune", [])
 
-static func unit_has_passive(kind: String, passive: String) -> bool:
-	return passive in unit_rule(kind).get("passives", [])
+static func unit_has_passive(u, passive: String) -> bool:
+	return passive in unit_rule(u).get("passives", [])
 
-static func unit_has_prop(kind: String, prop: String) -> bool:
-	return prop in unit_rule(kind).get("props", [])
+static func unit_has_prop(u, prop: String) -> bool:
+	return prop in unit_rule(u).get("props", [])
 
 var s: GState
 var ev: Array = []
@@ -236,7 +256,7 @@ func status_ev(u, what: String) -> void:
 
 # ---------------------------------------------------------------- 伤害
 func immune(u, kind: String) -> bool:
-	return unit_immune(u.kind, kind)
+	return unit_immune(u, kind)
 
 func damage(u, amount: int, kind: String) -> void:
 	if u == null or not u.alive or amount <= 0: return
@@ -277,7 +297,7 @@ func _fx_match(u, row: Dictionary) -> bool:
 		"wet": if not u.wet: return false
 		"dry": if u.wet: return false
 		"poisoned": if u.poison <= 0: return false
-	if row.has("passive") and not unit_has_passive(u.kind, row["passive"]): return false
+	if row.has("passive") and not unit_has_passive(u, row["passive"]): return false
 	return true
 
 ## 执行一行效果。顺序固定：event → set → add → damage → react → status → apply → special
@@ -308,7 +328,7 @@ func run_fx(u, rows: Array, c: Vector2i) -> void:
 ## 带 pass: true 的行执行完继续往下找（遗物加的"附带效果"行，例如磷火）
 func unit_react(u, el: String, n := -1) -> void:
 	if u.side == "target": return   # D58：守护目标不吃状态
-	if el in unit_rule(u.kind).get("reaction_immune", []): return
+	if el in unit_rule(u).get("reaction_immune", []): return
 	for row in s.rs["unit_reactions"]:
 		if row["el"] != el or not _fx_match(u, row): continue
 		_fx_apply(u, row, u.pos, n if n >= 0 else num(row.get("n", 1)))
@@ -329,7 +349,7 @@ func poison_burst(u, depth := 0) -> void:
 	u.poison = prm("poison_burst_reset")
 	ev.append({"t": "burst", "uid": u.uid, "cell": u.pos})
 	react("毒爆", u.pos)
-	if unit_has_passive(u.kind, "burst_heal"): heal(u, prm("poison_burst_heal"))
+	if unit_has_passive(u, "burst_heal"): heal(u, prm("poison_burst_heal"))
 	else: damage(u, prm("poison_burst_dmg"), "毒爆")
 	status_ev(u, "poison")
 	if depth > prm("poison_burst_depth"): return
@@ -397,8 +417,8 @@ func explode(c: Vector2i) -> void:
 	for x in cells:
 		set_ground(x, after, "爆炸")
 		ev.append({"t": "explode", "cell": x})
-		var u = s.unit_at(x)
-		if u: damage(u, prm("explode_dmg"), "爆炸")
+		# 冲浪穿过别人时同一格可能站着两个单位，都要炸到
+		for u in s.units_at(x): damage(u, prm("explode_dmg"), "爆炸")
 	if prm("explode_push") > 0: _shockwave(c, cells)
 
 ## 冲击波：爆心四周、以及爆炸范围里（爆心以外）的单位，推离爆心。从远到近推。
@@ -421,7 +441,7 @@ func is_conductor(c: Vector2i) -> bool:
 	if gprop(s.g(c), "conductor"): return true
 	var u = s.unit_at(c)
 	if u == null: return false
-	if u.wet or unit_has_prop(u.kind, "conductor"): return true
+	if u.wet or unit_has_prop(u, "conductor"): return true
 	# 金属味：中毒的单位也导电
 	return u.poison > 0 and s.rs["status_props"].get("poison", {}).has("conductor")
 
@@ -840,6 +860,7 @@ func _surf(u, sk: Dictionary, dir: Vector2i) -> void:
 		if prev != null:
 			leave(u, prev)
 			if not u.alive: break
+		u.pos = c   # B1：结算这一格时单位已经在这一格（毒爆传给这一格的邻居、事件格指向这一格）
 		enter(u, c)
 		prev = c
 		if not u.alive: break
@@ -853,13 +874,13 @@ func _surf(u, sk: Dictionary, dir: Vector2i) -> void:
 				if s.unit_at(fc) == null: land = fc
 			else:
 				land = fc
-	if not u.alive:
-		u.pos = start; return
-	u.pos = land
+	if not u.alive: return   # 死在哪一格就留在哪一格
 	ev.append({"t": "surf_land", "uid": u.uid, "to": land})
 	if land != prev:
 		if prev != null: leave(u, prev)
+		u.pos = land
 		if u.alive: enter(u, land)
+	u.pos = land
 
 # ---------------------------------------------------------------- 回合
 func dot_phase() -> Array:
@@ -933,7 +954,7 @@ func execute_intent(e) -> Array:
 			ev.append({"t": "area", "cells": [c], "el": "", "center": c, "skill": sk, "uid": e.uid})
 			if t:
 				ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": "", "by": e.uid})
-				damage(t, 1, "物理")
+				damage(t, EnemyAI.dmg(sk), "物理")
 		"吐丝":
 			var cells := intent_cells(e)
 			var c: Vector2i = cells[0] if cells.size() else e.pos + d
@@ -941,7 +962,7 @@ func execute_intent(e) -> Array:
 			var t = s.unit_at(c)
 			if t:
 				ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": "", "by": e.uid})
-				damage(t, 1, "物理")
+				damage(t, EnemyAI.dmg(sk), "物理")
 		"滚撞":
 			var path := intent_path(e)
 			var from: Vector2i = e.pos
@@ -959,7 +980,7 @@ func execute_intent(e) -> Array:
 				var t = s.unit_at(e.pos + d)
 				if t:
 					ev.append({"t": "hit", "uid": t.uid, "cell": t.pos, "el": "", "by": e.uid})
-					damage(t, 2, "物理")
+					damage(t, EnemyAI.dmg(sk), "物理")
 		"抛灯":
 			var c: Vector2i = e.pos + e.intent["offset"]
 			ev.append({"t": "lob", "from": e.pos, "to": c, "uid": e.uid})
@@ -968,7 +989,7 @@ func execute_intent(e) -> Array:
 				var t = s.unit_at(c)
 				if t:
 					ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": "火", "by": e.uid})
-					damage(t, 1, "火")
+					damage(t, EnemyAI.dmg(sk), "火")
 					if t.alive: element_unit(t, "火")
 				element_ground(c, "火")
 	ev.append({"t": "end"})

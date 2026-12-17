@@ -6,7 +6,7 @@ signal skill_pressed(index: int)
 signal end_turn_pressed
 signal hero_pressed(uid: int)
 signal heroes_chosen(kinds: Array)
-signal result_closed(retry: bool)
+signal result_closed(action: String)   # next / retry / clear / be
 signal relic_chosen(id: String)       # 遗物 / 契约三选一；跳过时 id = ""
 
 const SKILL_ICON := {
@@ -154,28 +154,28 @@ func _build_top() -> void:
 	hp.add_theme_stylebox_override("panel", panel_style(0.72, 22))
 	heart_panel = hp
 	hp.custom_minimum_size = Vector2(232, 0)
-	hp.tooltip_text = "心力：每回合 +%d，触发元素反应 +1（每回合最多 +%d），上限 %d" % [Rules.param("heart_per_turn"), Rules.param("heart_gain_per_turn"), Rules.param("heart_cap")]
 	heart_box = HBoxContainer.new()
 	heart_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	heart_box.add_theme_constant_override("separation", 6)
 	hp.add_child(heart_box)
+	set_heart_rules(Rules.new_params())
 	root.add_child(hp)
-	set_heart_cap(Rules.param("heart_cap"), Rules.param("heart_per_turn"), Rules.param("heart_gain_per_turn"))
 
-## 心力格子数跟着这一场的上限走（遗物"怦怦跳"会改上限）
-func set_heart_cap(cap: int, per_turn: int, gain: int) -> void:
-	heart_panel.tooltip_text = "心力：每回合 +%d，触发元素反应 +1（每回合最多 +%d），上限 %d" % [per_turn, gain, cap]
-	if heart_gems.size() == cap: return
-	for g in heart_gems: g.queue_free()
-	heart_gems = []
-	for i in cap:
+## 按这一局的参数（GState.params）画心力格子和提示；遗物改了上限以后再调一次就会跟着变（B2）
+func set_heart_rules(params: Dictionary) -> void:
+	var cap := int(params.get("heart_cap", 0))
+	heart_panel.tooltip_text = "心力：每回合 +%d，触发元素反应 +1（每回合最多 +%d），上限 %d" % [int(params.get("heart_per_turn", 0)), int(params.get("heart_gain_per_turn", 0)), cap]
+	if cap == heart_gems.size(): return
+	while heart_gems.size() > cap:
+		var g: TextureRect = heart_gems.pop_back()
+		heart_box.remove_child(g)
+		g.queue_free()
+	while heart_gems.size() < cap:
 		var g := _icon("heart", 26, Color(0.25, 0.2, 0.3))
 		g.pivot_offset = Vector2(13, 13)
 		heart_box.add_child(g)
 		heart_gems.append(g)
-	heart_panel.custom_minimum_size = Vector2(maxi(232, 32 * cap + 40), 0)
-	heart_panel.reset_size()
-	_layout.call_deferred()
+	set_heart(mini(heart_value, cap))
 
 # ---------------------------------------------------------------- 遗物栏（左上角，标题下面）
 func _build_relic_bar() -> void:
@@ -253,13 +253,14 @@ func set_heart(v: int, preview_cost := 0) -> void:
 		var col := Color("ff9b68") if on else Color("534556")
 		if on and i >= v - preview_cost: col = Color(1.0, 0.85, 0.9, 0.55)   # 将被花掉的
 		g.modulate = col
-	if gained and v > 0:
+	if gained and v > 0 and heart_gems.size() > 0:
 		var g: TextureRect = heart_gems[mini(v, heart_gems.size()) - 1]
 		var tw := g.create_tween()
 		g.scale = Vector2(1.6, 1.6)
 		tw.tween_property(g, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK)
 
 func heart_screen_pos() -> Vector2:
+	if heart_gems.is_empty(): return heart_panel.global_position + heart_panel.size * 0.5
 	var i := clampi(heart_value - 1, 0, heart_gems.size() - 1)
 	var g: TextureRect = heart_gems[i]
 	return g.global_position + g.size * 0.5
@@ -741,8 +742,10 @@ func _overlay_base(alpha := 0.82) -> Control:
 	root.add_child(overlay)
 	return overlay
 
-## 选 3 只出战
-func show_select(level_title: String, goal_icon_name: String, goal_txt: String, preselect: Array) -> void:
+## 选 3 只出战（pool = 这一局带来的队伍；loadouts = 每只的配装，空 = 全部技能）
+func show_select(level_title: String, goal_icon_name: String, goal_txt: String, preselect: Array, pool: Array = [], loadouts := {}) -> void:
+	if pool.is_empty(): pool = HERO_NAME.keys()
+	var need := mini(3, pool.size())
 	var o := _overlay_base(1.)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_CENTER)
@@ -758,7 +761,7 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 	head.add_child(_icon(goal_icon_name, 40, Color(1, 0.8, 0.5)))
 	head.add_child(_label(goal_txt, 22, Color(1, 0.85, 0.6)))
 	v.add_child(head)
-	var hint := _label("选择三位守护者", 19, Color("b2becc"))
+	var hint := _label("选择%s位守护者" % ["零", "一", "两", "三"][need], 19, Color("b2becc"))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(hint)
 	var row := HBoxContainer.new()
@@ -775,8 +778,8 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 			cards[k].add_theme_stylebox_override("normal", _round_style(Color(0.08, 0.07, 0.1, 0.95) if on else Color(0.05, 0.05, 0.06, 0.8), Color("d9af71") if on else Color("475367"), 22))
 			cards[k].modulate = Color.WHITE if on else Color(0.56,0.59,0.68)
 			cards[k].get_node("Picked").visible = on
-		go.disabled = chosen.size() != 3
-	for k in ["fire01", "poison01", "water01", "elec01"]:
+		go.disabled = chosen.size() != need
+	for k in pool:
 		var col: Color = UnitView.ELEM_COL[k]
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(272, 362)
@@ -808,11 +811,23 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 		stats.add_child(_icon("move", 18, Color(0.8, 0.85, 1)))
 		stats.add_child(_label(str(int(d.get("move", 3))), 18))
 		cv.add_child(stats)
+		var lo: Array = loadouts.get(k, [])
+		if not lo.is_empty():
+			var sk_row := HBoxContainer.new()
+			sk_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			sk_row.add_theme_constant_override("separation", 6)
+			sk_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			for sid in lo:
+				var e := Profile.entry(k, sid)
+				if e.is_empty(): continue   # 附属技能不显示
+				var si := Profile.skill_info(k, sid)
+				sk_row.add_child(_icon(UIKit.skill_icon(si), 22, UIKit.skill_color(k, si)))
+			cv.add_child(sk_row)
 		var kk: String = k
 		b.pressed.connect(func():
 			Audio.sfx("ui_click", -4.0)
 			if chosen.has(kk): chosen.erase(kk)
-			elif chosen.size() < 3: chosen.append(kk)
+			elif chosen.size() < need: chosen.append(kk)
 			refresh.call())
 		var pick := PanelContainer.new()
 		pick.name = "Picked"
@@ -831,7 +846,7 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 	go.add_theme_stylebox_override("disabled", _round_style(Color(0.1, 0.1, 0.1, 0.6), Color(0.3, 0.3, 0.3, 0.3), 35))
 	go.pressed.connect(func():
 		Audio.sfx("ui_confirm")
-		var order := ["fire01", "poison01", "water01", "elec01"].filter(func(x): return chosen.has(x))
+		var order := pool.filter(func(x): return chosen.has(x))
 		clear_overlay()
 		heroes_chosen.emit(order))
 	var gor := HBoxContainer.new()
@@ -952,7 +967,8 @@ func _relic_card(id: String, synergy: bool) -> Button:
 		relic_chosen.emit(id))
 	return b
 
-func show_result(win: bool, last_level: bool) -> void:
+## in_run：从安全屋出发的一局。打通最后一夜 = 通关回家；失败时可以再试，也可以回家（结算）
+func show_result(win: bool, last_level: bool, in_run := false) -> void:
 	var o := _overlay_base(0.0)
 	(o.material as ShaderMaterial).set_shader_parameter("dawn",1.0 if win else 0.0)
 	var tw := o.create_tween()
@@ -971,20 +987,35 @@ func show_result(win: bool, last_level: bool) -> void:
 	head.add_child(_icon("moon" if win else "skull", 72, col))
 	head.add_child(_label(("黎明" if last_level else "天亮了") if win else "梦碎了", 64, col))
 	v.add_child(head)
-	var b := Button.new()
-	b.text = ("下一夜    ›" if not last_level else "回到第一夜") if win else "再试一次"
-	b.add_theme_font_size_override("font_size", 22)
-	b.custom_minimum_size = Vector2(200, 70)
-	b.add_theme_stylebox_override("normal", _round_style(Color(0.15, 0.12, 0.2, 0.95), col, 35))
-	b.add_theme_stylebox_override("hover", _round_style(Color(0.25, 0.2, 0.3, 1), Color.WHITE, 35))
-	b.pressed.connect(func():
-		Audio.sfx("ui_confirm")
-		clear_overlay()
-		result_closed.emit(not win))
+	var acts := []
+	if win:
+		if not last_level: acts.append(["下一夜    ›", "next"])
+		elif in_run: acts.append(["回家", "clear"])
+		else: acts.append(["回到第一夜", "next"])
+	else:
+		acts.append(["再试一次", "retry"])
+		if in_run: acts.append(["回家", "be"])
 	var br := HBoxContainer.new()
 	br.alignment = BoxContainer.ALIGNMENT_CENTER
-	br.add_child(b)
+	br.add_theme_constant_override("separation", 24)
+	for a in acts:
+		var b := Button.new()
+		b.text = a[0]
+		b.add_theme_font_size_override("font_size", 22)
+		b.custom_minimum_size = Vector2(200, 70)
+		b.add_theme_stylebox_override("normal", _round_style(Color(0.15, 0.12, 0.2, 0.95), col, 35))
+		b.add_theme_stylebox_override("hover", _round_style(Color(0.25, 0.2, 0.3, 1), Color.WHITE, 35))
+		var action: String = a[1]
+		b.pressed.connect(func():
+			Audio.sfx("ui_confirm")
+			clear_overlay()
+			result_closed.emit(action))
+		br.add_child(b)
 	v.add_child(br)
+	if in_run and not win:
+		var note := _label("回家 = 这一局结束：上场过的怪物照样算出征", 16, Color("b2becc"))
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(note)
 
 func set_visible_hud(on: bool) -> void:
 	for c in root.get_children():

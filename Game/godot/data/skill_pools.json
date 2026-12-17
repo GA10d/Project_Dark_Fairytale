@@ -1,0 +1,63 @@
+{
+ "schema": 1,
+ "_doc": "技能池（策划案 12 第 3 节、第 4.2 节）。每只我方怪物 10 个占槽技能：tier 0 = 起始 4 个；1~3 = 可解锁的三层，每层 2 个，order 是层内顺序（候选按 tier、order 取最前面 2 个）。attached = 附属技能（不占槽、不进池，母技能装上就带上）。requires 里的开关不在 features 里时，这个技能不进池（画本里显示为'还没想起来'的剪影）。name/kind/cost/effect 只给工具里还没有的新技能用；已有技能的数值一律读技能配置。missing_warn：没带这个被动时第 ③ 步的警告。",
+ "features": [],
+ "team_min": 4,
+ "team_max": 5,
+ "slots": 4,
+ "presets": 3,
+ "catchup_gap": 2,
+ "epilogues": 3,
+ "starters": ["fire01", "poison01", "water01", "elec01"],
+ "names": {"fire01": "天蛾人", "poison01": "噤声婆", "water01": "溺水童灵", "elec01": "发条兔"},
+ "units": {
+  "fire01": {"skills": [
+   {"id": "s_001", "tier": 0},
+   {"id": "s_100", "tier": 0, "missing_warn": "天蛾人没带灯下：自己的火和爆炸也会伤到它"},
+   {"id": "s_003", "tier": 0, "attached": ["s_004", "s_101"]},
+   {"id": "s_etca1h", "tier": 0},
+   {"id": "s_v9joxq", "tier": 1, "order": 0},
+   {"id": "n_fire01_droplamp", "tier": 1, "order": 1, "requires": ["待实现"], "name": "垂灯", "kind": "普攻", "cost": "免费", "effect": "正交 2~3 格生成一格火焰：纵火封路"},
+   {"id": "s_c82874", "tier": 2, "order": 0},
+   {"id": "n_fire01_phototaxis", "tier": 2, "order": 1, "requires": ["待实现"], "name": "趋光", "kind": "主动", "cost": "1 心力", "effect": "以火焰或燃烧单位为中心，把离它 2 格的单位拉近 1 格：聚怪围火"},
+   {"id": "n_fire01_passlamp", "tier": 3, "order": 0, "requires": ["待实现"], "name": "传灯", "kind": "被动", "cost": "—", "effect": "燃烧的敌人死亡时，燃烧层数转给相邻的一个敌人"},
+   {"id": "n_fire01_scales", "tier": 3, "order": 1, "requires": ["待实现"], "name": "鳞粉", "kind": "被动", "cost": "—", "effect": "火攻打中队友改为给 1 点护盾（最多 2 点）"}
+  ]},
+  "poison01": {"skills": [
+   {"id": "s_005", "tier": 0},
+   {"id": "s_102", "tier": 0, "missing_warn": "噤声婆没带噤声：中毒会伤到它，毒爆也要扣血"},
+   {"id": "s_gbsjuf", "tier": 0},
+   {"id": "s_007", "tier": 0},
+   {"id": "n_poison01_breath", "tier": 1, "order": 0, "requires": ["待实现"], "name": "吐息", "kind": "普攻", "cost": "免费", "effect": "脚下或相邻一格生成毒雾：雾墙和炸药"},
+   {"id": "n_poison01_pass", "tier": 1, "order": 1, "requires": ["待实现"], "name": "传话", "kind": "主动", "cost": "1 心力", "effect": "把一个单位的中毒全部挪给另一个：点杀、解毒"},
+   {"id": "s_006", "tier": 2, "order": 0},
+   {"id": "n_poison01_swallow", "tier": 2, "order": 1, "requires": ["待实现"], "name": "咽下", "kind": "主动", "cost": "1 心力", "effect": "吸走周围 3×3 的毒雾、毒池和队友的中毒，自己叠层"},
+   {"id": "n_poison01_skirt", "tier": 3, "order": 0, "requires": ["待实现"], "name": "裙下", "kind": "被动", "cost": "—", "effect": "自己和身边 8 格的队友在雾里不致盲，队友不吃毒雾的中毒"},
+   {"id": "n_poison01_family", "tier": 3, "order": 1, "requires": ["待实现"], "name": "家事", "kind": "被动", "cost": "—", "effect": "中毒只在敌人之间传，而且每次传 2 层"}
+  ]},
+  "water01": {"skills": [
+   {"id": "s_008", "tier": 0},
+   {"id": "s_103", "tier": 0, "missing_warn": "溺水童灵没带水体：水攻会伤到它，也会被点燃"},
+   {"id": "s_009", "tier": 0},
+   {"id": "s_010", "tier": 0},
+   {"id": "s_y5na9v", "tier": 1, "order": 0},
+   {"id": "n_water01_tentacle", "tier": 1, "order": 1, "requires": ["待实现"], "name": "触须", "kind": "普攻", "cost": "免费", "effect": "远处一个单位吃一次水攻，再被拉到水01 身边"},
+   {"id": "s_g12z88", "tier": 2, "order": 0},
+   {"id": "n_water01_curtain", "tier": 2, "order": 1, "requires": ["待实现"], "name": "雨幕", "kind": "主动", "cost": "1 心力", "effect": "一个方向直线 3 格生成雾：遮蔽远程，给毒和电备料"},
+   {"id": "n_water01_ripple", "tier": 3, "order": 0, "requires": ["待实现"], "name": "涟漪", "kind": "被动", "cost": "—", "effect": "推拉撞上单位时，被撞的再被推 1 格：台球"},
+   {"id": "n_water01_leftover", "tier": 3, "order": 1, "requires": ["待实现"], "name": "余水", "kind": "被动", "cost": "—", "effect": "浇灭的火焰、打中的雾变成水洼"}
+  ]},
+  "elec01": {"skills": [
+   {"id": "s_011", "tier": 0},
+   {"id": "s_104", "tier": 0, "missing_warn": "发条兔没带超导体：导电和乌云也会电到它"},
+   {"id": "s_012", "tier": 0},
+   {"id": "s_013", "tier": 0},
+   {"id": "s_cug87s", "tier": 1, "order": 0},
+   {"id": "n_elec01_screech", "tier": 1, "order": 1, "requires": ["待实现"], "name": "啸叫", "kind": "普攻", "cost": "免费", "effect": "把上下左右相邻的单位全部推开 1 格"},
+   {"id": "s_qmb88e", "tier": 2, "order": 0},
+   {"id": "n_elec01_dragcloud", "tier": 2, "order": 1, "requires": ["待实现"], "name": "牵云", "kind": "主动", "cost": "1 心力", "effect": "把一片相连的乌云整体平移"},
+   {"id": "n_elec01_clockwork", "tier": 3, "order": 0, "requires": ["待实现"], "name": "发条", "kind": "被动", "cost": "—", "effect": "触电导电之后还能再移动一次：游击"},
+   {"id": "n_elec01_ground", "tier": 3, "order": 1, "requires": ["待实现"], "name": "接地", "kind": "被动", "cost": "—", "effect": "电网里的队友不挨电"}
+  ]}
+ }
+}

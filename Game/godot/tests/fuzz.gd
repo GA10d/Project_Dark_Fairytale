@@ -241,7 +241,7 @@ func _check_intents() -> bool:
 	var on_target := {}
 	for e in s.alive_units("enemy"):
 		if e.intent.is_empty(): continue
-		if not (e.intent.get("skill", "") in EnemyAI.DMG): return _fail("未知的敌人意图：%s" % e.intent)
+		if not EnemyAI.is_skill(e.intent.get("skill", "")): return _fail("未知的敌人意图：%s" % e.intent)
 		if s.spawn_points.has(e.pos) and false: pass
 		var cells := r.intent_cells(e)
 		var t = s.unit_at(cells[0]) if cells.size() else null

@@ -4,13 +4,14 @@ config_version=5
 [application]
 
 config/name="暗黑童话 · 白模 Demo"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/safehouse.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [autoload]
 
 Data="*res://scripts/autoload/data.gd"
 Audio="*res://scripts/autoload/audio.gd"
+Meta="*res://scripts/autoload/meta.gd"
 
 [display]
 

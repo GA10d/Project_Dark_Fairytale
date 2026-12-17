@@ -21,16 +21,18 @@ class GUnit:
 	var alive := true
 	var intent := {}          # {skill, dir:Vector2i, offset:Vector2i}
 	var facing := Vector2i(0, 1)
+	var loadout: Array = []   # 这一局带上的占槽技能 id（D67）；空 = 全部技能都能用（敌人、测试）
 
 	func clone() -> GUnit:
 		var u := GUnit.new()
 		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing"]:
 			u.set(k, get(k))
 		u.intent = intent.duplicate(true)
+		u.loadout = loadout   # 一局里不变，共享即可
 		return u
 
 	func move_range() -> int:
-		if Rules.unit_has_passive(kind, "silence"):
+		if Rules.unit_has_passive(self, "silence"):
 			return move + poison      # 噤声：每层中毒 +1 移动
 		if kind == "fire01" and rage > 0:
 			return move + 1           # 狂怒形态：移动 3 → 4
@@ -100,6 +102,13 @@ func unit_at(c: Vector2i) -> GUnit:
 		if u.alive and u.pos == c:
 			return u
 	return null
+
+## 同一格的所有活单位（冲浪途中冲浪者会和被穿过的单位暂时同格）
+func units_at(c: Vector2i) -> Array:
+	var out := []
+	for u in units:
+		if u.alive and u.pos == c: out.append(u)
+	return out
 
 func unit(uid: int) -> GUnit:
 	for u in units:
