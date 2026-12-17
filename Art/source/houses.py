@@ -1843,11 +1843,470 @@ TREEHOUSE_PROPS = {'tree_crates': tree_crates, 'tree_fort': tree_fort, 'tree_lan
                    'tree_chest': tree_chest}
 
 
+
+# ================================================================== ROOF 屋顶（风 / 霜）
+# The child climbed out through the attic skylight onto the snowy roof to reach the low moon. The board is the
+# roof surface itself (floor style 10); walls are what lies past its edges: the slope up to the ridge with the
+# chimney, the dormer and the open skylight (north), eaves with gutters and icicles over the drop (west, east,
+# south), other houses' roofs far below and a big pale moon in the west.
+
+def bricks(p, c, sx, sy, z0, z1, brick, brick2, mortar, course=.12, bw=.25):
+    """brick stack: mortar core and staggered brick courses on all four faces; c = centre of the base"""
+    c = V(*c)
+    p.box(c + V(0, 0, (z0 + z1) / 2), (sx - .03, sy - .03, z1 - z0), mortar, j=0)
+    k = 0
+    z = z0
+    while z + course <= z1 + 1e-6:
+        zc = z + course / 2
+        for face in range(4):
+            L = sx if face % 2 == 0 else sy
+            off = (k + face) % 2 * bw / 2
+            a = -L / 2 - off
+            while a < L / 2:
+                b = min(a + bw, L / 2)
+                a0 = max(a, -L / 2)
+                if b - a0 > .05:
+                    m = (a0 + b) / 2
+                    size = (b - a0 - .018, .03, course - .018)
+                    if face == 0:
+                        q, rot = c + V(m, -sy / 2, zc), (0, 0, 0)
+                    elif face == 2:
+                        q, rot = c + V(m, sy / 2, zc), (0, 0, 0)
+                    elif face == 1:
+                        q, rot = c + V(sx / 2, m, zc), (0, 0, pi / 2)
+                    else:
+                        q, rot = c + V(-sx / 2, m, zc), (0, 0, pi / 2)
+                    p.box(q, size, brick if random.random() > .3 else brick2, rot=rot, j=.003)
+                a += bw
+        z += course
+        k += 1
+
+
+def chimney_pot(p, x, y, z, r, hgt, clay, soot, ember=None):
+    p.lathe([(z, r), (z + .04, r * 1.12), (z + .07, r * .95), (z + hgt * .85, r * .8), (z + hgt * .9, r * .95), (z + hgt, r * .9),
+             (z + hgt, r * .65), (z + hgt - .02, r * .62)], clay, 10, center=(x, y, z), cap1=False)
+    p.disc((x, y, z + hgt - .06), (0, 0, 1), r * .64, soot, 10)
+    if ember:
+        p.disc((x, y, z + hgt - .05), (0, 0, 1), r * .45, ember, 9)
+
+
+def snow_lumps(p, pts, m, r=(.3, .2, .1), jitter=.25):
+    """a soft ridge of snow: overlapping flattened lumps through pts"""
+    for q in pts:
+        k = random.uniform(1 - jitter, 1 + jitter)
+        p.ico(q, (r[0] * k, r[1] * k, r[2] * random.uniform(.8, 1.2)), m, 1, rot=(0, 0, random.uniform(-.3, .3)), j=.01)
+
+
+def gutter(p, w, y, z, metal, snow, ice, sag=.07, n_ice=34, ice_len=.55):
+    """eave along the wall: fascia, a sagging gutter on brackets, snow on it and icicles hanging off it"""
+    xs = [-w - .3 + (2 * w + .6) * t / 12 for t in range(13)]
+    sagz = lambda x: z - sag * (1 - (x / (w + .3)) ** 2) - (.06 if x > w * .45 else 0) * min(1, (x - w * .45) / .6)
+    pts = [V(x, y, sagz(x)) for x in xs]
+    p.loft(pts, [.075] * len(pts), metal, 6, j=0)
+    p.loft([q + V(0, -.02, .05) for q in pts], [(.06, .04)] * len(pts), snow, 5, j=0)
+    for x in [-w + .6, -w / 3, w / 3, w - .6]:
+        p.bar((x, y - .13, z + .03), (x, y + .02, sagz(x) - .02), .012, metal, 4, j=0)
+    for k in range(n_ice):
+        x = -w + 2 * w * (k + random.uniform(.1, .9)) / n_ice
+        L = ice_len * random.uniform(.25, 1.0) * (1.4 if k % 7 == 3 else 1)
+        top = V(x, y + random.uniform(-.03, .03), sagz(x) - .06)
+        p.cone(top, top + V(random.uniform(-.02, .02), 0, -L), .025 + .02 * random.random(), ice, 5, j=0)
+
+
+def far_house(p, x, y, z, wd, dp, hh, body, roof, win, rng, cold=None, rot=0.0):
+    """a dark house far below: body, snowy gable roof (the roof catches the moon), a few lit windows"""
+    n0 = mark(p)
+    p.box((x, y, z + hh / 2), (wd, dp, hh), body, j=0)
+    rh = dp * .45
+    ring = lambda xx: [V(xx, y - dp / 2 - .15, z + hh - .05), V(xx, y, z + hh + rh), V(xx, y + dp / 2 + .15, z + hh - .05)]
+    p.rings([ring(x - wd / 2 - .12), ring(x + wd / 2 + .12)], roof, closed=True, cap0=True, cap1=True, j=0)
+    if rng.random() < .6:
+        p.box((x + wd * .25, y + dp * .1, z + hh + rh * .8), (.35, .35, rh * 1.2), body, j=0)
+    for i in range(int(wd // .9)):
+        for jz in range(int(hh // 1.1)):
+            r = rng.random()
+            if r < .22:
+                mm = cold if (cold and r < .05) else win
+                p.box((x - wd / 2 + .45 + i * .9, y - dp / 2 - .02, z + .55 + jz * 1.1), (.42, .06, .55), mm, j=0)
+    if rng.random() < .5:
+        p.box((x - wd * .2, y - dp * .25, z + hh + rh * .5), (.4, .5, .08), win, rot=(math.atan2(rh, dp / 2 + .15), 0, 0), j=0)
+    turn(p, n0, Matrix.Rotation(rot, 3, 'Z'), (x, y, z))
+
+
+def town(p, w, side, body, roof, win, cold, n=9, y0=2.0, y1=11.0, zlo=6.5, zhi=9.0):
+    rng = random.Random(4100 + side)
+    for k in range(n):
+        x = -w - 2 + (2 * w + 4) * (k + rng.uniform(.1, .9)) / n
+        y = rng.uniform(y0, y1)
+        z = -rng.uniform(zlo, zhi) - y * .25
+        far_house(p, x, y, z, rng.uniform(1.6, 2.8), rng.uniform(1.8, 2.6), rng.uniform(2.2, 3.6), body, roof, win, rng, cold,
+                  rng.uniform(-.25, .25))
+
+
+def flakes(p, w, m, n=26, y0=-1.0, y1=2.5, z0=.3, z1=3.6):
+    for k in range(n):
+        p.ico((random.uniform(-w, w), random.uniform(y0, y1), random.uniform(z0, z1)), random.uniform(.018, .034), m, 1, j=0)
+
+
+def antenna(p, base, height, metal, lean=(.12, .05)):
+    """crooked TV antenna: a leaning mast, a yagi boom with elements of decreasing length (one bent), a dish of rust"""
+    b = V(*base)
+    top = b + V(lean[0], lean[1], height)
+    p.bar(b, top, .025, metal, 6, j=0)
+    bz = top + V(0, 0, -.05)
+    boom0, boom1 = bz + V(-.05, .55, -.06), bz + V(.05, -.55, .04)
+    p.bar(boom0, boom1, .015, metal, 4, j=0)
+    for k in range(7):
+        t = k / 6
+        q = boom0.lerp(boom1, t)
+        L = .55 - .3 * t
+        bend = V(0, 0, -.12) if k == 2 else V(0, 0, 0)
+        p.bar(q + V(-L / 2, 0, 0) + bend, q + V(L / 2, 0, 0), .009, metal, 3, j=0)
+    q = top + V(0, 0, -.45)
+    p.bar(q + V(-.3, 0, 0), q + V(.3, 0, .05), .01, metal, 3, j=0)
+    for s in [-1, 1]:
+        p.bar(q + V(s * .3, 0, 0), q + V(s * .3, 0, -.18), .008, metal, 3, j=0)
+
+
+def roof():
+    w, h = W8, H
+    slate = [mat('Slate', '2C313C'), mat('SlateB', '353B48'), mat('SlateC', '252932')]
+    snow = mat('Snow', 'D4DEEA', .08)
+    snow2 = mat('SnowShade', 'A9B6C8', .04)
+    ice = mat('Icicle', 'BFD8F0', .25, alpha=.8, rough=.1)
+    metal = mat('GutterZinc', '5A606A', rough=.4)
+    brick = mat('Brick', '6A3328')
+    brick2 = mat('BrickB', '58302A')
+    mortar = mat('Mortar', '3A3634')
+    clay = mat('PotClay', '8A4A32')
+    soot = mat('Soot', '0E0C0C')
+    ember = mat('Ember', 'FF6A2A', 2.6)
+    smoke = mat('Smoke', '8E96A6', .05, alpha=.32)
+    trim = mat('HouseTrim', '8C8A80')
+    siding = mat('Siding', '2C3440')
+    siding2 = mat('SidingShadow', '222830')
+    warm = mat('WarmWindow', 'FFB45A', 1.8)
+    hatch_glow = mat('AtticLight', 'FFC86A', 2.2)
+    curtain = mat('Curtain', '6A3A3A')
+    wood = mat('HatchWood', '4E3A2A')
+    glass = mat('SkyGlass', '9AB4D0', .15, alpha=.45, rough=.1)
+    moon = mat('PaleMoon', 'EEF2F8', 2.4)
+    moon2 = mat('MoonMare', '8E9AB0', .7)
+    halo = mat('MoonHalo', 'A8C0E8', .5, alpha=.07)
+    star = mat('Star', 'DDE6FF', 2.0)
+    flake = mat('Flake', 'F0F4FF', .9)
+    far_body = mat('FarHouse', '0B0E15')
+    far_roof = mat('FarRoofSnow', '5C6880', .05)
+    far_win = mat('FarWindow', 'FFA040', .9)
+    far_tv = mat('FarTV', '6A98F0', .9)
+    for side in range(4):
+        p = wall_part(side, 1801)
+        if side == 1:
+            # ---- the slope up to the ridge, behind the board
+            y0, y1, zr = .05, 2.3, 1.75
+            L = sqrt((y1 - y0) ** 2 + zr ** 2)
+            u = V(0, (y1 - y0) / L, zr / L)
+            nrm = V(0, -zr / L, (y1 - y0) / L)
+            a = math.atan2(zr, y1 - y0)
+            on = lambda x, s, lift=0.0: V(x, y0, 0) + u * s + nrm * lift
+            p.box(on(0, L / 2, -.04), (2 * w + 1.4, L + .1, .06), slate[2], rot=(a, 0, 0), j=0)
+            rows = int(L / .27)
+            for r in range(rows):
+                s = .16 + r * .27
+                x = -w - .7 + (r % 2) * .21
+                while x < w + .7:
+                    tw = random.uniform(.36, .44)
+                    p.box(on(x + tw / 2, s, .02 + .012 * (r % 2)), (tw - .03, .31, .03), random.choice(slate), rot=(a + .05, 0, random.uniform(-.03, .03)), j=.004)
+                    x += tw
+            top_s = L * .55
+            p.box(on(0, (top_s + L) / 2, .1), (2 * w + 1.4, L - top_s, .07), snow, rot=(a, 0, 0), j=.01)
+            snow_lumps(p, [on(-w - .6 + k * .3, top_s + random.uniform(-.12, .05), .1) for k in range(int((2 * w + 1.2) / .3))], snow, (.26, .2, .07), .4)
+            for r in range(rows):
+                s_ = .16 + r * .27
+                if s_ > top_s - .1:
+                    break
+                x = -w - .7
+                while x < w + .7:
+                    run = random.uniform(.3, 1.6)
+                    if random.random() < .12 + .4 * s_ / top_s:
+                        q = on(x + run / 2, s_ - .08, .085 + .012 * (r % 2))
+                        p.box(q, (run, .14, .045), snow2, rot=(a + .05, 0, 0), j=.01)
+                        for e in [-1, 1]:
+                            p.ico(q + V(e * run / 2, 0, 0), (.1, .08, .035), snow, 1, j=.005)
+                    x += run + random.uniform(.2, 1.2)
+            ridge = on(0, L + .02, .05)
+            p.bar(ridge + V(-w - .7, 0, 0), ridge + V(w + .7, 0, 0), .1, slate[2], 6, j=0)
+            snow_lumps(p, [ridge + V(-w - .5 + k * .32, .05, .1) for k in range(int((2 * w + 1) / .32))], snow, (.32, .26, .13))
+            # snow slid down into a bank where the slope meets the flat
+            snow_lumps(p, [V(-w - .4 + k * .36, random.uniform(-.25, .05), .02) for k in range(int((2 * w + .8) / .36))], snow, (.36, .3, .16), .35)
+            # ---- crooked TV antenna on a tripod, guy wires pegged into the snow
+            ax, ay = -3.1, -.62
+            for k in range(3):
+                t = k * tau / 3 + .4
+                p.bar((ax + .35 * cos(t), ay + .3 * sin(t), 0), (ax + .06, ay, .55), .014, metal, 4, j=0)
+            antenna(p, (ax + .06, ay, .5), 1.25, metal, lean=(.16, .1))
+            for dx, dy in [(-.7, .1), (.8, .25)]:
+                p.bar((ax + .2, ay + .1, 1.5), (ax + dx, ay + dy, .02), .004, metal, 3, j=0)
+            # ---- dormer (right): the attic's own window, lit warm
+            dx0, dw, dd = 2.05, 1.5, 1.7
+            wall_z = 1.25
+            p.box((dx0, -.15 + dd / 2, wall_z / 2), (dw, dd, wall_z), siding, j=0)
+            for k in range(7):
+                plaque(p, dx0, .17 - .01 * (k % 2), .09 + k * .17, dw + .02, .03, .15, siding if k % 2 else siding2)
+            gz = wall_z + .65
+            ring = lambda yy: [V(dx0 - dw / 2 - .15, yy, wall_z - .08), V(dx0, yy, gz), V(dx0 + dw / 2 + .15, yy, wall_z - .08)]
+            p.rings([ring(-.25), ring(dd)], slate[0], closed=True, cap0=True, cap1=True, j=0)
+            for s in [-1, 1]:
+                ang = math.atan2(gz - wall_z + .08, dw / 2 + .15)
+                n0 = mark(p)
+                p.box((dx0 + s * (dw / 4 + .04), dd / 2 - .1, (gz + wall_z) / 2 + .08), (dw / 2 + .2, dd + .1, .09), snow, j=.012)
+                turn(p, n0, Matrix.Rotation(s * ang, 3, 'Y'), (dx0 + s * (dw / 4 + .04), dd / 2, (gz + wall_z) / 2 + .08))
+            frame(p, dx0, .72, .78, .72, .2, trim, warm, bar=.07)
+            plaque(p, dx0, .25, .72, .04, .04, .72, trim)
+            plaque(p, dx0, .25, .72, .78, .04, .04, trim)
+            for s in [-1, 1]:
+                plaque(p, dx0 + s * .26, .24, .8, .18, .02, .56, curtain)
+            plaque(p, dx0, .26, .3, .95, .2, .07, trim)
+            snow_lumps(p, [V(dx0 - .35 + k * .23, -.33, .36) for k in range(4)], snow, (.16, .1, .06))
+            icicles(p, dx0 - dw / 2 - .1, dx0 + dw / 2 + .1, wall_z - .1, .28, ice, 9, .3)
+            # ---- the skylight hatch the child climbed out of, propped open, spilling attic light (the way home)
+            hx, s0, s1, hw = -.45, .25, 1.25, 1.0
+            lid_open = 2.25
+            for s in [s0, s1]:
+                p.box(on(hx, s, .09), (hw + .14, .1, .18), wood, rot=(a, 0, 0), j=.004)
+            for sx in [-1, 1]:
+                p.box(on(hx + sx * (hw / 2 + .02), (s0 + s1) / 2, .09), (.1, s1 - s0 + .1, .18), wood, rot=(a, 0, 0), j=.004)
+            p.box(on(hx, (s0 + s1) / 2, .03), (hw - .06, s1 - s0 - .06, .02), hatch_glow, rot=(a, 0, 0), j=0)
+            # the lid: hinged on its upper edge and flung back past upright onto a stick; the attic glows in the hole
+            n0 = mark(p)
+            lid_c = on(hx, (s0 + s1) / 2, .2)
+            p.box(lid_c, (hw + .1, s1 - s0 + .08, .05), wood, rot=(a, 0, 0), j=0)
+            p.box(lid_c, (hw - .1, s1 - s0 - .12, .08), glass, rot=(a, 0, 0), j=0)
+            p.box(lid_c, (.04, s1 - s0 - .12, .085), wood, rot=(a, 0, 0), j=0)
+            hinge = on(hx, s1, .2)
+            R = Matrix.Rotation(-lid_open, 3, 'X')
+            turn(p, n0, R, hinge)
+            snow_lumps(p, [hinge + R @ (on(hx + random.uniform(-.35, .35), s0 + .2 + k * .3, .27) - hinge) for k in range(3)], snow, (.16, .12, .05))
+            p.bar(on(hx + .42, s1 + .75, .02), hinge + R @ (on(hx + .42, s0 + .25, .17) - hinge), .02, wood, 4, j=0)
+            for k in range(3):                                                    # light rising out of the hole
+                p.box(on(hx, (s0 + s1) / 2, .3 + k * .22), (hw - .2 - k * .12, s1 - s0 - .25 - k * .1, .015), mat('AtticGlowHaze', 'FFC86A', 1.2, alpha=.16), rot=(a, 0, 0), j=0)
+            for sx in [-1, 1]:                                                   # the ladder's tips poke out
+                p.bar(on(hx + sx * .22, s0 + .4, -.4), on(hx + sx * .22, s0 + .25, .35), .025, wood, 4, j=0)
+            p.bar(on(hx - .22, s0 + .33, .12), on(hx + .22, s0 + .33, .12), .018, wood, 4, j=0)
+            # far roofs beyond the ridge
+            town(p, w, side, far_body, far_roof, far_win, far_tv, 7, 4.5, 12, .5, 2.5)
+            flakes(p, w, flake, 22, -1.0, 2.0, .4, 3.4)
+        else:
+            # ---- eaves over the drop: fascia, gutter with icicles, a snow cornice on the edge, our own wall below
+            plaque(p, 0, -.1, -.22, 2 * w + .5, .06, .44, trim)
+            snow_lumps(p, [V(-w - .2 + k * .34, -.06, .04) for k in range(int((2 * w + .4) / .34))], snow, (.3, .2, .12), .35)
+            gutter(p, w, .2, -.3, metal, snow, ice, sag=.08 + .03 * side, n_ice=30 if side != 3 else 24)
+            for k in range(22):
+                z = -.75 - k * .2
+                plaque(p, 0, -.3 - .012 * (k % 2), z, 2 * w, .05, .19, siding if k % 2 else siding2)
+            if side == 0:
+                # the chimney climbs the outside of the gable wall and rises past the eave: embers in its pots, smoke
+                cx, cy = 1.0, .62
+                bricks(p, (cx, cy, 0), .95, .78, -6.0, 1.92, brick, brick2, mortar)
+                p.box((cx, cy, 1.98), (1.1, .92, .12), mortar, j=.004)
+                snow_lumps(p, [V(cx + k * .3 - .45, cy + random.uniform(-.2, .2), 2.06) for k in range(4)], snow, (.25, .3, .09))
+                for k, dx in enumerate([-.24, .24]):
+                    chimney_pot(p, cx + dx, cy, 2.04, .13, .34 + .07 * k, clay, soot, ember)
+                for k in range(9):
+                    t = k / 8
+                    q = V(cx + .24 - 1.4 * t * t + .1 * sin(k * 1.7), cy + .8 * t, 2.6 + 1.6 * t)
+                    r = .13 + .34 * t
+                    p.ico(q, (r, r * .8, r * .75), smoke, 1, j=.03)
+                frame(p, -1.6, -1.6, .8, .7, -.35, trim, mat('DimWindow', '6A5A9A', .5), bar=.06)  # a sibling's nightlight below
+            town(p, w, side, far_body, far_roof, far_win, far_tv, 9)
+            flakes(p, w, flake, 18, -1.0, 2.5, .3, 3.0)
+            if side == 0:
+                # the big low pale moon, its seas and a cold halo; stars around it
+                mc = V(.5, 3.6, 1.25)
+                mn = V(0, -1, .55)
+                p.disc(mc, mn, 1.05, moon, 32)
+                for (ox, oz, r) in [(-.28, .25, .25), (.2, .36, .18), (.08, -.2, .27), (-.42, -.27, .13), (.37, -.05, .1)]:
+                    p.disc(mc + V(ox, -.02, oz), mn, r, moon2, 10)
+                for k in range(5):
+                    p.disc(mc + V(0, .1 + .05 * k, 0), mn, 1.3 + .38 * k, halo, 32)
+                for k in range(30):
+                    p.ico((random.uniform(-w - 3, w + 3), random.uniform(5, 8), random.uniform(.5, 5)), random.uniform(.025, .05), star, 1, j=0)
+        place_wall(p, side)
+
+
+def roof_chimney(p):
+    brick = mat('Brick', '6A3328')
+    brick2 = mat('BrickB', '58302A')
+    mortar = mat('Mortar', '3A3634')
+    clay = mat('PotClay', '8A4A32')
+    soot = mat('Soot', '0E0C0C')
+    ember = mat('Ember', 'FF6A2A', 2.6)
+    zinc = mat('GutterZinc', '5A606A', rough=.4)
+    snow = mat('Snow', 'D4DEEA', .08)
+    smoke = mat('Smoke', '8E96A6', .05, alpha=.3)
+    p.box((0, 0, .04), (.86, .72, .08), zinc, j=0)                     # lead flashing
+    bricks(p, (0, 0, 0), .66, .52, .06, 1.02, brick, brick2, mortar, course=.12, bw=.22)
+    p.box((0, 0, 1.06), (.78, .64, .08), mortar, j=.003)
+    snow_lumps(p, [V(-.22 + k * .22, random.uniform(-.1, .1), 1.12) for k in range(3)], snow, (.18, .22, .06))
+    chimney_pot(p, -.13, .02, 1.1, .11, .32, clay, soot, ember)
+    chimney_pot(p, .17, -.04, 1.1, .1, .24, clay, soot, ember)
+    for k in range(4):
+        t = k / 3
+        r = .09 + .12 * t
+        p.ico((-.13 + .18 * t, .05 * t, 1.55 + .35 * t), (r, r * .8, r * .7), smoke, 1, j=.02)
+    snow_lumps(p, [V(cos(a) * .42, sin(a) * .36, 0) for a in [.3, 2.6, 4.9]], snow, (.2, .14, .05))
+
+
+def roof_antenna(p):
+    metal = mat('GutterZinc', '5A606A', rough=.4)
+    rust = mat('Rust', '6A3A22')
+    snow = mat('Snow', 'D4DEEA', .08)
+    cable = mat('Cable', '141414')
+    for k in range(3):
+        t = k * tau / 3 + .3
+        foot = V(.38 * cos(t), .34 * sin(t), 0)
+        p.bar(foot, (0, 0, .6), .016, metal, 4, j=0)
+        p.box(foot + V(0, 0, .02), (.09, .09, .04), rust, j=0)
+        p.ico(foot + V(0, 0, .0), (.12, .1, .05), snow, 1, j=.01)
+    p.box((0, 0, .6), (.1, .1, .08), rust, j=0)
+    antenna(p, (0, 0, .58), 1.05, metal, lean=(.14, .06))
+    p.loft([(.02, .0, .7), (.15, -.1, .4), (.3, -.25, .1), (.45, -.38, .01)], [.012] * 4, cable, 4, j=0)
+    snow_lumps(p, [V(.14, .0, 1.53), V(-.05, .1, 1.52)], snow, (.07, .25, .025), .1)
+
+
+def roof_skylight(p):
+    wood = mat('HatchWood', '4E3A2A')
+    zinc = mat('GutterZinc', '5A606A', rough=.4)
+    glass = mat('SkyGlass', '9AB4D0', .15, alpha=.45, rough=.1)
+    glow = mat('AtticLightDim', 'FFC06A', .9)
+    snow = mat('Snow', 'D4DEEA', .08)
+    p.box((0, 0, .03), (.88, .8, .06), zinc, j=0)
+    for sy in [-1, 1]:
+        p.box((0, sy * .34, .2), (.76, .08, .34), wood, j=.003)
+    for sx in [-1, 1]:
+        p.box((sx * .36, 0, .2), (.08, .76, .34), wood, j=.003)
+    p.box((0, 0, .12), (.64, .6, .02), glow, j=0)                       # the lit attic far below the glass
+    n0 = mark(p)
+    p.box((0, 0, .4), (.82, .78, .05), wood, j=0)
+    p.box((0, 0, .43), (.66, .62, .02), glass, j=0)
+    p.box((0, 0, .44), (.03, .62, .02), wood, j=0)
+    turn(p, n0, Matrix.Rotation(-.12, 3, 'X'), (0, .4, .4))
+    p.box((.3, -.42, .25), (.06, .04, .1), zinc, j=0)                   # latch
+    snow_lumps(p, [V(-.25 + k * .25, .3, .5) for k in range(3)] + [V(.38, -.1, .47)], snow, (.15, .1, .045))
+    snow_lumps(p, [V(cos(a) * .44, sin(a) * .4, 0) for a in [.2, 2.3, 3.3, 5.4]], snow, (.2, .14, .05))
+
+
+def roof_vent(p):
+    pipe = mat('VentPipe', '6A6E76', rough=.4)
+    rust = mat('Rust', '6A3A22')
+    zinc = mat('GutterZinc', '5A606A', rough=.4)
+    snow = mat('Snow', 'D4DEEA', .08)
+    p.lathe([(0, .3), (.04, .3), (.1, .16), (.14, .15)], zinc, 10)
+    pts = [V(0, 0, .1), V(.02, 0, .5), V(.1, -.02, .82), V(.24, -.05, 1.02)]
+    p.loft(pts, [.11, .11, .11, .11], pipe, 10, j=0)
+    for k, q in enumerate(pts[1:3]):
+        p.loft([q + V(0, 0, -.02), q + V(0, 0, .02)], [.125, .125], rust, 10, j=0)   # seams
+    top = pts[-1]
+    n0 = mark(p)
+    p.bar(top + V(-.08, 0, 0), top + V(-.08, 0, .14), .012, zinc, 3, j=0)
+    p.bar(top + V(.08, 0, 0), top + V(.08, 0, .14), .012, zinc, 3, j=0)
+    p.lathe([(top.z + .12, .24), (top.z + .14, .24), (top.z + .26, .04), (top.z + .27, 0)], rust, 10, center=(top.x, top.y, 0))
+    snow_lumps(p, [top + V(0, 0, .26)], snow, (.2, .18, .07), .05)
+    turn(p, n0, Matrix.Rotation(.3, 3, 'Y'), top)
+    for k in range(3):
+        p.ico((.08 + k * .05, -.12, .88 - k * .22), .02, rust, 1, j=0)
+    snow_lumps(p, [V(cos(a) * .3, sin(a) * .28, 0) for a in [.5, 2.0, 3.4, 4.8]], snow, (.2, .15, .06))
+
+
+def roof_snowdrift(p):
+    snow = mat('Snow', 'D4DEEA', .08)
+    shade = mat('SnowShade', 'A9B6C8', .04)
+    mitten = mat('Mitten', 'B0283A')
+    cuff = mat('MittenCuff', 'E8E0D0')
+    # a wind-carved drift: a long gentle windward face (front), a crest that curls over into a steep lee side (back)
+    prof = [(-.44, 0), (-.36, .12), (-.22, .3), (-.06, .5), (.06, .66), (.14, .74), (.2, .72), (.17, .62), (.24, .5), (.34, .3),
+            (.42, .1), (.44, 0)]
+    rings = []
+    nx = 13
+    for i in range(nx):
+        t = i / (nx - 1)
+        x = -.43 + .86 * t
+        hgt = .3 + .7 * sin(pi * (.1 + .8 * t)) ** .7 * (1 + .15 * sin(t * 11))
+        dy = .08 * sin(t * 6.5)                                   # the crest snakes
+        ring = []
+        for k, (y, z) in enumerate(prof):
+            rip = .035 * sin(k * 2.1 + i * 1.3) if 0 < k < 5 else 0.0   # wind ripples on the windward face
+            ring.append(V(x + .02 * sin(k + i), y * (.8 + .2 * hgt) + dy + rip, z * hgt + rip * .6))
+        rings.append(ring)
+    p.rings(rings, snow, closed=False, tri=True, j=.012, fm=lambda i, k: shade if k >= 7 or k < 1 else snow, cap0=True, cap1=True)
+    for k in range(4):                                            # loose clumps blown off the crest
+        p.ico((random.uniform(-.35, .35), random.uniform(-.5, -.38), .03), random.uniform(.04, .07), snow, 1, j=.005)
+    # a lost red mitten on the windward face
+    n0 = mark(p)
+    p.ico((0, 0, 0), (.08, .05, .11), mitten, 1, j=.004)
+    p.ico((.07, 0, .02), (.03, .03, .05), mitten, 1, j=.003)
+    p.lathe([(-.15, .06), (-.09, .065)], cuff, 8)
+    turn(p, n0, Matrix.Rotation(1.1, 3, 'Y'), (0, 0, 0))
+    turn(p, n0, Matrix.Rotation(-.5, 3, 'X'), (0, 0, 0))
+    for v in since(p, n0):
+        v.co += V(-.2, -.2, .33)
+
+
+def roof_nest(p):
+    wood = mat('CrateWood', '5A4330')
+    wood2 = mat('CrateWoodB', '473426')
+    twig = mat('Twig', '3A2C20')
+    twig2 = mat('TwigB', '5A4632')
+    down = mat('Down', '8A8478')
+    feather = mat('CrowFeather', '15151C', rough=.35)
+    egg = mat('Egg', '9AB0A0')
+    shiny = mat('Trinket', 'D8B060', .3, rough=.25)
+    snow = mat('Snow', 'D4DEEA', .08)
+    # an old crate on its side as the base
+    for s in [-1, 1]:
+        p.box((s * .33, 0, .24), (.04, .6, .48), wood, j=.003)
+    for k in range(3):
+        p.box((0, .29, .07 + k * .16), (.7, .03, .12), wood2, j=.003)
+        p.box((0, -.29, .07 + k * .16), (.7, .03, .12), wood2, j=.003)
+    p.box((0, 0, .47), (.7, .62, .03), wood, j=.003)
+    # the nest: a ragged ring of sticks, a soft grey lining, eggs, a stolen key
+    c = V(0, 0, .5)
+    for k in range(34):
+        a = random.uniform(0, tau)
+        r = random.uniform(.17, .27)
+        b = a + random.uniform(.6, 1.2)
+        z0 = c.z + random.uniform(.0, .12)
+        p.bar(c + V(r * cos(a), r * sin(a), z0 - c.z), c + V(r * cos(b), r * sin(b), z0 - c.z + random.uniform(-.03, .06)), .012,
+              twig if k % 3 else twig2, 3, j=0)
+    for k in range(6):
+        a = random.uniform(0, tau)
+        p.bar(c + V(.2 * cos(a), .2 * sin(a), .05), c + V(.42 * cos(a + .3), .42 * sin(a + .3), random.uniform(-.02, .1)), .01, twig, 3, j=0)
+    p.ico(c + V(0, 0, .05), (.16, .16, .05), down, 1, j=.01)
+    for k, (x, y) in enumerate([(-.05, .03), (.06, -.02), (.01, .08)]):
+        p.ico(c + V(x, y, .1), (.045, .035, .035), egg, 1, rot=(0, 0, k), j=0)
+    p.torus(c + V(.12, -.12, .12), .03, .007, shiny, 'X', 8, 3)
+    p.bar(c + V(.12, -.09, .12), c + V(.12, .0, .13), .006, shiny, 3, j=0)
+    # feathers scattered on the crate and the roof
+    for k in range(7):
+        a = random.uniform(0, tau)
+        q = V(random.uniform(-.4, .4), random.uniform(-.45, .3), random.choice([.01, .01, .49, .2]))
+        if q.z == .2:
+            q.y = -.33
+        L = random.uniform(.12, .2)
+        p.loft([q, q + V(L * .5 * cos(a), L * .5 * sin(a), .01), q + V(L * cos(a), L * sin(a), .0)], [(.012, .004), (.03, .006), 0], feather, 4, j=0)
+    snow_lumps(p, [V(-.28, .2, .5), V(.3, -.22, .5), V(-.3, -.2, .5)], snow, (.12, .1, .04))
+    snow_lumps(p, [V(-.4, .3, 0), V(.42, .25, 0)], snow, (.18, .14, .05))
+
+
+ROOF_PROPS = {'roof_chimney': roof_chimney, 'roof_antenna': roof_antenna, 'roof_skylight': roof_skylight, 'roof_vent': roof_vent,
+              'roof_snowdrift': roof_snowdrift, 'roof_nest': roof_nest}
+
+
 KITCHEN_PROPS = {'kit_stove': kit_stove, 'kit_fridge': kit_fridge, 'kit_table': kit_table, 'kit_counter': kit_counter,
                  'kit_sacks': kit_sacks, 'kit_pots': kit_pots}
 
 ROOMS = {'kitchen': kitchen, 'attic': attic, 'basement': basement, 'master': master, 'backyard': backyard,
-         'garden': garden, 'treehouse': treehouse}
+         'garden': garden, 'treehouse': treehouse, 'roof': roof}
 PROPS = {}
 PROPS.update(KITCHEN_PROPS)
 PROPS.update(ATTIC_PROPS)
@@ -1855,3 +2314,4 @@ PROPS.update(BASEMENT_PROPS)
 PROPS.update(MASTER_PROPS)
 PROPS.update(BACKYARD_PROPS)
 PROPS.update(TREEHOUSE_PROPS)
+PROPS.update(ROOF_PROPS)
