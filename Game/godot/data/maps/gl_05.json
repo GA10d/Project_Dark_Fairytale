@@ -1,0 +1,90 @@
+{
+ "schema": 2,
+ "id": "gl_05",
+ "room": "",
+ "room_type": "glitch",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "test_stress.tscn",
+ "sub": "压力测试：同时刷六只。帧数会掉，你们也会。",
+ "music_base": 2,
+ "map": [
+  "S.S..S.S",
+  "........",
+  "S......S",
+  "...##...",
+  "........",
+  "..~..~..",
+  "........",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "survive",
+ "rounds": 5,
+ "waves": {
+  "1": [
+   "glitch"
+  ],
+  "2": [
+   "glitch"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

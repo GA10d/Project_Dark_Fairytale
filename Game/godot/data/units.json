@@ -64,7 +64,11 @@
   "car2": {"trait": {"icons": ["horn", "dog"], "text": "爆了胎：每 2 轮按喇叭，周围 8 格的人被掀开 1 格。车道上照样来车，把它引过去"}},
   "light_green": {"trait": {"icons": ["traffic_light", "car"], "text": "绿灯：现在打得动。每 2 轮换灯；换成红灯的那一刻，所有车道一起亮车灯，下一轮车开过去"}},
   "light_red": {"hurt_only": ["电"], "trait": {"icons": ["traffic_light", "zap"], "text": "红灯：打不动，只有电能让它短路。每 2 轮换回绿灯"}},
-  "streetman": {"dark_only": true, "trait": {"icons": ["lamp_post", "wave_hand"], "text": "站在灯底下打不动：周围 8 格有路灯、点灯者、天蛾人（都提着灯）、火或燃烧的单位时不受伤。把路灯打掉，或者把它推进黑处。每 3 轮招手叫来一根路灯"}}
+  "streetman": {"dark_only": true, "trait": {"icons": ["lamp_post", "wave_hand"], "text": "站在灯底下打不动：周围 8 格有路灯、点灯者、天蛾人（都提着灯）、火或燃烧的单位时不受伤。把路灯打掉，或者把它推进黑处。每 3 轮招手叫来一根路灯"}},
+  "glitch": {"props": ["glitch", "shift"], "trait": {"icons": ["glitch"], "text": "故障体：每回合变成最能打的一种敌人（技能、移动、免疫都跟着变，血不变）"}},
+  "glitch_boss": {"props": ["glitch", "mimic"], "trait": {"icons": ["glitch"], "text": "复制：每回合用你们带的一个技能打你们，扮成那只怪物。血量一半时复制粘贴"}},
+  "glitch_boss2": {"props": ["glitch", "mimic", "echoes"], "trait": {"icons": ["glitch"], "text": "复制粘贴：你们每只怪物旁边都有一个回声，用的是那只怪物的技能"}},
+  "glitch_echo": {"props": ["glitch", "mimic", "echo"], "trait": {"icons": ["glitch"], "text": "回声：只会用它扮的那只怪物带的技能"}}
  },
  "affixes": {
   "_doc": "精英词缀（15 §6）：精英生成时按房间的 elite_affixes 抽一个，字段和单位规则属性一样（合并进 Rules.unit_rule）。name / text / icon 给界面用。on_death = 死后在原地放的地形；props 里的 always_wet = 每个敌方回合开始重新变潮湿。",

@@ -211,6 +211,10 @@
   "镜光": {"icon": "eye", "intent": "line"},
   "镜刺": {"icon": "shatter", "intent": "cell"},
   "扫帽": {"icon": "claw", "intent": "cell", "push": "away"},
-  "起雾": {"icon": "fog", "intent": "burst", "ground": "雾"}
+  "起雾": {"icon": "fog", "intent": "burst", "ground": "雾"},
+  "乱码": {"icon": "claw", "intent": "cell"},
+  "空指针": {"icon": "claw", "intent": "cell"},
+  "越界访问": {"icon": "claw", "intent": "cell"},
+  "回声": {"icon": "claw", "intent": "cell"}
  }
 }

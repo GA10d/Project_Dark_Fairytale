@@ -41,6 +41,8 @@ class GUnit:
 	var boost := 0            # 这回合额外的移动（新鞋子：每场第 1 回合），回合开始时重算
 	var tin := 0              # 铁皮（20 §4.5）：这一轮已经挡过几次伤害，我方回合开始时清零
 	var bubbled := false      # 困泡（20 §4.6）：身上的冻结其实是泡泡（画面画泡泡；破掉时触发浮起、连泡）
+	var glitch := ""          # 故障房（26）：故障单位的原种类（变形以后 kind 会变，这个不变）；"" = 不是故障单位
+	var mask := ""            # 复制者（26 §4）：画面上扮成哪只我方怪物；"" = 原形
 
 	## 下一个血量关卡（没有 = 0）
 	func next_gate() -> int:
@@ -54,6 +56,7 @@ class GUnit:
 		u.alive = alive; u.facing = facing; u.clock_used = clock_used; u.move_cap = move_cap; u.elite = elite; u.boss = boss
 		u.flee = flee; u.chill = chill; u.frozen = frozen; u.rooted = rooted; u.affix = affix; u.clock = clock; u.phase = phase
 		u.shifting = shifting; u.cyc = cyc; u.boost = boost; u.dmg_up = dmg_up; u.extra_acts = extra_acts; u.tin = tin; u.bubbled = bubbled
+		u.glitch = glitch; u.mask = mask
 		u.gates = gates.duplicate()
 		u.intent = intent.duplicate(true)
 		u.loadout = loadout   # 一局里不变，共享即可

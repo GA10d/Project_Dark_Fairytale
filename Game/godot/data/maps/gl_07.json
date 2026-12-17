@@ -1,0 +1,90 @@
+{
+ "schema": 2,
+ "id": "gl_07",
+ "room": "",
+ "room_type": "glitch",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "test_holes.tscn",
+ "sub": "碰撞体还没做完。边上那一圈，走过去就掉下去了。",
+ "music_base": 2,
+ "map": [
+  "oS....So",
+  "o......o",
+  "o.oooo.o",
+  "o.o..o.o",
+  "o.o..o.o",
+  "o......o",
+  "o......o",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    1
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "waves": {
+  "1": [
+   "glitch"
+  ],
+  "2": [
+   "glitch"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}
