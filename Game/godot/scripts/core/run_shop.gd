@@ -18,6 +18,7 @@ static func mult(run: RunState) -> float:
 	m *= float(run.shop_mods["room"].get(str(run.room_index), {}).get("price_mult", 1.0))
 	m *= float(run.shop_mods["run"].get("price_mult", 1.0))
 	m *= maxf(0.05, 1.0 + float(run.run_params.get("price_pct", 0)) / 100.0)     # 价格没填（26 §6）
+	m *= maxf(0.05, 1.0 + float(Ascension.of(run, "price_pct")) / 100.0)      # 长夜 5：夜市涨价（32）
 	return m
 
 static func service_add(run: RunState) -> int:
