@@ -1,0 +1,99 @@
+{
+ "schema": 2,
+ "id": "roof_11",
+ "room": "",
+ "room_type": "roof",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "屋脊尖顶",
+ "sub": "四面都是往下的瓦坡，只有尖顶上站得稳。敌人从屋檐爬上来。",
+ "music_base": 3,
+ "formation": "center",
+ "map": [
+  "oo.S..oo",
+  "o.⇡⇡⇡⇡.o",
+  ".⇠.ss.⇢.",
+  "S⇠.PP.⇢.",
+  ".⇠.PP.⇢S",
+  ".⇠.ss.⇢.",
+  "o.⇣⇣⇣⇣.o",
+  "oo..S.oo"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    5
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "survive",
+ "rounds": 5,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

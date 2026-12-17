@@ -1,0 +1,59 @@
+{
+ "schema": 1,
+ "id": "ev_footsteps",
+ "title": "门缝下的脚步声",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "走廊尽头有脚步声，一下、一下，停在下一扇门后面。门缝里的光被两只脚挡住了。它不动，你们也不动。它在等你们推门。",
+ "options": [
+  {
+   "id": "A",
+   "text": "推门冲进去",
+   "preview": "+20 金（门口掉了一把硬币）；下一场遭到突袭：上场的怪物被随机打散在地图上，不能布阵",
+   "effects": [
+    {"op": "gold", "v": 20},
+    {"op": "next_battle", "mods": [{"op": "formation", "v": "ambush"}]}
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "绕到另一边",
+   "preview": "下一场抢占先机：离敌人至少 3 格的空地都能布阵；没有附加目标",
+   "effects": [
+    {"op": "next_battle", "mods": [{"op": "formation", "v": "scout"}, {"op": "no_bonus"}]}
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让噤声婆贴着门听",
+   "preview": "下一场抢占先机，开局敌人全部中毒 1（她从门缝里吹进去一口气）",
+   "effects": [
+    {"op": "next_battle", "mods": [{"op": "formation", "v": "scout"}, {"op": "enemy_status", "status": "poison", "n": 1}]}
+   ],
+   "requires": [
+    {"k": "team_has_unit", "v": "poison01"}
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "等它自己走开",
+   "preview": "−1 安稳度（它一直没走，大家站了一整夜）",
+   "effects": [
+    {"op": "calm", "v": -1}
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

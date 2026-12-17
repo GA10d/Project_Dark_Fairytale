@@ -359,7 +359,7 @@ func sim_bot(runs: int) -> void:
 # ---------------------------------------------------------------- 事件（14 §4）
 const OPS := ["gold", "calm", "calm_set", "relic", "relic_trade", "scar", "heal_scars", "bench", "next_battle", "boss_battle", "chain", "bond", "bond_change", "xp",
 	"shop_mod", "story", "flag", "recruit"]
-const MOD_OPS := ["hazard", "enemy_add", "enemy_status", "ground_add", "ground_convert", "track_loop", "hero_status", "hero_hp", "param", "no_bonus", "bonus_mult", "boss_boost"]
+const MOD_OPS := ["hazard", "enemy_add", "enemy_status", "ground_add", "ground_convert", "track_loop", "hero_status", "hero_hp", "param", "no_bonus", "bonus_mult", "boss_boost", "formation"]
 
 ## 选一个能选的选项（随机），要选对象的随机选一个
 func _take_any_option(run: RunState, rng: RandomNumberGenerator) -> Dictionary:

@@ -354,6 +354,8 @@ static func build_card(run: RunState, tid: String, goal: Dictionary, slot: int, 
 		nm_mod = nms[r_nm.randi_range(0, nms.size() - 1)] if nms.size() else ""
 		card["nm_mod"] = nm_mod
 		if nm_mod != "": card["mods_applied"].append("nightmare:" + nm_mod)
+		var nmf := str(MODS["nightmare"].get(nm_mod, {}).get("formation", ""))
+		if nmf != "": card["formation"] = nmf
 	_gen_enemies(run, card, m, key, nm_mod)
 	card["start_ground"] = _gen_ground(run, m, mod, "battle_mods/" + key, card)
 	_gen_bonus(run, card, m, key)
@@ -563,6 +565,8 @@ static func apply_mods(run: RunState, card: Dictionary, m: Dictionary, mods: Arr
 				card["bonus"] = []
 			"bonus_mult":
 				card["bonus_mult"] = int(card.get("bonus_mult", 1)) * int(md.get("v", 2))
+			"formation":
+				card["formation"] = str(md.get("v", "line"))
 			"boss_boost":
 				for e in card["enemies"]:
 					if e.get("boss", false): e["hp"] = maxi(1, int(e.get("hp", 5)) + int(md.get("hp", 1)))
@@ -584,8 +588,15 @@ static func _dist(c: Vector2i, cells: Array) -> int:
 	for p in cells: d = mini(d, maxi(absi(p.x - c.x), absi(p.y - c.y)))
 	return d
 
-## 敌人一侧 = 地图上离部署区远的那一半
+## 这张卡的开局站位（28）：事件 / 噩梦修正写在卡上的优先，其次地图模板，默认列阵
+static func formation_of(card: Dictionary) -> String:
+	var f := str(card.get("formation", ""))
+	if f == "": f = str(TEMPLATES.get(card.get("map", ""), {}).get("formation", "line"))
+	return f
+
+## 敌人一侧 = 地图上离部署区远的那一半；中间布阵（被包围）的图 = 离部署区 3 格以外
 static func _enemy_half(m: Dictionary, deploy: Array, c: Vector2i) -> bool:
+	if str(m.get("formation", "")) == "center": return _dist(c, deploy) >= 3
 	var h: int = m["map"].size()
 	var avg := 0.0
 	for p in deploy: avg += p.y
@@ -797,7 +808,8 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 	var L := {"id": card["map"], "title": card["title"], "sub": ROOMS.get(card["room_type"], {}).get("name", ""), "map": rows,
 		"goal": goal["type"], "rounds": int(goal.get("rounds", 0)), "music_base": int(m.get("music_base", 1)) + (1 if card.get("nightmare", false) else 0),
 		"spawn_max": int(card.get("spawn_max", 2)), "ops": card.get("ops", []), "props": m.get("props", {}), "card": card, "room_type": str(card.get("room_type", "")), "scene": str(m.get("scene", "")),
-		"phases": m.get("phases", {})}
+		"phases": m.get("phases", {}), "formation": formation_of(card)}
+	if m.has("deploy_zone"): L["deploy_zone"] = m["deploy_zone"].duplicate(true)
 	match goal["type"]:
 		"sweep": L["motto"] = "PURGE"; L["motto_sub"] = "消灭所有敌人"
 		"survive": L["motto"] = "SURVIVE"; L["motto_sub"] = "撑过 %d 回合" % L["rounds"]

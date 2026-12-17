@@ -1,0 +1,104 @@
+{
+ "schema": 2,
+ "id": "kit_10",
+ "room": "",
+ "room_type": "kitchen",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "灶台中间",
+ "sub": "四个灶眼一起点着了。站在中间，油从哪边泼过来都躲不开。",
+ "music_base": 2,
+ "formation": "center",
+ "map": [
+  "##.S..##",
+  "#k.g..k#",
+  ".g....g.",
+  "S..PP...",
+  "...PP..S",
+  ".g....g.",
+  "#k..g.k#",
+  "##..S.##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    2,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    5
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   5,
+   0
+  ]
+ ],
+ "goal": "survive",
+ "rounds": 5,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

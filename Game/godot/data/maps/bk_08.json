@@ -1,0 +1,105 @@
+{
+ "schema": 2,
+ "id": "bk_08",
+ "room": "",
+ "room_type": "backyard",
+ "scene": "backyard",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "沙坑",
+ "sub": "孩子的沙坑在院子正中。草丛一动，四面都有东西扑过来。",
+ "music_base": 2,
+ "formation": "center",
+ "map": [
+  "#\".S..\"#",
+  "\",\"..\",\"",
+  ".\".,,.\".",
+  "S.,PP,..",
+  "..,PP,.S",
+  ".\".,,.\".",
+  "\",\"..\",\"",
+  "#\"..S.\"#"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   5,
+   0
+  ]
+ ],
+ "goal": "survive",
+ "rounds": 5,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

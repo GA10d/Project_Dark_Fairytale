@@ -1,0 +1,104 @@
+{
+ "schema": 2,
+ "id": "bath_09",
+ "room": "",
+ "room_type": "bathroom",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "浴缸里的防滑垫",
+ "sub": "防滑垫是唯一不滑的地方。四周的水里有东西在游。",
+ "music_base": 2,
+ "formation": "center",
+ "map": [
+  "#~.S..~#",
+  "~.b..b.~",
+  ".b~..~..",
+  "S...PP..",
+  "...PP..S",
+  "..~..~b.",
+  "~.b..b.~",
+  "#~..S.~#"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   5,
+   0
+  ]
+ ],
+ "goal": "survive",
+ "rounds": 5,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

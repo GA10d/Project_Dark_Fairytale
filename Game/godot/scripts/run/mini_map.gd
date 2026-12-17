@@ -11,12 +11,15 @@ const ENEMY_COL := {"crawler": Color(0.9, 0.25, 0.2), "spitter": Color(0.55, 0.9
 
 var rows: Array = []
 var card: Dictionary = {}
+var zone := {}     # 布阵区（28）：开打前能摆我方的格子
 var legend: Dictionary = Levels.legend
 
 func show_card(c: Dictionary) -> void:
 	card = c
 	var L := Expedition.level_of(c)
 	rows = L["map"]
+	zone = {}
+	for q in Deploy.preview_zone(L): zone[q] = true
 	queue_redraw()
 
 func _draw() -> void:
@@ -38,14 +41,14 @@ func _draw() -> void:
 			if ch == "#": col = Color("0a0c12")
 			elif sg.has(key): col = GROUND_COL.get(sg[key], col)
 			elif ground.has(ch): col = GROUND_COL.get(ground[ch], col)
-			elif ch == "P": col = Color("1f3a5c")
+			elif ch == "P" or zone.has(Vector2i(x, y)): col = Color("1f3a5c")
 			draw_rect(r, col)
 			if sg.has(key): draw_rect(r, Color(1, 1, 1, 0.5), false, 1.0)     # 房间修正生成的格子：白描边
 			if ch == "S":
 				draw_rect(r, Color("3a1a48"))
 				draw_circle(r.get_center(), cs * 0.22, Color(0.8, 0.35, 1.0, 0.9))
-			elif ch == "P":
-				draw_rect(r.grow(-cs * 0.32), Color(0.45, 0.7, 1.0, 0.6))
+			elif zone.has(Vector2i(x, y)):
+				draw_rect(r.grow(-cs * 0.32), Color(0.45, 0.95, 0.65, 0.65))
 			elif ch == "G":
 				draw_circle(r.get_center(), cs * 0.3, Color(0.75, 0.92, 1.0))
 	# 主目标的东西：摧毁目标（茧）、出口

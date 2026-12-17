@@ -9,28 +9,30 @@
   4
  ],
  "weight": 1,
- "title": "地板上的洞",
- "sub": "阁楼的地板烂了好几个洞。电扇一吹，站不稳的就掉下去。",
- "music_base": 1,
+ "title": "吊灯下",
+ "sub": "唯一的灯泡吊在正中间。灯照不到的地方，有东西在织网。",
+ "music_base": 2,
+ "formation": "center",
  "map": [
-  "#S....S#",
-  "..o..o..",
-  ".x....x.",
-  "...oo...",
-  ".#.xx.#.",
-  "........",
-  "#......#",
-  "##PPPP##"
+  "##.S..##",
+  "#..%%..#",
+  ".%.....%",
+  "S..PPP..",
+  "..%PGP%S",
+  "...PPP..",
+  "#%..%..#",
+  "##..S.##"
  ],
  "goals": [
+  {
+   "type": "guard",
+   "rounds": 5
+  },
   {
    "type": "destroy",
    "need": 2,
    "rounds": 5,
    "object": "cocoon"
-  },
-  {
-   "type": "sweep"
   }
  ],
  "scaling": "auto",
@@ -44,6 +46,13 @@
   },
   {
    "pos": [
+    5,
+    7
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
     6,
     1
    ],
@@ -51,8 +60,8 @@
   },
   {
    "pos": [
-    0,
-    2
+    1,
+    6
    ],
    "role": "any"
   },
@@ -62,35 +71,20 @@
     2
    ],
    "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    4
+   ],
+   "role": "any"
   }
  ],
  "nightmare_ok": true,
  "nightmare_spawns": [],
- "goal": "destroy",
+ "goal": "guard",
  "rounds": 5,
- "enemies": [
-  {
-   "kind": "crawler",
-   "pos": [
-    1,
-    1
-   ]
-  },
-  {
-   "kind": "crawler",
-   "pos": [
-    6,
-    1
-   ]
-  },
-  {
-   "kind": "crawler",
-   "pos": [
-    0,
-    2
-   ]
-  }
- ],
+ "enemies": [],
  "waves": {
   "1": [
    "crawler"
@@ -110,21 +104,28 @@
    "kind": "cocoon",
    "pos": [
     0,
-    1
+    2
    ]
   },
   {
    "kind": "cocoon",
    "pos": [
     7,
-    1
+    5
    ]
   },
   {
    "kind": "cocoon",
    "pos": [
-    3,
-    2
+    4,
+    0
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    2,
+    7
    ]
   }
  ]

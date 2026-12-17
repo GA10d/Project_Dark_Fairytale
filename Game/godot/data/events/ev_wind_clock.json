@@ -1,0 +1,63 @@
+{
+ "schema": 1,
+ "id": "ev_wind_clock",
+ "title": "自己上弦的闹钟",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {
+  "nursery": 2
+ },
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "床头柜上的闹钟自己上起了发条，咔哒、咔哒，指针转得飞快。离响铃只剩几格了。它一响，这个房间里睡着的东西全都会醒。",
+ "options": [
+  {
+   "id": "A",
+   "text": "让它响",
+   "preview": "获得 1 件普通遗物（铃声震下来的）；下一场遭到突袭：上场的怪物被随机打散在地图上，不能布阵",
+   "effects": [
+    {"op": "relic", "tier": "common"},
+    {"op": "next_battle", "mods": [{"op": "formation", "v": "ambush"}]}
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "塞进枕头底下",
+   "preview": "−15 金（枕头里的硬币被它吞了）；下一场抢占先机：离敌人至少 3 格的空地都能布阵",
+   "effects": [
+    {"op": "gold", "v": -15, "clamp": true},
+    {"op": "next_battle", "mods": [{"op": "formation", "v": "scout"}]}
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让发条兔给它倒着上弦",
+   "preview": "下一场抢占先机：离敌人至少 3 格的空地都能布阵（闹钟又睡回去了，什么也没惊动）",
+   "effects": [
+    {"op": "next_battle", "mods": [{"op": "formation", "v": "scout"}]}
+   ],
+   "requires": [
+    {"k": "team_has_unit", "v": "elec01"}
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "砸了它",
+   "preview": "+15 金（齿轮里卡着硬币）；下一场开局多 1 只本房间的敌人（被砸声吵醒了）",
+   "effects": [
+    {"op": "gold", "v": 15},
+    {"op": "next_battle", "mods": [{"op": "enemy_add", "kind": "$room", "when": "start"}]}
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}
