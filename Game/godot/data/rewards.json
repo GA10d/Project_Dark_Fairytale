@@ -1,0 +1,7 @@
+{
+ "schema": 1,
+ "_doc": "打赢房间后的奖励，按地图 id，按顺序弹出：relic = 遗物三选一（可跳过），contract = 契约三选一（可跳过，跳过给 30 金）。不写 = relic。一局的最后一个房间不发奖励。见 文本/策划案/13_遗物系统.md §3.1。",
+ "rooms": {
+  "bathroom_demo": ["relic", "contract"]
+ }
+}

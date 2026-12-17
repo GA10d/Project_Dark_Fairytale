@@ -1,9 +1,12 @@
 extends Node
 ## 规则压力测试：随机打很多局，每一步之后检查状态是否合法，并检查"预览 = 实际结果"。
-## 运行：Godot --headless --path Game/godot res://tests/fuzz.tscn -- [局数] [种子]
+## 运行：Godot --headless --path Game/godot res://tests/fuzz.tscn -- [局数] [种子] [relics]
+## 第三个参数写 relics：每局随机带 0~6 件遗物（不管前置条件），不变式必须全过。
 ## 走的是和游戏一样的 Rules + Flow，不创建任何画面。
 
 const GROUNDS := ["", "低草", "高草", "火焰", "水洼", "毒池", "雾", "毒雾", "乌云", "荆棘"]
+var relic_mode := false
+var relic_use := {}           # 遗物模式：每件遗物被带了几局
 const HEROES := ["fire01", "poison01", "water01", "elec01"]
 
 var rng := RandomNumberGenerator.new()
@@ -12,12 +15,15 @@ var stats := {}
 var step_log: Array = []      # 当前这局的最近几步，出错时打印
 var all_events := 0
 var reactions := {}           # 统计触发过哪些反应 / 事件，看覆盖面
+var ev_hash := HashingContext.new()   # 全部事件的指纹：重构前后对比，确认结果逐字节相同
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var games := int(args[0]) if args.size() > 0 else 200
 	var seed0 := int(args[1]) if args.size() > 1 else 1
+	relic_mode = args.size() > 2 and args[2] == "relics"
 	var t0 := Time.get_ticks_msec()
+	ev_hash.start(HashingContext.HASH_MD5)
 	for gi in games:
 		var sd := seed0 + gi
 		rng.seed = sd
@@ -25,7 +31,14 @@ func _ready() -> void:
 		var team := HEROES.duplicate()
 		_shuffle(team)
 		team = team.slice(0, 3)
-		var res := _play(li, team, sd)
+		var rel := []
+		if relic_mode:
+			var pool := Relics.all_ids()
+			pool.sort()
+			_shuffle(pool)
+			rel = pool.slice(0, rng.randi_range(0, 6))
+			for id in rel: relic_use[id] = relic_use.get(id, 0) + 1
+		var res := _play(li, team, sd, rel)
 		var key := "L%d" % (li + 1)
 		if not stats.has(key): stats[key] = {"win": 0, "lose": 0, "timeout": 0, "error": 0}
 		stats[key][res] += 1
@@ -34,6 +47,8 @@ func _ready() -> void:
 	var keys := reactions.keys()
 	keys.sort()
 	print("  覆盖到的事件/反应：", ", ".join(keys.map(func(x): return "%s×%d" % [x, reactions[x]])))
+	if relic_mode: print("  遗物覆盖：%d / %d 件被带过" % [relic_use.size(), Relics.all_ids().size()])
+	print("  事件指纹：", ev_hash.finish().hex_encode())
 	print("FUZZ_RESULT ", "FAIL %d" % fails if fails > 0 else "PASS")
 	get_tree().quit(1 if fails > 0 else 0)
 
@@ -48,17 +63,19 @@ var flow: Flow
 var globe_pos := {}
 var cur := ""
 
-func _play(li: int, team: Array, sd: int) -> String:
+func _play(li: int, team: Array, sd: int, rel := []) -> String:
 	var L: Dictionary = Levels.LIST[li]
-	s = Levels.build(li, team)
+	s = Levels.build(li, team, rel, sd)
 	flow = Flow.new(s, L)
 	step_log = []
 	globe_pos = {}
 	for g in s.alive_units("target"): globe_pos[g.uid] = g.pos
-	cur = "L%d seed %d team %s" % [li + 1, sd, "+".join(team)]
-	# 开局：敌人原地宣告，排第一波增援
+	cur = "L%d seed %d team %s relics %s" % [li + 1, sd, "+".join(team), ",".join(rel)]
+	# 开局：遗物开战触发器，敌人原地宣告，排第一波增援
+	_ev("开战", flow.battle_start())
 	flow.begin_plan()
 	for e in flow.enemies_in_order(): _ev("开局宣告", flow.plan_one(e, false))
+	_ev("开局之后", flow.after_opening())
 	flow.schedule_spawns()
 	if not _check("开局"): return "error"
 	for round_i in 12:
@@ -138,8 +155,9 @@ func _random_skill(h) -> bool:
 	var t: Dictionary = ts[rng.randi_range(0, ts.size() - 1)]
 	var extra := {}
 	if sk["name"] == "众口":
-		var t2: Dictionary = ts[rng.randi_range(0, ts.size() - 1)]
-		extra["cells"] = [t["cell"], t2["cell"]]
+		extra["cells"] = [t["cell"]]
+		for i in int(s.params["marks_max"]) - 1:
+			extra["cells"].append(ts[rng.randi_range(0, ts.size() - 1)]["cell"])
 	if t.has("victim"): extra["victim"] = t["victim"]
 	var heart_before := s.heart
 	# 预览：在副本上结算
@@ -166,6 +184,7 @@ func _ev(what: String, ev: Array) -> void:
 	step_log.append(what)
 	if step_log.size() > 12: step_log.pop_front()
 	all_events += ev.size()
+	if ev.size(): ev_hash.update(var_to_str(ev).to_utf8_buffer())
 	for e in ev:
 		if not e.has("t"):
 			_fail("事件缺少类型字段：%s" % e); continue
@@ -180,6 +199,7 @@ func _ev(what: String, ev: Array) -> void:
 				or (u.kind == "elec01" and kind == "电") or (u.kind == "poison01" and kind == "中毒")
 			if bad: _fail("免疫失效：%s 受到了 %s 伤害" % [u.kind, kind])
 			if e["amount"] <= 0: _fail("出现了 0 或负数伤害事件：%s" % e)
+		if e["t"] == "relic" and not (e["id"] in s.relics): _fail("没带的遗物发了生效事件：%s" % e["id"])
 
 func _check(where: String) -> bool:
 	var seen := {}
@@ -191,8 +211,9 @@ func _check(where: String) -> bool:
 		if s.props.has(u.pos): return _fail("%s：单位站在障碍上 %s#%d %s" % [where, u.kind, u.uid, u.pos])
 		if u.hp < 1 or u.hp > u.max_hp: return _fail("%s：血量不合法 %s#%d hp=%d/%d" % [where, u.kind, u.uid, u.hp, u.max_hp])
 		if u.shield < 0 or u.burn < 0: return _fail("%s：护盾或燃烧为负 %s#%d" % [where, u.kind, u.uid])
-		if u.poison < 0 or u.poison >= 5: return _fail("%s：中毒层数不合法 %s#%d poison=%d（满 5 应该毒爆）" % [where, u.kind, u.uid, u.poison])
-		if u.rage < 0 or u.rage > 2: return _fail("%s：狂怒回合数不合法 %d" % [where, u.rage])
+		var burst_at := int(s.params["poison_burst_at"])
+		if u.poison < 0 or u.poison >= burst_at: return _fail("%s：中毒层数不合法 %s#%d poison=%d（满 %d 应该毒爆）" % [where, u.kind, u.uid, u.poison, burst_at])
+		if u.rage < 0 or u.rage > int(s.params["rage_turns"]): return _fail("%s：狂怒回合数不合法 %d" % [where, u.rage])
 		if u.kind == "fire01" and u.burn > 0: return _fail("%s：火01 身上有燃烧" % where)
 		if u.side == "target":
 			if u.burn > 0 or u.poison > 0 or u.wet: return _fail("%s：玻璃球吃到了状态（违反 D58）" % where)
@@ -201,17 +222,18 @@ func _check(where: String) -> bool:
 	for u in s.units:
 		if not u.alive and u.hp > 0 and u.max_hp > 0: return _fail("%s：%s#%d 标记死亡但血量 %d" % [where, u.kind, u.uid, u.hp])
 	if s.heart < 0 or s.heart > int(s.params["heart_cap"]): return _fail("%s：心力越界 %d" % [where, s.heart])
-	if s.heart_gain < 0 or s.heart_gain > int(s.params["heart_gain_per_turn"]): return _fail("%s：本回合反应心力超过 3：%d" % [where, s.heart_gain])
+	if s.heart_gain < 0 or s.heart_gain > int(s.params["heart_gain_per_turn"]): return _fail("%s：本回合反应心力超过上限：%d" % [where, s.heart_gain])
 	for c in s.ground:
 		if not s.in_bounds(c): return _fail("%s：地形在界外 %s" % [where, c])
 		if s.props.has(c): return _fail("%s：地形长在障碍上 %s" % [where, c])
 		if not (s.ground[c] in GROUNDS): return _fail("%s：未知地形 %s" % [where, s.ground[c]])
 		if s.ground[c] == "": return _fail("%s：空字符串地形残留 %s" % [where, c])
 	for c in s.gtime:
-		if s.ground.has(c) and s.gtime[c] < 1 and Rules.has_duration(s.ground[c]): return _fail("%s：持续时间到了地形还在 %s %s" % [where, c, s.ground[c]])
+		if s.ground.has(c) and s.gtime[c] < 1 and s.has_dur(s.ground[c]): return _fail("%s：持续时间到了地形还在 %s %s" % [where, c, s.ground[c]])
 	for m in s.marks:
 		if not s.in_bounds(m): return _fail("%s：众口标记在界外 %s" % [where, m])
-	if s.marks.size() > 2: return _fail("%s：众口标记超过 2 个" % where)
+	if s.marks.size() > int(s.params["marks_max"]): return _fail("%s：众口标记超过上限 %d 个" % [where, s.marks.size()])
+	if s.bounty_uid >= 0 and (s.unit(s.bounty_uid) == null or s.unit(s.bounty_uid).side != "enemy"): return _fail("%s：碎镜子标记的不是敌人" % where)
 	return true
 
 func _check_intents() -> bool:

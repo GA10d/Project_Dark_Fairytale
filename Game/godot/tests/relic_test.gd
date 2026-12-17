@@ -1,0 +1,520 @@
+extends Node
+## 遗物回归测试：每件遗物一个小棋盘，对比"不带 / 带"的结算差异；外加数据完整性和抽取算法的测试。
+## 运行：Godot --headless --path Game/godot res://tests/relic_test.tscn
+
+var fails := 0
+var passes := 0
+var tested := {}      # 被测试覆盖到的遗物 id
+
+func _ready() -> void:
+	for m in get_method_list():
+		var n: String = m["name"]
+		if n.begins_with("test_"):
+			call(n)
+	# 每件遗物都要有测试
+	for id in Relics.all_ids():
+		ok(tested.has(id), "遗物 %s（%s）没有测试" % [id, Relics.def(id)["name"]])
+	print("RELIC_TEST pass=%d fail=%d relics=%d/%d" % [passes, fails, tested.size(), Relics.all_ids().size()])
+	print("RELIC_RESULT ", "FAIL" if fails > 0 else "PASS")
+	get_tree().quit(1 if fails > 0 else 0)
+
+func ok(cond: bool, what: String) -> void:
+	if cond: passes += 1
+	else:
+		fails += 1
+		print("FAIL ", what)
+
+## 带遗物的小棋盘
+func rb(ids := [], w := 8, h := 8) -> GState:
+	for id in ids: tested[id] = true
+	var s := GState.new()
+	Relics.apply(s, ids)
+	s.w = w; s.h = h
+	s.heart = 6
+	return s
+
+func sk(kind: String, name: String) -> Dictionary:
+	return Data.skill(kind, name)
+
+func tough(s: GState, kind: String, side: String, c: Vector2i, hp := 10) -> GState.GUnit:
+	var u := s.add_unit(kind, side, c)
+	u.hp = hp; u.max_hp = hp
+	return u
+
+func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
+	for e in ev:
+		if e["t"] == t and (key == "" or e.get(key) == val): return true
+	return false
+
+# ---------------------------------------------------------------- 数据
+func test_data_complete() -> void:
+	var ids := Relics.all_ids()
+	ok(ids.size() == 51, "MVP 遗物池应为 51 件，实际 %d" % ids.size())
+	var want := {"common": 14, "rare": 10, "legendary": 5, "contract": 6, "resonance": 4, "exclusive": 8, "event": 4}
+	var got := {}
+	for id in ids:
+		var d := Relics.def(id)
+		got[d["rarity"]] = got.get(d["rarity"], 0) + 1
+		ok(str(d.get("name", "")) != "" and str(d.get("text", "")) != "", "%s 缺名字或说明" % id)
+		ok(Relics.RARITY_NAME.has(d["rarity"]), "%s 稀有度未知" % id)
+		ok(d.get("ops", []).size() > 0, "%s 没有 op" % id)
+		ok(Icons.tex(str(d.get("icon", ""))) != null, "%s 的图标 %s 不存在" % [id, d.get("icon")])
+		for el in d.get("element", []): ok(Relics.ELEM_COL.has(el), "%s 的元素 %s 没有颜色" % [id, el])
+	for k in want: ok(got.get(k, 0) == want[k], "%s 应为 %d 件，实际 %d" % [k, want[k], got.get(k, 0)])
+
+func test_no_relic_rules_untouched() -> void:
+	var s := rb([])
+	ok(s.rs == Rules.BASE_RS, "不带遗物时直接用默认规则表")
+	var s2 := rb(["r_wick"])
+	ok(s2.rs != Rules.BASE_RS and Rules.BASE_RS["ground_reactions"].size() == Rules.DB["ground_reactions"].size(), "带遗物只改副本，不改默认表")
+	ok(s2.clone().rs == s2.rs, "预览副本共用同一份规则表")
+
+# ---------------------------------------------------------------- 普通
+func test_c_durations() -> void:
+	for pair in [["r_ember", "火焰", 3], ["r_raincloud", "乌云", 3], ["r_thick_fog", "雾", 5], ["r_thick_fog", "毒雾", 5]]:
+		var s := rb([pair[0]])
+		Rules.new(s).set_ground(Vector2i(3, 3), pair[1])
+		ok(int(s.gtime[Vector2i(3, 3)]) == pair[2], "%s：%s 应持续 %d，实际 %s" % [pair[0], pair[1], pair[2], s.gtime[Vector2i(3, 3)]])
+	var b := rb([])
+	Rules.new(b).set_ground(Vector2i(3, 3), "火焰")
+	ok(int(b.gtime[Vector2i(3, 3)]) == 2, "不带遗物火焰持续 2")
+
+func test_c_matchbox() -> void:
+	for pair in [[[], 1], [["r_matchbox"], 2]]:
+		var s := rb(pair[0])
+		var f := s.add_unit("fire01", "hero", Vector2i(1, 1))
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+		var r := Rules.new(s); r.actor = f
+		r.element_unit(e, "火")
+		ok(e.burn == pair[1], "火柴盒 %s：燃烧应为 %d，实际 %d" % [pair[0], pair[1], e.burn])
+	# 敌人的火攻不受影响
+	var s2 := rb(["r_matchbox"])
+	var e2 := s2.add_unit("lamplighter", "enemy", Vector2i(1, 1))
+	var h := tough(s2, "water01", "hero", Vector2i(3, 3))
+	var r2 := Rules.new(s2); r2.actor = e2
+	r2.element_unit(h, "火")
+	ok(h.wet, "敌人的火攻不吃火柴盒（水01 被火打变潮湿）")
+
+func test_c_wet_finger() -> void:
+	for pair in [[[], 2], [["r_wet_finger"], 3]]:
+		var s := rb(pair[0])
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 3)); e.wet = true
+		Rules.new(s).elec_at(e.pos, 1)
+		ok(10 - e.hp == pair[1], "湿手指 %s：潮湿受电 %d，实际 %d" % [pair[0], pair[1], 10 - e.hp])
+
+func test_c_poison_params() -> void:
+	var s := rb(["r_bitter_almond"])
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+	var r := Rules.new(s)
+	r.add_poison(e, 4)
+	ok(has_ev(r.ev, "burst") and e.poison == 1, "苦杏仁：4 层就毒爆")
+	var s2 := rb(["r_black_potion"])
+	var e2 := tough(s2, "crawler", "enemy", Vector2i(3, 3))
+	Rules.new(s2).add_poison(e2, 5)
+	ok(10 - e2.hp == 4, "黑药水：毒爆伤害 4，实际 %d" % (10 - e2.hp))
+
+func test_c_powder_jar() -> void:
+	var s := rb(["r_powder_jar"])
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+	s.ground[e.pos] = "毒池"
+	Rules.new(s).explode(e.pos)
+	ok(10 - e.hp == 3, "火药罐：爆炸伤害 3，实际 %d" % (10 - e.hp))
+
+func test_c_hard_skull() -> void:
+	var s := rb(["r_hard_skull"])
+	var e := tough(s, "crawler", "enemy", Vector2i(0, 3))
+	Rules.new(s).push(e, Vector2i(-1, 0))
+	ok(10 - e.hp == 2, "硬脑壳：撞击伤害 2，实际 %d" % (10 - e.hp))
+
+func test_c_spiky_socks() -> void:
+	var s := rb(["r_spiky_socks"])
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+	s.ground[e.pos] = "荆棘"
+	Rules.new(s).walk(e, [Vector2i(4, 3)])
+	ok(10 - e.hp == 2, "带刺的袜子：离开荆棘受 2，实际 %d" % (10 - e.hp))
+
+func test_c_hearts() -> void:
+	var s := rb(["r_thump", "r_breakfast"])
+	var r := Rules.new(s)
+	r.start_player_turn()
+	ok(s.heart == 3, "早饭：第 1 回合心力 3，实际 %d" % s.heart)
+	for i in 3: r.start_player_turn()
+	ok(s.heart == 7, "怦怦跳：心力上限 7，实际 %d" % s.heart)
+	var s2 := rb(["r_echo"])
+	s2.heart = 0
+	var h := s2.add_unit("fire01", "hero", Vector2i(1, 1))
+	var r2 := Rules.new(s2); r2.actor = h
+	for k in ["a", "b", "c", "d", "e"]: r2.react(k)
+	ok(s2.heart_gain == 4, "回声：每回合靠反应最多回 4，实际 %d" % s2.heart_gain)
+
+func test_c_thick_blanket() -> void:
+	tested["r_thick_blanket"] = true
+	var gi := -1
+	for i in Levels.LIST.size():
+		if Levels.LIST[i]["goal"] == "guard": gi = i
+	ok(gi >= 0, "需要一张守护关")
+	if gi < 0: return
+	var s := Levels.build(gi, ["fire01", "water01", "elec01"], ["r_thick_blanket"])
+	var g := s.alive_units("target")
+	ok(g.size() == 1 and g[0].hp == 7 and g[0].max_hp == 7, "厚毛毯：守护目标血量 7")
+
+# ---------------------------------------------------------------- 稀有
+func test_r_wick() -> void:
+	for pair in [[[], "低草"], [["r_wick"], "火焰"]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(3, 3)] = "低草"
+		Rules.new(s).elec_at(Vector2i(3, 3), 1)
+		ok(s.g(Vector2i(3, 3)) == pair[1], "灯芯 %s：电打低草应变 %s" % [pair[0], pair[1]])
+
+func test_r_reaction_rows() -> void:
+	for t in [["r_poison_rain", "毒雾", "水", "毒池"], ["r_dew", "雾", "水", "水洼"]]:
+		var b := rb([])
+		b.ground[Vector2i(3, 3)] = t[1]
+		Rules.new(b).element_ground(Vector2i(3, 3), t[2])
+		var s := rb([t[0]])
+		s.ground[Vector2i(3, 3)] = t[1]
+		var r := Rules.new(s)
+		r.element_ground(Vector2i(3, 3), t[2])
+		ok(b.g(Vector2i(3, 3)) == t[1] and s.g(Vector2i(3, 3)) == t[3], "%s：%s 被 %s 打应变 %s" % [t[0], t[1], t[2], t[3]])
+		ok(has_ev(r.ev, "relic", "id", t[0]), "%s 生效时应发遗物事件" % t[0])
+
+func test_r_spring_grass() -> void:
+	var s := rb(["r_spring_grass"])
+	s.ground[Vector2i(3, 3)] = "火焰"; s.gtime[Vector2i(3, 3)] = 1
+	Rules.new(s).scene_phase()
+	ok(s.g(Vector2i(3, 3)) == "低草", "春草：火焰燃尽变低草，实际 %s" % s.g(Vector2i(3, 3)))
+
+func test_r_contagion() -> void:
+	var s := rb(["r_contagion"])
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+	var n := tough(s, "crawler", "enemy", Vector2i(4, 3))
+	Rules.new(s).add_poison(e, 5)
+	ok(e.poison == 0 and n.poison == 2, "传染：毒爆后归 0（%d），相邻叠 2（%d）" % [e.poison, n.poison])
+
+func test_r_fuse() -> void:
+	for pair in [[[], false], [["r_fuse"], true]]:
+		var s := rb(pair[0])
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 3)); e.burn = 1
+		s.ground[Vector2i(4, 3)] = "毒池"
+		var r := Rules.new(s)
+		r.walk(e, [Vector2i(4, 3)])
+		ok(has_ev(r.ev, "explode") == pair[1], "引信 %s：燃烧单位走进毒池爆炸=%s" % [pair[0], pair[1]])
+
+func test_r_scorched() -> void:
+	var s := rb(["r_scorched"])
+	s.ground[Vector2i(3, 3)] = "毒雾"; s.ground[Vector2i(4, 3)] = "毒雾"
+	Rules.new(s).explode(Vector2i(3, 3))
+	ok(s.g(Vector2i(3, 3)) == "火焰" and s.g(Vector2i(4, 3)) == "火焰", "焦土：爆炸后变火焰")
+	ok(int(s.gtime[Vector2i(3, 3)]) == 2, "焦土留下的火焰有持续时间")
+
+func test_r_shockwave() -> void:
+	var s := rb(["r_shockwave"])
+	s.ground[Vector2i(3, 3)] = "毒池"
+	var a := tough(s, "crawler", "enemy", Vector2i(3, 2))   # 爆心上方
+	var b := tough(s, "crawler", "enemy", Vector2i(3, 3))   # 爆心本格：不推
+	Rules.new(s).explode(Vector2i(3, 3))
+	ok(a.pos == Vector2i(3, 1), "冲击波：爆心旁的单位被推离 1 格，实际 %s" % a.pos)
+	ok(b.pos == Vector2i(3, 3), "冲击波：爆心上的单位不推")
+	var s2 := rb([])
+	s2.ground[Vector2i(3, 3)] = "毒池"
+	var a2 := tough(s2, "crawler", "enemy", Vector2i(3, 2))
+	Rules.new(s2).explode(Vector2i(3, 3))
+	ok(a2.pos == Vector2i(3, 2), "不带冲击波不推")
+
+func test_r_overgrowth() -> void:
+	for pair in [[[], 5], [["r_overgrowth"], 13]]:
+		var s := rb(pair[0], 9, 9)
+		s.ground[Vector2i(4, 4)] = "荆棘"
+		Rules.new(s).element_ground(Vector2i(4, 4), "水")
+		var n := s.ground.values().filter(func(g): return g == "荆棘").size()
+		ok(n == pair[1], "蔓生 %s：荆棘应有 %d 格，实际 %d" % [pair[0], pair[1], n])
+
+func test_r_scald() -> void:
+	var s := rb(["r_scald"])
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 3)); e.wet = true
+	Rules.new(s).element_unit(e, "火")
+	ok(not e.wet and e.burn == 0 and e.hp == 9, "烫水：去掉潮湿、不叠燃烧、受 1 点（hp=%d）" % e.hp)
+
+# ---------------------------------------------------------------- 传说
+func test_l_metallic() -> void:
+	for pair in [[[], 9], [["r_metallic"], 8]]:
+		var s := rb(pair[0])
+		var a := tough(s, "crawler", "enemy", Vector2i(3, 3)); a.poison = 1
+		var b := tough(s, "crawler", "enemy", Vector2i(4, 3)); b.poison = 1
+		Rules.new(s).elec_at(a.pos, 1)
+		ok(a.hp + b.hp == 10 + pair[1], "金属味 %s：中毒单位导电，两只合计 hp %d" % [pair[0], a.hp + b.hp])
+
+func test_l_wildfire() -> void:
+	for pair in [[[], 1], [["r_wildfire"], 2]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(0, 3)] = "火焰"; s.gtime[Vector2i(0, 3)] = 2
+		for x in range(1, 6): s.ground[Vector2i(x, 3)] = "低草"
+		Rules.new(s).scene_phase()
+		var lit := range(1, 6).filter(func(x): return s.g(Vector2i(x, 3)) == "火焰").size()
+		ok(lit == pair[1], "燎原 %s：一个场景回合蔓延 %d 格，实际 %d" % [pair[0], pair[1], lit])
+		ok(int(s.gtime.get(Vector2i(pair[1], 3), 0)) == 2, "蔓延出来的火持续时间是满的")
+
+func test_l_rubber_boots() -> void:
+	var s := rb(["r_rubber_boots"])
+	var h := tough(s, "water01", "hero", Vector2i(3, 3)); h.wet = true
+	var e := tough(s, "crawler", "enemy", Vector2i(4, 3)); e.wet = true
+	Rules.new(s).elec_at(h.pos, 1)
+	ok(h.hp == 10 and e.hp == 8, "橡胶鞋：我方潮湿不受电（%d），电照样传给敌人（%d）" % [h.hp, e.hp])
+
+func test_l_fireproof_pjs() -> void:
+	var s := rb(["r_fireproof_pjs"])
+	var h := tough(s, "water01", "hero", Vector2i(3, 3))
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 5))
+	s.ground[Vector2i(4, 3)] = "火焰"; s.ground[Vector2i(4, 5)] = "火焰"
+	var r := Rules.new(s)
+	r.walk(h, [Vector2i(4, 3)])
+	r.walk(e, [Vector2i(4, 5)])
+	ok(not h.wet and h.burn == 0, "防火睡衣：我方走进火焰不吃火")
+	ok(e.burn == 1, "敌人照常叠燃烧")
+	r.scene_phase()
+	ok(h.burn == 0 and not h.wet, "防火睡衣：站在火焰上也不吃火")
+
+func test_l_bound_feet() -> void:
+	for pair in [[[], true], [["r_bound_feet"], false]]:
+		var s := rb(pair[0])
+		s.add_unit("fire01", "hero", Vector2i(0, 7))
+		var e := s.add_unit("crawler", "enemy", Vector2i(6, 0))
+		s.ground[e.pos] = "荆棘"
+		var fl := Flow.new(s, {"goal": "sweep"})
+		fl.begin_plan()
+		fl.plan_one(e, true)
+		ok((e.pos != Vector2i(6, 0)) == pair[1], "缠足 %s：站荆棘的敌人移动=%s" % [pair[0], pair[1]])
+
+# ---------------------------------------------------------------- 契约
+func test_p_heart_income() -> void:
+	for id in Relics.all_ids().filter(func(x): return Relics.def(x)["rarity"] == "contract"):
+		var s := rb([id])
+		ok(int(s.params["heart_per_turn"]) == 3, "%s：每回合心力 3" % id)
+
+func test_p_rainy_night() -> void:
+	var s := Levels.build(0, ["fire01", "water01", "elec01"], ["r_rainy_night"], 5)
+	tested["r_rainy_night"] = true
+	var ev := Flow.new(s, Levels.LIST[0]).battle_start()
+	ok(s.alive_units("enemy").all(func(e): return e.wet), "雨夜：开战所有敌人潮湿")
+	ok(s.alive_units("hero").all(func(h): return not h.wet), "雨夜：我方不潮湿")
+	ok(has_ev(ev, "relic", "id", "r_rainy_night"), "雨夜：发遗物事件")
+
+func test_p_run_params() -> void:
+	tested["r_insomnia"] = true; tested["r_empty_pocket"] = true; tested["r_tooth_coin"] = true
+	var run := RunState.new()
+	ok(run.reward_slots().size() == 3, "默认遗物奖励 3 选 1")
+	run.add("r_empty_pocket")
+	ok(run.reward_slots().size() == 2, "空口袋：少 1 个选项")
+	run.add("r_insomnia"); run.add("r_tooth_coin")
+	ok(run.run_params["calm_cap"] == -1 and run.run_params["bonus_goal_gold"] == 5, "失眠 / 牙仙硬币记进一局的参数")
+
+func test_p_leaky_bottle() -> void:
+	tested["r_leaky_bottle"] = true
+	var cells := []
+	for i in 2:
+		var s := Levels.build(0, ["fire01", "water01", "elec01"], ["r_leaky_bottle"], 77)
+		var before := s.ground.duplicate()
+		Flow.new(s, Levels.LIST[0]).battle_start()
+		var new := s.ground.keys().filter(func(c): return not before.has(c) and s.g(c) == "毒雾")
+		new.sort()
+		ok(new.size() == 3, "漏气的瓶子：3 格毒雾，实际 %d" % new.size())
+		ok(new.all(func(c): return s.unit_at(c) == null and not s.spawn_points.has(c)), "毒雾不长在单位和出生点上")
+		cells.append(new)
+	ok(cells[0] == cells[1], "同一个种子，毒雾位置相同")
+
+func test_p_grown_up() -> void:
+	var s := rb(["r_grown_up"])
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	var h := s.add_unit("fire01", "hero", Vector2i(1, 1))
+	ok(e.hp == 4 and e.max_hp == 4 and h.hp == 5, "长大了：敌人血量 +1，我方不变")
+
+func test_p_night_terror() -> void:
+	var s := rb(["r_night_terror"])
+	s.add_unit("fire01", "hero", Vector2i(3, 2))
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	var fl := Flow.new(s, {"goal": "sweep"})
+	fl.begin_plan(); fl.plan_one(e, false)
+	ok(e.intent.get("masked", false), "夜惊：开场宣告不显示伤害")
+	s.turn_no = 1
+	fl.begin_plan(); fl.plan_one(e, false)
+	ok(not e.intent.get("masked", false), "夜惊：第 2 回合起正常显示")
+
+# ---------------------------------------------------------------- 共鸣
+func test_x_phosphor() -> void:
+	var s := rb(["r_phosphor"])
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 3)); e.poison = 2
+	var r := Rules.new(s)
+	r.element_unit(e, "火")
+	ok(has_ev(r.ev, "burst"), "磷火：火打中毒单位立刻毒爆")
+	ok(e.poison == 1 and e.burn == 1, "磷火：毒爆后回到 1 层，并且照常叠燃烧（p=%d b=%d）" % [e.poison, e.burn])
+	var e2 := tough(s, "crawler", "enemy", Vector2i(5, 5))
+	var r2 := Rules.new(s)
+	r2.element_unit(e2, "火")
+	ok(not has_ev(r2.ev, "burst") and e2.burn == 1, "没中毒的单位不毒爆")
+
+func test_x_thunder_rain() -> void:
+	var s := rb(["r_thunder_rain"])
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+	s.ground[e.pos] = "乌云"; s.gtime[e.pos] = 2
+	var r := Rules.new(s)
+	r.element_unit(e, "水")
+	r.element_ground(e.pos, "水")
+	ok(has_ev(r.ev, "lightning") and e.hp == 8, "雷雨：水打乌云放电，潮湿翻倍受 2（hp=%d）" % e.hp)
+
+func test_x_steamer() -> void:
+	var s := rb(["r_steamer"])
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+	s.ground[e.pos] = "雾"; s.gtime[e.pos] = 3
+	Rules.new(s).scene_phase()
+	ok(e.hp == 9, "蒸笼：站在雾里的单位场景回合受 1")
+
+func test_x_neurotoxin() -> void:
+	var s := rb(["r_neurotoxin"])
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 3)); e.poison = 1
+	Rules.new(s).elec_at(e.pos, 1)
+	ok(e.hp == 8, "神经毒：中毒单位受电 +1（hp=%d）" % e.hp)
+
+func test_x_requires_elements() -> void:
+	ok(not Relics.eligible("r_phosphor", [], ["fire01", "poison01"]), "共鸣：没有火、毒遗物时不进池")
+	ok(not Relics.eligible("r_phosphor", ["r_ember"], ["fire01"]), "共鸣：只有火遗物也不进池")
+	ok(Relics.eligible("r_phosphor", ["r_ember", "r_black_potion"], []), "共鸣：火、毒遗物各 1 件就进池")
+
+# ---------------------------------------------------------------- 专属
+func test_e_fire01() -> void:
+	var s := rb(["r_lampshade", "r_moth_to_flame"])
+	var f := s.add_unit("fire01", "hero", Vector2i(0, 0))
+	var a := tough(s, "crawler", "enemy", Vector2i(3, 3)); a.burn = 2
+	var b := tough(s, "crawler", "enemy", Vector2i(3, 4)); b.burn = 3
+	var c := Vector2i(2, 3)
+	var r := Rules.new(s)
+	r.cast(f, sk("fire01", "吸火"), c, Vector2i(1, 0), {"victim": a.uid})
+	ok(f.rage == 3, "灯罩：狂怒 3 回合")
+	ok(b.hp == 7 and a.hp == 8, "扑灯蛾：相邻敌人的燃烧也吸走并受伤（a=%d b=%d）" % [a.hp, b.hp])
+	ok(f.shield == 5, "扑灯蛾：护盾 = 总层数 5，实际 %d" % f.shield)
+	ok(has_ev(r.ev, "relic", "id", "r_moth_to_flame"), "扑灯蛾发遗物事件")
+
+func test_e_poison01() -> void:
+	var s := rb(["r_three_mouths", "r_bitter_medicine"])
+	var p := s.add_unit("poison01", "hero", Vector2i(3, 3))
+	Rules.new(s).cast(p, sk("poison01", "众口"), Vector2i(1, 1), Vector2i.ZERO, {"cells": [Vector2i(1, 1), Vector2i(5, 5), Vector2i(6, 1)]})
+	ok(s.marks.size() == 3, "三张嘴：众口标记 3 格，实际 %d" % s.marks.size())
+	p.hp = 2
+	Rules.new(s).add_poison(p, 5)
+	ok(p.hp == 4, "苦药：毒爆回 2，实际 hp %d" % p.hp)
+	var s2 := rb([])
+	var p2 := s2.add_unit("poison01", "hero", Vector2i(3, 3))
+	Rules.new(s2).cast(p2, sk("poison01", "众口"), Vector2i(1, 1), Vector2i.ZERO, {"cells": [Vector2i(1, 1), Vector2i(5, 5), Vector2i(6, 1)]})
+	ok(s2.marks.size() == 2, "不带三张嘴最多 2 格")
+
+func test_e_water01() -> void:
+	var s := rb(["r_ripple"])
+	var w := s.add_unit("water01", "hero", Vector2i(3, 6))
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 4))
+	Rules.new(s).cast(w, sk("water01", "水弹"), e.pos, Vector2i(0, -1))
+	ok(e.pos == Vector2i(3, 2), "涟漪：水弹推 2 格，实际到 %s" % e.pos)
+	ok(Data.skill("water01", "水弹")["area"]["cells"][0].get("dist", 1) == 1, "改的是副本，技能数据本身不变")
+	for pair in [[[], Vector2i(3, 3)], [["r_big_wave"], Vector2i(3, 2)]]:
+		var s2 := rb(pair[0])
+		var w2 := s2.add_unit("water01", "hero", Vector2i(3, 7))
+		Rules.new(s2).cast(w2, sk("water01", "冲浪"), Vector2i(3, 6), Vector2i(0, -1))
+		ok(w2.pos == pair[1], "大浪 %s：冲浪落在 %s，实际 %s" % [pair[0], pair[1], w2.pos])
+
+func test_e_tripped() -> void:
+	for pair in [[[], 8], [["r_tripped"], 6]]:
+		var s := rb(pair[0])
+		var el := s.add_unit("elec01", "hero", Vector2i(3, 4))
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 3)); e.wet = true
+		Rules.new(s).cast(el, sk("elec01", "触电"), e.pos, Vector2i(0, -1))
+		ok(e.hp == pair[1], "跳闸 %s：触电打潮湿敌人后 hp 应为 %d，实际 %d" % [pair[0], pair[1], e.hp])
+
+func test_e_lightning_rod() -> void:
+	for pair in [[[], 9], [["r_lightning_rod"], 10]]:
+		var s := rb(pair[0])
+		var el := tough(s, "elec01", "hero", Vector2i(3, 3))
+		var h := tough(s, "fire01", "hero", Vector2i(4, 3))
+		var e := tough(s, "crawler", "enemy", Vector2i(2, 3))
+		for c in [el.pos, h.pos, e.pos]:
+			s.ground[c] = "乌云"; s.gtime[c] = 2
+		Rules.new(s).scene_phase()
+		ok(h.hp == pair[1] and e.hp == 9, "避雷针 %s：队友 hp %d（应 %d），敌人照样挨电 %d" % [pair[0], h.hp, pair[1], e.hp])
+
+func test_e_requires_unit() -> void:
+	ok(not Relics.eligible("r_ripple", [], ["fire01", "poison01", "elec01"]), "专属：怪物不在队伍里不出现")
+	ok(Relics.eligible("r_ripple", [], ["water01"]), "专属：怪物在队伍里才出现")
+
+# ---------------------------------------------------------------- 事件
+func test_v_old_watch() -> void:
+	tested["r_old_watch"] = true
+	var s := Levels.build(1, ["fire01", "water01", "elec01"], ["r_old_watch"])
+	var fl := Flow.new(s, Levels.LIST[1])
+	ok(fl.rounds() == int(Levels.LIST[1]["rounds"]) - 1, "旧怀表：生存回合数 −1")
+	s.turn_no = fl.rounds()
+	ok(fl.rounds_done(), "旧怀表：少撑一回合就赢")
+
+func test_v_broken_puppet() -> void:
+	tested["r_broken_puppet"] = true
+	var s := Levels.build(0, ["fire01", "water01", "elec01"], ["r_broken_puppet"])
+	var fl := Flow.new(s, Levels.LIST[0])
+	fl.begin_plan()
+	for e in fl.enemies_in_order(): fl.plan_one(e, false)
+	var ev := fl.after_opening()
+	ok(s.alive_units("enemy").all(func(e): return e.intent.is_empty()), "断线木偶：第 1 回合敌人不攻击")
+	ok(has_ev(ev, "relic", "id", "r_broken_puppet"), "断线木偶发遗物事件")
+
+func test_v_broken_mirror() -> void:
+	tested["r_broken_mirror"] = true
+	var s := Levels.build(0, ["fire01", "water01", "elec01"], ["r_broken_mirror"], 3)
+	Flow.new(s, Levels.LIST[0]).battle_start()
+	var e := s.unit(s.bounty_uid)
+	ok(e != null and e.side == "enemy", "碎镜子：开战标记一个敌人")
+	if e == null: return
+	var r := Rules.new(s)
+	r.damage(e, 99, "物理")
+	ok(s.gold == 10 and has_ev(r.ev, "gold"), "碎镜子：击杀被标记的敌人 +10 金")
+
+# ---------------------------------------------------------------- 抽取
+func test_offer_deterministic() -> void:
+	var a := RunState.new(); a.seed_value = 42
+	var b := RunState.new(); b.seed_value = 42
+	var party := ["fire01", "poison01", "water01"]
+	for room in [1, 2, 3]:
+		var oa := Relics.offer(a, room, party, a.reward_slots())
+		var ob := Relics.offer(b, room, party, b.reward_slots())
+		ok(oa == ob, "同一个种子，抽到的一样：%s vs %s" % [oa, ob])
+		ok(oa.size() == 3, "三选一应有 3 件，实际 %d" % oa.size())
+		var uniq := {}
+		for id in oa: uniq[id] = true
+		ok(uniq.size() == oa.size(), "一次提供里不重复")
+		a.add(oa[0]); b.add(ob[0])
+
+func test_offer_rules() -> void:
+	var party := ["fire01", "water01"]
+	var party_el := Relics.party_elems(party)
+	for sd in 60:
+		var run := RunState.new(); run.seed_value = sd
+		var o := Relics.offer(run, 1, party, run.reward_slots())
+		for id in o:
+			ok(Relics.eligible(id, [], party), "种子 %d：抽到了不该出现的 %s" % [sd, id])
+			ok(Relics.def(id)["rarity"] != "contract" and Relics.def(id)["rarity"] != "event", "契约和事件遗物不进普通奖励")
+		ok(o.any(func(id): return not Relics._related(id, party_el)), "房间 1：至少 1 件和队伍元素无关（种子 %d：%s）" % [sd, o])
+		for el in ["火", "水", "毒", "电"]:
+			ok(o.filter(func(id): return Relics.elems(id).has(el)).size() <= 2, "同一元素最多 2 件")
+	# 拿走所有普通、稀有、传说之后：池子空了也不出错
+	var full := RunState.new()
+	for id in Relics.all_ids(): full.relics.append(id)
+	ok(Relics.offer(full, 1, party, full.reward_slots()).is_empty(), "池子空了返回空列表")
+
+func test_offer_pity() -> void:
+	var run := RunState.new(); run.seed_value = 9
+	var party := ["fire01", "poison01", "water01"]
+	var saw := false
+	for i in 12:
+		var o := Relics.offer(run, 1, party, run.reward_slots())
+		if o.any(func(id): return Relics.def(id)["rarity"] == "legendary"): saw = true
+		ok(run.no_legend <= 12, "保底计数正常")
+	ok(saw, "12 次房间 1 的提供里应该出现过传说（保底）")
+
+func test_contract_offer() -> void:
+	var run := RunState.new(); run.seed_value = 3
+	var o := Relics.offer_contracts(run)
+	ok(o.size() == 3 and o.all(func(id): return Relics.def(id)["rarity"] == "contract"), "Boss：契约三选一")

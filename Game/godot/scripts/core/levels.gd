@@ -11,6 +11,8 @@ const CAMPAIGN := "res://data/campaign.json"
 const LEGEND := "res://data/map_legend.json"
 
 static var LIST: Array = load_campaign("demo")
+## 每个房间打赢后的奖励（data/rewards.json，按地图 id；不写 = 遗物三选一）
+static var REWARDS: Dictionary = _read_json("res://data/rewards.json").get("rooms", {})
 static var legend: Dictionary = _read_json(LEGEND)
 
 static func _read_json(path: String) -> Dictionary:
@@ -52,15 +54,21 @@ static func load_map(id: String) -> Dictionary:
 		L["target_count"] = tc
 	return L
 
-static func build(index: int, heroes: Array) -> GState:
-	return build_from(LIST[index], heroes, index)
+static func rewards_of(L: Dictionary) -> Array:
+	return Array(REWARDS.get(str(L.get("id", "")), ["relic"]))
 
-static func build_from(L: Dictionary, heroes: Array, seed_i := 0) -> GState:
+## relics：这一场生效的遗物（按获得顺序），在读地图之前应用；battle_seed：遗物触发器用的种子
+static func build(index: int, heroes: Array, relics := [], battle_seed := 0) -> GState:
+	return build_from(LIST[index], heroes, index, relics, battle_seed)
+
+static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], battle_seed := 0) -> GState:
 	var rows: Array = L["map"]
 	var lg: Dictionary = legend
 	var ground: Dictionary = lg.get("ground", {})
 	var props: Array = lg.get("props", ["prop_wardrobe"])
 	var s := GState.new()
+	s.battle_seed = battle_seed
+	Relics.apply(s, relics)
 	s.h = rows.size(); s.w = str(rows[0]).length()
 	var deploy := []
 	var prop_i := seed_i * 2
@@ -76,7 +84,7 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0) -> GState:
 			elif ground.has(ch):
 				var gname: String = ground[ch]
 				s.ground[c] = gname
-				if Rules.has_duration(gname): s.gtime[c] = Rules.duration_of(gname)
+				if s.has_dur(gname): s.gtime[c] = s.dur(gname)
 			elif ch == lg.get("spawn", "S"):
 				s.spawn_points.append(c)
 			elif ch == lg.get("deploy", "P"):
