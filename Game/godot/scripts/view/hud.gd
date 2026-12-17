@@ -55,7 +55,7 @@ func _layout() -> void:
 func _ready() -> void:
 	layer = 5
 	font = SystemFont.new()
-	font.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "sans-serif"])
+	font.font_names = PackedStringArray(UIKit.FONT_NAMES)
 	font.font_weight = 600
 	var th := Theme.new()
 	th.default_font = font

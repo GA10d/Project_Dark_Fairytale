@@ -148,6 +148,12 @@ func set_intensity(level: int) -> void:
 		if not n.begins_with("h_"):
 			target[n] = L.get(n, 0.0)
 
+## 直接给常驻分轨定音量（标题画面只留八音盒）；没写的分轨淡出。set_intensity 会盖掉它
+func set_mix(mix: Dictionary) -> void:
+	for n in players:
+		if not n.begins_with("h_"):
+			target[n] = float(mix.get(n, 0.0))
+
 ## 英雄行动：下一拍切进它的乐器，持续 bars 小节
 func hero_cue(kind: String, bars := 4.0) -> void:
 	var n: String = HERO_LAYER.get(kind, "")

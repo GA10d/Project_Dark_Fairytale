@@ -113,11 +113,14 @@ func test_title() -> void:
 	var t := TitleScreen.new()
 	add_child(t)
 	var items := t.menu.get_children().map(func(b): return b.text.strip_edges())
+	ok(Audio.players.is_empty() or (Audio.target.get("m_lullaby", 0.0) == 1.0 and Audio.target.get("m_pad", 1.0) == 0.0), "title music: music box only")
 	ok(items == ["进入梦境", "设置", "帮助", "制作人员", "退出"] if not Meta.can_resume() else items[0] == "继续这一夜", "title menu " + str(items))
 	t._open_credits()
 	ok(t.sub_page != null and not t.column.visible, "credits page")
 	t._close_sub()
 	ok(t.sub_page == null and t.column.visible, "back to menu")
+	Audio.set_intensity(0)
+	ok(Audio.players.is_empty() or Audio.target.get("m_pad", 0.0) > 0.0, "pad returns after title")
 	t.free()
 
 ## 一局里放弃：先到走廊的一夜回顾，再回家结算（23 §6）
