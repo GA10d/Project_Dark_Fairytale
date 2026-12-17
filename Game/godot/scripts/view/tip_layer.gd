@@ -105,7 +105,7 @@ func _show_card(id: String) -> void:
 	card.modulate.a = 0.0
 	card.position.x = -20
 	create_tween().tween_property(card, "modulate:a", 1.0, 0.25)
-	Audio.sfx("ui_confirm", -10.0)
+	Audio.sfx("tip_chime", -14.0 + Settings.ui_db())
 
 func close_card() -> void:
 	if card == null: return

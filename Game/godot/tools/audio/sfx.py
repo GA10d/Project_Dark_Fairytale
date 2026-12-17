@@ -741,6 +741,195 @@ def globe_shatter():
     return reverb(st, 0.25, 1.4, seed=70)
 
 
+# ----------------------------------------------------------------- 23 §8 D：新元素和外壳（霜、蜡、草、风、泡泡、小火车、油、治疗、界面）
+def heal():
+    """回血：柔和的八音盒上行三音 + 亮闪。"""
+    b = np.zeros((secs(1.2), 2))
+    for k, m in enumerate([74, 78, 81]):
+        add(b, music_box_st(m, 0.7, 1.0), secs(k * 0.07))
+    sh = shards(0.8, 30, 0.25, 4000, 11000, 0.25)
+    add(b, to_stereo(sh), secs(0.12))
+    return room(b, 0.3, 1.2)
+
+
+def frost_hit():
+    """霜攻：冰晶碎裂 + 高频脆响 + 冷风尾。"""
+    y = burst(0.5, 0.01, 2500, 12000) * 0.5
+    add(y, shards(0.6, 45, 0.12, 3000, 12000, 0.7), 0)
+    n = len(y)
+    y += partials(1568, 0.5, [1, 2.76, 5.4], [1, .4, .2], [0.25, 0.12, 0.06])[:n] * 0.35
+    st = to_stereo(y)
+    add(st, whoosh_core(0.5, 2000, 7000, 0.3, 2.0, 0.5) * 0.25, secs(0.05))
+    return room(st, 0.2, 0.9)
+
+
+def freeze():
+    """结冰：冰面蔓延的噼啪 + 上升的晶体泛音。"""
+    n = secs(1.1)
+    t = tvec(n)
+    y = crackle(n, 70, 2500, 9000) * (0.3 + 0.7 * t / t[-1])
+    f = 900 + 900 * t / t[-1]
+    y += sine(f, n) * seg_env(n, [(0, 0), (0.6, 0.25), (1.1, 0)]) * 0.25
+    y += sine(f * 2.01, n) * seg_env(n, [(0, 0), (0.7, 0.12), (1.1, 0)]) * 0.2
+    return room(pan(y, 0.0), 0.25, 1.0)
+
+
+def thaw():
+    """融化：几滴水 + 轻微的嘶。"""
+    y = np.zeros(secs(0.9))
+    for k, f0 in enumerate([1400, 1100, 1700]):
+        add(y, bubble(f0, 0.09, 1.6, 0.02) * 0.6, secs(0.05 + k * 0.17))
+    y += burst(0.9, 0.25, 3000, 9000) * 0.08
+    return room(y, 0.25, 0.8)
+
+
+def ice_slide():
+    """冰面滑行：带音高的刮擦。"""
+    n = secs(0.6)
+    t = tvec(n)
+    x = bp(noise(n), 1800, 5000)
+    x = sweep(x, 2500 + 2500 * t / t[-1], "band", 4.0)
+    y = x * seg_env(n, [(0, 0), (0.04, 1), (0.45, 0.6), (0.6, 0)]) * 0.6
+    return room(pan(y, -0.2), 0.12, 0.5)
+
+
+def wax_splat():
+    """蜡：黏稠的落地啪嗒 + 余温的嘶。"""
+    y = thump(0.4, 220, 80, 0.06, 0.015) * 0.7
+    y += burst(0.4, 0.02, 300, 2500) * 0.5
+    add(y, bubble(500, 0.12, 0.6, 0.04) * 0.4, secs(0.03))
+    y += burst(0.4, 0.15, 4000, 10000) * 0.06
+    return room(sat(y, 1.3), 0.15, 0.6)
+
+
+def wax_harden():
+    """蜡块凝固：低沉的咔 + 木质共鸣。"""
+    y = burst(0.35, 0.004, 800, 4000) * 0.7
+    n = len(y)
+    y += partials(240, 0.35, [1, 2.3, 3.9], [1, .5, .2], [0.12, 0.06, 0.03])[:n] * 0.5
+    return room(y, 0.18, 0.6)
+
+
+def grass_rustle():
+    """草：一阵沙沙的叶子声。"""
+    n = secs(0.7)
+    y = np.zeros(n)
+    for k in range(9):
+        m = secs(0.12)
+        g = bp(noise(m), 2500, 8000) * seg_env(m, [(0, 0), (0.02, 1), (0.12, 0)])
+        add(y, g * (0.4 + 0.5 * rng().random()), secs(0.04 + k * 0.06 + 0.02 * rng().random()))
+    y += burst(0.7, 0.2, 600, 2500) * 0.15
+    return pan(y, 0.15)
+
+
+def vine_whip():
+    """藤蔓：抽打的破风 + 啪。"""
+    st = whoosh_core(0.35, 600, 5000, 0.6, 2.0, 0.4) * 0.6
+    snap = burst(0.25, 0.005, 1500, 9000) * 0.8
+    add(st, to_stereo(snap), secs(0.2))
+    return room(st, 0.12, 0.5)
+
+
+def grow():
+    """长草、发芽：快速上行的木质泛音 + 沙沙。"""
+    n = secs(0.8)
+    t = tvec(n)
+    f = 300 * (2 ** (2 * t / t[-1]))
+    y = tri(f, n) * seg_env(n, [(0, 0), (0.05, 0.4), (0.7, 0.2), (0.8, 0)]) * 0.35
+    st = to_stereo(lp(y, 2000))
+    add(st, grass_rustle() * 0.6, 0)
+    return room(st, 0.2, 0.8)
+
+
+def wind_gust():
+    """风：从远到近的阵风。"""
+    n = secs(1.2)
+    t = tvec(n)
+    x = lp(noise(n), 2500)
+    x = sweep(x, 280 + 900 * np.sin(np.pi * t / t[-1]) ** 2, "band", 1.5)
+    x += lp(brown(n), 400) * 0.3
+    y = x * seg_env(n, [(0, 0), (0.45, 1), (1.2, 0)]) * 0.7
+    l = y
+    r = np.concatenate([np.zeros(secs(0.02)), y[:-secs(0.02)]])
+    st = np.stack([l, r], axis=1)
+    return room(st, 0.15, 0.7)
+
+
+def pinwheel():
+    """纸风车：快速的纸片哗啦旋转。"""
+    n = secs(0.8)
+    t = tvec(n)
+    rate = 14 + 20 * np.exp(-t / 0.4)
+    gate = (np.sin(2 * np.pi * np.cumsum(rate) / dsp.SR) > 0.3).astype(float)
+    y = bp(noise(n), 2000, 7000) * gate * seg_env(n, [(0, 0), (0.03, 1), (0.8, 0)]) * 0.5
+    return room(y, 0.12, 0.5)
+
+
+def bubble_pop():
+    """泡泡：一串清亮的啵。"""
+    y = np.zeros(secs(0.7))
+    for k in range(5):
+        f0 = 700 + 900 * rng().random()
+        add(y, bubble(f0, 0.07, 2.2, 0.015) * (0.5 + 0.4 * rng().random()), secs(0.02 + k * 0.08 + 0.03 * rng().random()))
+    add(y, burst(0.08, 0.004, 3000, 10000) * 0.5, secs(0.36))
+    return room(y, 0.2, 0.7)
+
+
+def bubble_trap():
+    """困泡：包住的嗡 + 软弹。"""
+    n = secs(0.9)
+    t = tvec(n)
+    y = sine(320 + 60 * np.sin(2 * np.pi * 6 * t), n) * seg_env(n, [(0, 0), (0.05, 0.5), (0.9, 0)]) * 0.4
+    y += sine(640, n) * exp_env(n, 0.2) * 0.15
+    add(y, bubble(450, 0.15, 0.8, 0.05) * 0.5, 0)
+    return room(y, 0.3, 1.0)
+
+
+def train_chug():
+    """铁皮小火车：两声 choo-choo + 铁轨咔嗒。"""
+    b = np.zeros((secs(1.3), 2))
+    for k in range(2):
+        m = secs(0.35)
+        x = bp(noise(m), 500, 2200) * seg_env(m, [(0, 0), (0.02, 1), (0.3, 0.2), (0.35, 0)])
+        wh = (sine(587, m) + 0.6 * sine(740, m)) * seg_env(m, [(0, 0), (0.04, 0.4), (0.3, 0.3), (0.35, 0)])
+        add(b, to_stereo(x * 0.5 + wh * 0.35), secs(k * 0.42))
+    for k in range(4):
+        add(b, to_stereo(burst(0.06, 0.004, 2000, 8000) * 0.5), secs(0.85 + k * 0.1))
+    return room(b, 0.15, 0.6)
+
+
+def oil_splat():
+    """油：滑腻的泼洒。"""
+    y = burst(0.5, 0.05, 200, 1800) * 0.6
+    for k in range(3):
+        add(y, bubble(300 + 150 * k, 0.1, 0.5, 0.04) * 0.4, secs(0.02 + k * 0.05))
+    return room(lp(y, 3000), 0.12, 0.5)
+
+
+def steam_hiss():
+    """蒸汽：尖锐的嘶。"""
+    n = secs(0.9)
+    y = hp(noise(n), 3500) * seg_env(n, [(0, 0), (0.03, 1), (0.5, 0.5), (0.9, 0)]) * 0.45
+    return room(pan(y, 0.1), 0.15, 0.6)
+
+
+def ui_page():
+    """翻页（帮助、制作人员）：纸张的唰。"""
+    n = secs(0.35)
+    t = tvec(n)
+    x = sweep(noise(n), 1500 + 4000 * t / t[-1], "band", 1.5)
+    y = x * seg_env(n, [(0, 0), (0.05, 1), (0.35, 0)]) * 0.5
+    return room(y, 0.1, 0.3)
+
+
+def tip_chime():
+    """提示卡出现：两声轻柔的钢片琴。"""
+    b = np.zeros((secs(1.0), 2))
+    add(b, pan(celesta(88, 0.5, 0.9), -.2), 0)
+    add(b, pan(celesta(93, 0.45, 0.9), .2), secs(0.1))
+    return room(b, 0.3, 1.0)
+
+
 SFX = ["ui_click", "ui_hover", "ui_confirm", "ui_cancel", "ui_deny", "intent_tick", "step_light", "step_heavy",
        "whoosh", "hit_light", "hit_heavy", "push_collide", "death", "spawn", "heartbeat",
        "fire_ignite", "fire_loop", "fire_burst", "explosion", "burn_tick",
@@ -749,7 +938,10 @@ SFX = ["ui_click", "ui_hover", "ui_confirm", "ui_cancel", "ui_deny", "intent_tic
        "zap", "zap_chain", "thunder", "storm_loop",
        "shield", "teleport", "lantern_smash", "chrysalis_form", "chrysalis_crack", "chrysalis_burst",
        "wings_unfurl", "flash_impact", "crawler_bite", "spit", "roll", "lamp_throw",
-       "globe_hit", "globe_crack", "globe_shatter"]
+       "globe_hit", "globe_crack", "globe_shatter",
+       # 新加的放在最后：前面音效的随机种子（5000 + 序号）不变
+       "heal", "frost_hit", "freeze", "thaw", "ice_slide", "wax_splat", "wax_harden", "grass_rustle", "vine_whip", "grow",
+       "wind_gust", "pinwheel", "bubble_pop", "bubble_trap", "train_chug", "oil_splat", "steam_hiss", "ui_page", "tip_chime"]
 SFX_LOOPS = {"fire_loop", "storm_loop"}
 
 

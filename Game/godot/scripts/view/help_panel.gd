@@ -81,7 +81,7 @@ func _entry(txt: String, icon: String, ok: bool, action: Callable) -> Button:
 	b.add_theme_stylebox_override("hover_pressed", UIKit.box(Color("3a2a1a"), Color("dfae68"), 6))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_color_override("font_disabled_color", Color(0.4, 0.42, 0.5))
-	b.pressed.connect(func(): Audio.sfx("ui_click", -6.0); action.call())
+	b.pressed.connect(func(): Audio.sfx("ui_page", -2.0); action.call())
 	list.add_child(b)
 	return b
 
