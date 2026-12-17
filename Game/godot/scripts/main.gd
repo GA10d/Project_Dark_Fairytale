@@ -59,8 +59,13 @@ func _ready() -> void:
 	var xrun := RunState.current
 	if Meta.in_run() and xrun != null and xrun.expedition and not xrun.card.is_empty():
 		# 一局里：走廊上选好的任务卡 → 这一场（默认带上一场的三只，第一场带队伍前 3 只）
-		exp_L = Expedition.level_of(xrun.card)
-		hero_kinds = xrun.party.duplicate() if xrun.party.size() else Meta.run["team"].slice(0, 3)
+		exp_L = Expedition.level_of(xrun.card, xrun)
+		# 暂时不能上场的（事件）不进默认阵容；可上场的不足 3 只就全部上场（14 §1.3）
+		var field := RunEvents.fieldable(xrun)
+		hero_kinds = (xrun.party if xrun.party.size() else xrun.team).filter(func(k): return field.has(k)).slice(0, 3)
+		for k in field:
+			if hero_kinds.size() >= mini(3, field.size()): break
+			if not hero_kinds.has(k): hero_kinds.append(k)
 		Audio.start_music()
 		Audio.set_intensity(0)
 		_begin_select()
@@ -188,6 +193,7 @@ func _begin_select() -> void:
 	if "%d" in gt: gt = gt % maxi(1, int(LL["rounds"]) + delta)
 	hud.set_visible_hud(false)
 	var pool: Array = Meta.run["team"] if Meta.in_run() else HUD.HERO_NAME.keys()
+	if not exp_L.is_empty(): pool = RunEvents.fieldable(RunState.current)
 	var los := {}
 	for k in pool: los[k] = Meta.battle_loadout(k)
 	hud.show_select("%s · %s" % [LL["title"], LL["sub"]], HUD.GOAL_ICON[LL["goal"]], gt, hero_kinds.filter(func(k): return pool.has(k)), pool, los)

@@ -13,6 +13,8 @@ var track: HBoxContainer
 var body: Control
 var team_row: HBoxContainer
 var busy := false
+var event_pick := {}          # 事件选项要先选怪物或遗物时：{opt: 选项 id, pick: 选中的}
+var event_report := {}        # 刚选完的事件结果（显示一次，按"继续"以后再往下走）
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -60,9 +62,17 @@ func refresh() -> void:
 	_track()
 	_team()
 	UIKit.clear(body)
-	# 战后奖励先处理（遗物三选一、契约三选一）
+	if not event_report.is_empty():
+		_event_result()
+		advanced.emit()
+		return
+	# 战后奖励先处理（遗物三选一、契约三选一、招募）
 	if run.pending.size() and run.phase != "end":
 		var p: Dictionary = run.pending[0]
+		if p.get("kind", "") == "recruit":
+			_recruit(p)
+			advanced.emit()
+			return
 		hud.show_relic_reward(p["title"], p["sub"], p["ids"], run.relics, run.team)
 		var id: String = await hud.relic_chosen
 		Expedition.take_pending(run, id)
@@ -73,6 +83,8 @@ func refresh() -> void:
 		"doors": _doors()
 		"cards": _cards()
 		"node": _node()
+		"event": _event()
+		"shop": _shop()
 		"end": _end()
 	advanced.emit()
 
@@ -177,8 +189,15 @@ func _team() -> void:
 	for k in run.team:
 		var p := UIKit.portrait(k, 44)
 		p.mouse_filter = Control.MOUSE_FILTER_STOP
-		p.tooltip_text = HUD.HERO_NAME.get(k, k)
+		var tip: String = HUD.HERO_NAME.get(k, k)
+		var sc := int(run.scars.get(k, 0))
+		if sc > 0: tip += "\n伤痕 %d 道：本局最大血量 −%d（商店可以包扎）" % [sc, sc]
+		if run.bench.has(k):
+			tip += "\n%s不能上场" % {"next_battle": "下一场", "before_boss": "首领战之前", "room_end": "这个房间里"}.get(run.bench[k], "暂时")
+			p.modulate = Color(1, 1, 1, 0.35)
+		p.tooltip_text = tip
 		team_row.add_child(p)
+		if sc > 0: team_row.add_child(UIKit.label("✕".repeat(sc), 16, Color(1.0, 0.45, 0.45)))
 
 # ================================================================ 选门（14 §2.1、§2.2）
 func _doors() -> void:
@@ -320,6 +339,8 @@ static func mission_card(c: Dictionary) -> Control:
 		var d: Dictionary = Expedition.MODS.get("room" if parts[0] == "room" else "nightmare", {}).get(parts[1], {})
 		if d.is_empty(): continue
 		v.add_child(UIKit.label("%s：%s" % [d["name"], d["text"]], 15, Color(0.8, 0.72, 1.0), true))
+	for t in c.get("event_mods", []):
+		v.add_child(UIKit.label(str(t), 15, Color(1.0, 0.78, 0.55), true))
 	if c.get("bonus", []).size(): v.add_child(_sep())
 	for b in c.get("bonus", []):
 		var row := UIKit.hbox(8)
@@ -363,8 +384,7 @@ func _node() -> void:
 	var v := _center_col()
 	var c := run.card
 	if c.is_empty():
-		# 事件、商店节点（下一个 PR）：先直接往前走
-		v.add_child(_title("走廊", "这里还什么都没有"))
+		v.add_child(_title("走廊", "这里什么都没有"))
 		var b := UIKit.button("继续往前走", true)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.pressed.connect(func(): Expedition.advance(run); refresh())
@@ -393,6 +413,270 @@ func _go_battle() -> void:
 	tw.tween_property(self, "modulate", Color(0, 0, 0, 1), 0.35)
 	await tw.finished
 	get_tree().change_scene_to_file(Meta.BATTLE)
+
+# ================================================================ 事件（14 §4）
+func _event() -> void:
+	var ev := RunEvents.def(run.event)
+	var v := _center_col()
+	v.add_child(_title(ev.get("title", "事件"), ""))
+	var p := UIKit.panel(0.92, Color(0.85, 0.7, 0.45, 0.45))
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.custom_minimum_size = Vector2(980, 0)
+	var col := UIKit.vbox(10)
+	p.add_child(col)
+	var tx := UIKit.label(ev.get("text", ""), 20, Color("e9dfcf"), true)
+	tx.custom_minimum_size = Vector2(940, 0)
+	col.add_child(tx)
+	col.add_child(_sep())
+	for o in ev.get("options", []):
+		col.add_child(_event_option(o))
+	v.add_child(p)
+
+func _event_option(o: Dictionary) -> Control:
+	var ok := RunEvents.option_ok(run, o)
+	var blue: bool = o.get("blue", false)
+	var edge := Color(0.45, 0.7, 1.0) if blue else Color("8a7450")
+	if not ok: edge = Color(0.3, 0.32, 0.38)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(940, 64)
+	b.add_theme_stylebox_override("normal", UIKit.box(Color(0.05, 0.06, 0.09, 0.95), edge.darkened(0.2), 8, 2))
+	b.add_theme_stylebox_override("hover", UIKit.box(Color(0.1, 0.1, 0.14, 0.98), edge.lightened(0.2), 8, 2))
+	b.add_theme_stylebox_override("pressed", UIKit.box(Color(0.12, 0.1, 0.14, 1), Color.WHITE, 8, 2))
+	b.add_theme_stylebox_override("disabled", UIKit.box(Color(0.04, 0.04, 0.05, 0.7), edge, 8, 1))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.disabled = not ok
+	var h := UIKit.vbox(2)
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 16; h.offset_right = -16; h.offset_top = 8; h.offset_bottom = -8
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var head := UIKit.hbox(10)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if blue: head.add_child(UIKit.label("◆", 18, Color(0.5, 0.75, 1.0) if ok else Color(0.4, 0.42, 0.5)))
+	head.add_child(UIKit.label(o["text"], 21, (Color(0.75, 0.88, 1.0) if blue else Color("f5e6ca")) if ok else Color(0.5, 0.5, 0.56)))
+	var reqs: Array = o.get("requires", [])
+	if reqs.size():
+		var need := "、".join(reqs.map(func(c): return RunEvents.cond_text(c)))
+		head.add_child(UIKit.label("（%s）" % need, 15, Color(0.55, 0.7, 0.95) if ok else Color(0.85, 0.5, 0.5)))
+	h.add_child(head)
+	h.add_child(UIKit.label(str(o.get("preview", "")), 16, UIKit.TEXT if ok else Color(0.45, 0.45, 0.5), true))
+	var wrap := UIKit.vbox(6)
+	wrap.add_child(b)
+	if event_pick.get("opt", "") == o["id"]:
+		wrap.add_child(_pick_row(o))
+	b.pressed.connect(func():
+		if busy: return
+		if RunEvents.pick_kind(o) != "" and event_pick.get("opt", "") != o["id"]:
+			event_pick = {"opt": o["id"]}
+			refresh()
+			return
+		if RunEvents.pick_kind(o) == "": _choose_event(o["id"], ""))
+	return wrap
+
+## 要先选一只怪物（或一件遗物）的选项：在选项下面展开一排
+func _pick_row(o: Dictionary) -> Control:
+	var row := UIKit.hbox(10, BoxContainer.ALIGNMENT_CENTER)
+	row.add_child(UIKit.label("选一只怪物：" if RunEvents.pick_kind(o) == "hero" else "交出哪一件：", 17, UIKit.DIM))
+	for x in RunEvents.pick_choices(run, o):
+		var b := Button.new()
+		b.add_theme_stylebox_override("normal", UIKit.box(Color(0.06, 0.07, 0.1, 0.95), Color("8a7450"), 8, 1))
+		b.add_theme_stylebox_override("hover", UIKit.box(Color(0.12, 0.1, 0.14, 0.98), UIKit.BRASS, 8, 2))
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		var hb := UIKit.hbox(6)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.position = Vector2(8, 4)
+		if RunEvents.pick_kind(o) == "hero":
+			var pt := UIKit.portrait(x, 40)
+			pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hb.add_child(pt)
+			hb.add_child(UIKit.label(HUD.HERO_NAME.get(x, x), 17))
+			b.custom_minimum_size = Vector2(150, 56)
+		else:
+			var d := Relics.def(x)
+			hb.add_child(UIKit.icon(str(d.get("icon", "act")), 30, Relics.color(x)))
+			hb.add_child(UIKit.label(d.get("name", x), 17, Relics.color(x)))
+			b.custom_minimum_size = Vector2(170, 48)
+			b.tooltip_text = HUD.relic_tip(x)
+		b.add_child(hb)
+		var pick: String = x
+		b.pressed.connect(func(): _choose_event(o["id"], pick))
+		row.add_child(b)
+	return row
+
+func _choose_event(opt_id: String, pick: String) -> void:
+	if busy: return
+	Audio.sfx("ui_confirm")
+	event_pick = {}
+	event_report = RunEvents.choose(run, run.event, opt_id, pick)
+	refresh()
+
+func _event_result() -> void:
+	var rep := event_report
+	var v := _center_col()
+	v.add_child(_title(rep.get("title", ""), "你们选择了：%s" % rep.get("option", "")))
+	var p := UIKit.panel(0.9)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.custom_minimum_size = Vector2(620, 0)
+	var lv := UIKit.vbox(8)
+	p.add_child(lv)
+	var col := {"good": Color(0.6, 1.0, 0.7), "bad": Color(1.0, 0.55, 0.55), "gold": Color(1.0, 0.86, 0.5), "dim": Color(0.85, 0.8, 0.75)}
+	for ln in rep.get("lines", []):
+		var h := UIKit.hbox(10)
+		h.add_child(UIKit.icon(str(ln[0]), 22, col.get(ln[2], UIKit.TEXT)))
+		var l := UIKit.label(str(ln[1]), 18, col.get(ln[2], UIKit.TEXT), true)
+		l.custom_minimum_size.x = 540
+		h.add_child(l)
+		lv.add_child(h)
+	if rep.get("lines", []).is_empty(): lv.add_child(UIKit.label("什么也没发生。", 18, UIKit.DIM))
+	if run.pending.size(): lv.add_child(UIKit.label("接下来：%s" % run.pending[0].get("title", ""), 16, Color(0.85, 0.7, 1.0)))
+	v.add_child(p)
+	var b := UIKit.button("继续", true)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.custom_minimum_size = Vector2(220, 56)
+	b.pressed.connect(func():
+		event_report = {}
+		refresh())
+	v.add_child(b)
+
+## 招募（事件"门口淋湿的布偶"）：选一只加入这一局
+func _recruit(p: Dictionary) -> void:
+	var v := _center_col()
+	v.add_child(_title(p.get("title", "招募"), p.get("sub", "")))
+	var row := UIKit.hbox(24, BoxContainer.ALIGNMENT_CENTER)
+	for k in p["ids"]:
+		var b := UIKit.button(HUD.HERO_NAME.get(k, k), true)
+		var kk: String = k
+		b.pressed.connect(func():
+			Expedition.take_pending(run, kk)
+			Meta.join_run(kk)
+			refresh())
+		row.add_child(b)
+	var skip := UIKit.button("算了")
+	skip.pressed.connect(func():
+		Expedition.take_pending(run, "")
+		refresh())
+	row.add_child(skip)
+	v.add_child(row)
+
+# ================================================================ 商店（14 §5.2）
+func _shop() -> void:
+	var v := _center_col()
+	var mul := RunShop.mult(run)
+	v.add_child(_title("深夜的杂货铺", "梦里的店只收金币。货架刷新只换没卖掉的格子" + ("（价格 ×%.2f）" % mul if absf(mul - 1.0) > 0.01 else "")))
+	var row := UIKit.hbox(16, BoxContainer.ALIGNMENT_CENTER)
+	for i in run.shop["slots"].size():
+		row.add_child(_shop_slot(i))
+	v.add_child(row)
+	var bottom := UIKit.hbox(24, BoxContainer.ALIGNMENT_CENTER)
+	# 服务
+	var sp := UIKit.panel(0.9)
+	var sv := UIKit.vbox(8)
+	sp.add_child(sv)
+	sv.add_child(UIKit.label("服务", 18, UIKit.BRASS))
+	var why := RunShop.calm_why(run)
+	var cb := UIKit.button("安稳度 +1　%d 金" % RunShop.calm_price(run))
+	cb.disabled = why != ""
+	cb.tooltip_text = "买一夜安稳。本局每买一次贵 20，每家店最多 2 次" + ("\n" + why if why != "" else "")
+	cb.pressed.connect(func(): if RunShop.buy_calm(run): refresh())
+	var ch := UIKit.hbox(8)
+	ch.add_child(UIKit.icon("calm", 24, Color("ff6b7a")))
+	ch.add_child(cb)
+	if why != "": ch.add_child(UIKit.label(why, 14, UIKit.DIM))
+	sv.add_child(ch)
+	var scarred := run.team.filter(func(k): return int(run.scars.get(k, 0)) > 0)
+	if scarred.is_empty():
+		sv.add_child(UIKit.label("包扎（%d 金）：没有怪物带伤痕" % RunShop.bandage_price(run), 15, UIKit.DIM))
+	for k in scarred:
+		var bw := RunShop.bandage_why(run, k)
+		var bb := UIKit.button("包扎 %s　%d 金" % [HUD.HERO_NAME.get(k, k), RunShop.bandage_price(run)])
+		bb.disabled = bw != ""
+		bb.tooltip_text = "去掉它的全部伤痕（%d 道）" % int(run.scars[k]) + ("\n" + bw if bw != "" else "")
+		var kk: String = k
+		bb.pressed.connect(func(): if RunShop.bandage(run, kk): refresh())
+		sv.add_child(bb)
+	bottom.add_child(sp)
+	# 卖遗物
+	var sellp := UIKit.panel(0.9)
+	var sl := UIKit.vbox(8)
+	sellp.add_child(sl)
+	sl.add_child(UIKit.label("卖掉遗物（约买价的三分之一；契约不能卖）", 18, UIKit.BRASS))
+	var sr := HFlowContainer.new()
+	sr.custom_minimum_size = Vector2(520, 0)
+	sr.add_theme_constant_override("h_separation", 8)
+	sr.add_theme_constant_override("v_separation", 8)
+	var can_sell := RunShop.sellable(run)
+	if can_sell.is_empty(): sl.add_child(UIKit.label("没有能卖的遗物", 15, UIKit.DIM))
+	for id in can_sell:
+		var d := Relics.def(id)
+		var b := UIKit.button("%s +%d" % [d.get("name", id), RunShop.sell_price(id)], false, 16)
+		b.tooltip_text = HUD.relic_tip(id)
+		var rid: String = id
+		b.pressed.connect(func(): if RunShop.sell(run, rid): refresh())
+		sr.add_child(b)
+	sl.add_child(sr)
+	bottom.add_child(sellp)
+	# 刷新、离开
+	var right := UIKit.vbox(12, BoxContainer.ALIGNMENT_CENTER)
+	var rb := UIKit.button("刷新货架　%d 金" % RunShop.refresh_price(run))
+	rb.disabled = not RunShop.can_refresh(run)
+	rb.pressed.connect(func(): if RunShop.refresh(run): refresh())
+	right.add_child(rb)
+	var lb := UIKit.button("离开商店", true)
+	lb.custom_minimum_size = Vector2(220, 56)
+	lb.pressed.connect(func():
+		if busy: return
+		RunShop.leave(run)
+		refresh())
+	right.add_child(lb)
+	bottom.add_child(right)
+	v.add_child(bottom)
+
+func _shop_slot(i: int) -> Control:
+	var s: Dictionary = run.shop["slots"][i]
+	var id: String = s["id"]
+	var p := PanelContainer.new()
+	var rc := Relics.color(id) if id != "" else Color(0.3, 0.3, 0.35)
+	var sb := UIKit.box(Color(0.05, 0.05, 0.075, 0.96), rc.darkened(0.3) if not s["sold"] else Color(0.2, 0.2, 0.24), 12, 2)
+	sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 12; sb.content_margin_bottom = 12
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(250, 330)
+	var v := UIKit.vbox(6)
+	p.add_child(v)
+	var tag: String = {"general": "", "theme": "房间主题", "special": "队伍专属"}.get(s["type"], "")
+	var top_row := UIKit.hbox(6)
+	if tag != "": top_row.add_child(UIKit.label(tag, 14, UIKit.DIM))
+	if s["sale"] and not s["sold"]: top_row.add_child(UIKit.label("特价 半价", 15, Color(1.0, 0.55, 0.4)))
+	v.add_child(top_row)
+	if id == "" or s["sold"]:
+		var e := UIKit.label("（卖掉了）" if s["sold"] else "（空）", 18, UIKit.DIM)
+		e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(e)
+		if s["sold"] and id != "": v.add_child(UIKit.label(Relics.def(id).get("name", ""), 16, UIKit.DIM))
+		return p
+	var d := Relics.def(id)
+	var els: Array = d.get("element", [])
+	var ic := UIKit.icon(str(d.get("icon", "act")), 56, Relics.ELEM_COL.get(els[0], rc) if els.size() else rc)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ic)
+	var nl := UIKit.label(d.get("name", id), 21, Color("f5e6ca"))
+	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(nl)
+	var meta := UIKit.hbox(6, BoxContainer.ALIGNMENT_CENTER)
+	meta.add_child(UIKit.label(Relics.RARITY_NAME.get(d.get("rarity", ""), ""), 14, rc))
+	for el in els: meta.add_child(UIKit.label(el, 14, Relics.ELEM_COL.get(el, Color.WHITE)))
+	v.add_child(meta)
+	var tx := UIKit.label(d.get("text", ""), 15, UIKit.TEXT, true)
+	tx.custom_minimum_size = Vector2(220, 0)
+	tx.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(tx)
+	var price := RunShop.slot_price(run, i)
+	var b := UIKit.button("买下　%d 金" % price, true, 18)
+	b.disabled = not RunShop.can_buy(run, i)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(func(): if RunShop.buy(run, i): refresh())
+	v.add_child(b)
+	p.tooltip_text = HUD.relic_tip(id)
+	return p
 
 # ================================================================ 结算（14 §1.5）
 func _end() -> void:

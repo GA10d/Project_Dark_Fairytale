@@ -34,7 +34,17 @@ func start_run(team: Array, loadouts: Dictionary) -> void:
 	last_settle = {}
 	profile.save()
 	var first := profile.runs_done == 0
-	Expedition.begin(RunState.start(randi()), team, first)     # 这一局的种子、遗物、金钱、安稳度、门（13、14）
+	var spare := profile.kinds().filter(func(k): return not team.has(k))
+	Expedition.begin(RunState.start(randi()), team, first, {"spare": spare, "last_run": profile.last_result})     # 这一局的种子、遗物、金钱、安稳度、门（13、14）
+
+## 一局中途加入的怪物（事件招募）：用它的当前预设
+func join_run(kind: String) -> void:
+	if not in_run() or run["team"].has(kind): return
+	run["team"].append(kind)
+	var m := profile.member(kind)
+	var ps: Array = m.get("presets", [])
+	run["loadouts"][kind] = ps[int(m.get("active_preset", 0))]["skills"].duplicate() if ps.size() else Profile.starter_ids(kind)
+	run["members"][kind] = {"battles": 0, "downs": 0, "hand_kills": 0}
 
 ## 战斗里用的配装（含附属技能）；不在一局里时返回空 = 全部技能（开发用的直接试玩）
 func battle_loadout(kind: String) -> Array:
@@ -59,6 +69,7 @@ func end_run(result: String) -> void:
 	if in_run():
 		var rs := RunState.current
 		if rs and rs.expedition and rs.rooms.size() > 0 and rs.rooms[0].get("result", "") == "clear": run["room1_cleared"] = true
+		profile.last_result = "win" if result == "clear" else "lose"
 		last_settle = {"result": result, "room1_cleared": run["room1_cleared"], "members": profile.settle(run, result)}
 		profile.save()
 	run = {}

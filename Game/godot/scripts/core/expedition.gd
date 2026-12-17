@@ -15,6 +15,7 @@ const GOAL_ICON := {"sweep": "skull", "survive": "hourglass", "guard": "globe", 
 const BIAS := {
 	"gold": {"name": "金币", "icon": "coin", "text": "常规战基础金 +5"},
 	"calm": {"name": "安稳度", "icon": "calm", "text": "多 1 个安稳度附加目标"},
+	"relic": {"name": "遗物", "icon": "chest", "text": "商店多 1 个遗物格"},
 }
 
 static var LAYOUT: Dictionary = _read(DIR + "layout.json")
@@ -68,8 +69,10 @@ static func rooms_per_run() -> int:
 
 # ================================================================ 开局
 ## 出发：team = 这一局带来的怪物；first_run = 账号第一局（教学例外）
-static func begin(run: RunState, team: Array, first_run := false) -> void:
+## meta_info = 出发时的局外信息 {spare: 名册里没带来的怪物, last_run: win / lose}（事件条件用）
+static func begin(run: RunState, team: Array, first_run := false, meta_info := {}) -> void:
 	run.expedition = true
+	run.meta_info = meta_info.duplicate(true)
 	run.layout = str(LAYOUT.get("active", "A0"))
 	run.team = team.duplicate()
 	run.first_run = first_run
@@ -150,8 +153,18 @@ static func enter_node(run: RunState) -> void:
 			run.card_offer = draw_cards(run)
 			run.phase = "cards"
 		"boss":
+			_unbench(run, ["before_boss"])
 			run.card = boss_card(run)
 			run.phase = "node"
+		"event":
+			run.event = RunEvents.draw(run)
+			if run.event == "":
+				advance(run)       # 池子空了（不该发生）：跳过这个节点
+				return
+			run.events_seen.append(run.event)
+			run.phase = "event"
+		"shop":
+			RunShop.open(run)
 		_:
 			run.phase = "node"
 
@@ -168,6 +181,10 @@ static func advance(run: RunState) -> void:
 		return
 	var rm := run.room()
 	rm["result"] = "clear"
+	# 房间结束：本房间的首领修正、不能上场都过期
+	run.mods_boss = []
+	run.chains = run.chains.filter(func(c): return int(c.get("room", 0)) > run.room_index)
+	_unbench(run, ["before_boss", "room_end"])
 	if int(rm.get("downs", 0)) == 0:
 		gain_calm(run, int(ECON.get("calm_perfect_room", 1)))
 		run.last_report["perfect"] = true
@@ -203,6 +220,15 @@ static func lose_calm(run: RunState, n: int) -> bool:
 		finish(run, "be")
 		return true
 	return false
+
+## 花钱（商店）：金币够不够由调用方先查
+static func spend(run: RunState, n: int) -> void:
+	run.gold = maxi(0, run.gold - n)
+	run.stats["gold_spent"] = int(run.stats.get("gold_spent", 0)) + n
+
+static func _unbench(run: RunState, untils: Array) -> void:
+	for k in run.bench.keys():
+		if untils.has(run.bench[k]): run.bench.erase(k)
 
 static func add_gold(run: RunState, n: int) -> void:
 	run.gold = maxi(0, run.gold + n)
@@ -296,6 +322,7 @@ static func build_card(run: RunState, tid: String, goal: Dictionary, slot: int, 
 	_gen_enemies(run, card, m, key, nm_mod)
 	card["start_ground"] = _gen_ground(run, m, mod, "battle_mods/" + key, card)
 	_gen_bonus(run, card, m, key)
+	apply_mods(run, card, m, run.mods_next, "event_mods/" + key)
 	var gold := int(ECON.get("gold_nightmare", 30)) if nightmare else int(ECON.get("gold_battle", 15))
 	if not nightmare:
 		gold += int(mod.get("gold_base_add", 0))
@@ -426,6 +453,174 @@ static func _gen_bonus(run: RunState, card: Dictionary, m: Dictionary, key: Stri
 		var nv := int(BONUS[id]["n"][0 if ri < 2 else 1])
 		card["bonus"].append({"id": id, "n": nv, "icon": icons[mini(k, icons.size() - 1)]})
 
+# ================================================================ 事件给的战斗修正（14 §4.2）
+## 把事件修正（RunState.mods_next / mods_boss / chains）作用到一张卡上。生成卡时调用，卡面上已经算进去了
+static func apply_mods(run: RunState, card: Dictionary, m: Dictionary, mods: Array, key: String) -> void:
+	if mods.is_empty(): return
+	var r := RunSeed.rng(run.seed_value, key)
+	var notes: Array = card.get("event_mods", [])
+	for md in mods:
+		match md["op"]:
+			"enemy_add":
+				_mod_enemy_add(run, card, m, md, r)
+			"enemy_status":
+				var es: Dictionary = card.get("enemy_status", {})
+				es[md["status"]] = int(es.get(md["status"], 0)) + int(md.get("n", 1))
+				card["enemy_status"] = es
+			"ground_add":
+				_mod_ground_add(card, m, md, r)
+			"ground_convert":
+				_mod_ground_convert(card, m, md, r)
+			"hero_status", "hero_hp":
+				var hm: Array = card.get("hero_mods", [])
+				hm.append(md.duplicate(true))
+				card["hero_mods"] = hm
+			"param":
+				card["ops"].append(["event", {"op": "add_param", "key": md["key"], "value": int(md.get("add", 0))}])
+			"no_bonus":
+				card["bonus"] = []
+			"bonus_mult":
+				card["bonus_mult"] = int(card.get("bonus_mult", 1)) * int(md.get("v", 2))
+			"boss_boost":
+				for e in card["enemies"]:
+					if e.get("boss", false): e["hp"] = int(e.get("hp", 5)) + int(md.get("hp", 1))
+			var x:
+				push_warning("未知的战斗修正：%s" % x)
+		notes.append("%s：%s" % [md.get("src", "事件"), RunEvents.mod_text(md)])
+	card["event_mods"] = notes
+
+static func _deploy(m: Dictionary) -> Array:
+	var out := []
+	for y in m["map"].size():
+		var row := str(m["map"][y])
+		for x in row.length():
+			if row[x] == "P": out.append(Vector2i(x, y))
+	return out
+
+static func _dist(c: Vector2i, cells: Array) -> int:
+	var d := 99
+	for p in cells: d = mini(d, maxi(absi(p.x - c.x), absi(p.y - c.y)))
+	return d
+
+## 敌人一侧 = 地图上离部署区远的那一半
+static func _enemy_half(m: Dictionary, deploy: Array, c: Vector2i) -> bool:
+	var h: int = m["map"].size()
+	var avg := 0.0
+	for p in deploy: avg += p.y
+	avg = avg / maxf(1.0, deploy.size())
+	return c.y < h / 2.0 if avg >= h / 2.0 else c.y >= h / 2.0
+
+static func _taken(card: Dictionary) -> Dictionary:
+	var out := {}
+	for e in card.get("enemies", []): out["%d,%d" % [int(e["pos"][0]), int(e["pos"][1])]] = true
+	return out
+
+## 一格现在是什么地面（地图字符 + 已经生成的开局地形）
+static func _ground_at(card: Dictionary, m: Dictionary, c: Vector2i) -> String:
+	var k := "%d,%d" % [c.x, c.y]
+	if card["start_ground"].has(k): return str(card["start_ground"][k])
+	return str(Levels.legend.get("ground", {}).get(str(m["map"][c.y])[c.x], ""))
+
+static func _is_floor(card: Dictionary, m: Dictionary, c: Vector2i) -> bool:
+	var ch := str(m["map"][c.y])[c.x]
+	if ch == "." or (ch == "G" and card["goal"]["type"] != "guard"): return _ground_at(card, m, c) == ""
+	return card["start_ground"].get("%d,%d" % [c.x, c.y], "x") == ""      # 地面被事件清掉了
+
+static func _danger(g: String) -> bool:
+	return Rules.TPROPS.get(g, {}).has("danger")
+
+## where 过滤：empty（任何空地）/ enemy_half / near_deploy（离部署格 1~2 格）。危险地形离部署格至少 2 格（§2.4.1）
+static func _where_ok(m: Dictionary, deploy: Array, c: Vector2i, where: String, danger: bool) -> bool:
+	var d := _dist(c, deploy)
+	if d == 0: return false
+	if danger and d < 2: return false
+	match where:
+		"enemy_half": return _enemy_half(m, deploy, c)
+		"near_deploy": return d <= 2
+	return true
+
+static func _pick_cells(r: RandomNumberGenerator, cand: Array, n: int) -> Array:
+	cand.sort()
+	var out := []
+	for i in mini(n, cand.size()):
+		var j := r.randi_range(0, cand.size() - 1)
+		out.append(cand[j])
+		cand.remove_at(j)
+	return out
+
+static func _mod_ground_add(card: Dictionary, m: Dictionary, md: Dictionary, r: RandomNumberGenerator) -> void:
+	var g: String = md["ground"]
+	var deploy := _deploy(m)
+	var taken := _taken(card)
+	var where: String = md.get("where", "empty")
+	var cand := []
+	if where == "spawns":
+		for y in m["map"].size():
+			var row := str(m["map"][y])
+			for x in row.length():
+				if row[x] == "S": cand.append(Vector2i(x, y))
+		for p in card.get("extra_spawns", []): cand.append(Vector2i(int(p[0]), int(p[1])))
+	else:
+		for y in m["map"].size():
+			for x in str(m["map"][y]).length():
+				var c := Vector2i(x, y)
+				if taken.has("%d,%d" % [x, y]) or not _is_floor(card, m, c): continue
+				if _where_ok(m, deploy, c, where, _danger(g)): cand.append(c)
+	var n := int(md.get("n", cand.size()))
+	for c in _pick_cells(r, cand, n): card["start_ground"]["%d,%d" % [c.x, c.y]] = g
+
+## from 里可以写 "[可燃]"（带 flammable 的地形）；to 为空 = 变回空地；n 不写 = 全部
+static func _mod_ground_convert(card: Dictionary, m: Dictionary, md: Dictionary, r: RandomNumberGenerator) -> void:
+	var from: Array = md.get("from", [])
+	var to: String = md.get("to", "")
+	var deploy := _deploy(m)
+	var cand := []
+	for y in m["map"].size():
+		for x in str(m["map"][y]).length():
+			var c := Vector2i(x, y)
+			var g := _ground_at(card, m, c)
+			if g == "": continue
+			var hit: bool = from.has(g) or (from.has("[可燃]") and Rules.TPROPS.get(g, {}).has("flammable"))
+			if hit and _where_ok(m, deploy, c, md.get("where", "empty"), _danger(to)): cand.append(c)
+	var n := int(md.get("n", cand.size()))
+	for c in _pick_cells(r, cand, n): card["start_ground"]["%d,%d" % [c.x, c.y]] = to
+
+## 多一只敌人：开局放在没用到的敌人位，没有就放敌人一侧的空地；第 1 波就加进增援（场上上限也 +1）
+static func _mod_enemy_add(run: RunState, card: Dictionary, m: Dictionary, md: Dictionary, r: RandomNumberGenerator) -> void:
+	var kind: String = md.get("kind", "crawler")
+	if kind == "$room":
+		var pool: Array = room_def(run).get("enemies", ["crawler"]).slice(0, int(DIFF["enemy_pool_size"][clampi(run.room_index, 0, 3)]))
+		kind = pool[r.randi_range(0, pool.size() - 1)]
+	var e := {"kind": kind}
+	if md.get("elite", false): e["elite"] = true
+	if md.get("when", "start") == "wave1":
+		var waves: Dictionary = card.get("waves", {})
+		var w: Array = waves.get("1", [])
+		w.append(e)
+		waves["1"] = w
+		card["waves"] = waves
+		if card.has("target_count"): card["target_count"]["1"] = int(card["target_count"].get("1", 0)) + 1
+		return
+	var taken := _taken(card)
+	var pos = null
+	for sl in m.get("enemy_slots", []):
+		if not taken.has("%d,%d" % [int(sl["pos"][0]), int(sl["pos"][1])]):
+			pos = [int(sl["pos"][0]), int(sl["pos"][1])]
+			break
+	if pos == null:
+		var deploy := _deploy(m)
+		var cand := []
+		for y in m["map"].size():
+			for x in str(m["map"][y]).length():
+				var c := Vector2i(x, y)
+				if taken.has("%d,%d" % [x, y]) or str(m["map"][y])[x] != ".": continue
+				if _enemy_half(m, deploy, c) and _dist(c, deploy) >= 3: cand.append(c)
+		var got := _pick_cells(r, cand, 1)
+		if got.is_empty(): return
+		pos = [got[0].x, got[0].y]
+	e["pos"] = pos
+	card["enemies"].append(e)
+
 ## Boss 节点的卡（选门时就定了 Boss，14 §2.1）。临时首领 = 房间敌人的首领版（R6 §4）
 static func boss_card(run: RunState) -> Dictionary:
 	var ri := run.room_index
@@ -461,11 +656,16 @@ static func boss_card(run: RunState) -> Dictionary:
 	if run.room().get("mod", "") != "": card["mods_applied"].append("room:" + run.room()["mod"])
 	for op in mod.get("ops", []): card["ops"].append(["room:" + run.room()["mod"], op])
 	card["start_ground"] = _gen_ground(run, m, mod, "battle_mods/%d/boss" % ri, card)
+	var mods := run.mods_boss.duplicate(true)
+	for c in run.chains:
+		if c.get("at", "") == "next_room_boss" and int(c.get("room", -1)) == ri: mods.append_array(c["mods"])
+	apply_mods(run, card, m, mods, "event_mods/%d/boss" % ri)
 	return card
 
 # ================================================================ 卡 → 战斗
 ## 一张卡变成 Levels.build_from 能读的关卡（形状同 Levels.load_map）
-static func level_of(card: Dictionary) -> Dictionary:
+## run 给了的话，把伤痕（最大血量 −1/道）和事件给怪物的开局状态也写进去（hero_mods）
+static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 	var m: Dictionary = TEMPLATES[card["map"]]
 	var goal: Dictionary = card["goal"]
 	var rows := []
@@ -511,7 +711,29 @@ static func level_of(card: Dictionary) -> Dictionary:
 		var p: PackedStringArray = str(k).split(",")
 		sg[Vector2i(int(p[0]), int(p[1]))] = card["start_ground"][k]
 	L["start_ground"] = sg
+	if card.has("enemy_status"): L["enemy_status"] = card["enemy_status"].duplicate()
+	L["hero_mods"] = hero_mods(card, run)
 	return L
+
+## 每只怪物开局的改动：{kind 或 "*": {max_hp, hp, shield, burn, wet, poison}}
+static func hero_mods(card: Dictionary, run: RunState) -> Dictionary:
+	var out := {}
+	var team: Array = run.team if run != null else []
+	if run != null:
+		for k in run.scars:
+			if int(run.scars[k]) > 0: out[k] = {"max_hp": -int(run.scars[k])}
+	for md in card.get("hero_mods", []):
+		var t: String = str(md.get("target", ""))
+		var kinds := []
+		if t == "all": kinds = ["*"]
+		elif t.begins_with("$elem:"): kinds = team.filter(func(k): return Relics.UNIT_ELEM.get(k, "") == t.substr(6))
+		elif t != "": kinds = [t]
+		for k in kinds:
+			var d: Dictionary = out.get(k, {})
+			if md["op"] == "hero_hp": d["hp"] = int(d.get("hp", 0)) + int(md.get("v", -1))
+			else: d[md["status"]] = int(d.get(md["status"], 0)) + int(md.get("n", 1))
+			out[k] = d
+	return out
 
 ## 卡上一句话的主目标
 static func goal_text(goal: Dictionary) -> String:
@@ -568,6 +790,7 @@ static func battle_done(run: RunState, outcome: Dictionary) -> Dictionary:
 			run.phase = "node"
 			return rep
 		rep["lines"].append(["skull", "没有奖励，继续往前走", "dim"])
+		_after_battle(run)
 		_note_history(run)
 		advance(run)
 		return rep
@@ -583,14 +806,15 @@ static func battle_done(run: RunState, outcome: Dictionary) -> Dictionary:
 			rep["lines"].append(["act", "附加：%s ✗" % txt, "dim"])
 			continue
 		var extra := int(run.run_params.get("bonus_goal_gold", 0))
+		var mul := int(card.get("bonus_mult", 1))
 		match b["icon"]:
 			"calm":
-				var res := gain_calm(run, 1)
-				var t := "附加：%s ✓ 安稳度 +1" % txt
+				var res := gain_calm(run, mul)
+				var t := "附加：%s ✓ 安稳度 +%d" % [txt, res["calm"]]
 				if res["overflow_gold"] > 0: t = "附加：%s ✓ 安稳度已满，换 %d 金" % [txt, res["overflow_gold"]]
 				rep["lines"].append(["calm", t, "good"])
 			_:
-				var bg := int(ECON.get("gold_bonus", 10)) + int(mod_def(run.room().get("mod", "")).get("bonus_gold_add", 0))
+				var bg := (int(ECON.get("gold_bonus", 10)) + int(mod_def(run.room().get("mod", "")).get("bonus_gold_add", 0))) * mul
 				add_gold(run, bg)
 				rep["lines"].append(["coin", "附加：%s ✓ +%d 金" % [txt, bg], "gold"])
 		if extra > 0:
@@ -606,9 +830,16 @@ static func battle_done(run: RunState, outcome: Dictionary) -> Dictionary:
 		var cids := Relics.offer_contracts(run)
 		if cids.size():
 			run.pending.append({"kind": "contract", "ids": cids, "title": "契约", "sub": "每回合心力 +1，各带一个代价；跳过得 30 金", "skip_gold": 30})
+	_after_battle(run)
 	_note_history(run)
 	advance(run)
 	return rep
+
+## 常规战打完（赢输都算）：事件给"下一场"的修正和不能上场都用掉了
+static func _after_battle(run: RunState) -> void:
+	if run.card.get("boss", false): return
+	run.mods_next = []
+	_unbench(run, ["next_battle"])
 
 static func _note_history(run: RunState) -> void:
 	var h: Array = run.rooms[run.room_index].get("history", [])
@@ -619,5 +850,8 @@ static func _note_history(run: RunState) -> void:
 static func take_pending(run: RunState, id: String) -> void:
 	if run.pending.is_empty(): return
 	var p: Dictionary = run.pending.pop_front()
+	if p.get("kind", "") == "recruit":
+		if id != "" and not run.team.has(id): run.team.append(id)
+		return
 	if id != "": run.add(id)
 	elif p.has("skip_gold"): add_gold(run, int(p["skip_gold"]))

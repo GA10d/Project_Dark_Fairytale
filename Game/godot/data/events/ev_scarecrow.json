@@ -1,0 +1,108 @@
+{
+ "schema": 1,
+ "id": "ev_scarecrow",
+ "title": "花园里的稻草人",
+ "rooms": [
+  "garden"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "稻草人穿着孩子小时候的外套。外套太小了，扣子扣不上。一只乌鸦站在它肩上，不叫，只是看着你们。稻草人说，它想换一件新衣服。",
+ "options": [
+  {
+   "id": "A",
+   "text": "给它一件遗物",
+   "preview": "失去 1 件自选的遗物；从高一档的遗物里三选一（契约、专属不能拿来换）",
+   "effects": [
+    {
+     "op": "relic_trade"
+    }
+   ],
+   "requires": [
+    {
+     "k": "relic_tradeable",
+     "op": ">=",
+     "v": 1
+    }
+   ],
+   "blue": false,
+   "pick": "relic"
+  },
+  {
+   "id": "B",
+   "text": "拔掉它",
+   "preview": "+20 金；乌鸦飞了起来：本房间首领战多 1 只吐丝者",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "spitter",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "点燃它",
+   "preview": "下一场开局，敌人那一半所有可燃地形变成火焰；浓烟遮住了一切：下一场没有附加目标",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "[可燃]"
+       ],
+       "to": "火焰",
+       "where": "enemy_half"
+      },
+      {
+       "op": "no_bonus"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "帮它把扣子扣上",
+   "preview": "扣子崩开，稻草撒了一地：下一场开局 4 格空地变成低草",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "低草",
+       "n": 4,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

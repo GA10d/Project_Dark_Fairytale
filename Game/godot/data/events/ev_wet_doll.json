@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "id": "ev_wet_doll",
+ "title": "门口淋湿的布偶",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "recruit"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "门口的地垫上坐着一只淋湿的布偶。一只眼睛是纽扣，另一只是用线缝上去的叉。它不说话，你们走到哪，它就跟到哪。",
+ "options": [
+  {
+   "id": "A",
+   "text": "收留它",
+   "preview": "从没带来的怪物里抽 2 只，选 1 只加入；再选 1 只原来的离队",
+   "effects": [
+    {
+     "op": "recruit",
+     "choices": 2
+    }
+   ],
+   "requires": [
+    {
+     "k": "roster_spare",
+     "op": ">=",
+     "v": 1
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把纽扣眼睛给它",
+   "preview": "选 1 只怪物得到 1 道伤痕；+30 金（布偶肚子里缝着硬币）",
+   "effects": [
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    },
+    {
+     "op": "gold",
+     "v": 30
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "它认出了你",
+   "preview": "上一局没守住：+1 安稳度，所有伤痕消失",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "heal_scars"
+    }
+   ],
+   "requires": [
+    {
+     "k": "meta_last_run",
+     "v": "lose"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "关上门",
+   "preview": "它在门外坐了一夜：下一场开局，出生点旁多 1 只爬行者",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "crawler",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ],
+ "_note": "原稿 B 是 +3 经验、C 是招募上一局倒地最多的那只"
+}

@@ -17,6 +17,7 @@ static var _lore := {}
 var roster := {}          # kind -> 见 _new_member
 var last_team: Array = [] # 上一次在安全屋确认出发的队伍（第 ① 步的默认）
 var runs_done := 0        # 已结算的局数（"新"气泡用）
+var last_result := ""     # 上一局：win / lose（事件"它认出了你"读）
 var path := SAVE_PATH
 
 # ---------------------------------------------------------------- 静态：技能池
@@ -116,7 +117,7 @@ func save() -> void:
 	f.store_string(JSON.stringify(to_dict(), " "))
 
 func to_dict() -> Dictionary:
-	return {"schema": SCHEMA, "roster": roster.duplicate(true), "last_team": last_team.duplicate(), "runs_done": runs_done}
+	return {"schema": SCHEMA, "roster": roster.duplicate(true), "last_team": last_team.duplicate(), "runs_done": runs_done, "last_result": last_result}
 
 func from_dict(d: Dictionary) -> void:
 	roster = {}
@@ -132,6 +133,7 @@ func from_dict(d: Dictionary) -> void:
 		if not roster.has(k): add_member(k, 0, true)
 	last_team = Array(d.get("last_team", [])).filter(func(k): return roster.has(k))
 	runs_done = int(d.get("runs_done", 0))
+	last_result = str(d.get("last_result", ""))
 
 ## JSON 读回来的数字是浮点、数组是无类型的；顺手清掉数据里已经不存在的技能
 func _normalize(kind: String, m: Dictionary) -> void:

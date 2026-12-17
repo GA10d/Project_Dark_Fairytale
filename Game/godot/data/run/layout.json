@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "_doc": "一局的节点序列（14 §1.2、D70）。active 是现在用的方案；改方案只改这里。battle_nm = 两张卡里有一张噩梦卡。",
- "active": "A0",
+ "active": "A",
  "layouts": {
   "A0": ["battle", "battle", "battle_nm", "boss"],
   "A": ["battle", "battle", "event", "battle_nm", "shop", "boss"],

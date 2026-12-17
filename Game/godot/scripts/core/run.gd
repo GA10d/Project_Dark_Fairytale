@@ -21,7 +21,7 @@ var team: Array = []           # 这一局带来的怪物（出发顺序）
 var first_run := false         # 账号第一局（教学例外，14 §1.3）
 var calm := 5
 var calm_base_max := 7
-var phase := "doors"           # doors / node / cards / reward / end
+var phase := "doors"           # doors / cards / node / event / shop / end
 var room_index := -1           # 第几个房间（0 起）；-1 = 还没选第一扇门
 var node_index := 0            # 房间里的第几个节点
 var rooms: Array = []          # 走过的房间：{type, mod, bias, boss, downs, icon_plan, result}
@@ -34,6 +34,19 @@ var last_report: Dictionary = {}   # 上一场的结算（走廊上显示）
 var used_maps: Array = []
 var flags := {}
 var result := ""               # clear / be / abandon
+# ---- 事件和商店（14 §4、§5.2、§5.4）
+var event := ""                # 当前事件节点抽到的事件 id
+var events_seen: Array = []
+var scars := {}                # 怪物 -> 伤痕道数（每道本局最大血量 −1，最多 2 道）
+var bench := {}                # 暂时不能上场的怪物 -> 到什么时候（next_battle / before_boss / room_end）
+var mods_next: Array = []      # 下一场常规战（含噩梦战，不含首领）的修正
+var mods_boss: Array = []      # 本房间首领战的修正
+var chains: Array = []         # 延后的修正：[{at: next_room_boss, room, mods}]
+var shop_mods := {"run": {}, "room": {}}   # 事件改商店：room 按房间序号
+var shop := {}                 # 当前这家店：{room, slots, refreshes, calm_bought, bandaged}
+var calm_buys := 0             # 本局买过几次安稳度（价格递增）
+var story: Array = []          # 拿到的剧情碎片
+var meta_info := {}            # 出发时的局外信息：{spare: 名册里没带来的怪物, last_run: win / lose}
 var stats := {"battles": 0, "wins": 0, "downs": 0, "hand_kills": 0, "env_kills": 0, "gold_earned": 0, "calm_lost": 0, "calm_gained": 0}
 
 static func start(sd: int, start_relics := []) -> RunState:
@@ -54,6 +67,14 @@ func next_rng(stream: String) -> RandomNumberGenerator:
 ## 这一场战斗的种子
 func battle_seed(room_i: int) -> int:
 	return hash([seed_value, "battle", room_i])
+
+## 失去一件遗物（事件"交换"、商店卖掉）：一局层面的参数退回去
+func remove(id: String) -> void:
+	if not relics.has(id): return
+	relics.erase(id)
+	for op in Relics.def(id).get("ops", []):
+		if op["op"] == "run_param":
+			run_params[op["key"]] = int(run_params.get(op["key"], 0)) - int(op["value"])
 
 func add(id: String) -> void:
 	if Relics.def(id).is_empty() or relics.has(id): return

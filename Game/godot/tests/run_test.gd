@@ -22,6 +22,8 @@ func _ready() -> void:
 	test_data()
 	test_seed()
 	test_rules()
+	test_events()
+	test_shop()
 	if mode == "bot": sim_bot(runs)
 	else: sim_quick(runs)
 	print("RUN_TEST time=%.1fs" % ((Time.get_ticks_msec() - t0) / 1000.0))
@@ -110,6 +112,15 @@ func test_rules() -> void:
 	Expedition.choose_card(run, 0)
 	Expedition.battle_done(run, {"win": false, "all_down": true, "stats": {"hero_downs": 3}, "turn_no": 2})
 	check(run.calm == 4, "全部倒地的失败不额外扣（倒地已在战斗里扣过）")
+	check(run.phase == "event" and run.event != "", "第 3 个节点是事件")
+	_take_any_option(run, RandomNumberGenerator.new())
+	run.pending = []
+	run.mods_next = []
+	run.mods_boss = []
+	run.chains = []
+	run.bench = {}
+	run.calm = 4
+	Expedition.enter_node(run)      # 事件可能改了下一场：去掉修正重抽，后面的数字才对得上
 	check(run.card_offer.size() == 2 and not run.card_offer[0]["nightmare"] and run.card_offer[1]["nightmare"], "第 3 场：一张常规卡 + 一张噩梦卡")
 	Expedition.choose_card(run, 1)
 	var gn := run.gold
@@ -117,7 +128,9 @@ func test_rules() -> void:
 	check(run.gold >= gn + 30 and run.pending.size() == 1 and run.pending[0]["kind"] == "relic", "噩梦战赢了：30 金 + 遗物三选一")
 	check(run.pending[0]["ids"].all(func(id): return Relics.def(id)["rarity"] != "common"), "噩梦的遗物是稀有或以上")
 	run.pending = []
-	check(Expedition.node_type(run) == "boss" and run.card.get("boss", false), "第 4 个节点是 Boss")
+	check(run.phase == "shop" and run.shop["slots"].size() >= 3, "噩梦战之后是商店")
+	RunShop.leave(run)
+	check(Expedition.node_type(run) == "boss" and run.card.get("boss", false), "商店之后是 Boss")
 	var gb := run.gold
 	rep = Expedition.battle_done(run, {"win": false, "stats": {}, "turn_no": 3})
 	check(rep["retry"] and Expedition.node_type(run) == "boss" and run.calm == 3, "Boss 输了：−1 安稳度，重打")
@@ -154,7 +167,7 @@ func test_rules() -> void:
 	var bc := RunState.start(3)
 	Expedition.begin(bc, HEROES)
 	Expedition.choose_door(bc, 0)
-	bc.node_index = 3
+	bc.node_index = Expedition.layout_nodes(bc).find("boss")
 	Expedition.enter_node(bc)
 	var BL := Expedition.level_of(bc.card)
 	var bsim := BattleSim.new(BL, ["fire01", "water01", "elec01"])
@@ -178,6 +191,9 @@ func sim_quick(runs: int) -> void:
 	var maps := {}
 	var mods := {}
 	var repeats := 0
+	var evs := {}
+	var shops := 0
+	var gold_shop := []
 	for i in runs:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 1000 + i
@@ -198,13 +214,22 @@ func sim_quick(runs: int) -> void:
 						check(run.card_offer[0]["map"] != run.card_offer[1]["map"], "两张卡地图不同")
 						if Expedition.node_type(run) == "battle_nm": check(run.card_offer[1]["nightmare"], "噩梦节点的第二张是噩梦卡")
 					Expedition.choose_card(run, rng.randi_range(0, run.card_offer.size() - 1))
+				"event":
+					evs[run.event] = evs.get(run.event, 0) + 1
+					_take_any_option(run, rng)
+					while run.pending.size():
+						var p: Dictionary = run.pending[0]
+						Expedition.take_pending(run, p["ids"][0] if rng.randf() < 0.7 else "")
+				"shop":
+					_shop_random(run, rng)
+					shops += 1
 				"node":
 					var c := run.card
 					goals[c["goal"]["type"]] = goals.get(c["goal"]["type"], 0) + 1
 					maps[c["map"]] = true
-					if i < 25:
+					if i < 25 or c.get("event_mods", []).size():
 						built += 1
-						_try_battle(c, rng)
+						_try_battle(c, rng, run)
 					# 随机给结果：倒地 0~2 次，赢的概率 85%
 					var downs := rng.randi_range(0, 2) if rng.randf() < 0.5 else 0
 					if Expedition.lose_calm(run, downs):
@@ -216,6 +241,8 @@ func sim_quick(runs: int) -> void:
 						var p: Dictionary = run.pending[0]
 						Expedition.take_pending(run, p["ids"][0] if rng.randf() < 0.7 else "")
 		check(guard < 200, "整局在 200 步内结束")
+		check(run.gold >= 0, "金币不为负")
+		gold_shop.append(int(run.stats.get("gold_spent", 0)))
 		check(run.calm >= 0 and run.calm <= run.calm_max(), "安稳度在 0~上限")
 		res[run.result] = res.get(run.result, 0) + 1
 		repeats += int(run.stats.get("map_repeats", 0))
@@ -229,18 +256,20 @@ func sim_quick(runs: int) -> void:
 	print("  主目标分布：", goals)
 	print("  用到的地图：%d / %d" % [maps.size(), Expedition.TEMPLATES.size()])
 	print("  房间修正：", mods)
+	print("  事件出现次数：", evs)
+	print("  商店 %d 家，每局平均花 %.0f 金" % [shops, gold_shop.reduce(func(a, b): return a + b, 0) / float(maxi(1, runs))])
 	print("  模板不够、放开重复的次数：%d（平均每局 %.1f；M3 铺地图后应该归零）" % [repeats, repeats / float(maxi(1, runs))])
 
 ## 把一张卡真的搭成棋盘，随机打两轮：检查卡上的东西都能放上去、规则不报错
-func _try_battle(c: Dictionary, rng: RandomNumberGenerator) -> void:
-	var L := Expedition.level_of(c)
+func _try_battle(c: Dictionary, rng: RandomNumberGenerator, run: RunState = null) -> void:
+	var L := Expedition.level_of(c, run)
 	var bs := BattleSim.new(L, ["fire01", "poison01", "water01"], [], rng.randi())
 	check(bs.s.alive_units("hero").size() == 3, "%s：三只上场" % c["map"])
 	check(bs.s.alive_units("enemy").size() == c["enemies"].size(), "%s：开局敌人都放上了" % c["map"])
 	for k in c.get("start_ground", {}):
 		var p: PackedStringArray = str(k).split(",")
 		var cell := Vector2i(int(p[0]), int(p[1]))
-		check(bs.s.g(cell) == c["start_ground"][k] and not bs.s.blocked(cell), "%s：生成的地形在空地上" % c["map"])
+		check(bs.s.g(cell) == c["start_ground"][k] and bs.s.props.get(cell, "") == "", "%s：生成的地形在空地上（%s）" % [c["map"], k])
 	if c["goal"]["type"] == "guard": check(bs.s.alive_units("target").size() == 1, "%s：守护卡有玻璃球" % c["map"])
 	else: check(bs.s.alive_units("target").is_empty(), "%s：非守护卡没有玻璃球" % c["map"])
 	bs.open()
@@ -269,11 +298,18 @@ func sim_bot(runs: int) -> void:
 					if run.room_index == 3: calm4.append(run.calm)
 				"cards":
 					Expedition.choose_card(run, rng.randi_range(0, run.card_offer.size() - 1))
+				"event":
+					_take_any_option(run, rng)
+					while run.pending.size():
+						Expedition.take_pending(run, run.pending[0]["ids"][0])
+				"shop":
+					_shop_random(run, rng)
 				"node":
 					var c := run.card
 					turn += 1
-					var party: Array = run.team.slice(turn % 2, turn % 2 + 3)
-					var bs := BattleSim.new(Expedition.level_of(c), party, run.relics, rng.randi())
+					var field := RunEvents.fieldable(run)
+					var party: Array = field.slice(turn % 2, turn % 2 + 3) if field.size() > 3 else field
+					var bs := BattleSim.new(Expedition.level_of(c, run), party, run.relics, rng.randi())
 					var r := bs.bot_play(2.0, rng)
 					var downs := int(bs.s.stats.get("hero_downs", 0))
 					if r == "lose": losses[c["goal"]["type"]] = losses.get(c["goal"]["type"], 0) + 1
@@ -293,3 +329,181 @@ func sim_bot(runs: int) -> void:
 	print("  进第 4 个房间时的安稳度：", calm4)
 	print("  走到第几个房间：", rooms_reached, "  剩余金：", gold_end, "  遗物数：", relic_n)
 	print("  输掉的主目标：", losses)
+
+# ---------------------------------------------------------------- 事件（14 §4）
+const OPS := ["gold", "calm", "calm_set", "relic", "relic_trade", "scar", "heal_scars", "bench", "next_battle", "boss_battle", "chain",
+	"shop_mod", "story", "flag", "recruit"]
+const MOD_OPS := ["enemy_add", "enemy_status", "ground_add", "ground_convert", "hero_status", "hero_hp", "param", "no_bonus", "bonus_mult", "boss_boost"]
+
+## 选一个能选的选项（随机），要选对象的随机选一个
+func _take_any_option(run: RunState, rng: RandomNumberGenerator) -> Dictionary:
+	var ev := RunEvents.def(run.event)
+	var ok: Array = ev["options"].filter(func(o): return RunEvents.option_ok(run, o))
+	check(ok.size() >= 1, "%s 至少有一个能选的选项" % run.event)
+	var o: Dictionary = ok[rng.randi_range(0, ok.size() - 1)]
+	var pick := ""
+	if RunEvents.pick_kind(o) != "":
+		var ch := RunEvents.pick_choices(run, o)
+		if check(ch.size() > 0, "%s/%s 有可选对象" % [run.event, o["id"]]): pick = ch[rng.randi_range(0, ch.size() - 1)]
+	return RunEvents.choose(run, run.event, o["id"], pick)
+
+func test_events() -> void:
+	var ready := RunEvents.DB.keys().filter(func(id): return RunEvents.DB[id].get("ready", true))
+	check(ready.size() >= 11, "能用的事件至少 11 个（%d）" % ready.size())
+	for id in RunEvents.DB:
+		var e: Dictionary = RunEvents.DB[id]
+		if not e.get("ready", true): continue
+		var opts: Array = e.get("options", [])
+		check(opts.size() >= 3, "%s 至少 3 个选项" % id)
+		check(opts.any(func(o): return o.get("blue", false)), "%s 至少一个蓝色选项" % id)
+		check(opts.any(func(o): return o.get("requires", []).is_empty()), "%s 至少一个无条件选项" % id)
+		for o in opts:
+			check(str(o.get("preview", "")) != "", "%s/%s 写了结果" % [id, o["id"]])
+			for c in o.get("requires", []): check(RunEvents.cond_text(c) != "", "%s 条件有文字" % id)
+			for ef in o.get("effects", []):
+				check(OPS.has(ef["op"]), "%s/%s 效果 %s 有实现" % [id, o["id"], ef["op"]])
+				for m in ef.get("mods", []): check(MOD_OPS.has(m["op"]), "%s 修正 %s 有实现" % [id, m["op"]])
+				if ef["op"] == "relic" and ef.has("id"): check(not Relics.def(ef["id"]).is_empty(), "%s 的遗物 %s 存在" % [id, ef["id"]])
+				if ef.get("target", "") == "pick": check(RunEvents.pick_kind(o) == "hero", "%s/%s 要选怪物" % [id, o["id"]])
+	# 每个事件的每个选项都真的执行一次，后面的卡都能搭成战斗
+	var n := 0
+	for id in ready:
+		for o in RunEvents.def(id)["options"]:
+			var run := RunState.start(300 + n)
+			n += 1
+			Expedition.begin(run, HEROES, false, {"spare": ["extra01"], "last_run": "lose"})
+			var rt: String = RunEvents.def(id)["rooms"][0]
+			var di := run.door_offer.map(func(d): return d["type"]).find(rt)
+			Expedition.choose_door(run, maxi(0, di))
+			run.gold = 100
+			run.calm = 2
+			run.add("r_ember")
+			run.event = id
+			run.node_index = Expedition.layout_nodes(run).find("event")
+			run.phase = "event"
+			if not RunEvents.option_ok(run, o): continue
+			var pick := ""
+			if RunEvents.pick_kind(o) != "": pick = RunEvents.pick_choices(run, o)[0]
+			var g0 := run.gold
+			RunEvents.choose(run, id, o["id"], pick)
+			check(run.phase in ["cards", "end"], "%s/%s 之后进下一场战斗的选卡（%s）" % [id, o["id"], run.phase])
+			for c in run.card_offer: _try_battle(c, RandomNumberGenerator.new(), run)
+			if o["effects"].any(func(e): return e["op"] == "next_battle"):
+				check(run.card_offer.all(func(c): return c.get("event_mods", []).size() > 0), "%s/%s 的修正写在两张卡上" % [id, o["id"]])
+			if o["effects"].any(func(e): return e["op"] == "gold" and int(e["v"]) > 0): check(run.gold > g0, "%s/%s 加了金" % [id, o["id"]])
+	# 具体规则点
+	var run := RunState.start(77)
+	Expedition.begin(run, HEROES)
+	Expedition.choose_door(run, 0)
+	run.event = "ev_tooth_fairy"
+	check(not RunEvents.option_ok(run, RunEvents.option("ev_tooth_fairy", "C")), "蓝色选项条件不满足时不能选（安稳度 5 > 2）")
+	check(RunEvents.cond_text({"k": "calm", "op": "<=", "v": 2}) == "安稳度 ≤ 2", "条件文字")
+	run.node_index = 2
+	RunEvents.choose(run, "ev_tooth_fairy", "B")
+	check(run.relics.has("r_tooth_coin") and run.chains.size() == 1 and int(run.chains[0]["room"]) == 1, "赊账：牙仙硬币 + 下一个房间的首领战")
+	# 伤痕：最大血量 −1，最多 2 道；包扎去掉
+	var c: Dictionary = run.card_offer[0]
+	run.scars = {"fire01": 3}
+	var L := Expedition.level_of(c, run)
+	var bs := BattleSim.new(L, ["fire01", "water01", "elec01"])
+	var f = bs.s.alive_units("hero").filter(func(u): return u.kind == "fire01")[0]
+	check(f.max_hp == Data.unit_def("fire01")["hp"] - 3 or f.max_hp == 1, "伤痕扣最大血量")
+	# 不能上场：下一场之后恢复
+	run.bench = {"elec01": "next_battle", "water01": "before_boss"}
+	check(RunEvents.fieldable(run).size() == 2, "两只暂时不能上场")
+	Expedition.choose_card(run, 0)
+	Expedition.battle_done(run, {"win": true, "stats": {}, "turn_no": 4})
+	check(not run.bench.has("elec01") and run.bench.has("water01"), "下一场之后回来；首领战之前的还在")
+	# 下一个房间的首领战带上牙仙的精英
+	var r2 := RunState.start(78)
+	Expedition.begin(r2, HEROES)
+	Expedition.choose_door(r2, 0)
+	r2.chains = [{"at": "next_room_boss", "room": 0, "mods": [{"op": "enemy_add", "kind": "crawler", "elite": true, "when": "start", "src": "牙仙"}, {"op": "boss_boost", "hp": 2, "src": "照片"}]}]
+	r2.node_index = Expedition.layout_nodes(r2).find("boss")
+	Expedition.enter_node(r2)
+	var ref := RunState.start(78)
+	Expedition.begin(ref, HEROES)
+	Expedition.choose_door(ref, 0)
+	ref.node_index = r2.node_index
+	Expedition.enter_node(ref)
+	check(r2.card["enemies"].size() == ref.card["enemies"].size() + 1 and r2.card["enemies"][-1].get("elite", false), "连锁：首领战多 1 只精英")
+	check(int(r2.card["enemies"][0]["hp"]) == int(ref.card["enemies"][0]["hp"]) + 2, "连锁：首领血量 +2")
+
+# ---------------------------------------------------------------- 商店（14 §5.2）
+func _shop_random(run: RunState, rng: RandomNumberGenerator) -> void:
+	for t in 4:
+		match rng.randi_range(0, 4):
+			0, 1:
+				var i := rng.randi_range(0, run.shop["slots"].size() - 1)
+				RunShop.buy(run, i)
+			2: RunShop.buy_calm(run)
+			3: RunShop.refresh(run)
+			4:
+				for k in run.scars.keys(): RunShop.bandage(run, k)
+	check(run.gold >= 0, "商店里金币不为负")
+	RunShop.leave(run)
+
+func test_shop() -> void:
+	var run := RunState.start(55)
+	Expedition.begin(run, HEROES)
+	Expedition.choose_door(run, 0)
+	run.room()["mod"] = ""
+	run.room()["bias"] = "gold"
+	run.node_index = Expedition.layout_nodes(run).find("shop")
+	run.gold = 1000
+	Expedition.enter_node(run)
+	var slots: Array = run.shop["slots"]
+	check(run.phase == "shop" and slots.size() == 4, "商店 4 个遗物格")
+	check(slots.filter(func(x): return x["sale"]).size() == 1, "1 件特价")
+	var a := JSON.stringify(slots)
+	var again := RunState.start(55)
+	Expedition.begin(again, HEROES)
+	Expedition.choose_door(again, 0)
+	again.room()["mod"] = ""
+	again.room()["bias"] = "gold"
+	again.node_index = run.node_index
+	for i in 3: Relics.offer(again, 1, HEROES, ["general"])
+	Expedition.enter_node(again)
+	check(JSON.stringify(again.shop["slots"]) == a, "商店的货只取决于种子（无状态）")
+	for i in slots.size():
+		var base := Relics.price(slots[i]["id"])
+		var want := int(ceil(base * 0.5 / 5.0)) * 5 if slots[i]["sale"] else base
+		check(RunShop.slot_price(run, i) == want, "价格：%s %d" % [slots[i]["id"], want])
+	var el: String = Expedition.room_def(run).get("element", "")
+	if Relics.all_ids().any(func(id): return Relics.elems(id).has(el)):
+		check(Relics.elems(slots[2]["id"]).has(el), "第 3 格是房间主题（%s）" % el)
+	# 买
+	var g := run.gold
+	check(RunShop.buy(run, 0) and run.relics.has(slots[0]["id"]) and run.gold == g - RunShop.slot_price(run, 0), "买遗物")
+	check(not RunShop.buy(run, 0), "卖掉的格子不能再买")
+	# 买安稳度：40、60；每家店 2 次；满了不能买
+	run.calm = 3
+	check(RunShop.calm_price(run) == 40, "安稳度 40 起")
+	RunShop.buy_calm(run)
+	check(run.calm == 4 and RunShop.calm_price(run) == 60, "第二次 60")
+	RunShop.buy_calm(run)
+	check(run.calm == 5 and RunShop.calm_why(run) != "", "每家店最多 2 次")
+	# 刷新：15、25，只换没卖的
+	g = run.gold
+	var sold_id: String = slots[0]["id"]
+	check(RunShop.refresh_price(run) == 15, "刷新 15")
+	RunShop.refresh(run)
+	check(run.gold == g - 15 and RunShop.refresh_price(run) == 25 and run.shop["slots"][0]["id"] == sold_id, "刷新 +10，卖掉的格子不补")
+	# 包扎
+	run.scars = {"fire01": 2}
+	check(RunShop.bandage(run, "fire01") and not run.scars.has("fire01"), "包扎去掉伤痕")
+	check(RunShop.bandage_why(run, "water01") != "", "没伤痕不能包扎")
+	# 卖遗物
+	run.add("r_insomnia")
+	check(not RunShop.sellable(run).has("r_insomnia"), "契约不能卖")
+	g = run.gold
+	check(RunShop.sell(run, sold_id) and run.gold == g + RunShop.sell_price(sold_id) and not run.relics.has(sold_id), "卖遗物")
+	# 倍率：吝啬的房东 ×1.2、事件 ×1.25，向上取整到 5；事件"少 1 格"
+	run.room()["mod"] = "stingy"
+	run.shop_mods["room"][str(run.room_index)] = {"price_mult": 1.25, "slot_remove": 1}
+	check(RunShop.bandage_price(run) == 40, "25 × 1.2 × 1.25 = 37.5 → 40")
+	check(RunShop.slot_types(run).size() == 3, "事件让商店少 1 格")
+	run.room()["bias"] = "relic"
+	check(RunShop.slot_types(run).size() == 4, "倾向遗物多 1 格")
+	RunShop.leave(run)
+	check(Expedition.node_type(run) == "boss" and run.shop.is_empty(), "离开商店去首领")

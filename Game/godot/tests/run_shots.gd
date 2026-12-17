@@ -37,12 +37,40 @@ func go() -> void:
 	Expedition.choose_door(run, 0)
 	cor.refresh()
 	await shot("2_cards")
+	# 事件：蓝色选项、选怪物、结果、带修正的任务卡
+	var nodes := Expedition.layout_nodes(run)
+	run.node_index = nodes.find("event")
+	run.phase = "event"
+	run.event = "ev_music_box"
+	run.gold = 20
+	cor.refresh()
+	await shot("e1_event")
+	run.event = "ev_under_bed"
+	cor.event_pick = {"opt": "B"}
+	cor.refresh()
+	await shot("e2_event_pick")
+	cor._choose_event("D", "")
+	await shot("e3_event_result")
+	cor.event_report = {}
+	cor.refresh()
+	await shot("e4_cards_mods")
 	# 第三场：噩梦
-	run.node_index = 2
+	run.node_index = nodes.find("battle_nm")
 	Expedition.enter_node(run)
 	cor.refresh()
 	await shot("3_nightmare")
-	run.node_index = 3
+	# 商店
+	run.node_index = nodes.find("shop")
+	run.gold = 160
+	run.scars = {"fire01": 1}
+	run.room()["mod"] = "stingy"
+	Expedition.enter_node(run)
+	cor.refresh()
+	await shot("s1_shop")
+	RunShop.buy(run, 0)
+	cor.refresh()
+	await shot("s2_shop_bought")
+	run.node_index = nodes.find("boss")
 	Expedition.enter_node(run)
 	cor.refresh()
 	await shot("4_boss")
@@ -54,7 +82,7 @@ func go() -> void:
 	cor.refresh()
 	await shot("5_doors3")
 	Expedition.choose_door(run, 0)
-	run.node_index = 3
+	run.node_index = Expedition.layout_nodes(run).find("boss")
 	Expedition.enter_node(run)
 	cor.refresh()
 	await get_tree().create_timer(0.3).timeout

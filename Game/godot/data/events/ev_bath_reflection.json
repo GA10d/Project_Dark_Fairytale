@@ -1,0 +1,117 @@
+{
+ "schema": 1,
+ "id": "ev_bath_reflection",
+ "title": "浴缸里的倒影",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "浴缸放满了水，水面比缸沿还高一点，却没有溢出来。倒影里的你们比你们慢半拍。数一数，倒影里少了一只。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把手伸进去",
+   "preview": "选 1 只怪物得到 1 道伤痕（本局最大血量 −1）；获得 1 件稀有的水类遗物",
+   "effects": [
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "水"
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "拔掉塞子",
+   "preview": "+20 金；下一场所有水洼开局变成空地，第 1 波增援多 1 只",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "水洼"
+       ],
+       "to": ""
+      },
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "wave1"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让它认出自己",
+   "preview": "水属性怪物下一场开局 +2 护盾，部署区旁边 2 格变成水洼（它会潮湿，怕电）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "$elem:水",
+       "status": "shield",
+       "n": 2
+      },
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 2,
+       "where": "near_deploy"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "水"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "拉上浴帘",
+   "preview": "倒影留在了帘子后面：下一场没有附加目标",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "no_bonus"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ],
+ "_note": "原稿 C 是 +4 经验；经验系统（S9）之前换成护盾"
+}

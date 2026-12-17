@@ -14,5 +14,17 @@
  "bonus_icons": {"gold": 60, "xp": 0},
  "_bonus_icons_note": "经验（S9）上线前 xp 权重为 0",
  "calm_icons_per_room": 2,
- "calm_icons_bias": 3
+ "calm_icons_bias": 3,
+ "shop": {
+  "_doc": "商店（14 §5.2）。slots 是遗物格的类型：general 通用、theme 本房间主元素、special 队伍专属（没有就共鸣，再没有就通用）。倾向「遗物」时多 1 个通用格",
+  "slots": ["general", "general", "theme", "special"],
+  "sale": 0.5,
+  "calm_price": 40,
+  "calm_step": 20,
+  "calm_per_shop": 2,
+  "bandage_price": 25,
+  "refresh_price": 15,
+  "refresh_step": 10,
+  "sell": {"common": 15, "rare": 25, "legendary": 40, "exclusive": 25, "resonance": 30}
+ }
 }

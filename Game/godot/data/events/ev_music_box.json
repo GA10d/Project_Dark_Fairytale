@@ -1,0 +1,107 @@
+{
+ "schema": 1,
+ "id": "ev_music_box",
+ "title": "跑调的八音盒",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {
+  "nursery": 2
+ },
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "走廊尽头的五斗柜上，有一只八音盒在转。上面的芭蕾舞女少了一条腿，摇篮曲每转一圈就慢一点。孩子以前要听着它才睡得着。",
+ "options": [
+  {
+   "id": "A",
+   "text": "上紧发条",
+   "preview": "−1 安稳度；获得 1 件稀有遗物（心力或反应类）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "心力",
+      "反应"
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把它砸碎",
+   "preview": "+25 金；下一场开局多 1 只滚动者",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "roller",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让它短路",
+   "preview": "获得 1 件稀有的电类遗物；电属性怪物下一场不能上场",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "电"
+     ]
+    },
+    {
+     "op": "bench",
+     "target": "$elem:电",
+     "until": "next_battle"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    },
+    {
+     "k": "fieldable",
+     "op": ">=",
+     "v": 4
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "合上盖子",
+   "preview": "−10 金",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

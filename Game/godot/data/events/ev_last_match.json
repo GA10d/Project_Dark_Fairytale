@@ -1,0 +1,125 @@
+{
+ "schema": 1,
+ "id": "ev_last_match",
+ "title": "最后一根火柴",
+ "rooms": [
+  "kitchen",
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "后门没关，雪一直飘进厨房。门口的小女孩捧着火柴盒，只剩最后一根。“买一根吧。买了它，我就能回家了。”",
+ "options": [
+  {
+   "id": "A",
+   "text": "买下它",
+   "preview": "−15 金；下一场开局，敌人那一半的 2 格可燃地形变成火焰",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "[可燃]"
+       ],
+       "to": "火焰",
+       "n": 2,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 15
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把你的温暖给她",
+   "preview": "选 1 只怪物得到 1 道伤痕；+1 安稳度",
+   "effects": [
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "点亮她的灯",
+   "preview": "获得遗物「余烬」（火焰持续 3 轮，敌我都算）；火属性怪物下一场开局带 2 层燃烧",
+   "effects": [
+    {
+     "op": "relic",
+     "id": "r_ember",
+     "fallback": {
+      "tier": "rare",
+      "tags": [
+       "火"
+      ]
+     }
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "$elem:火",
+       "status": "burn",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "关上门",
+   "preview": "雪化在地板上：下一场开局 3 格空地变成水洼",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 3,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ],
+ "_note": "原稿 A 是部署时自己选格点火（place）；先改成敌人一侧随机 2 格"
+}
