@@ -7,7 +7,7 @@ const INK := Color(0.039, 0.063, 0.096)
 const TEXT := Color(0.92, 0.9, 0.95)
 const DIM := Color("8f9bb0")
 const ELEM_COL := {"火": Color(1.0, 0.45, 0.12), "水": Color(0.3, 0.7, 1.0), "毒": Color(0.6, 0.9, 0.2), "电": Color(1.0, 0.92, 0.35), "": Color(0.85, 0.82, 0.9)}
-const HERO_ELEM := {"fire01": "火", "poison01": "毒", "water01": "水", "elec01": "电"}
+const HERO_ELEM := {"fire01": "火", "poison01": "毒", "water01": "水", "elec01": "电", "frost01": "霜", "wax01": "蜡"}
 
 static var _theme: Theme
 
@@ -51,6 +51,13 @@ static func portrait(kind: String, width: int) -> TextureRect:
 	atlas.atlas = preload("res://night/guardians.png")
 	var size := atlas.atlas.get_size() * .5
 	var idx := ["fire01", "poison01", "water01", "elec01"].find(kind)
+	if idx < 0 and ResourceLoader.exists("res://assets/portraits/%s.png" % kind):
+		# 新怪物（策划案 20）：单独一张头像
+		im.texture = load("res://assets/portraits/%s.png" % kind)
+		im.custom_minimum_size = Vector2(width, width)
+		im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		return im
 	if idx < 0: idx = 0
 	atlas.region = Rect2(size * Vector2(idx % 2, floori(idx / 2.0)) + Vector2(3, 3), size - Vector2(6, 6))
 	atlas.filter_clip = true

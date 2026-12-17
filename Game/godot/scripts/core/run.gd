@@ -46,6 +46,7 @@ var shop_mods := {"run": {}, "room": {}}   # 事件改商店：room 按房间序
 var shop := {}                 # 当前这家店：{room, slots, refreshes, calm_bought, bandaged}
 var calm_buys := 0             # 本局买过几次安稳度（价格递增）
 var story: Array = []          # 拿到的剧情碎片
+var beaten: Array = []         # 这一局打败的 Boss：[{house, boss, noted}]（新怪物入住，策划案 20 §2）
 # ---- 请战、羁绊、经验（21，Bonds）
 var bonds: Array = []          # 羁绊 [{a, b, type: lovers / rivals / mentor}]，一只最多一个
 var xp := {}                   # 怪物 -> 本局累计经验

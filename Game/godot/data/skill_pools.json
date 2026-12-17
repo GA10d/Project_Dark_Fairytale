@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "技能池（策划案 12 第 3 节、第 4.2 节）。每只我方怪物 10 个占槽技能：tier 0 = 起始 4 个；1~3 = 可解锁的三层，每层 2 个，order 是层内顺序（候选按 tier、order 取最前面 2 个）。attached = 附属技能（不占槽、不进池，母技能装上就带上）。requires 里的开关不在 features 里时，这个技能不进池（画本里显示为'还没想起来'的剪影）。（2026-12-17：12 §3.7 的技能全部实现；P4-B 完成，§3.9 的冻雨、封口作为第 11 个技能打开。）name/kind/cost/effect 只给工具里还没有的新技能用；已有技能的数值一律读技能配置。missing_warn：没带这个被动时第 ③ 步的警告。",
+ "_doc": "技能池（策划案 12 第 3 节、第 4.2 节）。每只我方怪物 10 个占槽技能：tier 0 = 起始 4 个；1~3 = 可解锁的三层，每层 2 个，order 是层内顺序（候选按 tier、order 取最前面 2 个）。attached = 附属技能（不占槽、不进池，母技能装上就带上）。requires 里的开关不在 features 里时，这个技能不进池（画本里显示为'还没想起来'的剪影）。（2026-12-17：12 §3.7 的技能全部实现；P4-B 完成，§3.9 的冻雨、封口作为第 11 个技能打开。）name/kind/cost/effect 只给工具里还没有的新技能用；已有技能的数值一律读技能配置。missing_warn：没带这个被动时第 ③ 步的警告。unlock = 不是初始怪物：{house, bosses} = 这个房子打败过的不同 Boss 数 ≥ bosses 时入住（策划案 20 §2）。",
  "features": ["P4-B"],
  "team_min": 4,
  "team_max": 5,
@@ -9,7 +9,7 @@
  "catchup_gap": 2,
  "epilogues": 3,
  "starters": ["fire01", "poison01", "water01", "elec01"],
- "names": {"fire01": "天蛾人", "poison01": "噤声婆", "water01": "溺水童灵", "elec01": "发条兔"},
+ "names": {"fire01": "天蛾人", "poison01": "噤声婆", "water01": "溺水童灵", "elec01": "发条兔", "frost01": "冰柜雪人", "wax01": "烛泪"},
  "units": {
   "fire01": {"skills": [
    {"id": "s_001", "tier": 0},
@@ -60,6 +60,30 @@
    {"id": "n_elec01_dragcloud", "tier": 2, "order": 1},
    {"id": "n_elec01_clockwork", "tier": 3, "order": 0},
    {"id": "n_elec01_ground", "tier": 3, "order": 1}
+  ]},
+  "frost01": {"unlock": {"house": "kitchen", "bosses": 1}, "skills": [
+   {"id": "n_frost01_snow", "tier": 0},
+   {"id": "n_frost01_body", "tier": 0, "missing_warn": "冰柜雪人没带雪身：自己的霜攻也会冻住它"},
+   {"id": "n_frost01_icicle", "tier": 0},
+   {"id": "n_frost01_shake", "tier": 0},
+   {"id": "n_frost01_shatter", "tier": 1, "order": 0},
+   {"id": "n_frost01_icepath", "tier": 1, "order": 1},
+   {"id": "n_frost01_coldwave", "tier": 2, "order": 0},
+   {"id": "n_frost01_frostfloor", "tier": 2, "order": 1},
+   {"id": "n_frost01_avalanche", "tier": 3, "order": 0},
+   {"id": "n_frost01_shards", "tier": 3, "order": 1}
+  ]},
+  "wax01": {"unlock": {"house": "attic", "bosses": 1}, "skills": [
+   {"id": "n_wax01_drip", "tier": 0},
+   {"id": "n_wax01_body", "tier": 0, "missing_warn": "烛泪没带蜡身：自己的蜡会把自己定住"},
+   {"id": "n_wax01_wall", "tier": 0},
+   {"id": "n_wax01_wick", "tier": 0},
+   {"id": "n_wax01_seal", "tier": 1, "order": 0},
+   {"id": "n_wax01_armor", "tier": 1, "order": 1},
+   {"id": "n_wax01_river", "tier": 2, "order": 0},
+   {"id": "n_wax01_eternal", "tier": 2, "order": 1},
+   {"id": "n_wax01_harden", "tier": 3, "order": 0},
+   {"id": "n_wax01_brace", "tier": 3, "order": 1}
   ]}
  }
 }

@@ -85,6 +85,7 @@ static func cond(run: RunState, c: Dictionary) -> bool:
 		"roster_spare": return _cmp(run.meta_info.get("spare", []).size(), op, int(c["v"]))
 		"bondable": return _cmp(Bonds.free_kinds(run).size(), op, int(c["v"]))     # 还没有羁绊的怪物（21）
 		"bond_any": return not Bonds.existing_pair(run, c.get("types", [])).is_empty()
+		"spare_has": return run.meta_info.get("spare", []).has(str(c["v"])) and not run.team.has(str(c["v"]))
 	push_warning("未知的事件条件：%s" % c["k"])
 	return false
 
@@ -100,6 +101,7 @@ static func cond_text(c: Dictionary) -> String:
 		"team_has_unit": return "队伍里有%s" % HUD.HERO_NAME.get(str(c["v"]), str(c["v"]))
 		"relic_tag": return "持有%s类遗物 %s %d 件" % [c["v"], opn, int(c.get("n", 1))]
 		"scar_any": return "有怪物带伤痕"
+		"spare_has": return "名册里有%s、这一局没带它" % HUD.HERO_NAME.get(str(c["v"]), str(c["v"]))
 		"meta_last_run": return "上一局%s" % ("失败" if c["v"] == "lose" else "通关")
 		"bondable": return "还没有羁绊的怪物 %s %d 只" % [opn, int(c["v"])]
 		"bond_any": return "队伍里有%s" % ("、".join(c.get("types", []).map(func(t): return Bonds.bond_def(t).get("name", t))) if c.get("types", []).size() else "羁绊")
@@ -277,6 +279,7 @@ static func _effect(run: RunState, ev: Dictionary, e: Dictionary, pick: String, 
 				lines.append_array(Bonds.add_xp(run, kd, int(e.get("v", 1))))
 		"recruit":
 			var spare: Array = run.meta_info.get("spare", []).filter(func(x): return not run.team.has(x))
+			if e.has("kind"): spare = spare.filter(func(x): return x == str(e["kind"]))     # 指定招募（策划案 20 §5.3）
 			var r := RunSeed.rng(run.seed_value, key)
 			RunSeed.shuffle(r, spare)
 			var ids := spare.slice(0, int(e.get("choices", 2)))

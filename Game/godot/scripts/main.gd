@@ -1039,6 +1039,8 @@ func _finish(win: bool) -> void:
 		run.gold += s.gold        # 碎镜子这类遗物在战斗里给的钱
 		var rep := Expedition.battle_done(run, {"win": win and not be, "all_down": s.alive_units("hero").is_empty(), "stats": s.stats,
 			"turn_no": s.turn_no, "party": hero_kinds, "kills_by": s.kills_by, "downed": downed})
+		for k in Meta.note_bosses():      # 打败 Boss：新怪物入住安全屋（策划案 20 §2）
+			rep["lines"].append(["star", "新伙伴：%s 会在安全屋等你" % Profile.display_name(k), "good"])
 		if run.rooms.size() and run.rooms[0].get("result", "") == "clear": Meta.run["room1_cleared"] = true
 		battle_log = []
 		if run.phase != "end": RunSave.save(run.to_dict(), Meta.run)      # 这一场结束：存结算后的局状态，不再带战斗

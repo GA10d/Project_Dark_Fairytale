@@ -5,6 +5,8 @@
   "fire01": {"props": ["lantern"], "skills": {"s_100": {"immune": ["火", "爆炸"], "reaction_immune": ["火"]}, "n_fire01_passlamp": {"opt_in": true, "passives": ["pass_lamp"]}, "n_fire01_scales": {"opt_in": true, "passives": ["scales"]}}},
   "water01": {"skills": {"s_103": {"immune": ["水"], "passives": ["water_body"]}, "n_water01_ripple": {"opt_in": true, "passives": ["ripple"]}, "n_water01_leftover": {"opt_in": true, "passives": ["leftover"]}}},
   "elec01": {"props": ["lightning_rod"], "skills": {"s_104": {"immune": ["电"], "props": ["conductor"]}, "n_elec01_clockwork": {"opt_in": true, "passives": ["clockwork"]}, "n_elec01_ground": {"opt_in": true, "passives": ["grounding"]}}},
+  "frost01": {"skills": {"n_frost01_body": {"immune": ["霜", "冰刺"], "reaction_immune": ["霜"], "passives": ["snow_body"]}, "n_frost01_frostfloor": {"opt_in": true, "passives": ["frost_floor"]}, "n_frost01_avalanche": {"opt_in": true, "passives": ["avalanche"]}, "n_frost01_shards": {"opt_in": true, "passives": ["shards"]}}},
+  "wax01": {"skills": {"n_wax01_body": {"reaction_immune": ["蜡"], "passives": ["melt_body"]}, "n_wax01_eternal": {"opt_in": true, "immune": ["燃烧"], "reaction_immune": ["火"], "passives": ["wax_fire"]}, "n_wax01_harden": {"opt_in": true, "passives": ["set_harder"]}, "n_wax01_brace": {"opt_in": true, "passives": ["wax_bump"]}}},
   "poison01": {"props": ["marks_anchor"], "skills": {"s_102": {"immune": ["中毒"], "passives": ["burst_heal", "silence"]}, "n_poison01_skirt": {"opt_in": true, "passives": ["skirt"]}, "n_poison01_family": {"opt_in": true, "passives": ["family"]}}},
   "moldbear": {"kindling": {"ground": "火焰", "on_death": true}, "aura": {"name": "霉菌", "heal": 1, "on": ["低草", "高草", "荆棘"]}},
   "soapbug": {"trail": ["泡沫"]},

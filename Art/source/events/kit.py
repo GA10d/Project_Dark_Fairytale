@@ -509,6 +509,27 @@ def ghost_child(x, y=FLOOR + 40, s=1.0, flip=False):
 	return g(b, x, y, s, flip)
 
 
+def snowman(x, y=FLOOR + 40, s=1.0, flip=False):
+	"""冰柜雪人（策划案 20）：两个雪球、歪桶帽、树枝手、围巾尾巴"""
+	b = ell(0, -62, 58, 60) + circ(0, -150, 40)
+	b += path("M-26 -186l4 -34h46l6 34z")                      # 桶帽
+	b += path("M44 -96l60 -44l4 6l-40 32l30 -6l2 6l-44 10z")   # 树枝手（右）
+	b += path("M-44 -96l-56 -30l-2 6l40 26l-24 4l2 6l40 -8z")  # 树枝手（左）
+	b += path("M-34 -118h68v14h-20l6 52h-16l-4 -52h-34z")       # 围巾
+	b += ell(-22, -4, 18, 8) + ell(22, -4, 18, 8)
+	return g(b, x, y, s, flip)
+
+
+def candle_girl(x, y=FLOOR + 40, s=1.0, flip=False):
+	"""烛泪（策划案 20）：蜡烛身子往下淌成裙摆，蜡发，头顶一根没点过的烛芯"""
+	b = path("M-60 0c10 -10 20 -14 26 -30l8 -110h52l8 110c6 16 16 20 26 30z")
+	b += path("M-40 0c4 -14 10 -10 12 -26M30 0c-2 -14 -8 -12 -10 -24", 'stroke="#0b0a10" stroke-width="4"')
+	b += path("M-22 -140l-14 -10 4 -8 14 6zM22 -140l16 -8 -2 -8 -16 4z")
+	b += ell(0, -170, 26, 30) + path("M-28 -170c-4 24 -2 40 4 52h8c-4 -14 -4 -30 -2 -46zM28 -170c4 24 2 40 -4 52h-8c4 -14 4 -30 2 -46z")
+	b += path("M-1 -198c-2 -10 4 -16 0 -24l4 0c4 8 -2 14 0 24z")
+	return g(b, x, y, s, flip)
+
+
 def crawler(x, y=FLOOR + 40, s=1.0, flip=False):
 	"""爬行者：一团身子很多条腿"""
 	b = ell(0, -40, 60, 34) + circ(46, -54, 22)
