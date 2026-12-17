@@ -9,7 +9,7 @@ var L: Dictionary
 var result := ""          # win / lose / ""（还在打）
 var recording := false    # 记下操作（测试局内存档的回放用，格式同 main.gd 的 _log）
 var actions: Array = []
-var placed := {}          # 开打前摆好的站位 {种类: 格子}（27；空 = 地图默认 / 突袭打散）
+var placed := {}          # 开打前摆好的站位 {种类: 格子}（28；空 = 地图默认 / 突袭打散）
 
 ## seed_i：Levels.build_from 的第 3 个参数（障碍外观），读档回放时要和当时一样
 func _init(level: Dictionary, heroes: Array, relics := [], battle_seed := 0, loadouts := {}, seed_i := 0) -> void:
@@ -19,7 +19,7 @@ func _init(level: Dictionary, heroes: Array, relics := [], battle_seed := 0, loa
 		if loadouts.has(u.kind): u.loadout = loadouts[u.kind]
 	flow = Flow.new(s, L)
 
-## 开打前布阵（27）：按 {种类: 格子} 摆好；要在 open() 之前调用。不合法的整组不摆，返回 false
+## 开打前布阵（28）：按 {种类: 格子} 摆好；要在 open() 之前调用。不合法的整组不摆，返回 false
 func deploy(placement: Dictionary) -> bool:
 	if placement.is_empty(): return true
 	var ok := Deploy.apply(s, L, placement)

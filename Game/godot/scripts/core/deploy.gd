@@ -1,6 +1,6 @@
 class_name Deploy
 extends RefCounted
-## 开局站位（策划案 27，R22）：战前自由布阵、中间被包围、遭到突袭被打散、抢占先机。
+## 开局站位（策划案 28，R23）：战前自由布阵、中间被包围、遭到突袭被打散、抢占先机。
 ##
 ## 站位种类写在 data/run/formations.json；地图 JSON 的 formation 选一种（不写 = line），
 ## 任务卡上的 formation（事件的战斗修正）优先。能自己摆的站位在开打前给一块布阵区（zone），

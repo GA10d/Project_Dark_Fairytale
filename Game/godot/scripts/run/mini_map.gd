@@ -11,7 +11,7 @@ const ENEMY_COL := {"crawler": Color(0.9, 0.25, 0.2), "spitter": Color(0.55, 0.9
 
 var rows: Array = []
 var card: Dictionary = {}
-var zone := {}     # 布阵区（27）：开打前能摆我方的格子
+var zone := {}     # 布阵区（28）：开打前能摆我方的格子
 var legend: Dictionary = Levels.legend
 
 func show_card(c: Dictionary) -> void:

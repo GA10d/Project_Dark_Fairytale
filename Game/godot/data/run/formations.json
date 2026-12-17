@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "开局站位（策划案 27）。地图 JSON 写 formation（不写 = line）；事件的战斗修正 {op: formation, v: ambush} 会把下一场改掉。deploy_zone（地图 JSON，可选）= 自己指定可布阵的格子。choose = 开打前玩家能不能自己摆；depth = 列阵时从部署格那一排往里数几排；hero_gap / enemy_gap = 切比雪夫距离。",
+ "_doc": "开局站位（策划案 28）。地图 JSON 写 formation（不写 = line）；事件的战斗修正 {op: formation, v: ambush} 会把下一场改掉。deploy_zone（地图 JSON，可选）= 自己指定可布阵的格子。choose = 开打前玩家能不能自己摆；depth = 列阵时从部署格那一排往里数几排；hero_gap / enemy_gap = 切比雪夫距离。",
  "formations": {
   "line": {
    "name": "列阵",

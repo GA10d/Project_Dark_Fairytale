@@ -69,7 +69,7 @@ func run() -> void:
 	game=tree.current_scene
 	if not check(game.level_i==1 and game.s.turn_no<=1 and game.hero_kinds[0]=="elec01","restart and retain team"):return
 	# 开场有黑屏标题卡 + 运镜，等到轮到玩家为止（最多 12 秒）
-	# 开打前先布阵（27）：点"开战"（和右下角按钮同一个入口）
+	# 开打前先布阵（28）：点"开战"（和右下角按钮同一个入口）
 	var deployed := false
 	for i in 120:
 		if game.phase == "deploy":

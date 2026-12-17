@@ -1,5 +1,5 @@
 extends Node
-## 开局站位（策划案 27）的回归测试：布阵区、被包围的地图、突袭打散、自动玩家布阵、存档回放带站位、任务卡上的站位。
+## 开局站位（策划案 28）的回归测试：布阵区、被包围的地图、突袭打散、自动玩家布阵、存档回放带站位、任务卡上的站位。
 ## 运行：Godot --headless --path Game/godot res://tests/deploy_test.tscn
 
 const HEROES := ["fire01", "poison01", "water01", "elec01"]

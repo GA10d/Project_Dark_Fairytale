@@ -27,7 +27,7 @@ var pause_menu
 var tips: TipLayer             # 新手引导：第一场的引导员 + 提示卡（23 §3、§4）
 var onboarded := false         # 这一场的开场提示已经弹过
 static var next_room := {}
-var formation_override := ""   # --formation=：换开局站位试玩（27）
+var formation_override := ""   # --formation=：换开局站位试玩（28）
 var house_override := ""   # --house=：用另一栋房子的布景和家具打这张图（美术自测）
 ## 一局（14）里的这一场：由走廊上选的任务卡生成的关卡；空 = 直接试玩（Demo 三关、--map）
 var exp_L := {}
@@ -36,7 +36,7 @@ var battle_info := {}           # 这一场怎么开的：{heroes, loadouts, see
 var battle_run := {}            # 开打那一刻的局状态（存档用；安稳度在战斗里实时扣，读档时回放重新扣）
 var calm_charged := 0        # 这一场已经扣过安稳度的倒地次数
 var be := false              # 安稳度在这一场里归零了
-signal deploy_done             # 布阵阶段点了"开战"（27）
+signal deploy_done             # 布阵阶段点了"开战"（28）
 var deploy_zone: Array = []    # 布阵阶段能摆的格子
 
 func _ready() -> void:
@@ -103,7 +103,7 @@ func _ready() -> void:
 		if a.begins_with("--relics="): start_relics = Array(a.substr(9).split(",", false))
 		# 换一套布景看看（美术自测）：--house=kitchen
 		if a.begins_with("--house="): house_override = a.substr(8)
-		# 换开局站位试玩（27）：--formation=ambush / scout / center / line
+		# 换开局站位试玩（28）：--formation=ambush / scout / center / line
 		if a.begins_with("--formation="): formation_override = a.substr(12)
 		if a.begins_with("--map="):
 			# 直接试玩某张地图（地图编辑工具的"试玩"）：不在关卡序列里就临时加到末尾
@@ -252,7 +252,7 @@ func _start_level(resumed := false) -> void:
 		battle_run = run.to_dict()
 		_save_battle()
 	flow = Flow.new(s, L)
-	# 开打前能布阵（27）：遗物的开战触发器（有的看我方站在哪）等摆好以后再结算
+	# 开打前能布阵（28）：遗物的开战触发器（有的看我方站在哪）等摆好以后再结算
 	var deploy_on := _deploy_wanted()
 	# 遗物的开战触发器：在搭棋盘之前结算，地形和状态直接画出来；遗物图标等开场以后再闪
 	var open_ev: Array = [] if deploy_on else flow.battle_start()
@@ -965,7 +965,7 @@ func _end_turn() -> void:
 	refresh_intents()
 	await _player_turn()
 
-# ---------------------------------------------------------------- 开打前布阵（27）
+# ---------------------------------------------------------------- 开打前布阵（28）
 ## 这一场开打前要不要让玩家摆（测试里只有写了 deploy 才摆）
 func _deploy_wanted() -> bool:
 	if test_mode != "" and not ("deploy" in test_mode.split(",")): return false
@@ -1095,7 +1095,7 @@ func _resume_battle(b: Dictionary) -> void:
 	battle_run = run.to_dict()
 	var bs := BattleSim.new(L, hero_kinds, run.relics, int(b["seed"]), b.get("loadouts", {}), int(b.get("seed_i", 0)))
 	if b.get("log", []).is_empty() and not b.has("deploy") and Deploy.can_choose(bs.s, L):
-		# 布阵摆到一半退出的：回到布阵（27）
+		# 布阵摆到一半退出的：回到布阵（28）
 		_start_level(true)
 		return
 	if b.has("deploy"):

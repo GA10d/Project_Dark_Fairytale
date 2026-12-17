@@ -414,7 +414,7 @@ static func mission_card(c: Dictionary) -> Control:
 		var cap := ""
 		if c.has("target_count"): cap = "，场上最多 %d 只" % int(c["target_count"].values().max())
 		v.add_child(UIKit.label("增援：%d 波%s%s" % [waves.size(), cap, "，含 %d 只精英" % elites if elites else ""], 16, UIKit.TEXT))
-	# 开局站位（27）：列阵是默认，不写；被包围、突袭、抢占先机写一行
+	# 开局站位（28）：列阵是默认，不写；被包围、突袭、抢占先机写一行
 	var fm := Expedition.formation_of(c)
 	var fname := str(Deploy.info(fm).get("name", ""))
 	if fm != "line" and not c.get("event_mods", []).any(func(x): return str(x).contains(fname)):

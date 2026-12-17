@@ -165,7 +165,7 @@ func test_resume_scene() -> void:
 	var L := Expedition.level_of(run.card, run)
 	var sim := BattleSim.new(L, party, run.relics, bseed, los, run.room_index)
 	sim.recording = true
-	check(sim.deploy(Deploy.bot_plan(sim.s, L)), "开打前布阵（27）")
+	check(sim.deploy(Deploy.bot_plan(sim.s, L)), "开打前布阵（28）")
 	sim.open()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
@@ -195,7 +195,7 @@ func test_resume_scene() -> void:
 	await tree.scene_changed
 	check(not RunSave.exists(), "放弃以后删掉局内存档")
 
-## 布阵摆到一半退出（存档里有这一场、没有站位、没有操作）：读档回到布阵；点开战以后站位存进存档（27）
+## 布阵摆到一半退出（存档里有这一场、没有站位、没有操作）：读档回到布阵；点开战以后站位存进存档（28）
 func test_resume_deploy() -> void:
 	var tree := get_tree()
 	Meta.profile = Profile.create(PROFILE)

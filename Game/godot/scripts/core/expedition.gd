@@ -588,7 +588,7 @@ static func _dist(c: Vector2i, cells: Array) -> int:
 	for p in cells: d = mini(d, maxi(absi(p.x - c.x), absi(p.y - c.y)))
 	return d
 
-## 这张卡的开局站位（27）：事件 / 噩梦修正写在卡上的优先，其次地图模板，默认列阵
+## 这张卡的开局站位（28）：事件 / 噩梦修正写在卡上的优先，其次地图模板，默认列阵
 static func formation_of(card: Dictionary) -> String:
 	var f := str(card.get("formation", ""))
 	if f == "": f = str(TEMPLATES.get(card.get("map", ""), {}).get("formation", "line"))

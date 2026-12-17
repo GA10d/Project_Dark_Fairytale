@@ -1,5 +1,5 @@
 extends Node
-## 开局站位截图（策划案 27，自查用）：任务卡上的站位、被包围的布阵、遭到突袭。走真的一局流程（任务卡 → 挑人 → 布阵）。
+## 开局站位截图（策划案 28，自查用）：任务卡上的站位、被包围的布阵、遭到突袭。走真的一局流程（任务卡 → 挑人 → 布阵）。
 ## 运行：xvfb-run -a -s "-screen 0 1600x900x24" godot --path Game/godot --rendering-driver opengl3 res://tests/deploy_shots.tscn
 ## 输出到 Game/_shots/deploy_*.png
 

@@ -321,7 +321,7 @@ func _round_style(bg: Color, border: Color, radius := 48) -> StyleBoxFlat:
 	sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 14; sb.content_margin_bottom = 14
 	return sb
 
-## 布阵阶段（27）：右下角的按钮变成"开战"
+## 布阵阶段（28）：右下角的按钮变成"开战"
 func set_deploy(on: bool) -> void:
 	end_btn.text = "开战" if on else "结束回合"
 	end_btn.icon = Icons.tex("sword" if on else "moon", 1.6)
