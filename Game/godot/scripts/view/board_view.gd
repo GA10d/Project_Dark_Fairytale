@@ -666,6 +666,8 @@ func _strip() -> Node3D:
 		var base := body.to_global(Vector3(-0.3 + 0.15 * k + 0.07, 0.2, 0.0))
 		FX.bolt(self, base, base + Vector3(randf_range(-0.12, 0.12), randf_range(0.08, 0.18), randf_range(-0.12, 0.12)), Color(0.65, 0.85, 1.0), 0.14, 0.04, 0.012)
 		FX.flash_light(self, base + Vector3(0, 0.1, 0), Color(0.6, 0.8, 1.0), 1.6, 1.5, 0.15))
+	return n
+
 ## 锅炉（地下室，27 §2）：挡路的老式铸铁锅炉，矮胖的圆罐 + 压力表 + 往上走的管子，炉门一条红缝。
 ## 规则：撞上去燃烧 1 层；四周 8 格的冰每轮融回水，寒潮冻不到。所以画一圈淡淡的暖光和往上飘的白汽
 func _boiler() -> Node3D:
