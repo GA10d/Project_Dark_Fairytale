@@ -124,7 +124,7 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 				u.max_hp = maxi(1, u.max_hp + int(d["max_hp"]))
 				u.hp = mini(u.hp, u.max_hp)
 			if d.has("hp"): u.hp = clampi(u.hp + int(d["hp"]), 1, u.max_hp)
-			for st in ["shield", "burn", "poison"]:
+			for st in ["shield", "burn", "poison", "chill", "frozen", "rooted"]:
 				if d.has(st): u.set(st, int(u.get(st)) + int(d[st]))
 			if int(d.get("wet", 0)) > 0: u.wet = true
 	var es: Dictionary = L.get("enemy_status", {})

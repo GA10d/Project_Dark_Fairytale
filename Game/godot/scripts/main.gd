@@ -475,6 +475,9 @@ func _preview(t) -> void:
 		if after.poison != orig.poison: items.append(["poison", Color(0.6, 1, 0.2), "→%d" % after.poison])
 		if after.wet != orig.wet: items.append(["wet", Color(0.4, 0.75, 1) if after.wet else Color(0.5, 0.5, 0.5), ""])
 		if after.rage > orig.rage: items.append(["rage", Color(1, 0.4, 0.1), ""])
+		if after.frozen > 0 and orig.frozen == 0: items.append(["ice", Color(0.6, 0.85, 1.0), ""])
+		elif after.chill > 0 and orig.chill == 0: items.append(["slide", Color(0.7, 0.9, 1.0), ""])
+		if after.rooted > 0 and orig.rooted == 0: items.append(["wax", Color(1.0, 0.88, 0.62), ""])
 		if items.size() > 0: _float_icons("preview", p, items)
 		if after.alive and after.pos != orig.pos:
 			_arrow("preview", orig.pos, after.pos, Color(1, 1, 1))

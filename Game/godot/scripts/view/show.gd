@@ -2,7 +2,7 @@ class_name Show
 extends Node
 ## 演出：把结算事件播成动作、特效、音效和镜头。普通攻击干脆利落，大招按分镜做完整演出。
 
-const EL_COL := {"火": Color(1.0, 0.45, 0.12), "水": Color(0.35, 0.7, 1.0), "毒": Color(0.55, 0.95, 0.2), "电": Color(0.75, 0.85, 1.0), "": Color(0.95, 0.9, 0.85)}
+const EL_COL := {"火": Color(1.0, 0.45, 0.12), "水": Color(0.35, 0.7, 1.0), "毒": Color(0.55, 0.95, 0.2), "电": Color(0.75, 0.85, 1.0), "霜": Color(0.75, 0.92, 1.0), "蜡": Color(1.0, 0.88, 0.6), "": Color(0.95, 0.9, 0.85)}
 
 var m   # main
 var speed := 1.0
@@ -167,6 +167,11 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 					FX.one_shot(m.board, FX.sparks(Color(0.6, 1.0, 0.25), 14, 1.2, 0.6, -1.0, 0.05), v.chest(), 1.0)
 				"wet":
 					FX.one_shot(m.board, FX.splash(16), v.chest(), 1.0)
+				"chill", "frozen":
+					FX.one_shot(m.board, FX.sparks(Color(0.8, 0.95, 1.0), 18, 1.6, 0.5, -2.0, 0.05), v.chest(), 1.0)
+					Audio.sfx("shield", -8.0, 0.05, 0.7)
+				"rooted":
+					FX.one_shot(m.board, FX.sparks(Color(1.0, 0.9, 0.65), 14, 1.0, 0.5, -4.0, 0.06), v.chest(), 1.0)
 		"ground":
 			await ground_change(e)
 		"heart":
@@ -196,6 +201,13 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			Audio.sfx("whoosh", -6.0)
 			await v.slide(P(e["to"]), 0.2)
 			m.board.rustle(e["to"]); m.board.ripple(e["to"])
+		"thaw":
+			# 冻结挡掉这一下：冰壳碎开
+			var v := view(e["uid"])
+			if v: FX.one_shot(m.board, FX.sparks(Color(0.75, 0.92, 1.0), 26, 2.6, 0.5, -6.0, 0.06), v.chest(), 1.0)
+			Audio.sfx("globe_shatter", -10.0)
+		"intent_cancel":
+			pass   # 意图标记在下一次刷新时消失
 		"fall":
 			# 坠落：往下沉进坑里（死亡事件紧跟着播；精英退回上一格时后面有 push）
 			var v := view(e["uid"])

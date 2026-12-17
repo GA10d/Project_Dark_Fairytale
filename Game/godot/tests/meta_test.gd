@@ -45,8 +45,9 @@ func run_with(battles: Dictionary, room1 := true) -> Dictionary:
 # ---------------------------------------------------------------- 数据
 func test_pool_shape() -> void:
 	for k in Profile.DB["starters"]:
-		var p := Profile.pool(k)
-		ok(p.size() == 10, "%s 技能池应该是 10 个（%d）" % [k, p.size()])
+		# 基础 10 个（12 §3）；带 requires 的是后加的第 11 个（12 §3.9），不算进形状检查
+		var p := Profile.pool(k).filter(func(e): return e.get("requires", []).is_empty())
+		ok(p.size() == 10, "%s 基础技能池应该是 10 个（%d）" % [k, p.size()])
 		ok(Profile.starter_ids(k).size() == 4, "%s 起始应该 4 个" % k)
 		for t in [1, 2, 3]:
 			ok(p.filter(func(e): return Profile.tier(e) == t).size() == 2, "%s 第 %d 层应该 2 个" % [k, t])

@@ -304,7 +304,10 @@ func set_ground(c: Vector2i, gname: String, why := "", dur := 0) -> void:
 	var old := s.g(c)
 	# 阻挡地形（蜡块）不会长在单位身上：有人站着时改成 occupied_to（熔蜡凝固不了，保持熔蜡）
 	if gname != "" and s.gprop(gname, "block") and s.unit_at(c) != null:
+		var encase: Array = s.tdef(gname).get("encase", [])    # 熔蜡凝固时把站着的单位封住（定身）
 		gname = str(s.tdef(gname).get("occupied_to", old))
+		for u in s.units_at(c):
+			if u.side != "target": run_fx(u, encase, c)
 	if old == gname:
 		if s.has_dur(gname): s.gtime[c] = dur if dur > 0 else s.dur(gname)
 		return
@@ -325,7 +328,11 @@ func react(kind: String, cell := Vector2i(-99, -99)) -> void:
 		ev.append({"t": "heart", "value": s.heart, "gain": 1, "cell": cell, "kind": kind})
 
 func status_ev(u, what: String) -> void:
-	ev.append({"t": "status", "uid": u.uid, "what": what, "burn": u.burn, "poison": u.poison, "wet": u.wet, "shield": u.shield, "rage": u.rage})
+	var e := {"t": "status", "uid": u.uid, "what": what, "burn": u.burn, "poison": u.poison, "wet": u.wet, "shield": u.shield, "rage": u.rage}
+	# 霜、蜡的状态只在有的时候写进事件（没有霜、蜡的对局事件逐字不变，方便核对指纹）
+	if u.chill > 0 or u.frozen > 0 or u.rooted > 0 or what in ["warm", "thaw", "unroot"]:
+		e["chill"] = u.chill; e["frozen"] = u.frozen; e["rooted"] = u.rooted
+	ev.append(e)
 
 # ---------------------------------------------------------------- 伤害
 func immune(u, kind: String) -> bool:
@@ -336,6 +343,14 @@ func damage(u, amount: int, kind: String) -> void:
 	if immune(u, kind):
 		ev.append({"t": "immune", "uid": u.uid, "kind": kind})
 		return
+	if u.frozen > 0:
+		# 冻结：这一下被冰挡掉，解冻（R5 §3.1）
+		u.frozen = 0
+		ev.append({"t": "thaw", "uid": u.uid, "cell": u.pos, "kind": kind})
+		status_ev(u, "thaw")
+		return
+	if u.rooted > 0 and kind == "爆炸":
+		u.rooted = 0; status_ev(u, "unroot")
 	var a := amount
 	var absorbed := mini(u.shield, a)
 	u.shield -= absorbed; a -= absorbed
@@ -396,6 +411,9 @@ func _fx_match(u, row: Dictionary) -> bool:
 		"wet": if not u.wet: return false
 		"dry": if u.wet: return false
 		"poisoned": if u.poison <= 0: return false
+		"chilled": if u.chill <= 0: return false
+		"frozen": if u.frozen <= 0: return false
+		"rooted": if u.rooted <= 0: return false
 	if row.has("passive") and not unit_has_passive(u, row["passive"]): return false
 	return true
 
@@ -416,6 +434,14 @@ func _fx_apply(u, row: Dictionary, c: Vector2i, n: int) -> void:
 		"explode": explode(c)
 		"add_poison": add_poison(u, n)
 		"poison_burst": if u.alive: poison_burst(u)
+		"freeze":
+			# 冻结：n 轮；宣告的攻击取消（R5 §3.1）
+			u.frozen = maxi(u.frozen, n)
+			u.chill = 0
+			if not u.intent.is_empty():
+				u.intent = {}
+				ev.append({"t": "intent_cancel", "uid": u.uid})
+			status_ev(u, "frozen")
 		var sp: push_error("未知的效果 special：" + str(sp))
 
 ## 地形效果：逐行执行（不是只取第一条）；条件不满足时执行 else
@@ -485,6 +511,11 @@ func element_ground(c: Vector2i, el: String) -> void:
 				set_ground(c, row["to"], row.get("why", ""), int(row.get("dur", 0)))
 				if row.has("react"): react(row["react"], c)
 			"explode": explode(c)
+			"extend":
+				# 添柴：地形持续时间 +n（蜡攻打火焰）
+				if row.has("react"): react(row["react"], c)
+				if s.gtime.has(c): s.gtime[c] = int(s.gtime[c]) + num(row.get("n", 1))
+				ev.append({"t": "ground", "cell": c, "from": gn, "to": gn, "why": row.get("why", "添柴")})
 			"thorn_spread":
 				# 一圈一圈往外蔓延（rings 默认 1；遗物"蔓生"改成 2）
 				if row.has("react"): react(row["react"], c)
@@ -550,6 +581,7 @@ func is_conductor(c: Vector2i) -> bool:
 	if gprop(s.g(c), "conductor"): return true
 	var u = s.unit_at(c)
 	if u == null: return false
+	if u.frozen > 0 or u.rooted > 0: return false      # 冰、蜡绝缘
 	if u.wet or unit_has_prop(u, "conductor"): return true
 	# 金属味：中毒的单位也导电
 	return u.poison > 0 and s.rs["status_props"].get("poison", {}).has("conductor")
@@ -651,6 +683,8 @@ func enter(u, c: Vector2i) -> void:
 ## 走完以后只在终点格结算一次完整的 enter（相遇反应）。
 func push(u, dir: Vector2i, dist := 1) -> void:
 	if u == null or not u.alive or dir == Vector2i.ZERO: return
+	if u.rooted > 0 and u.side != "target":
+		u.rooted = 0; status_ev(u, "unroot")     # 被推动解除定身
 	var left := dist
 	var moved := false
 	var guard := 0
@@ -678,9 +712,9 @@ func push(u, dir: Vector2i, dist := 1) -> void:
 		if not u.alive: return
 	if moved and u.alive: enter(u, u.pos)
 
-## 单位自己被推时会不会滑（冰冷 / 冻结在 P4-B 的霜里加）
-func slides(_u) -> bool:
-	return false
+## 单位自己被推时会不会滑：冰冷、冻结（R5 §3.1）
+func slides(u) -> bool:
+	return u.chill > 0 or u.frozen > 0
 
 func _bump(u, dir: Vector2i, to: Vector2i, o) -> void:
 	ev.append({"t": "bump", "uid": u.uid, "dir": dir, "cell": u.pos, "other": o.uid if o else -1})
@@ -736,6 +770,7 @@ func walk(u, path: Array) -> void:
 
 ## BFS 可走范围：友军可穿过，敌人挡路，不能停在有人的格子
 func reachable(u) -> Dictionary:
+	if u.frozen > 0 or u.rooted > 0: return {}     # 冻结、定身：不能移动
 	var res := {u.pos: [u.pos]}
 	var frontier := [u.pos]
 	var steps := 0
@@ -768,6 +803,7 @@ func reachable(u) -> Dictionary:
 # ---------------------------------------------------------------- 技能：选点
 func skill_usable(u, sk: Dictionary) -> bool:
 	if sk.is_empty() or sk.get("kind") == "被动": return false
+	if u.frozen > 0: return false                  # 冻结：不能行动
 	sk = mod_skill(sk)
 	if u.kind == "fire01":
 		if sk["name"] == "扑火" and u.rage <= 0: return false
@@ -1281,7 +1317,7 @@ func dot_phase() -> Array:
 	var spread := []
 	var family = holder("family")   # 家事：只传给敌人，每次 2 层
 	for u in s.units:
-		if not u.alive or u.poison <= 0: continue
+		if not u.alive or u.poison <= 0 or u.frozen > 0: continue    # 冻结：中毒不结算、不传染
 		ev.append({"t": "poison_tick", "uid": u.uid})
 		damage(u, prm("poison_tick_dmg"), "中毒")
 		var got := {}
@@ -1421,6 +1457,7 @@ func scene_phase() -> Array:
 		var rows: Array = _skirt_rows(u, s.g(u.pos), s.tdef(s.g(u.pos)).get("stand", []))
 		if rows.size() and not _exempt(u, s.g(u.pos)): run_fx(u, rows, u.pos)
 	conveyor_phase()
+	status_countdown()
 	for c in s.gtime.keys():
 		if not s.ground.has(c): continue
 		if spread.has(c) and s.g(c) == spread[c]: continue   # 本轮刚蔓延过来的火：持续时间从下一轮开始算
@@ -1428,6 +1465,15 @@ func scene_phase() -> Array:
 		if s.gtime[c] <= 0:
 			set_ground(c, str(s.tdef(s.g(c)).get("expire_to", "")), "消散")
 	return ev
+
+## 冰冷、冻结、定身：每个场景回合减 1 轮
+func status_countdown() -> void:
+	for u in s.units:
+		if not u.alive: continue
+		for k in ["chill", "frozen", "rooted"]:
+			if int(u.get(k)) > 0:
+				u.set(k, int(u.get(k)) - 1)
+				if int(u.get(k)) == 0: status_ev(u, {"chill": "warm", "frozen": "thaw", "rooted": "unroot"}[k])
 
 ## 推送地形（水流、玩具轨道）：把上面的单位按箭头推 1 格。先记下谁站在推送格上，同一回合不接力（R5 §A.8②）
 func conveyor_phase() -> void:

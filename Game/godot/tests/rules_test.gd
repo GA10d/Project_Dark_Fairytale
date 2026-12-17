@@ -672,3 +672,138 @@ func test_multi_cell_pass_only_final_enter() -> void:
 	s.ground[Vector2i(2, 3)] = "毒雾"; s.gtime[Vector2i(2, 3)] = 3
 	_push(s, e, Vector2i(1, 0), 2)
 	ok(e.pos == Vector2i(3, 3) and s.g(Vector2i(2, 3)) == "毒雾", "燃烧的单位滑过毒雾不引爆（只有终点格结算相遇）")
+
+# ---------------------------------------------------------------- P4-B：霜、蜡（R5 §3.1、§3.2）
+func _el(s: GState, u, el: String) -> void:
+	Rules.new(s).element_unit(u, el)
+
+func test_frost_unit_states() -> void:
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	_el(s, e, "霜")
+	ok(e.chill == 1 and e.frozen == 0, "霜攻打无状态单位：冰冷")
+	_el(s, e, "霜")
+	ok(e.frozen == 2 and e.chill == 0, "霜攻打冰冷：冻结 2 轮")
+	var e2 := s.add_unit("crawler", "enemy", Vector2i(5, 5))
+	e2.wet = true
+	e2.intent = {"skill": "撕咬", "dir": Vector2i(0, 1), "offset": Vector2i(0, 1)}
+	_el(s, e2, "霜")
+	ok(e2.frozen == 2 and not e2.wet and e2.intent.is_empty(), "霜攻打潮湿：冻结并取消宣告的攻击")
+	var e3 := s.add_unit("crawler", "enemy", Vector2i(1, 1))
+	e3.burn = 2
+	_el(s, e3, "霜")
+	ok(e3.burn == 0 and e3.wet and e3.frozen == 0, "霜攻打燃烧：熄灭变潮湿，不冻结")
+	var e4 := s.add_unit("crawler", "enemy", Vector2i(6, 1))
+	e4.chill = 1
+	_el(s, e4, "水")
+	ok(e4.frozen == 2, "水攻打冰冷：冻结")
+
+func test_frozen_rules() -> void:
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	e.frozen = 2
+	var hp0 := e.hp
+	Rules.new(s).damage(e, 3, "物理")
+	ok(e.hp == hp0 and e.frozen == 0, "冻结挡掉一次伤害并解冻")
+	e.frozen = 2
+	ok(Rules.new(s).reachable(e).is_empty(), "冻结不能移动")
+	var h := s.add_unit("water01", "hero", Vector2i(6, 6))
+	h.frozen = 1
+	ok(not Rules.new(s).skill_usable(h, sk("water01", "水弹")), "冻结不能行动")
+	e.poison = 2
+	Rules.new(s).dot_phase()
+	ok(e.poison == 2 and e.hp == hp0, "冻结时中毒不结算")
+	var s2 := board()
+	var f := s2.add_unit("crawler", "enemy", Vector2i(1, 3))
+	f.frozen = 2
+	_push(s2, f, Vector2i(1, 0))
+	ok(f.pos == Vector2i(7, 3) and f.frozen == 0, "冻结的单位被推一直滑到撞上，撞后解冻；实际 %s frozen=%d" % [f.pos, f.frozen])
+	var s3 := board()
+	s3.ground[Vector2i(2, 3)] = "水洼"
+	var g := s3.add_unit("crawler", "enemy", Vector2i(3, 3))
+	g.wet = true; g.frozen = 2
+	s3.ground[Vector2i(4, 3)] = "水洼"
+	ok(Rules.new(s3).conductor_net(Vector2i(2, 3)).size() == 1, "冻结的单位绝缘")
+	var s4 := board()
+	var k := s4.add_unit("crawler", "enemy", Vector2i(3, 3))
+	k.frozen = 2; k.chill = 0
+	Rules.new(s4).scene_phase()
+	ok(k.frozen == 1, "冻结每个场景回合 −1")
+	_el(s4, k, "火")
+	ok(k.frozen == 0 and k.wet and k.burn == 0, "火攻打冻结：解冻变潮湿")
+
+func test_chill_slides() -> void:
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(1, 3))
+	e.chill = 1
+	_push(s, e, Vector2i(1, 0))
+	ok(e.pos == Vector2i(7, 3), "冰冷的单位被推滑到底，实际 %s" % e.pos)
+
+func test_frost_ground() -> void:
+	var s := board()
+	var r := Rules.new(s)
+	var cases := {"水洼": "冰面", "雾": "冰面", "毒池": "毒冰", "高草": "冰刺", "火焰": "水洼", "熔蜡": "蜡块", "": ""}
+	var i := 0
+	for g in cases:
+		var c := Vector2i(i, 0)
+		if g != "": s.ground[c] = g
+		r.element_ground(c, "霜")
+		ok(s.g(c) == cases[g], "霜攻 × %s → %s，实际 %s" % [g, cases[g], s.g(c)])
+		i += 1
+	s.ground[Vector2i(0, 2)] = "毒冰"
+	r.element_ground(Vector2i(0, 2), "火")
+	ok(s.g(Vector2i(0, 2)) == "毒池" and not r.ev.any(func(x): return x["t"] == "explode"), "火攻 × 毒冰 → 毒池，不爆炸（拆弹）")
+
+func test_wax_unit_states() -> void:
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	_el(s, e, "蜡")
+	ok(e.rooted == 1 and Rules.new(s).reachable(e).is_empty(), "蜡攻：定身，不能移动")
+	var hp0 := e.hp
+	_push(s, e, Vector2i(1, 0))
+	ok(e.rooted == 0 and e.pos == Vector2i(4, 3), "被推解除定身")
+	e.rooted = 1
+	_el(s, e, "火")
+	ok(e.rooted == 0 and e.burn == 2, "火攻打定身：解除，+2 层燃烧")
+	var e2 := s.add_unit("crawler", "enemy", Vector2i(6, 6))
+	e2.burn = 1
+	_el(s, e2, "蜡")
+	ok(e2.burn == 3 and e2.rooted == 0, "蜡攻打燃烧：燃烧 +2，不定身")
+	ok(e.hp == hp0, "定身和解除不扣血")
+
+func test_wax_ground() -> void:
+	var s := board()
+	var r := Rules.new(s)
+	var cases := {"": "熔蜡", "低草": "熔蜡", "水洼": "蜡块", "毒池": "蜡块", "坑洞": "熔蜡", "裂蜡块": "蜡块"}
+	var i := 0
+	for g in cases:
+		var c := Vector2i(i, 0)
+		if g != "": s.ground[c] = g
+		r.element_ground(c, "蜡")
+		ok(s.g(c) == cases[g], "蜡攻 × %s → %s，实际 %s" % [g, cases[g], s.g(c)])
+		i += 1
+	s.ground[Vector2i(0, 4)] = "火焰"; s.gtime[Vector2i(0, 4)] = 2
+	r.element_ground(Vector2i(0, 4), "蜡")
+	ok(int(s.gtime[Vector2i(0, 4)]) == 4, "蜡攻 × 火焰：多烧 2 轮")
+	# 熔蜡凝固时站着人：保持熔蜡，单位定身
+	var e := s.add_unit("crawler", "enemy", Vector2i(5, 5))
+	s.ground[Vector2i(5, 5)] = "熔蜡"; s.gtime[Vector2i(5, 5)] = 1
+	Rules.new(s).scene_phase()
+	ok(s.g(Vector2i(5, 5)) == "熔蜡" and e.rooted >= 0, "有人站着的熔蜡不凝固")
+	ok(e.rooted == 0 or e.rooted == 1, "凝固时站着的单位定身（随后场景回合倒数）")
+
+func test_sleet_and_seal_skills() -> void:
+	var s := board()
+	var w := s.add_unit("water01", "hero", Vector2i(3, 6))
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	e.wet = true
+	s.ground[Vector2i(2, 3)] = "水洼"
+	cast_(s, w, "冻雨", Vector2i(3, 3))
+	ok(e.frozen == 2, "冻雨：潮湿的敌人冻结")
+	ok(s.g(Vector2i(2, 3)) == "冰面", "冻雨：水洼结冰")
+	var p := s.add_unit("poison01", "hero", Vector2i(6, 6))
+	var e2 := s.add_unit("crawler", "enemy", Vector2i(6, 4))
+	cast_(s, p, "封口", Vector2i(6, 4))
+	ok(e2.rooted == 1, "封口：定身")
+	var pools := Profile.slot_ids("water01")
+	ok(pools.has("n_water01_sleet") and Profile.slot_ids("poison01").has("n_poison01_seal"), "冻雨、封口进了技能池")

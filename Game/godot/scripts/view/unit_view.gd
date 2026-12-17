@@ -19,6 +19,9 @@ var shield := 0
 var burn := 0
 var poison := 0
 var wet := false
+var chill := 0
+var frozen := 0
+var rooted := 0
 var rage := 0
 var dead := false
 var t := 0.0
@@ -33,7 +36,7 @@ var rank := ""   # boss（首领：放大、王冠）/ elite（精英：略大�
 
 func setup(u, camera: Camera3D) -> void:
 	uid = u.uid; kind = u.kind; side = u.side
-	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage
+	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage; chill = u.chill; frozen = u.frozen; rooted = u.rooted
 	cam = camera
 	t = randf() * 10.0
 	model = Models.make(kind)
@@ -368,6 +371,9 @@ func refresh_status() -> void:
 	if poison > 0: icons.append(["poison", Color(0.6, 0.95, 0.2), poison])
 	if wet: icons.append(["wet", Color(0.4, 0.75, 1.0), 0])
 	if rage > 0: icons.append(["rage", Color(1, 0.4, 0.1), rage])
+	if frozen > 0: icons.append(["ice", Color(0.6, 0.85, 1.0), frozen])
+	elif chill > 0: icons.append(["slide", Color(0.7, 0.9, 1.0), 0])
+	if rooted > 0: icons.append(["wax", Color(1.0, 0.88, 0.62), 0])
 	var ix0 := -(icons.size() - 1) * 0.2 * 0.5
 	for i in icons.size():
 		var e: Array = icons[i]
@@ -387,16 +393,19 @@ func apply(ev: Dictionary) -> void:
 	if ev.has("poison"): poison = ev["poison"]
 	if ev.has("wet"): wet = ev["wet"]
 	if ev.has("rage"): rage = ev["rage"]
+	if ev.get("t", "") == "status":
+		# 状态事件只在有霜、蜡状态时才带这三个键；没带 = 都是 0
+		chill = int(ev.get("chill", 0)); frozen = int(ev.get("frozen", 0)); rooted = int(ev.get("rooted", 0))
 	refresh_status()
 	refresh_fx()
 
 func sync(u) -> void:
-	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage
+	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage; chill = u.chill; frozen = u.frozen; rooted = u.rooted
 	refresh_status(); refresh_fx()
 
 # ---------------------------------------------------------------- 状态特效
 func _clear_status_fx() -> void:
-	for k in ["burn", "wet", "poison", "shield"]:
+	for k in ["burn", "wet", "poison", "shield", "frozen", "rooted"]:
 		if fx.has(k) and is_instance_valid(fx[k]): fx[k].queue_free()
 		fx.erase(k)
 
@@ -424,6 +433,29 @@ func refresh_fx() -> void:
 			"colors": [Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)], "mat": FX.glow_mat(Color(0.55, 0.95, 0.2), 2.0)})
 		b.position.y = h * 0.45
 		return b)
+	_toggle("frozen", frozen > 0, func():
+		# 冻结：一层半透明的冰壳
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new(); bm.size = Vector3(0.7, h * 1.05, 0.7)
+		mi.mesh = bm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.7, 0.88, 1.0, 0.35); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = 0.05; m.metallic = 0.2
+		m.emission_enabled = true; m.emission = Color(0.3, 0.5, 0.7); m.emission_energy_multiplier = 0.3
+		mi.material_override = m
+		mi.position.y = h * 0.5
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return mi)
+	_toggle("rooted", rooted > 0, func():
+		# 定身：脚下一圈凝固的蜡
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new(); cm.top_radius = 0.34; cm.bottom_radius = 0.42; cm.height = h * 0.25
+		mi.mesh = cm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.96, 0.88, 0.68); m.roughness = 0.35
+		mi.material_override = m
+		mi.position.y = h * 0.12
+		return mi)
 	_toggle("shield", shield > 0, func():
 		var mi := MeshInstance3D.new()
 		var sm := SphereMesh.new(); sm.radius = 0.62; sm.height = h * 1.35; sm.radial_segments = 24; sm.rings = 12

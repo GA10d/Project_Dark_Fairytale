@@ -9,8 +9,106 @@
  "tags": [],
  "weight": 1,
  "appear": [],
- "ready": false,
+ "ready": true,
  "text": "旧冰柜还在嗡嗡地响。里面只有一个生日蛋糕，蜡烛已经插好了。数一数，比孩子的年龄多一根。",
- "options": [],
- "_note": "用到冰冷和冰面，P4-B 做完再写选项（14 §4.4 E11）"
+ "options": [
+  {
+   "id": "A",
+   "text": "每人吃一口",
+   "preview": "+15 金；下一场上场的怪物开局全部冰冷（被推时会滑行，持续 1 轮）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "chill",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "吹灭蜡烛许个愿",
+   "preview": "-20 金；+1 安稳度",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -20
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 20
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把多出来的那根点着",
+   "preview": "记起一段往事；本房间商店价格 ×0.8；蜡油滴在火属性的怪物身上：它得到 1 道伤痕",
+   "effects": [
+    {
+     "op": "story",
+     "id": "frag_cake_01"
+    },
+    {
+     "op": "shop_mod",
+     "price_mult": 0.8,
+     "scope": "room"
+    },
+    {
+     "op": "scar",
+     "target": "$elem:火",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "关上冰柜",
+   "preview": "冷气漏了出来：下一场开局 3 格水洼变成冰面",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "水洼"
+       ],
+       "n": 3,
+       "to": "冰面"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ],
+ "_note": "P4-B 完成后打开（14 §4.4 E11）。A 的 +2 经验等 S9，先换成 +15 金；D 的'水洼不够用空地补'先不做，只转换现有水洼；C 的'商店所有遗物 ×0.8'用本房间价格 ×0.8 代替"
 }
