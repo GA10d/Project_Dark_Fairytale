@@ -161,7 +161,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 					m.hud.float_text(screen(v.top()), "0", Color(0.7, 0.7, 0.75), 26)
 				else:
 					# 机制 Boss 打不动（19 §1）：说清楚为什么
-					m.hud.float_text(screen(v.top()), {"ward": "有护符", "dark": "太暗了", "ground": "站在草上"}.get(why, "0"), Color(1.0, 0.85, 0.5), 28)
+					m.hud.float_text(screen(v.top()), {"ward": "有护符", "dark": "太暗了", "ground": "站在草上", "fur": "打不疼"}.get(why, "0"), Color(1.0, 0.85, 0.5), 28)
 					Audio.sfx("shield", -6.0, 0.05, 0.4)
 		"summon":
 			# 分裂 / 叫来小怪 / 产卵（19 §3）

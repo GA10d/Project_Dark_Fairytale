@@ -1393,7 +1393,9 @@ func _unit_extra(u) -> Dictionary:
 			"dark": ex["guard_now"] = "现在打不动：太暗了"
 			"ground": ex["guard_now"] = "现在打不动：站在草上"
 			_:
-				if Rules.unit_rule(u).has("warded_by") or Rules.unit_rule(u).has("lit_only") or Rules.unit_rule(u).has("immune_on"):
+				if Rules.unit_rule(u).has("hurt_only"):
+					ex["guard_now"] = "只有撞上东西、掉下去才受伤"
+				elif Rules.unit_rule(u).has("warded_by") or Rules.unit_rule(u).has("lit_only") or Rules.unit_rule(u).has("immune_on"):
 					ex["guard_now"] = "现在打得动！"
 	if u.side == "enemy" and not u.intent.is_empty():
 		var cells := r.intent_cells(u)

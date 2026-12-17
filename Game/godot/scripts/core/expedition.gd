@@ -90,13 +90,15 @@ static func offer_doors(run: RunState) -> void:
 	var ri := run.room_index + 1
 	var r := RunSeed.rng(run.seed_value, "doors/%d" % ri)
 	var used := run.rooms.map(func(x): return x["type"])
-	# 最后一个房子（final，18 §1：后院，树屋里打最终 Boss）：前面的门里不出现，最后一扇门只有它
+	# 终局池（final，20 §1，D88）：离开家的地方（后院、屋顶、门外的路……）。前三个房间的门里不出现；
+	# 最后一个房间只从终局池里抽 doors_final 扇门
 	var finals := ROOMS.keys().filter(func(t): return ROOMS[t].get("mvp", false) and ROOMS[t].get("final", false))
 	var last := ri == rooms_per_run() - 1 and finals.size() > 0
 	var types := ROOMS.keys().filter(func(t): return ROOMS[t].get("mvp", false) and not used.has(t) and bool(ROOMS[t].get("final", false)) == last)
 	types.sort()
 	RunSeed.shuffle(r, types)
 	var n := int(LAYOUT.get("doors_first", 2)) if ri == 0 else int(LAYOUT.get("doors", 3))
+	if last: n = int(LAYOUT.get("doors_final", 2))
 	var biases := BIAS.keys()
 	biases.sort()
 	RunSeed.shuffle(r, biases)
@@ -114,6 +116,15 @@ static func pick_boss(run: RunState, t: String, ri: int) -> String:
 	if pool.is_empty(): return ""
 	var r := RunSeed.rng(run.seed_value, "boss/%d/%s" % [ri, t])
 	return str(pool[r.randi_range(0, pool.size() - 1)]["id"])
+
+## 打赢最后一站以后的结局（20 §1）：Boss 自己写了 ending 用 Boss 的，没写用房子的 {title, sub}
+static func ending(run: RunState) -> Dictionary:
+	var out := {"title": "黎明", "sub": ""}
+	if run.rooms.is_empty(): return out
+	var last: Dictionary = run.rooms[-1]
+	out.merge(ROOMS.get(str(last.get("type", "")), {}).get("ending", {}), true)
+	out.merge(boss_of(str(last.get("type", "")), str(last.get("boss", ""))).get("ending", {}), true)
+	return out
 
 ## 一个房子的 Boss 定义：按 id 找，找不到用池子里第一个（旧存档、测试）
 static func boss_of(t: String, id: String) -> Dictionary:

@@ -194,6 +194,7 @@ func sim_quick(runs: int) -> void:
 	var mods := {}
 	var repeats := 0
 	var evs := {}
+	var final_seen := {}
 	var shops := 0
 	var gold_shop := []
 	for i in runs:
@@ -206,11 +207,13 @@ func sim_quick(runs: int) -> void:
 			guard += 1
 			match run.phase:
 				"doors":
-					# 最后一个房间只有最后一个房子（后院，18 §1）；前面的门里没有它
+					# 最后一个房间只从终局池里抽门（20 §1）；前面的门里没有终局
 					var last := run.room_index + 1 == Expedition.rooms_per_run() - 1
 					var left := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("mvp", false) and not Expedition.ROOMS[t].get("final", false)).size() - run.rooms.size()
-					check(run.door_offer.size() == (1 if last else mini(left, 2 if run.room_index < 0 else 3)), "门的数量（%d）" % run.door_offer.size())
-					check(run.door_offer.all(func(d): return bool(Expedition.ROOMS[d["type"]].get("final", false)) == last), "最后一个房间只有后院，前面没有")
+					var finals := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("mvp", false) and Expedition.ROOMS[t].get("final", false)).size()
+					check(run.door_offer.size() == (mini(finals, int(Expedition.LAYOUT.get("doors_final", 2))) if last else mini(left, 2 if run.room_index < 0 else 3)), "门的数量（%d）" % run.door_offer.size())
+					check(run.door_offer.all(func(d): return bool(Expedition.ROOMS[d["type"]].get("final", false)) == last), "最后一个房间只有终局池里的房子，前面没有")
+					if last: final_seen[run.door_offer.map(func(d): return d["type"])] = true
 					Expedition.choose_door(run, rng.randi_range(0, run.door_offer.size() - 1))
 					mods[run.room()["mod"]] = mods.get(run.room()["mod"], 0) + 1
 				"cards":
@@ -260,6 +263,14 @@ func sim_quick(runs: int) -> void:
 	print("RUN_SIM quick runs=%d %s 搭建并试打的卡=%d" % [runs, res, built])
 	print("  主目标分布：", goals)
 	print("  用到的地图：%d / %d" % [maps.size(), Expedition.TEMPLATES.size()])
+	# 终局池（20 §1）：每个终局都在最后一个房间的门上出现过
+	var finals_shown := {}
+	for k in final_seen:
+		for t in k: finals_shown[t] = true
+	print("  最后一站的门：%s" % [final_seen.keys()])
+	for t in Expedition.ROOMS:
+		if Expedition.ROOMS[t].get("mvp", false) and Expedition.ROOMS[t].get("final", false) and runs >= 50:
+			check(finals_shown.has(t), "终局 %s 在最后一个房间的门上出现过" % t)
 	print("  房间修正：", mods)
 	print("  事件出现次数：", evs)
 	print("  商店 %d 家，每局平均花 %.0f 金" % [shops, gold_shop.reduce(func(a, b): return a + b, 0) / float(maxi(1, runs))])
@@ -472,6 +483,7 @@ func test_shop() -> void:
 	again.room()["bias"] = "gold"
 	again.node_index = run.node_index
 	for i in 3: Relics.offer(again, 1, HEROES, ["general"])
+	again.seen.clear()      # 展示过的遗物权重减半是规则本身；这里只查"抽过别的遗物不会推进共用的随机数"
 	Expedition.enter_node(again)
 	check(JSON.stringify(again.shop["slots"]) == a, "商店的货只取决于种子（无状态）")
 	for i in slots.size():

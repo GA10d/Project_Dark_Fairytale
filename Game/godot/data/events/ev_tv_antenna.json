@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "id": "ev_tv_antenna",
+ "title": "歪掉的电视天线",
+ "rooms": [
+  "roof"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "屋顶上的电视天线被风吹歪了，铁杆子上结着冰。楼下的电视里，雪花屏一闪一闪的。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把它掰正",
+   "preview": "+1 安稳度；下一场：每 2 轮落雷 1 处（天线引雷）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "lightning",
+       "n": 1,
+       "from": 2,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拆下一根铁杆当拐杖",
+   "preview": "+20 金；选 1 只怪物下一场不能上场（拄着拐杖下不来）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "bench",
+     "target": "pick",
+     "until": "next_battle"
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "让电系怪物顺着天线爬下去看看",
+   "preview": "从 3 件电类遗物里选 1；下一场开局敌人全部潮湿",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common",
+     "tags": [
+      "电"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "wet",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

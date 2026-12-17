@@ -12,7 +12,7 @@ const RARITY_COL := {"common": Color("e6e1d8"), "rare": Color("6fb3ff"), "legend
 	"contract": Color("c27cff"), "resonance": Color("7ff0c8"), "exclusive": Color("ff8f6b"), "event": Color("a2a2ad")}
 const ELEM_COL := {"火": Color(1, 0.5, 0.15), "水": Color(0.4, 0.72, 1), "毒": Color(0.6, 0.95, 0.2),
 	"电": Color(1, 0.9, 0.3), "草": Color(0.45, 0.85, 0.4), "雾": Color(0.75, 0.78, 0.88),
-	"风": Color(0.78, 0.93, 0.9)}
+	"风": Color(0.78, 0.93, 0.9), "霜": Color(0.72, 0.9, 1.0)}
 ## 怪物的元素（抽取时按队伍元素加权）
 const UNIT_ELEM := {"fire01": "火", "poison01": "毒", "water01": "水", "elec01": "电"}
 ## 掷稀有度：房间序号 1~4（超过 4 按 4），普通 / 稀有 / 传说

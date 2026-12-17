@@ -1,0 +1,90 @@
+{
+ "schema": 2,
+ "id": "roof_06",
+ "room": "",
+ "room_type": "roof",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "积雪的斜面",
+ "sub": "雪积得很厚，踩上去不会滑，可是脚会冻僵。",
+ "music_base": 2,
+ "map": [
+  "o#S..S#o",
+  "o.ssss.o",
+  "o⇣⇣..⇣⇣o",
+  "o......o",
+  "o.s..s.o",
+  "o⇣....⇣o",
+  "oo....oo",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    1
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "survive",
+ "rounds": 5,
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

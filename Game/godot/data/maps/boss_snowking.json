@@ -1,0 +1,78 @@
+{
+ "schema": 2,
+ "id": "boss_snowking",
+ "room": "",
+ "room_type": "roof",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "堆了一冬的雪人",
+ "sub": "院子里那个雪人不知道什么时候爬上了屋顶。它冻得太硬了，得先把它烤化。",
+ "music_base": 3,
+ "map": [
+  "#S....S#",
+  "o......o",
+  "o.~..~.o",
+  "S......S",
+  "o.s..s.o",
+  "o..~~..o",
+  "o......o",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {},
+ "boss_target_add": -1
+}

@@ -1,0 +1,124 @@
+{
+ "schema": 1,
+ "id": "ev_blizzard",
+ "title": "暴风雪",
+ "rooms": [
+  "roof"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather",
+  "battle_rule"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "雪是横着刮过来的。屋顶上看不见三步以外的东西，只听见冰雹砸在瓦片上，像有人在敲门。",
+ "options": [
+  {
+   "id": "A",
+   "text": "顶着风走",
+   "preview": "下一场：冰雹每轮落下 3 处（1 点伤害 + 霜攻）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "hail",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "躲到烟囱后面等一等",
+   "preview": "−15 金；下一场：冰雹每 2 轮落下 1 处",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "hail",
+       "n": 1,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "往雪里一滚",
+   "preview": "+1 安稳度；下一场开局 6 格空地积雪",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "积雪",
+       "n": 6,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让火系怪物给大家暖暖手",
+   "preview": "下一场：开局所有积雪、冰面化成水洼；冰雹每轮落下 2 处",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "积雪",
+        "冰面"
+       ],
+       "to": "水洼"
+      },
+      {
+       "op": "hazard",
+       "id": "hail",
+       "n": 2,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

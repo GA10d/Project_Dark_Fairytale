@@ -1,0 +1,78 @@
+{
+ "schema": 2,
+ "id": "boss_blackcat",
+ "room": "",
+ "room_type": "roof",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "屋顶上的黑猫",
+ "sub": "它坐在屋脊上看着孩子。打它没用，得把它推下去。",
+ "music_base": 3,
+ "map": [
+  "o#S..S#o",
+  "o......o",
+  "o.o..o.o",
+  "S......S",
+  "o..oo..o",
+  "o.s..s.o",
+  "o......o",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {},
+ "boss_target_add": -1
+}
