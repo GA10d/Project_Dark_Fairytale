@@ -857,6 +857,95 @@ func test_enemy_kind_from_skill_config() -> void:
 	ok(EnemyAI.intent_shape("吐丝") == "line" and EnemyAI.intent_shape("滚撞") == "roll" and EnemyAI.intent_shape("撕咬") == "cell", "意图形状读 skill_fx")
 	ok(EnemyAI.elem("抛灯") == "火" and EnemyAI.ranged("抛灯") and not EnemyAI.ranged("撕咬"), "元素和远程读技能配置")
 
+# ---------------------------------------------------------------- 25：敌人会用元素反应和场景（模拟结算打分）
+func _wet_in(s: GState, u, c: Vector2i) -> void:
+	s.ground[c] = "水洼"; u.wet = true
+
+func test_ai_react_lights_oil_under_target() -> void:
+	# 两个目标一样能打：站在油渍上的那个，抛灯会把油点着
+	var s := board()
+	var e := s.add_unit("lamplighter", "enemy", Vector2i(3, 3))
+	var a := s.add_unit("poison01", "hero", Vector2i(3, 1))
+	var b := s.add_unit("water01", "hero", Vector2i(5, 3))
+	for c in [Vector2i(5, 3), Vector2i(6, 3), Vector2i(5, 4)]: s.ground[c] = "油渍"
+	var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+	ok(res["victim"] == b.uid, "抛灯：打站在油上的，实际 %d（油上的 %d）" % [res["victim"], b.uid])
+
+func test_ai_react_zaps_water_chain() -> void:
+	var s := board()
+	var e := s.add_unit("sparker", "enemy", Vector2i(0, 4))
+	var a := s.add_unit("poison01", "hero", Vector2i(0, 2))
+	var b := s.add_unit("water01", "hero", Vector2i(2, 4))
+	var c := s.add_unit("fire01", "hero", Vector2i(2, 5))
+	_wet_in(s, b, b.pos); _wet_in(s, c, c.pos)
+	_with_tags("sparker", [], func():
+		var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+		ok(res["victim"] == b.uid and res["intent"]["dir"] == Vector2i(1, 0), "漏电：不挑偏好时也会去电水里连着的两只，实际 %s" % res["intent"]))
+
+func test_ai_react_push_into_pit() -> void:
+	var s := board()
+	var e := s.add_unit("windup", "enemy", Vector2i(3, 3))
+	var a := s.add_unit("poison01", "hero", Vector2i(3, 2))
+	var b := s.add_unit("water01", "hero", Vector2i(4, 3))
+	s.ground[Vector2i(5, 3)] = "坑洞"
+	var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+	ok(res["victim"] == b.uid, "上弦拳：把背后是坑的那只推下去，实际 %d" % res["victim"])
+
+func test_ai_react_combo_with_earlier_intent() -> void:
+	# 吹泡先宣告打 b（会变潮湿），后想的漏电就去打 b（潮湿翻倍）
+	var s := board()
+	var bub := s.add_unit("bubbler", "enemy", Vector2i(5, 1))
+	var e := s.add_unit("sparker", "enemy", Vector2i(3, 4))
+	var a := s.add_unit("fire01", "hero", Vector2i(3, 2))
+	var b := s.add_unit("poison01", "hero", Vector2i(5, 4))
+	bub.intent = {"skill": "吹泡", "dir": Vector2i(0, 1), "offset": Vector2i(0, 3)}
+	_with_tags("sparker", [], func():
+		var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+		ok(res["victim"] == b.uid, "漏电：算上吹泡的宣告，打会被泼湿的那只，实际 %d" % res["victim"]))
+	ok(not b.wet and s.units.size() == 4, "模拟不改真棋盘")
+
+func test_ai_react_terrain_only_shot() -> void:
+	# 没有人在射线上，但射程尽头的水洼连着一只泡在水里的我方：电水洼
+	var s := board()
+	var e := s.add_unit("sparker", "enemy", Vector2i(0, 0))
+	var h := s.add_unit("water01", "hero", Vector2i(3, 1))
+	s.ground[Vector2i(3, 0)] = "水洼"; _wet_in(s, h, h.pos)
+	s.props[Vector2i(0, 1)] = "box"
+	var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+	ok(not res["intent"].is_empty() and res["intent"]["dir"] == Vector2i(1, 0), "漏电：电射程尽头的水洼，实际 %s" % res["intent"])
+	var w0 := EnemyAI.weights("sparker").duplicate()
+	EnemyAI._w_cache["sparker"] = w0.merged({"react_dmg": 0, "react_status": 0}, true)
+	var off := EnemyAI.plan(s, e, {}, {}, {}, false)
+	EnemyAI._w_cache.clear()
+	ok(off["intent"].is_empty(), "模拟权重关掉 = 旧 AI：没人可打就不宣告")
+
+func test_ai_react_avoids_frying_friends() -> void:
+	# 水里连着一只我方和一只自己人：宁可去打旁边干的那只
+	var s := board()
+	var e := s.add_unit("sparker", "enemy", Vector2i(0, 4))
+	var a := s.add_unit("poison01", "hero", Vector2i(0, 6))
+	var b := s.add_unit("water01", "hero", Vector2i(2, 4))
+	var f := s.add_unit("crawler", "enemy", Vector2i(2, 5))
+	f.hp = 2; f.max_hp = 2
+	_wet_in(s, b, b.pos); _wet_in(s, f, f.pos)
+	s.ground[Vector2i(2, 6)] = "水洼"
+	var f2 := s.add_unit("crawler", "enemy", Vector2i(2, 6))
+	f2.wet = true
+	_with_tags("sparker", [], func():
+		var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+		ok(res["victim"] == a.uid, "漏电：不为了电一只我方把两只自己人一起电了，实际 %d" % res["victim"]))
+
+func test_ai_judge_api() -> void:
+	# 给别的系统用（故障房模仿我方技能）：克隆、结算、打分
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 2))
+	var after := s.clone()
+	Rules.new(after).damage(after.unit(h.uid), 2, "物理")
+	var m := EnemyAI.metrics(s, after)
+	ok(m["hero_loss"] == 2 and m["loss"].get(h.uid, 0) == 2 and m["hero_down"] == 0, "metrics：我方掉 2")
+	ok(EnemyAI.judge(s, after, EnemyAI.weights("crawler")) == 12 and EnemyAI.judge(s, after, EnemyAI.weights("crawler"), {h.uid: 2}) == 0, "judge：直接伤害不重复算")
+
 # ---------------------------------------------------------------- 15：儿童房、浴室的新敌人和新规则
 func intent_(e, skill: String, d: Vector2i, off := Vector2i(99, 99)) -> void:
 	e.intent = {"skill": skill, "dir": d, "offset": d if off == Vector2i(99, 99) else off}
@@ -2250,6 +2339,136 @@ func test_final_pool_doors() -> void:
 	r3.rooms = [{"type": "nursery"}, {"type": "bathroom"}, {"type": "kitchen"}, {"type": "roof", "boss": "boss_snowking"}]
 	var bc := Expedition.boss_card(r3)
 	ok(bc.get("hazards", []).any(func(h): return h["id"] == "embers"), "雪人王的地图自带壁炉火星")
+
+# ---------------------------------------------------------------- 22 §4：门外的路
+func _lane_board() -> GState:
+	var s := board()
+	s.battle_seed = 7
+	s.hazard_rules = [{"id": "car", "n": 1, "from": 2, "every": 2, "lanes": [{"row": 3, "side": -1}]}]
+	return s
+
+func test_street_enemies_from_config() -> void:
+	for kind in ["stray", "lamppost", "umbrella", "car", "car2", "light_green", "light_red", "streetman"]:
+		var nm := EnemyAI.skill_of(kind)
+		ok(nm != "" and EnemyAI.is_skill(nm), "%s 的普攻 %s 在技能配置和 skill_fx 里" % [kind, nm])
+		ok(HUD.UNIT_NAME.has(kind), "%s 应该有中文名" % kind)
+	ok(EnemyAI.elem("闪") == "电" and EnemyAI.elem("伞风") == "风", "闪是电攻，伞风是风攻")
+	ok(Rules.unit_has_prop(Flow.place_enemy(board(), "lamppost", Vector2i(1, 1)), "lantern"), "歪脖子路灯提着灯")
+	ok(Rules.unit_has_prop(Flow.place_enemy(board(), "umbrella", Vector2i(1, 1)), "flying"), "黑雨伞会飞")
+
+func test_car_lane_drop_and_hit() -> void:
+	var s := _lane_board()
+	ok(Rules.new(s).drop_hazards(1).is_empty(), "第 1 轮还没车")
+	ground_(s, Vector2i(5, 3), "坑洞")
+	s.props[Vector2i(6, 3)] = "prop_box"
+	var ev := Rules.new(s).drop_hazards(2)
+	ok(ev.size() == 1 and s.hazards.size() == 6, "第 2 轮：整条车道亮车灯（坑、障碍上不落），实际 %d 格" % s.hazards.size())
+	ok(s.hazards.all(func(h): return h["dir"] == Vector2i(0, -1)), "被撞开的方向是路边")
+	var e := s.add_unit("crawler", "enemy", Vector2i(2, 3))
+	e.hp = 5; e.max_hp = 5
+	var h := s.add_unit("water01", "hero", Vector2i(4, 3))
+	var hp0 := h.hp
+	var r := Rules.new(s)
+	r.hazard_phase()
+	ok(e.hp == 3 and e.pos == Vector2i(2, 2), "车撞敌人 2 点，撞到路边，实际 hp %d pos %s" % [e.hp, e.pos])
+	ok(h.hp == hp0 - 2 and h.pos == Vector2i(4, 2), "敌我都撞")
+	ok(r.ev.any(func(x): return x["t"] == "car"), "有来车的事件")
+	ok(s.hazards.is_empty(), "车开过去，车灯灭了")
+	ok(Rules.new(s).drop_hazards(3).is_empty() and Rules.new(s).drop_hazards(4).size() == 1, "每 2 轮来一次")
+
+func test_car_relics() -> void:
+	var s := _lane_board()
+	s.params["car_guard"] = 1
+	Rules.new(s).drop_hazards(2)
+	var h := s.add_unit("water01", "hero", Vector2i(1, 3))
+	var hp0 := h.hp
+	Rules.new(s).hazard_phase()
+	ok(h.hp == hp0 and h.pos == Vector2i(1, 3), "反光背心：我方不被撞")
+	var s2 := _lane_board()
+	s2.params["rush_hour"] = 1
+	s2.params["bump_dmg"] = 2
+	s2.hazard_rules[0]["lanes"].append({"col": 6, "side": 1})
+	Rules.new(s2).drop_hazards(3)
+	ok(s2.hazards.size() == 15, "晚高峰：每轮都来车，每次多一条（15 格），实际 %d" % s2.hazards.size())
+	var e := s2.add_unit("crawler", "enemy", Vector2i(1, 3))
+	e.hp = 9; e.max_hp = 9
+	Rules.new(s2).hazard_phase()
+	ok(e.hp == 9 - 3, "晚高峰：撞击 +1 也算在车上，实际 %d" % (9 - e.hp))
+
+func test_bump_relic_params() -> void:
+	var s := board()
+	s.params["foe_bump_dmg"] = 1
+	s.params["hero_bump_guard"] = 1
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	e.hp = 9; e.max_hp = 9
+	var h := s.add_unit("water01", "hero", Vector2i(5, 5))
+	var hp0 := h.hp
+	var r := Rules.new(s)
+	r.damage(e, 1, "撞击"); r.damage(h, 1, "撞击"); r.damage(e, 1, "物理")
+	ok(e.hp == 9 - 2 - 1, "保险杠：敌人受撞击 +1，别的伤害不变，实际 %d" % (9 - e.hp))
+	ok(h.hp == hp0, "护膝：我方撞击 −1")
+	var s2 := board()
+	s2.params["env_gold"] = 3
+	var k := s2.add_unit("crawler", "enemy", Vector2i(3, 3))
+	s2.phase = "scene"
+	Rules.new(s2).damage(k, 99, "燃烧")
+	var k2 := s2.add_unit("crawler", "enemy", Vector2i(4, 4))
+	s2.phase = "player"
+	Rules.new(s2).damage(k2, 99, "物理")
+	ok(s2.gold == 3, "零钱罐：环境击杀 +3 金，亲手打死的不给，实际 %d" % s2.gold)
+
+func test_lamps_and_streetman() -> void:
+	var s := board()
+	var m := Flow.place_enemy(s, "streetman", Vector2i(3, 3), {"boss": true})
+	var hp0 := m.hp
+	var lp := Flow.place_enemy(s, "lamppost", Vector2i(4, 3))
+	var r := Rules.new(s)
+	ok(r.guard_why(m) == "lit", "路灯下等车的人：灯底下打不动")
+	r.damage(m, 2, "物理")
+	ok(m.hp == hp0, "灯底下不受伤")
+	r.damage(lp, 99, "物理")
+	r.damage(m, 2, "物理")
+	ok(m.hp == hp0 - 2, "路灯倒了：打得动了")
+	s.params["foe_lamp_off"] = 1
+	var lp2 := Flow.place_enemy(s, "lamppost", Vector2i(2, 3))
+	ok(lp2.alive and Rules.new(s).guard_why(m) == "", "停电通知：敌方的灯不亮")
+	s.params["hero_lantern"] = 1
+	s.add_unit("water01", "hero", Vector2i(3, 4))
+	ok(Rules.new(s).guard_why(m) == "lit", "手电筒：我方都算提着灯（反而照亮了他）")
+	var s2 := board()
+	var k := Flow.place_enemy(s2, "streetman", Vector2i(3, 3), {"boss": true})
+	k.clock = 1
+	s2.add_unit("water01", "hero", Vector2i(0, 7))
+	k.intent = {"skill": "招手", "dir": Vector2i(0, 1), "offset": Vector2i.ZERO}
+	Rules.new(s2).execute_intent(k)
+	ok(s2.alive_units("enemy").filter(func(u): return u.kind == "lamppost").size() == 1, "招手：叫来一根路灯")
+
+func test_traffic_light_cycle_calls_cars() -> void:
+	var s := _lane_board()
+	s.hazard_rules[0]["n"] = 0
+	var l := Flow.place_enemy(s, "light_green", Vector2i(3, 5), {"boss": true})
+	var fl := Flow.new(s, {"goal": "boss"})
+	ok(Rules.new(s).drop_hazards(2).is_empty(), "红绿灯的图：车道平时不来车")
+	fl.boss_round()
+	ok(s.hazards.is_empty(), "绿灯第 1 轮：没车")
+	fl.boss_round()
+	ok(l.kind == "light_red" and s.hazards.size() == 8, "换红灯：整条车道亮车灯，实际 %s %d" % [l.kind, s.hazards.size()])
+	var hp0 := l.hp
+	Rules.new(s).damage(l, 2, "物理")
+	ok(l.hp == hp0, "红灯：打不动")
+	Rules.new(s).damage(l, 1, "电")
+	ok(l.hp == hp0 - 1, "红灯：电能让它短路")
+	fl.boss_round(); fl.boss_round()
+	ok(l.kind == "light_green", "再过 2 轮换回绿灯")
+
+func test_wet_elec_guard() -> void:
+	var s := board()
+	s.params["hero_wet_guard"] = 1
+	var h := s.add_unit("fire01", "hero", Vector2i(3, 3))
+	h.wet = true
+	var hp0 := h.hp
+	Rules.new(s).elec_at(Vector2i(3, 3), 1)
+	ok(hp0 - h.hp == 1, "电工胶带：潮湿的我方被电不翻倍，实际 %d" % (hp0 - h.hp))
 
 # ---------------------------------------------------------------- 策划案 20 第 3 批：铁皮小火车、泡泡
 func test_train01_toot_tin() -> void:

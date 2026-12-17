@@ -10,6 +10,7 @@ signal entered            # 菜单收起，回到安全屋
 const CREDITS := "res://data/credits.json"
 const SWAY_DEG := 6.0
 const SWAY_PERIOD := 40.0
+const TITLE_MIX := {"m_lullaby": 1.0}
 
 var home: Node3D          # 安全屋（拿它的镜头）
 var data: Dictionary
@@ -26,6 +27,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	data = Profile._load_json(CREDITS)
 	if home and home.rig: yaw0 = home.rig.yaw
+	Audio.set_mix(TITLE_MIX)        # 标题曲：摇篮曲八音盒独奏，进屋后垫底的和声再淡进来
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.theme = UIKit.theme()
@@ -147,6 +149,7 @@ func enter() -> void:
 	if leaving: return
 	leaving = true
 	Meta.title_done = true
+	Audio.set_intensity(0)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(root, "modulate:a", 0.0, 0.45)
 	if home and home.rig:
@@ -200,6 +203,7 @@ func _open_help() -> void:
 	_show_sub(hp)
 
 func _open_credits() -> void:
+	Audio.sfx("ui_page")
 	var p := _sub_panel()
 	p.custom_minimum_size = Vector2(620, 600)
 	var v := UIKit.vbox(10)

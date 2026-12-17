@@ -3756,6 +3756,204 @@
    "source": "策划案 20 §5.2"
   },
   {
+   "id": "r_kneepads",
+   "name": "护膝",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "撞击"
+   ],
+   "role": "defense",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "kneepad",
+   "text": "我方受到的撞击伤害 −1（被推着撞上东西、被车撞）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_bump_guard",
+     "value": 1
+    }
+   ],
+   "source": "策划案 22 §4.6"
+  },
+  {
+   "id": "r_flashlight",
+   "name": "手电筒",
+   "rarity": "common",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "照亮"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "flashlight",
+   "text": "我方每只怪物都算提着灯：周围 8 格被照亮（影子、雪人王打得动了；路灯下等车的人反而打不动）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_lantern",
+     "value": 1
+    }
+   ],
+   "source": "策划案 22 §4.6"
+  },
+  {
+   "id": "r_coin_jar",
+   "name": "零钱罐",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "环境击杀"
+   ],
+   "role": "economy",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "coin",
+   "text": "敌人不是被我方亲手打死的（车撞、掉坑、燃烧、爆炸……），每个 +3 金。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "env_gold",
+     "value": 3
+    }
+   ],
+   "source": "策划案 22 §4.6"
+  },
+  {
+   "id": "r_hi_vis",
+   "name": "反光背心",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "来车"
+   ],
+   "role": "defense",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "vest",
+   "text": "车开过车道时，我方不受伤，也不会被撞开。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "car_guard",
+     "value": 1
+    }
+   ],
+   "source": "策划案 22 §4.6"
+  },
+  {
+   "id": "r_bumper",
+   "name": "保险杠",
+   "rarity": "rare",
+   "element": [],
+   "keywords": [
+    "撞击",
+    "推动"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "bumper",
+   "text": "敌人受到的撞击伤害 +1（被推着撞上东西、被车撞）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "foe_bump_dmg",
+     "value": 1
+    }
+   ],
+   "source": "策划案 22 §4.6"
+  },
+  {
+   "id": "r_blackout",
+   "name": "停电通知",
+   "rarity": "rare",
+   "element": [
+    "电"
+   ],
+   "keywords": [
+    "照亮"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "blackout",
+   "text": "敌方提的灯都不亮了（路灯、点灯者不再照亮周围）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "foe_lamp_off",
+     "value": 1
+    }
+   ],
+   "source": "策划案 22 §4.6"
+  },
+  {
+   "id": "r_tape",
+   "name": "电工胶带",
+   "rarity": "rare",
+   "element": [
+    "电",
+    "水"
+   ],
+   "keywords": [
+    "潮湿"
+   ],
+   "role": "defense",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "tape",
+   "text": "潮湿的我方被电打中时不再翻倍。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_wet_guard",
+     "value": 1
+    }
+   ],
+   "source": "策划案 22 §4.6"
+  },
+  {
+   "id": "r_rush_hour",
+   "name": "晚高峰",
+   "rarity": "legendary",
+   "element": [],
+   "keywords": [
+    "撞击",
+    "来车"
+   ],
+   "role": "keystone",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "car",
+   "text": "所有撞击伤害 +1（敌我都算）。车道每轮都来车，每次多来一条。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "bump_dmg",
+     "value": 1
+    },
+    {
+     "op": "add_param",
+     "key": "rush_hour",
+     "value": 1
+    }
+   ],
+   "source": "策划案 22 §4.6"
+  },
+  {
    "id": "r_eye_mask",
    "name": "眼罩",
    "rarity": "common",

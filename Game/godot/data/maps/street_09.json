@@ -1,0 +1,108 @@
+{
+ "schema": 2,
+ "id": "street_09",
+ "room": "",
+ "room_type": "street",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "一盏一盏的路灯",
+ "sub": "路灯一盏一盏地亮着，亮到路的尽头。每一盏下面，都站着一个影子。",
+ "music_base": 2,
+ "map": [
+  "#S....S#",
+  "........",
+  ".#....#.",
+  "........",
+  "........",
+  ".#....#.",
+  "........",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    1
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "hazards": [
+  {
+   "id": "car",
+   "n": 1,
+   "from": 2,
+   "every": 2,
+   "lanes": [
+    {
+     "col": 2,
+     "side": -1
+    },
+    {
+     "col": 5,
+     "side": 1
+    }
+   ]
+  }
+ ]
+}

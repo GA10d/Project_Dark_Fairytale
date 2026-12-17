@@ -110,6 +110,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			var v := view(e["uid"])
 			var pts := []
 			for c in e["path"]: pts.append(P(c))
+			if v and v.kind == "train01": Audio.sfx("train_chug", -4.0)     # 铁皮小火车（策划案 20）
 			await v.walk(pts)
 			m.board.rustle(e["path"][-1])
 			m.board.ripple(e["path"][-1])
@@ -166,7 +167,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 					m.hud.float_text(screen(v.top()), "0", Color(0.7, 0.7, 0.75), 26)
 				else:
 					# 机制 Boss 打不动（19 §1）：说清楚为什么
-					m.hud.float_text(screen(v.top()), {"ward": "有护符", "dark": _lit_word(int(e["uid"])), "ground": "站在草上", "fur": "打不疼"}.get(why, "0"), Color(1.0, 0.85, 0.5), 28)
+					m.hud.float_text(screen(v.top()), {"ward": "有护符", "dark": _lit_word(int(e["uid"])), "lit": "在灯底下", "ground": "站在草上", "fur": "打不疼"}.get(why, "0"), Color(1.0, 0.85, 0.5), 28)
 					Audio.sfx("shield", -6.0, 0.05, 0.4)
 		"summon":
 			# 分裂 / 叫来小怪 / 产卵（19 §3）
@@ -210,7 +211,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			await wait(0.35)
 		"gust":
 			m.rig.shake(0.8, 0.5)
-			Audio.sfx("whoosh")
+			Audio.sfx("wind_gust", 2.0)
 			m.hud.show_banner(str(e.get("name", "大风")), "sweep", Color(0.75, 0.95, 1.0), "", 0.8)
 			await wait(0.3)
 		"douse":
@@ -239,9 +240,11 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 					FX.one_shot(m.board, FX.splash(16), v.chest(), 1.0)
 				"chill", "frozen":
 					FX.one_shot(m.board, FX.sparks(Color(0.8, 0.95, 1.0), 18, 1.6, 0.5, -2.0, 0.05), v.chest(), 1.0)
-					Audio.sfx("shield", -8.0, 0.05, 0.7)
+					if e.get("bubbled", false): Audio.sfx("bubble_trap", -4.0)
+					else: Audio.sfx("freeze", -4.0 if e["what"] == "frozen" else -10.0)
 				"rooted":
 					FX.one_shot(m.board, FX.sparks(Color(1.0, 0.9, 0.65), 14, 1.0, 0.5, -4.0, 0.06), v.chest(), 1.0)
+					Audio.sfx("wax_harden", -6.0)
 		"ground":
 			await ground_change(e)
 		"heart":
@@ -250,6 +253,8 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 				m.hud.fly_heart(screen(P(e["cell"], 0.6)))
 				Audio.sfx("shield", -6.0, 0.05, 1.5)
 		"explode":
+			var du = m.s.unit_at(e["cell"])
+			if du and du.kind == "decoy": Audio.sfx("cotton_burst")     # 爆棉（策划案 20 §4.8）
 			explosion(P(e["cell"]))
 			await wait(0.12)
 		"burst":
@@ -275,7 +280,10 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			# 冻结挡掉这一下：冰壳碎开
 			var v := view(e["uid"])
 			if v: FX.one_shot(m.board, FX.sparks(Color(0.75, 0.92, 1.0), 26, 2.6, 0.5, -6.0, 0.06), v.chest(), 1.0)
-			Audio.sfx("globe_shatter", -10.0)
+			if e.get("bubbled", false) or (v and v.bubbled): Audio.sfx("bubble_pop")
+			else:
+				Audio.sfx("globe_shatter", -10.0)
+				Audio.sfx("thaw", -6.0)
 		"intent_cancel":
 			pass   # 意图标记在下一次刷新时消失
 		"fall":
@@ -287,6 +295,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 		"slide":
 			var v := view(e["uid"])
 			if v: FX.one_shot(m.board, FX.sparks(Color(0.8, 0.95, 1.0), 10, 1.5, 0.3, -4.0), P(e["cell"], 0.1), 0.8)
+			Audio.sfx("ice_slide", -6.0)
 		"conveyor":
 			pass   # 后面紧跟 push / bump，箭头动画在地形模型上
 		"spike":
@@ -336,6 +345,12 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 				FX.one_shot(m.board, FX.sparks(_hazard_col(e["id"]), 14, 2.0, 0.5, -6.0, 0.05), P(c, 0.3), 1.0)
 			m.refresh_hazards()
 			await wait(0.3)
+		"car":
+			# 来车（22 §4）：车灯一扫而过（一格一格结算，连起来就是车开过去）
+			var cp := P(e["cell"], 0.35)
+			FX.flash_light(m.board, cp, Color(1.0, 0.95, 0.75), 8.0, 2.5, 0.2)
+			FX.one_shot(m.board, FX.sparks(Color(1.0, 0.9, 0.6), 10, 3.0, 0.3, -4.0, 0.05), cp, 0.8)
+			await wait(0.04)
 		"hazard_hit":
 			m.refresh_hazards()
 			var hc := _hazard_col(e["id"])
@@ -402,6 +417,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 		"steam":
 			var v := view(e["uid"])
 			if v: FX.one_shot(m.board, FX.smoke(10, Vector3(0.25, 0.05, 0.25), Color(0.9, 0.92, 1.0, 0.5), 0.8, 0.9), P(e["cell"], 0.3), 2.0)
+			Audio.sfx("steam_hiss", -6.0)
 
 # ---------------------------------------------------------------- 弹道与范围
 func projectile(a: Vector2i, b: Vector2i, nm: String, caster: UnitView) -> void:
@@ -512,11 +528,26 @@ func area_burst(e: Dictionary, ctx: Dictionary) -> void:
 					prev = p
 				FX.flash_light(m.board, center, EL_COL["电"], 6.0, 6.0, 0.3)
 				m.sfx.flash(Color(0.8, 0.9, 1.0), 0.15)
+		"霜":
+			Audio.sfx("frost_hit", -2.0)
+			for c in cells:
+				FX.one_shot(m.board, FX.sparks(EL_COL["霜"], 18, 2.2, 0.5, -5.0, 0.05), P(c, 0.3), 1.0)
+		"蜡":
+			Audio.sfx("wax_splat")
+		"草":
+			Audio.sfx("vine_whip" if cells.size() == 1 else "grass_rustle", -2.0)
+		"风":
+			var cv: UnitView = ctx.get("caster")
+			Audio.sfx("pinwheel" if cv and cv.kind == "wind01" else "wind_gust", -2.0)
 		_:
 			if nm in ["撕咬", "重击"]:
 				for c in cells:
 					_claw(P(c, 0.5))
-			Audio.sfx("hit_light", -6.0)
+			# 牙仙和缝线布偶（策划案 20 第 4 批）
+			if nm in ["敲牙", "枕头下", "撬地板"]: Audio.sfx("tooth_tink", -4.0)
+			elif nm == "踩塌": Audio.sfx("floor_crack")
+			elif nm in ["拉线头", "缝补", "线连", "傀儡", "替身"]: Audio.sfx("needle_stitch", -3.0)
+			else: Audio.sfx("hit_light", -6.0)
 	if el == "" and e.has("skill") and nm == "积雨云": pass
 	await wait(0.12)
 
@@ -549,7 +580,16 @@ func ground_change(e: Dictionary) -> void:
 			else:
 				FX.one_shot(m.board, FX.splash(20), p, 1.0)
 		"生长":
-			Audio.sfx("water_bubble", -8.0)
+			Audio.sfx("grow", -6.0)
+		"塌陷":
+			Audio.sfx("floor_crack", -4.0)
+		_:
+			# 新地形落地（23 §8 D）：油、蜡、冰面
+			match str(e.get("to", "")):
+				"油渍": Audio.sfx("oil_splat", -4.0)
+				"熔蜡", "蜡块": Audio.sfx("wax_splat", -6.0)
+				"冰面": Audio.sfx("freeze", -8.0)
+				"裂地板": Audio.sfx("floor_crack", -12.0, 0.05, 1.3)
 	m.board.set_ground(c, e["to"], true)
 
 func _hazard_col(id: String) -> Color:

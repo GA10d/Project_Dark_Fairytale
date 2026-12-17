@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "每栋房子的战斗场景（stage.gd _build_house）。glb：night/ 下的墙；floor：floor.gdshader 的地面花纹（3 厨房、4 阁楼、5 地下室、6 主卧、7 后院、8 花园、9 树屋、10 屋顶）；lights 的位置按 8 宽棋盘写（x 向右、y 向上、z 向镜头），棋盘更宽时按比例放大；flicker：fire 火光、bulb 坏灯泡、breath 慢呼吸。leak：北墙门缝在地上的光（x 是门缝起点，slant 是斜度，amount 0 表示没有）。moon：西窗投在地上的红光。",
+ "_doc": "每栋房子的战斗场景（stage.gd _build_house）。glb：night/ 下的墙；floor：floor.gdshader 的地面花纹（3 厨房、4 阁楼、5 地下室、6 主卧、7 后院、8 花园、9 树屋、10 屋顶、11 门外的路）；lights 的位置按 8 宽棋盘写（x 向右、y 向上、z 向镜头），棋盘更宽时按比例放大；flicker：fire 火光、bulb 坏灯泡、breath 慢呼吸。leak：北墙门缝在地上的光（x 是门缝起点，slant 是斜度，amount 0 表示没有）。moon：西窗投在地上的红光。",
  "houses": {
   "kitchen": {"glb": "kitchen", "floor": 3, "ambient": "c9bfae", "ambient_energy": 0.45,
    "key": {"color": "b6c2de", "energy": 0.6}, "fill": {"color": "ffc08a", "energy": 0.32},
@@ -74,6 +74,49 @@
     {"pos": [-0.45, 0.9, -5.0], "color": "ffc06a", "range": 4.6, "energy": 2.6, "flicker": "breath"},
     {"pos": [-5.6, 2.5, -1.0], "color": "ff6a2a", "range": 2.4, "energy": 1.6, "flicker": "fire"},
     {"pos": [2.05, 0.8, -4.7], "color": "ffb45a", "range": 2.6, "energy": 1.2}
+   ]},
+  "street": {"glb": "street", "floor": 11, "ambient": "9cabcb", "ambient_energy": 0.52, "background": "121824", "fog": 0.0065, "fog_color": "a8b4cc",
+   "key": {"color": "a8b8dc", "energy": 0.6, "dir": [0.7, -1.0, 0.5]}, "fill": {"color": "ffc88a", "energy": 0.2, "dir": [0.1, -0.6, -0.9]},
+   "leak": {"amount": 0.0}, "moon": 0.0,
+   "lights": [
+    {"pos": [-2.6, 3.4, -4.7], "color": "ffd890", "range": 6.5, "energy": 2.2},
+    {"pos": [3.4, 3.4, -4.7], "color": "d8ecff", "range": 6.0, "energy": 1.8, "flicker": "bulb"},
+    {"pos": [1.6, 3.4, 4.7], "color": "ffd890", "range": 6.0, "energy": 1.6},
+    {"pos": [-0.4, 1.4, 5.9], "color": "ffb45a", "range": 4.8, "energy": 1.7, "flicker": "breath"},
+    {"pos": [0.75, 1.3, -7.0], "color": "b8d0ff", "range": 3.5, "energy": 1.2},
+    {"pos": [-7.8, 3.4, 4.7], "color": "ffd890", "range": 5.0, "energy": 1.4}
    ]}
+ },
+ "readability": {
+  "_doc": "战斗可读性（stage.gd _readable、unit_view.gd）。default 是所有房子的底，按房子名（nursery、bathroom、kitchen……）写的覆盖其中几项。on=false 关掉回到旧画面。地面：board_lift 棋盘里地面亮度倍数；surround_dim 棋盘外地面再乘（越小越暗，同时去饱和）；pattern_damp 棋盘里地面花纹压淡（0~1，>0 时厨房/浴室的砖改成一块一格）；grid_strength/grid_width/grid_color 格线；gutter 格线两侧压暗的缝；checker 隔格明暗差。stage_light：棋盘上方一盏不投影、不打高光的柔光（energy 0 = 不要；offset_z 往镜头一侧挪；cover 光圈盖住棋盘的比例；softness 边缘柔）。exposure/ambient：曝光、环境光倍数；contrast 画面对比。units：rim_hero/rim_enemy = [边光颜色, 强度, 底亮, 宽窄（越大越细）]；ring_enemy 敌人脚下圈的颜色；ring_*_gain 圈的亮度倍数；ring_strength 圈的不透明度。",
+  "default": {
+   "on": true,
+   "board_lift": 1.35,
+   "surround_dim": 0.6,
+   "pattern_damp": 0.6,
+   "grid_strength": 1.25,
+   "grid_width": 0.012,
+   "grid_color": "5d7898",
+   "gutter": 0.35,
+   "checker": 0.06,
+   "stage_light": {"energy": 0.9, "color": "e6ecff", "height": 7.0, "offset_z": 2.5, "aim_z": 0.4, "cover": 1.05, "softness": 0.7, "specular": 0.0},
+   "exposure": 1.08,
+   "ambient": 1.15
+  },
+  "kitchen": {"board_lift": 1.0},
+  "master": {"board_lift": 1.1},
+  "backyard": {"board_lift": 1.15},
+  "garden": {"board_lift": 1.15},
+  "attic": {"board_lift": 1.0, "stage_light": {"energy": 0.6}},
+  "basement": {"board_lift": 1.05, "stage_light": {"energy": 0.6}},
+  "roof": {"board_lift": 1.0, "stage_light": {"energy": 0.5}},
+  "units": {
+   "rim_hero": ["cfe0ff", 0.35, 0.0, 3.0],
+   "rim_enemy": ["ff8a7a", 0.4, 0.0, 3.0],
+   "ring_enemy": "ff4a3a",
+   "ring_hero_gain": 1.5,
+   "ring_enemy_gain": 0.8,
+   "ring_strength": 0.75
+  }
  }
 }

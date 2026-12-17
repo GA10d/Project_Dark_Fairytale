@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "id": "ev_street_fog",
+ "title": "起雾了",
+ "rooms": [
+  "street"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "雾是从下水道里冒出来的，一会儿就漫过了脚踝，又漫过了膝盖。路灯在雾里只剩一团黄。",
+ "options": [
+  {
+   "id": "A",
+   "text": "往雾里走",
+   "preview": "+20 金；下一场开局 6 格空地起雾",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 6,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "等雾散了再走",
+   "preview": "−1 安稳度（等了很久）；下一场开局没有雾",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "雾"
+       ],
+       "to": ""
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让风系怪物把雾吹开",
+   "preview": "+1 安稳度；从 3 件风类遗物里选 1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "relic",
+     "tier": "common",
+     "tags": [
+      "风"
+     ],
+     "choices": 3
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "风"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

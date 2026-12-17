@@ -57,7 +57,14 @@
   "sheep": {"kindling": {"ground": "火焰", "on_death": true}},
   "mirror": {"twin": "mirror2", "trait": {"icons": ["heart"], "text": "两面镜子一对：一面先碎，这一轮结束时会被另一面照回来（一半血）。同一轮里把两面都打碎"}},
   "mirror2": {"twin": "mirror", "trait": {"icons": ["heart"], "text": "两面镜子一对：一面先碎，这一轮结束时会被另一面照回来（一半血）。同一轮里把两面都打碎"}},
-  "hatstand": {"immune_on": ["雾", "毒雾"], "trail": ["雾"], "trait": {"icons": ["fog", "shield"], "text": "站在雾、毒雾里时不受伤：把它推出雾，或者把雾吹走、点着、冻住。离开的空地变雾"}}
+  "hatstand": {"immune_on": ["雾", "毒雾"], "trail": ["雾"], "trait": {"icons": ["fog", "shield"], "text": "站在雾、毒雾里时不受伤：把它推出雾，或者把雾吹走、点着、冻住。离开的空地变雾"}},
+  "lamppost": {"props": ["lantern", "conductor"]},
+  "umbrella": {"props": ["flying"]},
+  "car": {"trait": {"icons": ["car", "headlight"], "text": "自己不走路：冲撞时沿直线冲到撞上东西为止。每 3 轮开远光灯（一条直线电攻 2）。血量降到一半爆胎，开始按喇叭把人掀开，车门里跳出一只野狗"}},
+  "car2": {"trait": {"icons": ["horn", "dog"], "text": "爆了胎：每 2 轮按喇叭，周围 8 格的人被掀开 1 格。车道上照样来车，把它引过去"}},
+  "light_green": {"trait": {"icons": ["traffic_light", "car"], "text": "绿灯：现在打得动。每 2 轮换灯；换成红灯的那一刻，所有车道一起亮车灯，下一轮车开过去"}},
+  "light_red": {"hurt_only": ["电"], "trait": {"icons": ["traffic_light", "zap"], "text": "红灯：打不动，只有电能让它短路。每 2 轮换回绿灯"}},
+  "streetman": {"dark_only": true, "trait": {"icons": ["lamp_post", "wave_hand"], "text": "站在灯底下打不动：周围 8 格有路灯、点灯者、天蛾人（都提着灯）、火或燃烧的单位时不受伤。把路灯打掉，或者把它推进黑处。每 3 轮招手叫来一根路灯"}}
  },
  "affixes": {
   "_doc": "精英词缀（15 §6）：精英生成时按房间的 elite_affixes 抽一个，字段和单位规则属性一样（合并进 Rules.unit_rule）。name / text / icon 给界面用。on_death = 死后在原地放的地形；props 里的 always_wet = 每个敌方回合开始重新变潮湿。",
@@ -72,6 +79,7 @@
   "frosty": {"name": "结霜", "text": "不受霜伤害，离开的空地结冰", "icon": "ice", "immune": ["霜"], "reaction_immune": ["霜"], "trail": ["冰面"]},
   "feathered": {"name": "长羽毛", "text": "会飞：不掉坑，推下屋檐也掉不下去", "icon": "feather", "props": ["flying"]},
   "dusty": {"name": "积灰", "text": "倒下时扬起一团雾（挡住远程）", "icon": "fog", "on_death": {"ground": "雾"}},
-  "perfumed": {"name": "香喷喷", "text": "倒下时原地变毒雾", "icon": "gas", "on_death": {"ground": "毒雾"}}
+  "perfumed": {"name": "香喷喷", "text": "倒下时原地变毒雾", "icon": "gas", "on_death": {"ground": "毒雾"}},
+  "foggy": {"name": "起雾", "text": "离开的空地起雾", "icon": "fog", "trail": ["雾"]}
  }
 }

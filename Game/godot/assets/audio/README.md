@@ -133,6 +133,19 @@ python tools/audio/make_audio.py
 | `roll` | 滚动隆隆（约 1 s，声像左→右） |
 | `lamp_throw` | 抛灯：风声 + 玻璃余韵 |
 | `globe_hit` / `globe_crack` / `globe_shatter` | 玻璃球：敲击 / 开裂 / 粉碎 |
+| `heal` | 回血：八音盒上行三音 + 亮闪 |
+| `frost_hit` / `freeze` / `thaw` / `ice_slide` | 霜：冰晶碎裂 / 结冰噼啪 + 上升泛音 / 融化滴水 / 冰面刮擦 |
+| `wax_splat` / `wax_harden` | 蜡：黏稠落地 / 凝固的咔（定身） |
+| `grass_rustle` / `vine_whip` / `grow` | 草：叶子沙沙 / 藤蔓抽打 / 发芽上行 |
+| `wind_gust` / `pinwheel` | 风：阵风（全场风、风攻）/ 纸风车哗啦旋转 |
+| `bubble_pop` / `bubble_trap` | 泡泡：一串啵 / 困泡的嗡 |
+| `train_chug` | 铁皮小火车：两声 choo-choo + 铁轨咔嗒 |
+| `oil_splat` / `steam_hiss` | 油泼洒 / 蒸汽嘶 |
+| `ui_page` / `tip_chime` | 翻页（帮助、制作人员）/ 提示卡出现的两声钢片琴 |
+| `tooth_tink` / `floor_crack` | 牙仙：小牙齿的"叮" + 小硬币（敲牙、枕头下、撬地板）/ 木地板吱嘎断裂 + 闷响（踩塌、塌陷、新的裂地板） |
+| `needle_stitch` / `cotton_burst` | 缝线布偶：针扎布 + 拉线的嗖（拉线头、缝补、线连、替身、傀儡）/ 替身炸开的闷"噗" + 棉絮沙沙（爆棉） |
+
+新加的音效排在 `sfx.SFX` 列表最后，前面音效的随机种子（5000 + 序号）不变；只重渲新音效可以不动旧文件（策划案 23 §8 D）。
 
 ## 五、manifest.json
 

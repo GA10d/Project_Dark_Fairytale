@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "id": "ev_home_window",
+ "title": "回头看家的窗户",
+ "rooms": [
+  "street"
+ ],
+ "room_weight": {},
+ "tags": [
+  "story"
+ ],
+ "weight": 3,
+ "appear": [],
+ "ready": true,
+ "text": "走出去好远了。回头看，自己家的窗户还亮着，窗帘后面好像有人在等。",
+ "options": [
+  {
+   "id": "A",
+   "text": "挥挥手",
+   "preview": "+2 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "不回头，继续走",
+   "preview": "从 2 件稀有遗物里选 1；−1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "choices": 2
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让烛泪在路边留一根蜡烛",
+   "preview": "+1 安稳度；本房间首领战：上场的怪物开局护盾 1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "蜡"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}
