@@ -48,6 +48,7 @@ func _ready() -> void:
 	shade.stretch_mode = TextureRect.STRETCH_SCALE
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(shade)
+	UIKit.motes(root, 34)     # 夜灯下飘的光尘（37）
 
 	column = UIKit.vbox(0)
 	column.set_anchors_preset(Control.PRESET_LEFT_WIDE)
@@ -245,7 +246,7 @@ func _quit() -> void:
 
 # ---------------------------------------------------------------- 子页面
 func _sub_panel() -> PanelContainer:
-	var p := UIKit.panel(0.97, Color("886e4d"))
+	var p := UIKit.paper_panel("brass", "card", 34)     # 剪纸卡（37）
 	p.custom_minimum_size = Vector2(560, 0)
 	_show_sub(p)
 	return p

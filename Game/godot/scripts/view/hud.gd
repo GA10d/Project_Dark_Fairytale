@@ -60,6 +60,8 @@ func _ready() -> void:
 	var th := Theme.new()
 	th.default_font = font
 	th.default_font_size = 18
+	th.set_stylebox("panel", "TooltipPanel", UIKit.paper("brass", "tab", 10))
+	th.set_color("font_color", "TooltipLabel", UIKit.TEXT)
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -128,7 +130,7 @@ func _build_top() -> void:
 	top.add_theme_constant_override("separation", 10)
 	root.add_child(top)
 	var lv := PanelContainer.new()
-	lv.add_theme_stylebox_override("panel", panel_style())
+	lv.add_theme_stylebox_override("panel", UIKit.paper("brass", "tab", 10))     # 剪纸小标签（37）
 	var lvb := HBoxContainer.new(); lvb.add_theme_constant_override("separation", 10)
 	lv.add_child(lvb)
 	title_label = _label("", 18, Color("f9d8a1"))
@@ -139,7 +141,7 @@ func _build_top() -> void:
 	lvb.add_child(goal_label)
 	top.add_child(lv)
 	var rd := PanelContainer.new()
-	rd.add_theme_stylebox_override("panel", panel_style())
+	rd.add_theme_stylebox_override("panel", UIKit.paper("moon", "tab", 10))
 	var rdb := HBoxContainer.new(); rdb.add_theme_constant_override("separation", 6)
 	rd.add_child(rdb)
 	rdb.add_child(_icon("moon", 26, Color("ffda99")))
@@ -149,7 +151,7 @@ func _build_top() -> void:
 	top.add_child(rd)
 	# 心力：居中一排宝石
 	var hp := PanelContainer.new()
-	hp.add_theme_stylebox_override("panel", panel_style(0.72, 22))
+	hp.add_theme_stylebox_override("panel", UIKit.paper("ember", "tab", 10))
 	heart_panel = hp
 	hp.custom_minimum_size = Vector2(232, 0)
 	heart_box = HBoxContainer.new()
@@ -211,7 +213,7 @@ func set_relics(ids: Array, gold := 0, calm := -1, calm_max := 0) -> void:
 	calm_box = null
 	if calm >= 0:
 		var cp := PanelContainer.new()
-		cp.add_theme_stylebox_override("panel", panel_style())
+		cp.add_theme_stylebox_override("panel", UIKit.paper("ember", "tab", 8))
 		cp.tooltip_text = "安稳度 %d / %d：怪物倒地一次 −1，主目标失败再 −1，归零时孩子醒来（这一局结束）" % [calm, calm_max]
 		calm_box = HBoxContainer.new()
 		calm_box.add_theme_constant_override("separation", 2)
@@ -227,7 +229,7 @@ func set_relics(ids: Array, gold := 0, calm := -1, calm_max := 0) -> void:
 	gold_label.tooltip_text = "这一局的金钱"
 	gold_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	var gp := PanelContainer.new()
-	gp.add_theme_stylebox_override("panel", panel_style())
+	gp.add_theme_stylebox_override("panel", UIKit.paper("brass", "tab", 8))
 	gp.add_child(gold_label)
 	gp.visible = gold > 0 or calm >= 0
 	relic_bar.add_child(gp)
@@ -428,7 +430,7 @@ func set_skills(skills: Array) -> void:
 # ---------------------------------------------------------------- 悬停卡片
 func _build_tip() -> void:
 	tip = PanelContainer.new()
-	tip.add_theme_stylebox_override("panel", panel_style(0.92, 10, Color(1, 1, 1, 0.15)))
+	tip.add_theme_stylebox_override("panel", UIKit.paper("brass", "tab", 14))
 	tip.custom_minimum_size = Vector2(300, 0)
 	tip.visible = false
 	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -453,7 +455,7 @@ func show_tip(bb: String, near: Control) -> void:
 
 func _build_info() -> void:
 	info = PanelContainer.new()
-	info.add_theme_stylebox_override("panel", panel_style(0.85, 12))
+	info.add_theme_stylebox_override("panel", UIKit.paper("ash", "tab", 14))
 	info.custom_minimum_size = Vector2(236, 0)
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_box = VBoxContainer.new()
@@ -746,10 +748,13 @@ func show_banner(txt: String, icon: String, col: Color, sub := "", dur := 1.3) -
 	banner.set_anchors_preset(Control.PRESET_FULL_RECT)
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(banner)
-	var band := ColorRect.new()
-	band.color = Color(.02, .04, .067, .79)
+	# 回合横幅是一条缎带（37）：颜色偏红的用暗红缎带，其余用夜色缎带
+	var band := NinePatchRect.new()
+	band.texture = UIKit.ui_tex("ribbon_ember" if col.r > col.b + 0.25 and col.g < 0.7 else "ribbon_night")
+	band.patch_margin_left = 64; band.patch_margin_right = 64; band.patch_margin_top = 22; band.patch_margin_bottom = 22
 	band.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
-	band.offset_top = -62; band.offset_bottom = 62
+	band.offset_left = 220; band.offset_right = -220
+	band.offset_top = -66; band.offset_bottom = 66
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner.add_child(band)
 	var row := HBoxContainer.new()
@@ -767,7 +772,7 @@ func show_banner(txt: String, icon: String, col: Color, sub := "", dur := 1.3) -
 	row.add_child(v)
 	banner.modulate = Color(1, 1, 1, 0)
 	band.scale = Vector2(1, 0.1)
-	band.pivot_offset = Vector2(0, 62)
+	band.pivot_offset = Vector2(0, 66)
 	var tw := banner.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(banner, "modulate:a", 1.0, 0.18)
@@ -908,16 +913,14 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 	v.position = Vector2(-599, -301)
 	v.custom_minimum_size = Vector2(1198, 602)
 	o.add_child(v)
+	# 缎带标题 + 目标药丸（37）
+	v.add_child(UIKit.ribbon(level_title, "ember" if goal_icon_name == "crown" else "night", 36))
 	var head := HBoxContainer.new()
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.add_theme_constant_override("separation", 16)
-	head.add_child(_label(level_title, 40, Color("faedda")))
-	head.add_child(_icon(goal_icon_name, 40, Color(1, 0.8, 0.5)))
-	head.add_child(_label(goal_txt, 22, Color(1, 0.85, 0.6)))
+	head.add_theme_constant_override("separation", 14)
+	head.add_child(UIKit.pill(goal_txt, Color(1, 0.82, 0.55), goal_icon_name, 18, true))
+	head.add_child(_label("选%s只上场" % ["零", "一", "两", "三"][need], 18, Color("b2becc")))
 	v.add_child(head)
-	var hint := _label("选择%s位守护者" % ["零", "一", "两", "三"][need], 19, Color("b2becc"))
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(hint)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 22)
@@ -927,18 +930,27 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 	var cards := {}
 	var refresh := func():
 		for k in cards:
-			var col: Color = UnitView.ELEM_COL[k]
 			var on: bool = chosen.has(k)
-			cards[k].add_theme_stylebox_override("normal", _round_style(Color(0.08, 0.07, 0.1, 0.95) if on else Color(0.05, 0.05, 0.06, 0.8), Color("d9af71") if on else Color("475367"), 22))
-			cards[k].modulate = Color.WHITE if on else Color(0.56,0.59,0.68)
-			cards[k].get_node("Picked").visible = on
+			cards[k].add_theme_stylebox_override("normal", UIKit.paper("brass" if on else "ash", "card", 10))
+			var hs: StyleBox = UIKit.paper("brass" if on else "ash", "card", 10)
+			if hs is StyleBoxTexture: hs.modulate_color = Color(1.25, 1.2, 1.15)
+			cards[k].add_theme_stylebox_override("hover", hs)
+			cards[k].add_theme_stylebox_override("pressed", hs)
+			cards[k].modulate = Color.WHITE if on else Color(0.62, 0.65, 0.74)
+			var pk: Control = cards[k].get_node("Picked")
+			if on and not pk.visible:     # 盖一个"出战"小章
+				pk.scale = Vector2(1.6, 1.6)
+				pk.modulate.a = 0.0
+				var tw := pk.create_tween().set_parallel(true)
+				tw.tween_property(pk, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.tween_property(pk, "modulate:a", 1.0, 0.12)
+			pk.visible = on
 		go.disabled = chosen.size() != need
 	for k in pool:
 		var col: Color = UnitView.ELEM_COL[k]
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(272, 362)
-		b.add_theme_stylebox_override("hover", _round_style(Color(0.12, 0.1, 0.14, 0.95), col, 22))
-		b.add_theme_stylebox_override("pressed", _round_style(Color(0.12, 0.1, 0.14, 0.95), Color.WHITE, 22))
+		b.custom_minimum_size = Vector2(272, 372)
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		var d: Dictionary = Data.unit_def(k)
 		b.tooltip_text = str(d.get("role", ""))
 		var vol: Dictionary = extras.get("volunteer", {})
@@ -997,12 +1009,10 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 			if chosen.has(kk): chosen.erase(kk)
 			elif chosen.size() < need: chosen.append(kk)
 			refresh.call())
-		var pick := PanelContainer.new()
+		var pick := UIKit.pill("出战", Color("ffc978"), "sword", 16, true)
 		pick.name = "Picked"
-		pick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pick.add_theme_stylebox_override("panel", panel_style(.96, 3, Color("bd985d")))
-		pick.position = Vector2(210,22)
-		pick.add_child(_icon("act",19,Color("ffd18a")))
+		pick.position = Vector2(176, 12)
+		pick.rotation_degrees = 9.0
 		b.add_child(pick)
 		if vol.get("kind", "") == k:
 			# 请战气泡（21）：卡片左上角冒出来
@@ -1019,6 +1029,7 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 			b.add_child(bub)
 		cards[k] = b
 		row.add_child(b)
+		UIKit.lift(b, [-1.5, 1.0, -0.5, 1.5, -1.0][cards.size() % 5], 1.03)
 	# 请战、羁绊的说明（21）
 	var notes := []
 	var vol0: Dictionary = extras.get("volunteer", {})
@@ -1039,10 +1050,12 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 	if notes.size(): v.add_theme_constant_override("separation", 14)
 	go.text = "进入房间    ›"
 	go.add_theme_font_size_override("font_size", 22)
-	go.custom_minimum_size = Vector2(200, 70)
-	go.add_theme_stylebox_override("normal", _round_style(Color("643e23"), Color("efbd72"), 35))
-	go.add_theme_stylebox_override("hover", _round_style(Color("8b5325"), Color("ffdfa8"), 35))
-	go.add_theme_stylebox_override("disabled", _round_style(Color(0.1, 0.1, 0.1, 0.6), Color(0.3, 0.3, 0.3, 0.3), 35))
+	go.custom_minimum_size = Vector2(220, 62)
+	go.add_theme_stylebox_override("normal", UIKit.box(Color("643e23"), Color("efbd72"), 31, 1))
+	go.add_theme_stylebox_override("hover", UIKit.box(Color("8b5325"), Color("ffdfa8"), 31, 1))
+	go.add_theme_stylebox_override("pressed", UIKit.box(Color("8b5325"), Color.WHITE, 31, 1))
+	go.add_theme_stylebox_override("disabled", UIKit.box(Color(0.1, 0.1, 0.1, 0.6), Color(0.3, 0.3, 0.3, 0.3), 31, 1))
+	go.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	go.pressed.connect(func():
 		Audio.sfx("ui_confirm")
 		var order := pool.filter(func(x): return chosen.has(x))
@@ -1053,6 +1066,7 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 	gor.add_child(go)
 	v.add_child(gor)
 	refresh.call()
+	UIKit.deal(cards.values(), 0.08)
 
 ## 遗物 / 契约三选一（可以跳过）。选完发 relic_chosen(id)，跳过发 relic_chosen("")
 ## 策划案 37 §3：三张像塔罗牌一样的卡发下来，圆章里的图标浮着；和队伍合拍的卡角上贴一颗"共鸣"星
@@ -1179,18 +1193,13 @@ func show_result(win: bool, last_level: bool, in_run := false) -> void:
 	tw.tween_property(o, "color:a", 0.75, 1.0)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_CENTER)
-	v.position = Vector2(-300, -140)
-	v.custom_minimum_size = Vector2(600, 280)
+	v.position = Vector2(-330, -230)
+	v.custom_minimum_size = Vector2(660, 460)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 30)
 	o.add_child(v)
 	var col := Color(1.0, 0.85, 0.55) if win else Color(0.85, 0.3, 0.35)
-	var head := HBoxContainer.new()
-	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.add_theme_constant_override("separation", 18)
-	head.add_child(_icon("moon" if win else "skull", 72, col))
-	head.add_child(_label(("黎明" if last_level else "天亮了") if win else "梦碎了", 64, col))
-	v.add_child(head)
+	_result_head(v, "sun" if win else "skull", col, ("黎明" if last_level else "天亮了") if win else "梦碎了", "dawn" if win else "ember")
 	var acts := []
 	if win:
 		if not last_level: acts.append(["下一夜    ›", "next"])
@@ -1207,8 +1216,8 @@ func show_result(win: bool, last_level: bool, in_run := false) -> void:
 		b.text = a[0]
 		b.add_theme_font_size_override("font_size", 22)
 		b.custom_minimum_size = Vector2(200, 70)
-		b.add_theme_stylebox_override("normal", _round_style(Color(0.15, 0.12, 0.2, 0.95), col, 35))
-		b.add_theme_stylebox_override("hover", _round_style(Color(0.25, 0.2, 0.3, 1), Color.WHITE, 35))
+		b.add_theme_stylebox_override("normal", UIKit.box(Color(0.15, 0.12, 0.2, 0.95), col, 33, 2))
+		b.add_theme_stylebox_override("hover", UIKit.box(Color(0.25, 0.2, 0.3, 1), Color.WHITE, 33, 2))
 		var action: String = a[1]
 		b.pressed.connect(func():
 			Audio.sfx("ui_confirm")
@@ -1228,41 +1237,44 @@ func show_run_result(win: bool, title: String, lines: Array, be := false, retry 
 	o.create_tween().tween_property(o, "color:a", 0.8, 0.8)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_CENTER)
-	v.position = Vector2(-330, -260)
-	v.custom_minimum_size = Vector2(660, 520)
+	v.position = Vector2(-380, -330)
+	v.custom_minimum_size = Vector2(760, 660)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 18)
 	o.add_child(v)
 	var col := Color(1.0, 0.85, 0.55) if win else Color(0.85, 0.3, 0.35)
-	var head := HBoxContainer.new()
-	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.add_theme_constant_override("separation", 18)
-	head.add_child(_icon("moon" if win else ("calm" if be else "skull"), 64, col))
-	head.add_child(_label("孩子醒了" if be else ("天亮了" if win else ("它还在" if retry else "这一夜没守住")), 56, col))
-	v.add_child(head)
+	_result_head(v, "sun" if win else ("calm" if be else "skull"), col, "孩子醒了" if be else ("天亮了" if win else ("它还在" if retry else "这一夜没守住")), "dawn" if win else "ember")
 	var sub := _label(title, 20, Color("b2becc"))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
-	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", panel_style(0.85, 8, Color(1, 1, 1, 0.12)))
+	# 收获写在一张纸条上，一条一个圆章（37）
+	var box := UIKit.paper_panel("brass" if win else "ember", "card", 22)
+	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.custom_minimum_size.x = 560
 	var lv := VBoxContainer.new()
 	lv.add_theme_constant_override("separation", 8)
 	box.add_child(lv)
 	if lines.is_empty(): lines = [["act", "没有收获", "dim"]]
+	var rows := []
 	for ln in lines:
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
+		row.add_theme_constant_override("separation", 12)
 		var c: Color = REPORT_COL.get(ln[2], Color.WHITE)
-		row.add_child(_icon(ln[0], 22, c))
-		row.add_child(_label(ln[1], 19, c))
+		row.add_child(UIKit.medal(ln[0], c, 34))
+		var l := _label(ln[1], 19, c)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(l)
 		lv.add_child(row)
+		rows.append(row)
 	v.add_child(box)
+	UIKit.tilt(box, -0.8)
+	UIKit.fade_in(rows, 0.12)
 	var b := Button.new()
 	b.text = "回到走廊    ›" if not be else "结算"
 	b.add_theme_font_size_override("font_size", 22)
 	b.custom_minimum_size = Vector2(220, 66)
-	b.add_theme_stylebox_override("normal", _round_style(Color(0.15, 0.12, 0.2, 0.95), col, 33))
-	b.add_theme_stylebox_override("hover", _round_style(Color(0.25, 0.2, 0.3, 1), Color.WHITE, 33))
+	b.add_theme_stylebox_override("normal", UIKit.box(Color(0.15, 0.12, 0.2, 0.95), col, 33, 2))
+	b.add_theme_stylebox_override("hover", UIKit.box(Color(0.25, 0.2, 0.3, 1), Color.WHITE, 33, 2))
 	b.pressed.connect(func():
 		Audio.sfx("ui_confirm")
 		clear_overlay()
@@ -1271,6 +1283,16 @@ func show_run_result(win: bool, title: String, lines: Array, be := false, retry 
 	br.alignment = BoxContainer.ALIGNMENT_CENTER
 	br.add_child(b)
 	v.add_child(br)
+
+## 结算页的头：发光圆章 + 缎带大字（37）
+func _result_head(v: Control, icon_name: String, col: Color, txt: String, tone: String) -> void:
+	var m := UIKit.medal(icon_name, col, 96)
+	m.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(m)
+	UIKit.bob(m, 4.0, 2.8)
+	var r := UIKit.ribbon(txt, tone, 50)
+	v.add_child(r)
+	UIKit.deal([r], 0.0, 0.5)
 
 func set_visible_hud(on: bool) -> void:
 	for c in root.get_children():

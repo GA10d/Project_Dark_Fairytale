@@ -11,15 +11,11 @@ var group := ButtonGroup.new()
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var sb := HUD.panel_style(0.97, 8, Color("886e4d"))
-	sb.content_margin_left = 28; sb.content_margin_right = 28; sb.content_margin_top = 22; sb.content_margin_bottom = 22
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", UIKit.paper("brass", "card", 32))     # 剪纸卡（37）
 	theme = UIKit.theme()
 	var v := UIKit.vbox(12)
 	add_child(v)
-	var head := UIKit.label("帮助", 30, Color("f9d59e"))
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(head)
+	v.add_child(UIKit.ribbon("帮助", "night", 28))
 	var h := UIKit.hbox(20)
 	v.add_child(h)
 	var sc := ScrollContainer.new()
