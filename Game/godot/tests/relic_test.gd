@@ -49,7 +49,7 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 159, "遗物池应为 159 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 25 故障 10 件 + 27 主卧 6 件进池以后），实际 %d" % ids.size())
+	ok(ids.size() == 159, "遗物池应为 159 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 25 故障 10 件 + 28 主卧 6 件进池以后），实际 %d" % ids.size())
 	var want := {"common": 44, "rare": 39, "legendary": 12, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4, "glitch": 10}
 	var got := {}
 	for id in ids:
@@ -1324,7 +1324,7 @@ func test_g_glitch_relics() -> void:
 		for id in Relics.offer(run3, 2, run3.team, run3.reward_slots()):
 			ok(Relics.def(id)["rarity"] != "glitch", "故障遗物不进普通房间的奖励")
 
-# ---------------------------------------------------------------- 主卧（策划案 27）
+# ---------------------------------------------------------------- 主卧（策划案 28）
 func test_master_eye_mask() -> void:
 	var s := rb(["r_eye_mask"])
 	var h := tough(s, "fire01", "hero", Vector2i(3, 3))
