@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "技能效果积木（P2，11 §4 阶段 C，R7）。按技能名对上技能配置；数值、范围、tag 仍读技能配置，这里只写'怎么结算'。没写的技能 = 默认：可点格子按 target.mode，效果 [{op: attack}]。字段：icon = 技能栏图标；usable = 额外的可用条件（rage / no_rage）；target = 选点规则（见 11 §5.10）；target_free = 只能点空格（落脚）；multi = 一次可以点几格（写 params 键名）；confirm = 只有一个可点格时也要玩家确认；effects = 按顺序执行的积木。",
+ "_doc": "技能效果积木（P2，11 §4 阶段 C，R7）。按技能名对上技能配置；数值、范围、tag 仍读技能配置，这里只写'怎么结算'。没写的技能 = 默认：可点格子按 target.mode，效果 [{op: attack}]。字段：icon = 技能栏图标；usable = 额外的可用条件（rage / no_rage）；target = 选点规则（见 11 §5.10）；target_free = 只能点空格（落脚）；multi = 一次可以点几格（写 params 键名）；confirm = 只有一个可点格时也要玩家确认；effects = 按顺序执行的积木。intent = 敌人宣告的形状（cell = 选一格 / line = 沿直线打第一个单位，射程读技能配置 / roll = 沿直线滚到撞上）。",
  "skills": {
   "火蛾": {"icon": "moth", "usable": "no_rage"},
   "扑火": {"icon": "sweep", "usable": "rage"},
@@ -33,6 +33,10 @@
   "引雷": {"icon": "thunder"},
   "啸叫": {"icon": "screech", "effects": [{"op": "push_units", "cells": "adjacent", "dir": "outward", "el": ""}]},
   "牵云": {"icon": "dragcloud", "target": "cloud_drag", "effects": [{"op": "drag_cloud"}]},
+  "撕咬": {"icon": "claw", "intent": "cell"},
+  "吐丝": {"icon": "web", "intent": "line"},
+  "滚撞": {"icon": "roll", "intent": "roll"},
+  "抛灯": {"icon": "lantern", "intent": "cell"},
   "灯下": {"icon": "lantern"},
   "噤声": {"icon": "eye"},
   "水体": {"icon": "wet"},

@@ -1359,27 +1359,38 @@ func dot_phase() -> Array:
 		if o.alive: add_poison(o, prm("poison_spread") * (2 if family != null else 1))
 	return ev
 
-## 敌人宣告的攻击格（相对它当前的位置）
+## 敌人宣告的攻击格（相对它当前的位置）。形状读 skill_fx 的 intent（P3）
 func intent_cells(e) -> Array:
 	if e.intent.is_empty() or not e.alive: return []
 	var d: Vector2i = e.intent["dir"]
-	match e.intent["skill"]:
-		"吐丝":
+	match EnemyAI.intent_shape(e.intent["skill"]):
+		"line":
+			# 沿直线打第一个单位；射程 = 技能配置里最远的可点格
+			var rng := _intent_range(e.intent["skill"])
 			var c: Vector2i = e.pos + d
-			for i in 6:
+			for i in rng:
 				if s.blocked(c): return [c - d] if i > 0 else []
 				if s.unit_at(c): return [c]
 				c += d
 			return [c - d]
-		"滚撞":
+		"roll":
 			var c: Vector2i = e.pos
 			while not s.blocked(c + d) and s.unit_at(c + d) == null: c += d
 			return [c + d] if s.in_bounds(c + d) else []
 		_:
 			return [e.pos + e.intent["offset"]]
 
+static var _range_cache := {}
+func _intent_range(skill: String) -> int:
+	if not _range_cache.has(skill):
+		var r := 1
+		for p in EnemyAI.skill_data(skill).get("target", {}).get("cells", []):
+			r = maxi(r, absi(int(p[0])) + absi(int(p[1])))
+		_range_cache[skill] = r
+	return _range_cache[skill]
+
 func intent_path(e) -> Array:
-	if e.intent.is_empty() or e.intent["skill"] != "滚撞": return []
+	if e.intent.is_empty() or EnemyAI.intent_shape(e.intent["skill"]) != "roll": return []
 	var d: Vector2i = e.intent["dir"]
 	var out := []
 	var c: Vector2i = e.pos
@@ -1387,6 +1398,7 @@ func intent_path(e) -> Array:
 		c += d; out.append(c)
 	return out
 
+## 执行敌人宣告的攻击。伤害、元素、类型读技能配置，形状读 skill_fx 的 intent（P3）
 func execute_intent(e) -> Array:
 	actor = e; ev = []; elec_hit = {}; reacted = {}
 	if e.intent.is_empty() or not e.alive: return ev
@@ -1394,28 +1406,20 @@ func execute_intent(e) -> Array:
 	var d: Vector2i = e.intent["dir"]
 	e.facing = d if d != Vector2i.ZERO else e.facing
 	ev.append({"t": "cast", "uid": e.uid, "skill": sk, "cell": e.pos + e.intent["offset"], "dir": d, "kind": e.kind})
-	if sk in ["吐丝", "抛灯"] and blind(e):
+	if EnemyAI.ranged(sk) and blind(e):
 		# D32/D59：远程攻击被致盲（站在雾、毒雾里）就打不出去
 		ev.append({"t": "fizzle", "uid": e.uid})
 		ev.append({"t": "end"})
 		return ev
-	match sk:
-		"撕咬":
-			var c: Vector2i = e.pos + e.intent["offset"]
-			var t = s.unit_at(c)
-			ev.append({"t": "area", "cells": [c], "el": "", "center": c, "skill": sk, "uid": e.uid})
-			if t:
-				ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": "", "by": e.uid})
-				damage(t, EnemyAI.dmg(sk), "物理")
-		"吐丝":
+	var el := EnemyAI.elem(sk)
+	var tp: String = EnemyAI.skill_data(sk).get("type", "")
+	match EnemyAI.intent_shape(sk):
+		"line":
 			var cells := intent_cells(e)
 			var c: Vector2i = cells[0] if cells.size() else e.pos + d
 			ev.append({"t": "projectile", "from": e.pos, "to": c, "uid": e.uid})
-			var t = s.unit_at(c)
-			if t:
-				ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": "", "by": e.uid})
-				damage(t, EnemyAI.dmg(sk), "物理")
-		"滚撞":
+			_intent_hit(e, sk, c, el, false)
+		"roll":
 			var path := intent_path(e)
 			var from: Vector2i = e.pos
 			ev.append({"t": "roll", "uid": e.uid, "path": [from] + path, "dir": d})
@@ -1433,21 +1437,28 @@ func execute_intent(e) -> Array:
 			if e.alive:
 				var t = s.unit_at(e.pos + d)
 				if t:
-					ev.append({"t": "hit", "uid": t.uid, "cell": t.pos, "el": "", "by": e.uid})
-					damage(t, EnemyAI.dmg(sk), "物理")
-		"抛灯":
+					ev.append({"t": "hit", "uid": t.uid, "cell": t.pos, "el": el, "by": e.uid})
+					damage(t, EnemyAI.dmg(sk), el if el != "" else "物理")
+		_:
 			var c: Vector2i = e.pos + e.intent["offset"]
-			ev.append({"t": "lob", "from": e.pos, "to": c, "uid": e.uid})
-			if s.in_bounds(c):
-				ev.append({"t": "area", "cells": [c], "el": "火", "center": c, "skill": sk, "uid": e.uid})
-				var t = s.unit_at(c)
-				if t:
-					ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": "火", "by": e.uid})
-					damage(t, EnemyAI.dmg(sk), "火")
-					if t.alive: element_unit(t, "火")
-				element_ground(c, "火")
+			if tp == "抛射":
+				ev.append({"t": "lob", "from": e.pos, "to": c, "uid": e.uid})
+				if not s.in_bounds(c):
+					ev.append({"t": "end"})
+					return ev
+			ev.append({"t": "area", "cells": [c], "el": el, "center": c, "skill": sk, "uid": e.uid})
+			_intent_hit(e, sk, c, el, true)
 	ev.append({"t": "end"})
 	return ev
+
+## 敌人攻击打中一格：伤害（类型 = 元素，没有元素 = 物理），再上元素；with_ground = 也对地面结算元素
+func _intent_hit(e, sk: String, c: Vector2i, el: String, with_ground: bool) -> void:
+	var t = s.unit_at(c)
+	if t:
+		ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": el, "by": e.uid})
+		damage(t, EnemyAI.dmg(sk), el if el != "" else "物理")
+		if el != "" and t.alive: element_unit(t, el)
+	if el != "" and with_ground: element_ground(c, el)
 
 ## 场景回合：spread_fire（火焰蔓延和引爆）→ zap（乌云放电）→ 站立效果（stand）→ 持续时间（duration / expire_to）
 func scene_phase() -> Array:
