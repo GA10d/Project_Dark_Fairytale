@@ -1843,3 +1843,41 @@ func test_new_monsters_in_pools() -> void:
 		for sid in ids:
 			ok(not Profile.skill_info(k, sid).get("planned", false), "%s 的 %s 在技能配置里" % [k, sid])
 		ok(not Profile.unlock_of(k).is_empty(), "%s 有解锁条件" % k)
+
+func test_grass_kindling() -> void:
+	# 草身（owner 2026-12-17）：草系敌人被点着，脚下也烧起来；烧着死掉原地留火
+	var s := board()
+	var v := Flow.place_enemy(s, "vine", Vector2i(1, 1))
+	var r := Rules.new(s)
+	r.element_unit(v, "火")
+	ok(v.burn == 1 and s.g(v.pos) == "火焰", "藤蔓被火攻：燃烧 + 脚下火焰，实际 %d %s" % [v.burn, s.g(v.pos)])
+	ok(r.ev.any(func(e): return e["t"] == "kindle" and e["uid"] == v.uid), "有 kindle 事件")
+	s.gtime[v.pos] = 1
+	Rules.new(s).element_unit(v, "火")
+	ok(int(s.gtime[v.pos]) == 1, "脚下已经是火焰：不续时（不会被自己的火一直续下去）")
+	var f := Flow.place_enemy(s, "flytrap", Vector2i(3, 1))
+	ground_(s, f.pos, "低草")
+	Rules.new(s).element_unit(f, "火")
+	ok(s.g(f.pos) == "火焰", "站在低草上：草也点着")
+	var p := Flow.place_enemy(s, "puffball", Vector2i(5, 1))
+	ground_(s, p.pos, "水洼")
+	Rules.new(s).element_unit(p, "火")
+	ok(p.burn == 1 and s.g(p.pos) == "水洼", "站在水洼里：自己燃烧，水上不着火")
+	var w := Flow.place_enemy(s, "sunflower", Vector2i(1, 3))
+	w.wet = true
+	Rules.new(s).element_unit(w, "火")
+	ok(w.burn == 0 and s.g(w.pos) == "", "潮湿的只蒸发：没点着就不留火")
+	var c := Flow.place_enemy(s, "crawler", Vector2i(3, 3))
+	Rules.new(s).element_unit(c, "火")
+	ok(c.burn == 1 and s.g(c.pos) == "", "不是草系：只燃烧")
+	var o := Flow.place_enemy(s, "oak", Vector2i(5, 3))
+	Rules.new(s).element_unit(o, "火")
+	ok(s.g(o.pos) == "", "不会燃烧的（老橡树一阶段）不留火")
+	var m := Flow.place_enemy(s, "moldbear", Vector2i(1, 5))
+	m.burn = 2
+	Rules.new(s).kill(m)
+	ok(s.g(Vector2i(1, 5)) == "火焰", "烧着死掉：原地留火")
+	var m2 := Flow.place_enemy(s, "moldbear", Vector2i(3, 5))
+	Rules.new(s).kill(m2)
+	ok(s.g(Vector2i(3, 5)) == "", "没烧着死掉：不留火")
+	ok(Rules.unit_rule("scarecrow").has("kindling") and Rules.unit_rule("oak3").has("kindling"), "稻草人、老橡树三阶段也是草身")

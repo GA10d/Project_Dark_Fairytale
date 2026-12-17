@@ -1259,6 +1259,14 @@ func _test_step(step: String, dir: String) -> void:
 			var rr := Rules.new(s)
 			rr.elec_at(Vector2i(int(a[1]), int(a[2])), int(a[3]) if a.size() > 3 else 1)
 			await show.perform(rr.ev)
+		"fire":
+			# fire:x:y —— 在这一格放一次 0 伤害的火攻（单位叠燃烧、地形点燃；截草身着火用）
+			var rr := Rules.new(s)
+			var fc := Vector2i(int(a[1]), int(a[2]))
+			var ft := s.unit_at(fc)
+			if ft: rr.element_unit(ft, "火")
+			rr.element_ground(fc, "火")
+			await show.perform(rr.ev)
 		"tp":
 			var u = _hero(a[1])
 			if u: u.pos = Vector2i(int(a[2]), int(a[3])); views[u.uid].position = board.cell_pos(u.pos)

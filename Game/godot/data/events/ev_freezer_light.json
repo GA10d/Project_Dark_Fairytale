@@ -1,0 +1,99 @@
+{
+ "schema": 1,
+ "id": "ev_freezer_light",
+ "title": "冰柜里的灯",
+ "rooms": [
+  "kitchen"
+ ],
+ "room_weight": {},
+ "tags": [
+  "recruit"
+ ],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "spare_has",
+   "v": "frost01"
+  }
+ ],
+ "ready": true,
+ "text": "冰柜的门没关严，里面的灯一闪一闪。最上层的塑料袋里有东西在动，袋子上用记号笔写着孩子的名字和\"去年冬天\"。",
+ "options": [
+  {
+   "id": "A",
+   "text": "拉开塑料袋",
+   "preview": "冰柜雪人加入这一局",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "frost01",
+     "choices": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "掰一块冰带走",
+   "preview": "下一场开局：所有水洼冻成冰面，敌人全部冰冷 2 轮",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "水洼"
+       ],
+       "to": "冰面"
+      },
+      {
+       "op": "enemy_status",
+       "status": "chill",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把门关好",
+   "preview": "+1 安稳度（冰柜不再嗡嗡响了）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "【蓝】溺水童灵往冰上哈了口气",
+   "preview": "队伍里有溺水童灵：冰柜雪人加入这一局，+1 安稳度",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "frost01",
+     "choices": 1
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "water01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}
