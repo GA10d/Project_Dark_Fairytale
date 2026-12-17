@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "id": "ev_lost_found",
+ "title": "失物招领箱",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "纸箱上写着“失物招领”。里面的东西都很新，每一件上都贴着名字条，名字都被涂掉了。你们在箱底找到了自己的东西——你们不记得丢过它们。",
+ "options": [
+  {
+   "id": "A",
+   "text": "翻一翻",
+   "preview": "−30 金（招领费）；从 3 件遗物里选 1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -30
+    },
+    {
+     "op": "relic",
+     "choices": 3
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "v": 30,
+     "op": ">="
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把自己的东西放进去换",
+   "preview": "交出 1 件遗物；从 3 件更高一档的遗物里选 1",
+   "effects": [
+    {
+     "op": "relic_trade"
+    }
+   ],
+   "requires": [
+    {
+     "k": "relic_tradeable",
+     "v": 1,
+     "op": ">="
+    }
+   ],
+   "blue": true,
+   "pick": "relic"
+  },
+  {
+   "id": "C",
+   "text": "认领那只没有名字的手套",
+   "preview": "获得 1 件稀有遗物；下一场开局多 1 只本房间的敌人（手套的主人来找它了）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "不是我们的",
+   "preview": "−5 金（就当捐了）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -5,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

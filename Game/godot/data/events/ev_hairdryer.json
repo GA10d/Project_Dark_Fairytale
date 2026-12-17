@@ -1,0 +1,127 @@
+{
+ "schema": 1,
+ "id": "ev_hairdryer",
+ "title": "浴缸边的吹风机",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "吹风机插着电，搭在浴缸沿上，暖风呼呼地吹。电线绷得很紧，像有人在另一头拽着。浴缸里的水冒着小气泡，好像在等什么东西掉下来。",
+ "options": [
+  {
+   "id": "A",
+   "text": "拔掉插头",
+   "preview": "+1 安稳度；下一场：落雷每 2 轮 2 处（电没走，只是换了个地方）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "lightning",
+       "n": 2,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把它推进水里",
+   "preview": "+20 金；下一场开局敌人全部潮湿；落雷每轮 4 处（会顺着水传）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "wet",
+       "n": 1
+      },
+      {
+       "op": "hazard",
+       "id": "lightning",
+       "n": 4,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让发条兔充个电",
+   "preview": "从 3 件稀有的导电类遗物里选 1；下一场：潮湿的单位受电伤害倍数 +1",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "导电",
+      "电攻"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "wet_elec_mult",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "绕着走",
+   "preview": "下一场：落雷每轮 2 处",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "lightning",
+       "n": 2,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

@@ -1,0 +1,124 @@
+{
+ "schema": 1,
+ "id": "ev_hornets",
+ "title": "屋檐下的马蜂窝",
+ "rooms": [
+  "garden"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "马蜂窝挂在屋檐下，大得像一颗灰色的心脏，一鼓一鼓的。孩子用竹竿捅过它一次，脸肿了一个星期。妈妈说：活该。",
+ "options": [
+  {
+   "id": "A",
+   "text": "捅它",
+   "preview": "+30 金（蜂蜜卖了）；下一场开局多 1 只精英（本房间的敌人）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start",
+       "elite": true
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "用烟熏",
+   "preview": "−1 安稳度；获得 1 件稀有的火类遗物；下一场：敌人一侧 4 格空地变成雾",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "火"
+     ]
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 4,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "C",
+   "text": "让噤声婆和马蜂说话",
+   "preview": "−10 金；从 3 件稀有的毒类遗物里选 1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "毒",
+      "中毒"
+     ],
+     "choices": 3
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "poison01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "轻轻走过去",
+   "preview": "下一场：上场的怪物开局中毒 1（还是被蛰了）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "poison",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

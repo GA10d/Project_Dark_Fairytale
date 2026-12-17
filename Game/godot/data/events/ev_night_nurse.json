@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "id": "ev_night_nurse",
+ "title": "夜班护士",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "heal"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "走廊里推过来一辆小车，车上叮叮当当全是药瓶。推车的护士没有脸，只有一个画得很仔细的微笑。“谁哪里疼？”她问，“疼的地方我都可以拿走。拿走以后那里就什么都没有了。”",
+ "options": [
+  {
+   "id": "A",
+   "text": "让她看看伤",
+   "preview": "−25 金（挂号费）；所有伤痕愈合",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -25
+    },
+    {
+     "op": "heal_scars"
+    }
+   ],
+   "requires": [
+    {
+     "k": "scar_any"
+    },
+    {
+     "k": "gold",
+     "v": 25,
+     "op": ">="
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "B",
+   "text": "要一瓶糖浆",
+   "preview": "+2 安稳度；下一场开局敌人全部护盾 1（糖浆分了它们一半）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "shield",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让噤声婆和她对质",
+   "preview": "−10 金；下一场：我方每回合开始回 1 血",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "hero_regen",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "poison01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "“我们不疼”",
+   "preview": "下一场：上场的怪物开局护盾 1；开局多 1 只爬行者（她不高兴了）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      },
+      {
+       "op": "enemy_add",
+       "kind": "crawler",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

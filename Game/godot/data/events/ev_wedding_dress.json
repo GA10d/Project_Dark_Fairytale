@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "id": "ev_wedding_dress",
+ "title": "人台上的婚纱",
+ "rooms": [
+  "attic"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "人台上套着一件婚纱，泛黄了，腰身改小过三次。裙摆底下露出一双小孩的鞋。孩子小时候喜欢躲在这里，说婚纱里有妈妈的味道。",
+ "options": [
+  {
+   "id": "A",
+   "text": "掀开裙摆",
+   "preview": "获得 1 件稀有遗物（安稳度、守护类）；下一场开局多 1 只吐丝者",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "安稳度",
+      "守护"
+     ]
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "spitter",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拿走那双鞋",
+   "preview": "+2 安稳度；本局之后每家商店价格 ×1.1（有人在找鞋）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "shop_mod",
+     "scope": "run",
+     "price_mult": 1.1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让天蛾人飞进去",
+   "preview": "获得 1 件天蛾人的专属遗物；天蛾人下一场开局血量 −1（被樟脑丸熏晕了）",
+   "effects": [
+    {
+     "op": "relic",
+     "pool": "exclusive",
+     "unit": "fire01"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_hp",
+       "target": "fire01",
+       "v": -1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "fire01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "盖上布",
+   "preview": "−10 金",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

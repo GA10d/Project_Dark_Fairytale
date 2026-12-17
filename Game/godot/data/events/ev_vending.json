@@ -1,0 +1,129 @@
+{
+ "schema": 1,
+ "id": "ev_vending",
+ "title": "糖果贩卖机",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {
+  "kitchen": 2
+ },
+ "tags": [
+  "heal",
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "贩卖机里只剩一种糖，标价“一颗牙”。投币口被口香糖堵住了，旁边有一行小字：“摇一摇，有惊喜。”上一个摇它的孩子，惊喜还在机器底下压着。",
+ "options": [
+  {
+   "id": "A",
+   "text": "使劲摇",
+   "preview": "+15 金（掉出来的零钱）；下一场：糖果雨，每轮落下 4 处（站在那一格的单位回 1 血，敌人也回）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "candy",
+       "n": 4,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "付一颗牙",
+   "preview": "选 1 只怪物，它得到 1 道伤痕；获得 1 件稀有遗物（回复、安稳度类）",
+   "effects": [
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "回复",
+      "安稳度"
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "把整台买下来",
+   "preview": "−60 金；+2 安稳度；下一场：糖果雨，每轮落下 3 处",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -60
+    },
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "candy",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "v": 60,
+     "op": ">="
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "舔一舔投币口",
+   "preview": "+1 安稳度；选 1 只怪物，它下一场开局中毒 2（口香糖不是薄荷味的）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "pick",
+       "status": "poison",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  }
+ ]
+}

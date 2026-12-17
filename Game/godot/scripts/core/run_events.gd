@@ -335,7 +335,9 @@ static func mod_text(m: Dictionary) -> String:
 		"hero_hp":
 			return "%s开局血量 %d" % [_name(str(m.get("target", ""))), int(m.get("v", -1))]
 		"param":
-			return {"heart_start": "开局心力"}.get(m["key"], m["key"]) + " %+d" % int(m.get("add", 0))
+			return param_text(str(m["key"]), int(m.get("add", 0)))
+		"hazard":
+			return hazard_text(m)
 		"no_bonus":
 			return "没有附加目标"
 		"bonus_mult":
@@ -343,6 +345,22 @@ static func mod_text(m: Dictionary) -> String:
 		"boss_boost":
 			return "首领血量 +%d" % int(m.get("hp", 1))
 	return m["op"]
+
+## 规则参数的一句话（data/battle_mods.json 的 params）
+static func param_text(key: String, add: int) -> String:
+	var t: String = Rules.MODS.get("params", {}).get(key, {}).get("text", key + " %+d")
+	if t.contains("%+d"): return t % add
+	if t.contains("%d"): return t % add
+	return t
+
+## 灾害的一句话：每轮 n 格炸弹雨（从第 2 轮起、每 2 轮）
+static func hazard_text(m: Dictionary) -> String:
+	var d := Rules.hazard_def(str(m.get("id", "")))
+	var when := "每轮"
+	var every := int(m.get("every", 1))
+	if every > 1: when = "每 %d 轮" % every
+	if int(m.get("from", 1)) > 1: when = "从第 %d 轮起%s" % [int(m["from"]), when]
+	return "%s：%s落下 %d 处（提前一轮标出来）" % [d.get("name", m.get("id", "")), when, int(m.get("n", 1))]
 
 static func shop_mod_text(e: Dictionary) -> String:
 	var where := "本局之后每家商店" if e.get("scope", "room") == "run" else "本房间商店"

@@ -1,0 +1,108 @@
+{
+ "schema": 1,
+ "id": "ev_jack_box",
+ "title": "小丑盒子",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "一只铁皮盒子在自己转把手，音乐一圈比一圈慢。“猜猜里面是什么？”盒子问。你们都知道里面是什么。问题是，它知道你们知道。",
+ "options": [
+  {
+   "id": "A",
+   "text": "打开它",
+   "preview": "获得 1 件传说遗物；下一场开局多 1 只精英（本房间的敌人）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "legendary"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start",
+       "elite": true
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "坐在盖子上",
+   "preview": "+40 金（盒子吐出了它吞过的硬币）；选 1 只怪物，它下一场不能上场（它还坐着）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 40
+    },
+    {
+     "op": "bench",
+     "target": "pick",
+     "until": "next_battle"
+    }
+   ],
+   "requires": [
+    {
+     "k": "fieldable",
+     "v": 4,
+     "op": ">="
+    }
+   ],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "给它的发条短路",
+   "preview": "获得 1 件稀有的电类遗物；发条兔得到 1 道伤痕",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "电"
+     ]
+    },
+    {
+     "op": "scar",
+     "target": "elec01",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "绕着走",
+   "preview": "下一场没有附加目标（你们一路都在回头看）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "no_bonus"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

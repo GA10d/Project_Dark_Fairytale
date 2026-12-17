@@ -259,6 +259,20 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 				await wait(0.12)
 		"fear":
 			pass
+		"hazard":
+			# 灾害落下（16 §3）：每格一阵火花，落地后标记留在地上
+			Audio.sfx("whoosh", -6.0)
+			for c in e["cells"]:
+				FX.one_shot(m.board, FX.sparks(_hazard_col(e["id"]), 14, 2.0, 0.5, -6.0, 0.05), P(c, 0.3), 1.0)
+			m.refresh_hazards()
+			await wait(0.3)
+		"hazard_hit":
+			m.refresh_hazards()
+			var hc := _hazard_col(e["id"])
+			var hp := P(e["cell"], 0.4)
+			FX.one_shot(m.board, FX.sparks(hc, 40, 4.0, 0.6, -6.0, 0.06), hp, 1.2)
+			FX.flash_light(m.board, hp, hc, 6.0, 3.0, 0.3)
+			await wait(0.12)
 		"marks":
 			m.refresh_marks()
 			for c in e["cells"]:
@@ -455,6 +469,10 @@ func ground_change(e: Dictionary) -> void:
 		"生长":
 			Audio.sfx("water_bubble", -8.0)
 	m.board.set_ground(c, e["to"], true)
+
+func _hazard_col(id: String) -> Color:
+	var cl: Array = Rules.hazard_def(id).get("col", [1, 0.5, 0.2])
+	return Color(float(cl[0]), float(cl[1]), float(cl[2]))
 
 func explosion(p: Vector3) -> void:
 	FX.one_shot(m.board, FX.flames(40, Vector3(0.35, 0.2, 0.35), 3.0, 1.1), p, 1.4)

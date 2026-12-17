@@ -1,0 +1,107 @@
+{
+ "schema": 1,
+ "id": "ev_paper_plane",
+ "title": "纸飞机",
+ "rooms": [
+  "nursery"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "一架纸飞机撞在你们脚边。机翼上写着“救救我”，机尾写着“开玩笑的”，机腹上写着“不是开玩笑的”。",
+ "options": [
+  {
+   "id": "A",
+   "text": "拆开看",
+   "preview": "获得 1 件普通遗物；下一场开局多 1 只发条兵（它是来取信的）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "windup",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "折好，飞回去",
+   "preview": "+1 安稳度；本房间商店所有价格 ×1.2（飞机撞到了店主）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "shop_mod",
+     "scope": "room",
+     "price_mult": 1.2
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "回一句“我也是”",
+   "preview": "+2 安稳度；下一场：开局心力 −1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": -1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "calm",
+     "v": 2,
+     "op": "<="
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "踩扁",
+   "preview": "+10 金；下一场没有附加目标",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 10
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "no_bonus"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

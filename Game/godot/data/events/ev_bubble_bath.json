@@ -1,0 +1,119 @@
+{
+ "schema": 1,
+ "id": "ev_bubble_bath",
+ "title": "泡泡浴",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "浴缸里的泡泡多得溢了出来，每个泡泡里都映着一个洗澡洗到一半、被叫去吃饭的孩子。泡泡一破，孩子就不见了，饭也凉了。",
+ "options": [
+  {
+   "id": "A",
+   "text": "泡一会儿",
+   "preview": "+1 安稳度；下一场开局 6 格空地变成泡沫（会滑）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "泡沫",
+       "n": 6,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "戳破所有泡泡",
+   "preview": "+20 金；下一场开局多 1 只肥皂虫",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "soapbug",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把泡泡吹向敌人",
+   "preview": "−15 金；下一场：敌人一侧 5 格空地变成泡沫，开局敌人全部潮湿",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "泡沫",
+       "n": 5,
+       "where": "enemy_half"
+      },
+      {
+       "op": "enemy_status",
+       "status": "wet",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "水"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "放水",
+   "preview": "下一场：漏水每 2 轮 3 处（水管记住了）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "drips",
+       "n": 3,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

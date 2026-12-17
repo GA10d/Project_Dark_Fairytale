@@ -134,6 +134,9 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 			for st in ["shield", "burn", "poison", "chill", "frozen", "rooted"]:
 				if d.has(st): u.set(st, int(u.get(st)) + int(d[st]))
 			if int(d.get("wet", 0)) > 0: u.wet = true
+	# 事件给的灾害（16 §3）：{id, n, from, every}
+	for hz in L.get("hazards", []):
+		if not Rules.hazard_def(str(hz.get("id", ""))).is_empty(): s.hazard_rules.append(hz)
 	var es: Dictionary = L.get("enemy_status", {})
 	if es.size():
 		for u in s.alive_units("enemy"):

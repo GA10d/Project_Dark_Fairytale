@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "id": "ev_gnome",
+ "title": "花园地精",
+ "rooms": [
+  "garden"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "花园地精的笑容是烧在陶土里的，摔都摔不掉。它举着一块牌子：“此处没有宝藏。”牌子底下的土是新翻的。",
+ "options": [
+  {
+   "id": "A",
+   "text": "挖",
+   "preview": "+45 金；下一场开局 3 格空地变成坑洞（挖得太深了）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 45
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "坑洞",
+       "n": 3,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把地精搬走",
+   "preview": "获得 1 件普通遗物；选 1 只怪物，它得到 1 道伤痕（地精咬人）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common"
+    },
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "付它保护费",
+   "preview": "−40 金；从 3 件稀有遗物里选 1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -40
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "choices": 3
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "v": 40,
+     "op": ">="
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "信它",
+   "preview": "本房间商店少 1 个遗物格（地精把货偷了）",
+   "effects": [
+    {
+     "op": "shop_mod",
+     "scope": "room",
+     "slot_remove": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

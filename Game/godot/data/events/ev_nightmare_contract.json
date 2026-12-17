@@ -1,0 +1,115 @@
+{
+ "schema": 1,
+ "id": "ev_nightmare_contract",
+ "title": "噩梦的合同",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "room_index",
+   "v": 1,
+   "op": ">="
+  }
+ ],
+ "ready": true,
+ "text": "一张合同从门缝底下塞了进来，条款密密麻麻，最后一行写着：“签字（用蜡笔即可）。”乙方签名处已经有人签了：一个你们都认识的、歪歪扭扭的名字。",
+ "options": [
+  {
+   "id": "A",
+   "text": "签字",
+   "preview": "从 3 件传说遗物里选 1；下一场：敌人血量 +1；本房间首领战：首领血量 +2",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "legendary",
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "enemy_hp_bonus",
+       "add": 1
+      }
+     ]
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "boss_boost",
+       "hp": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "只签一半",
+   "preview": "从 3 件稀有遗物里选 1；下一场：敌人血量 +1",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "enemy_hp_bonus",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "念出那个名字",
+   "preview": "+1 安稳度；获得 1 件稀有遗物",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "relic",
+     "tier": "rare"
+    }
+   ],
+   "requires": [
+    {
+     "k": "calm",
+     "v": 4,
+     "op": ">="
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "撕掉合同",
+   "preview": "−1 安稳度（碎纸片上全是那个名字）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

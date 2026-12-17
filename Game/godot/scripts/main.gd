@@ -239,6 +239,7 @@ func _start_level() -> void:
 	hud.title_card(L.get("motto", ""), L.get("motto_sub", ""))
 	board.setup(s)
 	_mark_zones()
+	refresh_hazards()
 	for v in views.values(): v.queue_free()
 	views.clear()
 	for u in s.units: _spawn_view(u)
@@ -745,7 +746,53 @@ func refresh_intents() -> void:
 		var icon: String = {"crawler": "claw", "spitter": "web", "roller": "roll", "lamplighter": "lantern"}[sp["kind"]]
 		_float_icons("spawn", board.cell_pos(sp["cell"], 0.4), [["spawn", Color(0.85, 0.35, 1.0), ""], [icon, Color(0.85, 0.35, 1.0), ""]], 0.0034)
 
+## 灾害（16 §3）：落着的格子一直标在地上，头上挂灾害图标；炸弹另外摆一颗点着引线的炸弹
+func refresh_hazards() -> void:
+	board.clear_marks("hazards")
+	if s == null: return
+	for hz in s.hazards:
+		var d := Rules.hazard_def(str(hz["id"]))
+		var col := Color(1, 0.5, 0.2)
+		var cl: Array = d.get("col", [])
+		if cl.size() >= 3: col = Color(float(cl[0]), float(cl[1]), float(cl[2]))
+		board.mark("hazards", [hz["cell"]], col, 2, 1.1, 1.0, 0.028)
+		_float_icons("hazards", board.cell_pos(hz["cell"], 1.15), [[str(d.get("icon", "act")), col, ""]], 0.0036)
+		if hz["id"] == "bombs": board.add_label("hazards", _bomb_model(board.cell_pos(hz["cell"], 0.0)))
+
+func _bomb_model(p: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.position = p
+	var body := MeshInstance3D.new()
+	var sm := SphereMesh.new(); sm.radius = 0.2; sm.height = 0.4
+	body.mesh = sm
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color(0.09, 0.08, 0.1); mt.metallic = 0.6; mt.roughness = 0.35
+	body.material_override = mt
+	body.position = Vector3(0, 0.2, 0)
+	root.add_child(body)
+	var cap := MeshInstance3D.new()
+	var cm := CylinderMesh.new(); cm.top_radius = 0.06; cm.bottom_radius = 0.07; cm.height = 0.08
+	cap.mesh = cm; cap.material_override = mt
+	cap.position = Vector3(0, 0.42, 0)
+	root.add_child(cap)
+	var fuse := MeshInstance3D.new()
+	var fm := CylinderMesh.new(); fm.top_radius = 0.012; fm.bottom_radius = 0.012; fm.height = 0.14
+	fuse.mesh = fm
+	var ft := StandardMaterial3D.new(); ft.albedo_color = Color(0.75, 0.62, 0.4)
+	fuse.material_override = ft
+	fuse.position = Vector3(0.03, 0.52, 0); fuse.rotation_degrees = Vector3(0, 0, -25)
+	root.add_child(fuse)
+	var spark := FX.embers(10, Vector3(0.02, 0.02, 0.02), Color(1, 0.6, 0.2))
+	spark.position = Vector3(0.06, 0.6, 0)
+	root.add_child(spark)
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(1, 0.55, 0.2); lt.light_energy = 1.2; lt.omni_range = 1.2
+	lt.position = Vector3(0.06, 0.62, 0)
+	root.add_child(lt)
+	return root
+
 func refresh_marks() -> void:
+	refresh_hazards()
 	board.clear_marks("marks")
 	if s and s.marks.size():
 		board.mark("marks", s.marks, Color(0.55, 1.0, 0.25), 3, 1.2, 1.0, 0.03)
@@ -875,6 +922,7 @@ func _resume_battle(b: Dictionary) -> void:
 	over = false
 	board.setup(s)
 	_mark_zones()
+	refresh_hazards()
 	for v in views.values(): v.queue_free()
 	views.clear()
 	for u in s.units:
@@ -1155,6 +1203,16 @@ func _test_step(step: String, dir: String) -> void:
 			_spawn_view(u)
 			flow.plan_new()
 			refresh_intents()
+		"hazard":
+			# hazard:种类:数量 —— 现在就按规则落一批（截落物标记用）；hazard:go 立刻结算场上的落物
+			var rr := Rules.new(s)
+			if a[1] == "go":
+				rr.hazard_phase()
+			else:
+				s.hazard_rules = [{"id": a[1], "n": int(a[2]) if a.size() > 2 else 6, "from": 1, "every": 1}]
+				rr.drop_hazards(s.turn_no)
+			await show.perform(rr.ev)
+			refresh_marks()
 		"zap":
 			# zap:x:y:伤害  —— 直接在这一格放电（截导电演出用）
 			var rr := Rules.new(s)

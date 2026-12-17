@@ -1,0 +1,127 @@
+{
+ "schema": 1,
+ "id": "ev_toy_blocks",
+ "title": "积木塔",
+ "rooms": [
+  "nursery"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "积木一直搭到了天花板，最上面一块写着“不许推”。塔在轻轻摇晃。孩子搭它用了一整个下午，推倒它只需要一个大人回家。",
+ "options": [
+  {
+   "id": "A",
+   "text": "推倒它",
+   "preview": "+30 金（积木底下压着零花钱）；下一场：积木塌落，每轮 3 处（2 点伤害，空地砸成裂地板）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "blocks",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "再往上搭一块",
+   "preview": "从 3 件稀有遗物里选 1（推动、撞击类）；下一场：积木塌落，从第 2 轮起每轮 4 处",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "推动",
+      "撞击"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "blocks",
+       "n": 4,
+       "from": 2,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把塔推向敌人那边",
+   "preview": "下一场：敌人一侧 4 格空地变成裂地板；积木塌落每 2 轮 2 处",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "裂地板",
+       "n": 4,
+       "where": "enemy_half"
+      },
+      {
+       "op": "hazard",
+       "id": "blocks",
+       "n": 2,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "relic_tag",
+     "v": "推动",
+     "n": 1
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "绕开",
+   "preview": "下一场：积木塌落每 2 轮 2 处（它还是倒了）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "blocks",
+       "n": 2,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

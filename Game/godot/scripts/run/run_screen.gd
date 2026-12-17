@@ -441,23 +441,45 @@ func _event() -> void:
 	var p := UIKit.panel(0.92, Color(0.85, 0.7, 0.45, 0.45))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.custom_minimum_size = Vector2(980, 0)
+	var row := UIKit.hbox(22)
+	p.add_child(row)
+	# 事件插画（16 §5）：左边一张 4:3 的画，右边文字和选项；没有画就只有文字
+	var art := event_art(run.event, Vector2(560, 420))
+	if art: row.add_child(art)
 	var col := UIKit.vbox(10)
-	p.add_child(col)
+	row.add_child(col)
+	var tw := 820 if art else 940
 	var tx := UIKit.label(ev.get("text", ""), 20, Color("e9dfcf"), true)
-	tx.custom_minimum_size = Vector2(940, 0)
+	tx.custom_minimum_size = Vector2(tw, 0)
 	col.add_child(tx)
 	col.add_child(_sep())
 	for o in ev.get("options", []):
-		col.add_child(_event_option(o))
+		col.add_child(_event_option(o, tw))
 	v.add_child(p)
 
-func _event_option(o: Dictionary) -> Control:
+## 事件的插画：res://assets/events/<事件 id 或 art>.jpg，带一圈旧相框似的边；没有图返回 null
+static func event_art(ev_id: String, sz: Vector2) -> Control:
+	var e := RunEvents.def(ev_id)
+	var path := "res://assets/events/%s.jpg" % str(e.get("art", ev_id))
+	if not ResourceLoader.exists(path): return null
+	var fr := PanelContainer.new()
+	fr.add_theme_stylebox_override("panel", UIKit.box(Color(0.03, 0.03, 0.05, 1), Color("8a7450"), 4, 3))
+	fr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var tr := TextureRect.new()
+	tr.texture = load(path)
+	tr.custom_minimum_size = sz
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	fr.add_child(tr)
+	return fr
+
+func _event_option(o: Dictionary, w := 940) -> Control:
 	var ok := RunEvents.option_ok(run, o)
 	var blue: bool = o.get("blue", false)
 	var edge := Color(0.45, 0.7, 1.0) if blue else Color("8a7450")
 	if not ok: edge = Color(0.3, 0.32, 0.38)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(940, 64)
+	b.custom_minimum_size = Vector2(w, 64)
 	b.add_theme_stylebox_override("normal", UIKit.box(Color(0.05, 0.06, 0.09, 0.95), edge.darkened(0.2), 8, 2))
 	b.add_theme_stylebox_override("hover", UIKit.box(Color(0.1, 0.1, 0.14, 0.98), edge.lightened(0.2), 8, 2))
 	b.add_theme_stylebox_override("pressed", UIKit.box(Color(0.12, 0.1, 0.14, 1), Color.WHITE, 8, 2))
@@ -478,7 +500,12 @@ func _event_option(o: Dictionary) -> Control:
 		var need := "、".join(reqs.map(func(c): return RunEvents.cond_text(c)))
 		head.add_child(UIKit.label("（%s）" % need, 15, Color(0.55, 0.7, 0.95) if ok else Color(0.85, 0.5, 0.5)))
 	h.add_child(head)
-	h.add_child(UIKit.label(str(o.get("preview", "")), 16, UIKit.TEXT if ok else Color(0.45, 0.45, 0.5), true))
+	var pv := UIKit.label(str(o.get("preview", "")), 16, UIKit.TEXT if ok else Color(0.45, 0.45, 0.5), true)
+	pv.custom_minimum_size.x = w - 32
+	h.add_child(pv)
+	# 结果写得长时按钮跟着变高（中文按每字 16 像素估行数；自动换行的标签在按钮里量不出高度）
+	var lines := ceili(str(o.get("preview", "")).length() * 16.5 / float(w - 32))
+	b.custom_minimum_size.y = maxi(64, 42 + 22 * lines)
 	var wrap := UIKit.vbox(6)
 	wrap.add_child(b)
 	if event_pick.get("opt", "") == o["id"]:
@@ -533,6 +560,10 @@ func _event_result() -> void:
 	var rep := event_report
 	var v := _center_col()
 	v.add_child(_title(rep.get("title", ""), "你们选择了：%s" % rep.get("option", "")))
+	var art := event_art(str(rep.get("event", "")), Vector2(320, 240))
+	if art:
+		art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(art)
 	var p := UIKit.panel(0.9)
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.custom_minimum_size = Vector2(620, 0)

@@ -1,0 +1,124 @@
+{
+ "schema": 1,
+ "id": "ev_old_radio",
+ "title": "收音机里的摇篮曲",
+ "rooms": [
+  "attic"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "收音机自己开了，放的是孩子的妈妈唱的摇篮曲。唱到第二段，背景里有人咳嗽了一声。不是妈妈的声音。",
+ "options": [
+  {
+   "id": "A",
+   "text": "听完",
+   "preview": "+2 安稳度；下一场：开局心力 −1（听困了）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": -1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "调台",
+   "preview": "从 3 件稀有的电类遗物里选 1；下一场：落雷每轮 2 处",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "电",
+      "电攻"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "lightning",
+       "n": 2,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让发条兔接上天线",
+   "preview": "−10 金；下一场开局敌人全部潮湿；落雷每轮 3 处",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "wet",
+       "n": 1
+      },
+      {
+       "op": "hazard",
+       "id": "lightning",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "拔掉插头",
+   "preview": "下一场开局多 1 只本房间的敌人（咳嗽声没停）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

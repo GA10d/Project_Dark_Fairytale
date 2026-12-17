@@ -1,0 +1,117 @@
+{
+ "schema": 1,
+ "id": "ev_water_heater",
+ "title": "叹气的热水器",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "热水器隔一会儿就叹一口长气，像个加班到很晚的大人。压力表的指针早过了红线。上面贴着一张维修单，日期是十年前，签字栏空着。",
+ "options": [
+  {
+   "id": "A",
+   "text": "放掉压力",
+   "preview": "选 1 只怪物，它下一场开局血量 −1（烫到了）；下一场：敌人一侧 4 格空地变成雾",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_hp",
+       "target": "pick",
+       "v": -1
+      },
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 4,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "拧紧阀门",
+   "preview": "+30 金；下一场：炸弹雨从第 3 轮起每轮落下 3 处（它总会爆的）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "bombs",
+       "n": 3,
+       "from": 3,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把蒸汽导进管道",
+   "preview": "获得 1 件稀有的雾类遗物；下一场开局 3 格空地变成雾",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "雾",
+      "蒸汽"
+     ]
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 3,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "relic_tag",
+     "v": "雾",
+     "n": 1
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "在维修单上签字",
+   "preview": "−25 金（维修费）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -25,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

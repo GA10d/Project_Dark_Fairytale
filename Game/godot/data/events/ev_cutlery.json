@@ -1,0 +1,102 @@
+{
+ "schema": 1,
+ "id": "ev_cutlery",
+ "title": "抽屉里的刀叉",
+ "rooms": [
+  "kitchen"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "抽屉一拉开，刀叉勺子全站了起来，排成一排等点名。“我们只是餐具，”最大的那把刀说，“但如果你们需要，我们也可以不只是餐具。”",
+ "options": [
+  {
+   "id": "A",
+   "text": "点名",
+   "preview": "选 1 只怪物，它得到 1 道伤痕（被叉了一下）；从 3 件稀有遗物里选 1",
+   "effects": [
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "choices": 3
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "收编",
+   "preview": "−20 金；下一场：撞击伤害 +1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -20,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "bump_dmg",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让它们去切别人",
+   "preview": "−1 安稳度；本房间首领战：首领血量 −2",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "boss_boost",
+       "hp": -2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "relic_count",
+     "v": 3,
+     "op": ">="
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "关上抽屉",
+   "preview": "−10 金（夹到了手指，买创可贴）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

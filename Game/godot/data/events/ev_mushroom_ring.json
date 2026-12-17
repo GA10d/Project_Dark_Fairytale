@@ -1,0 +1,116 @@
+{
+ "schema": 1,
+ "id": "ev_mushroom_ring",
+ "title": "蘑菇圈",
+ "rooms": [
+  "garden"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "草地上长了一圈白蘑菇，圈里的草全枯了。老人说踩进蘑菇圈的人会被带去跳一整夜的舞。孩子踩进去过，跳了一整夜——在医院的病床上。",
+ "options": [
+  {
+   "id": "A",
+   "text": "踩进去",
+   "preview": "从 3 件稀有遗物里选 1（毒、荆棘类）；下一场：霉孢子每轮落下 3 处",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "毒",
+      "荆棘"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "spores",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "采蘑菇",
+   "preview": "+25 金；下一场：霉孢子每 2 轮落下 3 处",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "spores",
+       "n": 3,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "烧掉蘑菇圈",
+   "preview": "−15 金；下一场：敌人一侧 3 格空地变成火焰",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "火焰",
+       "n": 3,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "绕开",
+   "preview": "−1 安稳度（你总觉得它跟着你）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}
