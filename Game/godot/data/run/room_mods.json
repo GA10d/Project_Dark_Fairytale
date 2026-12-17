@@ -13,6 +13,7 @@
   "stingy":     {"name": "吝啬的房东", "text": "本房间商店价格 ×1.2；附加目标的金币奖励每个 +5", "shop_mult": 1.2, "bonus_gold_add": 5, "ready": true},
   "static":     {"name": "静电", "text": "电攻每段伤害 +1，敌我都算", "ready": false, "needs": "电攻加成参数"},
   "thin_ice":   {"name": "薄冰", "text": "每场开局，3 格空地变成冰面", "start_ground": {"ground": "冰面", "n": 3}, "ready": true},
+  "snowfall":   {"name": "夜里下了雪", "text": "每场开局，4 格空地积雪", "start_ground": {"ground": "积雪", "n": 4}, "ready": true},
   "wax_drip":   {"name": "蜡泪", "text": "每场开局，2 格空地变成熔蜡", "start_ground": {"ground": "熔蜡", "n": 2}, "ready": true}
  },
  "nightmare": {

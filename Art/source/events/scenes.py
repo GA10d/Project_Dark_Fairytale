@@ -38,6 +38,10 @@ def party(sc, x, y, s=0.6, who=("moth", "hag", "ghost", "rabbit"), gap=110):
 			sc.add(seed_doll(px, py, s))
 		elif w == "pinwheel":
 			sc.add(pinwheel_doll(px, py, s * 0.9))
+		elif w == "train":
+			sc.add(tin_train(px, py, s * 0.8))
+		elif w == "bubble":
+			sc.add(bubble_doll(px, py, s * 0.85))
 
 
 # ===================================================================== 通用
@@ -1356,3 +1360,573 @@ def ev_draft(sc=None):
 	party(sc, 380, FLOOR + 190, 0.48, ("pinwheel", "ghost"), 130)
 	return sc
 
+
+
+# ===================================================================== 屋顶
+# 冬夜的雪屋顶：冷的月光蓝白（雪面是浅色剪纸，剪影压在上面更清楚），唯一的暖色是阁楼天窗漏出来的黄光。
+PAL["roof"] = {"top": "#060b1a", "bot": "#2a4166", "floor": "#0d1526", "glow": "#dfeaff", "sil": "#050912", "mid": "#1a2944", "accent": "#ffc35a", "paper": "none"}
+SNOW = "#dbe6f8"       # 月光下的雪
+SNOW_LO = "#5c7298"    # 背光的雪
+WARM = "#ffc35a"       # 天窗的灯
+
+
+def grad(sc, stops, x1=0, y1=0, x2=0, y2=1, user=None):
+	"""登记一个线性渐变，返回 url(#id)。stops = [(offset, colour, opacity)]；user = (x1, y1, x2, y2) 用画面坐标"""
+	gid = "rg%d" % len(sc.defs)
+	if user:
+		x1, y1, x2, y2 = user
+		units = ' gradientUnits="userSpaceOnUse"'
+	else:
+		units = ""
+	st = "".join('<stop offset="%s" stop-color="%s" stop-opacity="%s"/>' % (_f(o), c, _f(a)) for o, c, a in stops)
+	sc.defs.append('<linearGradient id="%s"%s x1="%s" y1="%s" x2="%s" y2="%s">%s</linearGradient>' % (gid, units, _f(x1), _f(y1), _f(x2), _f(y2), st))
+	return "url(#%s)" % gid
+
+
+def stars(sc, n=60, y1=320):
+	out = []
+	for i in range(n):
+		out.append('<circle cx="%s" cy="%s" r="%s" opacity="%s"/>' % (_f(sc.rng.uniform(0, W)), _f(sc.rng.uniform(0, y1) ** 1.0), _f(sc.rng.uniform(0.6, 1.8)), _f(sc.rng.uniform(0.3, 0.9))))
+	sc.wall('<g fill="#eef3ff">%s</g>' % "".join(out))
+
+
+def town(sc, y, h=90, x0=-20, x1=980, windows=8, fill="#0d1628", cap="#5d7398"):
+	"""远处小镇的屋顶剪影：尖屋顶、烟囱、屋脊上一条薄雪，零星几扇亮着的窗"""
+	rng = sc.rng
+	d, snowd, wins = "M%s %s" % (_f(x0), _f(y + 40)), "", []
+	x = x0
+	while x < x1:
+		w = rng.uniform(60, 120)
+		hh = h * rng.uniform(0.45, 1.0)
+		peak = hh + w * 0.35
+		d += " L%s %s L%s %s L%s %s L%s %s" % (_f(x), _f(y - hh), _f(x + w / 2), _f(y - peak), _f(x + w), _f(y - hh), _f(x + w), _f(y + 40))
+		snowd += "M%s %s L%s %s L%s %s L%s %s L%s %s z" % (_f(x - 3), _f(y - hh + 1), _f(x + w / 2), _f(y - peak - 2), _f(x + w + 3), _f(y - hh + 1), _f(x + w / 2), _f(y - peak + 6), _f(x - 3), _f(y - hh + 1))
+		if rng.random() < 0.5:
+			cx = x + w * rng.uniform(0.6, 0.8)
+			ch = rng.uniform(16, 26)
+			d += ""
+			wins.append('<rect x="%s" y="%s" width="10" height="%s" fill="%s"/>' % (_f(cx), _f(y - peak + (cx - x - w / 2) * 0.7 - ch), _f(ch + 10), fill))
+		if rng.random() < windows / 12.0:
+			wx = x + w * rng.uniform(0.25, 0.65)
+			wy = y - hh * rng.uniform(0.3, 0.7)
+			wins.append('<rect x="%s" y="%s" width="9" height="11" fill="%s" opacity="%s"/>' % (_f(wx), _f(wy), WARM, _f(rng.uniform(0.45, 0.85))))
+		x += w + rng.uniform(-6, 10)
+	d += " L%s %s z" % (_f(x), _f(y + 40))
+	sc.wall('<path d="%s" fill="%s"/>' % (d, fill) + '<path d="%s" fill="%s" opacity="0.8"/>' % (snowd, cap) + "".join(wins))
+
+
+def snowfall(sc, n=90, x0=0, x1=W, y0=0, y1=H, r=(1.2, 3.4), op=(0.35, 0.9), col="#f2f6ff"):
+	out = []
+	for i in range(n):
+		out.append('<circle cx="%s" cy="%s" r="%s" opacity="%s"/>' % (_f(sc.rng.uniform(x0, x1)), _f(sc.rng.uniform(y0, y1)), _f(sc.rng.uniform(*r)), _f(sc.rng.uniform(*op))))
+	sc.fore('<g fill="%s">%s</g>' % (col, "".join(out)))
+
+
+def snow_plane(sc, d, y0, y1, c0=SNOW, c1=SNOW_LO, layer="wall", op=1.0):
+	"""一片雪面（上亮下暗的纸片）。layer=wall：剪影站在上面；fore：盖在剪影上面（烟囱顶上的雪帽）"""
+	fill = grad(sc, [(0, c0, 1), (1, c1, 1)], user=(0, y0, 0, y1))
+	svg = '<path d="%s" fill="%s" opacity="%s"/>' % (d, fill, _f(op))
+	if layer == "wall":
+		sc.wall(svg)
+	else:
+		sc.fore(svg)
+
+
+def tiles(sc, y0, y1, x0=0, x1=W, rows=5, op=0.22, slope=0.0):
+	"""雪下面露出来的一排排瓦（细的弧线，压在雪面上）"""
+	out = []
+	for k in range(rows):
+		yy = y0 + (y1 - y0) * (k + 0.5) / rows
+		d = "M%s %s" % (_f(x0), _f(yy))
+		xx = x0
+		while xx < x1:
+			d += " q20 %s 40 0" % _f(9 + k * 1.5)
+			xx += 40
+		out.append('<path d="%s" transform="translate(0 %s)"/>' % (d, _f(0)))
+	sc.wall('<g fill="none" stroke="#1c2b48" stroke-width="2.5" stroke-opacity="%s">%s</g>' % (_f(op), "".join(out)))
+
+
+def chimney(x, y, w=110, h=220, s=1.0, pots=True):
+	"""烟囱（原点 = 底部中心）：砖身 + 一圈宽帽檐 + 两只烟囱管"""
+	b = rr(-w / 2, -h, w, h, 2) + rr(-w / 2 - 10, -h - 18, w + 20, 22, 3)
+	if pots:
+		b += rr(-w * 0.32, -h - 52, 26, 38, 3) + rr(w * 0.08, -h - 44, 26, 30, 3)
+	return g(b, x, y, s)
+
+
+def chimney_snow(sc, x, y, w=110, h=220, s=1.0):
+	"""烟囱帽檐上的雪 + 砖缝（盖在剪影上面）"""
+	top = y - (h + 18) * s
+	half = (w / 2 + 14) * s
+	sc.fore('<path d="M%s %s q%s %s %s 0 q-2 10 -10 12 q%s -6 %s 0 q-8 0 -10 -12z" fill="%s"/>' % (
+		_f(x - half), _f(top + 2), _f(half), _f(-16 * s), _f(half * 2), _f(-half + 10), _f(-half * 2 + 20), SNOW))
+	lines = []
+	for k in range(int(h / 26)):
+		yb = y - k * 26 * s          # 这一排砖的底
+		yt = yb - 26 * s
+		lines.append('<line x1="%s" y1="%s" x2="%s" y2="%s"/>' % (_f(x - w / 2 * s + 3), _f(yt), _f(x + w / 2 * s - 3), _f(yt)))
+		for bx in range(-int(w / 2) + 20 + (k % 2) * 26, int(w / 2) - 6, 52):
+			lines.append('<line x1="%s" y1="%s" x2="%s" y2="%s"/>' % (_f(x + bx * s), _f(yt), _f(x + bx * s), _f(yb)))
+	sc.fore('<g stroke="#2c3e60" stroke-width="2" stroke-opacity="0.55">%s</g>' % "".join(lines))
+
+
+def kid(x, y, s=1.0, flip=False, reach=0.0):
+	"""孩子：毛线帽上一颗绒球、睡衣外面套着大衣、围巾的一角被风吹起来。reach=0..1 一只手往上够"""
+	b = circ(0, -150, 21) + path("M-22 -152 q0 -30 22 -32 q22 2 22 32z") + circ(3, -190, 9)
+	b += path("M-19 -132 q19 -6 38 0 l7 78 h-52z")
+	b += rr(-17, -56, 14, 56, 5) + rr(3, -56, 14, 56, 5) + ell(-11, -2, 12, 6) + ell(11, -2, 12, 6)
+	b += path("M-17 -124 l-16 58 l10 3 l14 -54z")
+	if reach:
+		ax = 8 + 22 * reach
+		ay = -126 - 74 * reach
+		b += path("M14 -126 L%s %s l10 3 L22 -120z" % (_f(ax), _f(ay))) + circ(ax + 5, ay - 2, 7)
+	else:
+		b += path("M17 -124 l16 58 l-10 3 l-14 -54z")
+	b += rr(-20, -138, 40, 12, 5) + path("M-12 -130 l-22 24 l9 5 l20 -24z")  # 围巾，一角被风吹到身后
+	return g(b, x, y, s, flip)
+
+
+def ladder(x0, y0, x1, y1, w=60, n=7, rail=10, rung=8):
+	"""一把木梯子：从 (x0,y0)（底）到 (x1,y1)（顶），w 宽"""
+	dx, dy = x1 - x0, y1 - y0
+	L = math.hypot(dx, dy)
+	ang = math.degrees(math.atan2(dy, dx)) + 90
+	b = rr(-w / 2 - rail, -L, rail, L, 2) + rr(w / 2, -L, rail, L, 2)
+	for k in range(n):
+		b += rr(-w / 2, -L * (k + 0.6) / n, w, rung, 2)
+	return '<g transform="translate(%s %s) rotate(%s)">%s</g>' % (_f(x0), _f(y0), _f(ang), b)
+
+
+def skylight_glow(sc, pts, op=0.9):
+	"""雪面上一扇亮着的天窗（暖黄的梯形 + 光晕），pts = 四个角"""
+	fill = grad(sc, [(0, "#ffe7a8", 1), (1, "#e89a3a", 1)], user=(0, min(p[1] for p in pts), 0, max(p[1] for p in pts)))
+	poly = " ".join("%s,%s" % (_f(a), _f(b)) for a, b in pts)
+	sc.wall('<polygon points="%s" fill="%s" opacity="%s"/>' % (poly, fill, _f(op)))
+	sc.wall('<polygon points="%s" fill="none" stroke="#0a0c14" stroke-width="7"/>' % poly)
+	cx = sum(p[0] for p in pts) / 4
+	cy = sum(p[1] for p in pts) / 4
+	sc.wall('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#0a0c14" stroke-width="5"/>' % (_f((pts[0][0] + pts[1][0]) / 2), _f((pts[0][1] + pts[1][1]) / 2), _f((pts[2][0] + pts[3][0]) / 2), _f((pts[2][1] + pts[3][1]) / 2)))
+	span = max(p[0] for p in pts) - min(p[0] for p in pts)
+	sc.glow(cx, cy, span * 1.5, WARM, 0.55)
+
+
+@scene
+def ev_low_moon(sc=None):
+	sc = Scene("roof", 101, light=(560, 380), light_r=620, light_col="#eef0ff", floor=False)
+	stars(sc, 70, 300)
+	# 月亮：大得占了半边天，下沿已经沉到了别人家的屋顶后面
+	mx, my, mr = 570, 380, 260
+	mfill = grad(sc, [(0, "#fbf7e6", 1), (1, "#d9dccf", 1)], user=(0, my - mr, 0, my + mr))
+	sc.defs.append('<radialGradient id="halo"><stop offset="0.55" stop-color="#eef0ff" stop-opacity="0.5"/><stop offset="1" stop-color="#eef0ff" stop-opacity="0"/></radialGradient>')
+	sc.wall('<circle cx="%d" cy="%d" r="%d" fill="url(#halo)"/>' % (mx, my, mr * 1.7))
+	sc.wall('<circle cx="%d" cy="%d" r="%d" fill="%s"/>' % (mx, my, mr, mfill))
+	sc.wall('<g fill="#b9bfb8" opacity="0.45">%s</g>' % (ell(470, 300, 46, 34) + ell(640, 250, 30, 22) + ell(690, 400, 58, 40) + ell(540, 420, 22, 16) + ell(420, 430, 34, 22) + ell(600, 180, 16, 12)))
+	# 月亮上面有个小小的人影在挥手
+	sc.wall(g(circ(0, -30, 7) + path("M-7 -22 h14 l3 22 h-20z") + path("M5 -20 l14 -16 l3 3 l-13 16z"), 610, my - mr + 6, 1.0, extra='fill="#3a4258"'))
+	town(sc, 600, 80, windows=5)
+	# 屋脊和前面的雪坡
+	snow_plane(sc, "M-10 588 Q300 570 480 576 T970 566 V730 H-10z", 570, 720)
+	tiles(sc, 620, 720, rows=3, op=0.18)
+	sc.add(path("M-10 590 Q300 572 480 578 T970 568 v8 Q700 580 480 586 T-10 598z"))
+	sc.add(chimney(140, 600, 90, 170))
+	chimney_snow(sc, 140, 600, 90, 170)
+	# 孩子踮着脚站在屋脊上，一只手伸向月亮
+	sc.add(kid(470, 582, 1.15, reach=1.0))
+	sc.shadow(470, 584, 40)
+	# 天窗在前坡上亮着，一串小脚印从天窗走到屋脊
+	skylight_glow(sc, [(250, 640), (360, 636), (372, 700), (236, 706)])
+	for k in range(6):
+		fx = 360 + k * 20
+		fy = 636 - k * 10
+		sc.wall('<ellipse cx="%s" cy="%s" rx="7" ry="4" fill="#3d5277" opacity="0.7"/>' % (_f(fx + (k % 2) * 8), _f(fy)))
+	party(sc, 760, 600, 0.42, ("rabbit", "ghost"), 90)
+	snowfall(sc, 50, r=(1, 2.6), op=(0.3, 0.8))
+	return sc
+
+
+@scene
+def ev_blizzard(sc=None):
+	sc = Scene("roof", 102, light=(260, 160), light_r=700, light_col="#cfdcf0", floor=False)
+	sc.wall('<rect width="960" height="720" fill="#8ea4c8" opacity="0.18"/>')
+	# 屋面：从左往右微微往上翘的一大片雪坡
+	snow_plane(sc, "M-10 470 L970 400 V730 H-10z", 400, 720, "#c9d6ec", "#4d6288")
+	tiles(sc, 470, 720, rows=6, op=0.16)
+	# 烟囱：被雪糊住了一半
+	sc.add(chimney(640, 470, 120, 260, 1.0))
+	chimney_snow(sc, 640, 470, 120, 260)
+	# 迎风的一面糊满了雪，脚下堆起一道雪坎
+	sc.fore('<path d="M578 214 l14 0 l-4 30 l8 26 l-10 34 l6 40 l-8 36 l10 40 l-4 50 h-14 q-16 -40 -8 -90 q-14 -40 -2 -80 q-12 -40 12 -86z" fill="%s" opacity="0.9"/>' % SNOW)
+	snow_plane(sc, "M470 476 q60 -40 112 -64 v58 z", 410, 480, layer="fore")
+	# 一大片一大片横着刮的雪雾
+	for k in range(9):
+		y = 80 + k * 75 + sc.rng.uniform(-20, 20)
+		sc.fore('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="#e6eefc" opacity="%s" filter="url(#blur6)"/>' % (_f(sc.rng.uniform(100, 860)), _f(y), _f(sc.rng.uniform(260, 420)), _f(sc.rng.uniform(14, 30)), _f(sc.rng.uniform(0.12, 0.25))))
+	party(sc, 150, 610, 0.5, ("hag", "moth"), 170)
+	# 横着飞的雪：长短不一的斜线
+	lines = []
+	for i in range(300):
+		x = sc.rng.uniform(-60, 980)
+		y = sc.rng.uniform(0, 720)
+		L = sc.rng.uniform(20, 90)
+		lines.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke-width="%s" stroke-opacity="%s"/>' % (_f(x), _f(y), _f(x - L), _f(y - L * 0.16), _f(sc.rng.uniform(1, 3)), _f(sc.rng.uniform(0.3, 0.85))))
+	sc.fore('<g stroke="#f2f6ff" stroke-linecap="round">%s</g>' % "".join(lines))
+	# 冰雹：小冰粒，砸在瓦上溅起来
+	for i in range(34):
+		x, y = sc.rng.uniform(0, 960), sc.rng.uniform(40, 680)
+		sc.fore('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#ffffff" stroke-opacity="0.35" stroke-width="4" stroke-linecap="round"/><circle cx="%s" cy="%s" r="%s" fill="#f8fbff"/>' % (_f(x), _f(y), _f(x - 30), _f(y - 14), _f(x), _f(y), _f(sc.rng.uniform(3, 5))))
+	for (x, y) in ((300, 560), (470, 520), (820, 470), (700, 600), (120, 680), (560, 690)):
+		sc.fore('<g stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.85"><line x1="%d" y1="%d" x2="%d" y2="%d"/><line x1="%d" y1="%d" x2="%d" y2="%d"/><line x1="%d" y1="%d" x2="%d" y2="%d"/></g>' % (x - 12, y - 4, x - 20, y - 12, x, y - 6, x, y - 18, x + 12, y - 4, x + 20, y - 12))
+	snowfall(sc, 120, r=(1.5, 4), op=(0.4, 0.95))
+	return sc
+
+
+@scene
+def ev_icicles(sc=None):
+	sc = Scene("roof", 103, light=(480, 330), light_r=540, light_col="#e4ecff", floor=False)
+	# 屋檐下面的墙和一扇亮着的老虎窗
+	sc.wall('<rect x="0" y="140" width="960" height="500" fill="#101a2e"/>')
+	sc.wall('<rect x="560" y="250" width="160" height="200" fill="%s"/>' % grad(sc, [(0, "#ffe2a0", 1), (1, "#d88a34", 1)]))
+	sc.wall('<g stroke="#0a0c14" stroke-width="8" fill="none"><rect x="560" y="250" width="160" height="200"/><line x1="640" y1="250" x2="640" y2="450"/><line x1="560" y1="350" x2="720" y2="350"/></g><rect x="544" y="450" width="192" height="14" fill="#0a0c14"/>')
+	sc.glow(640, 350, 280, WARM, 0.6)
+	# 下面一层屋顶的雪
+	snow_plane(sc, "M-10 620 Q480 600 970 616 V730 H-10z", 600, 720)
+	# 上面的屋檐：剪影 + 垂下来的雪檐
+	sc.add(path("M-10 -10 H970 V150 H-10z") + rr(-10, 140, 980, 18, 4))
+	snow_plane(sc, "M-10 100 Q480 70 970 100 V140 q-30 18 -50 4 q-40 22 -80 2 q-50 16 -90 0 q-60 20 -110 2 q-40 18 -90 2 q-50 20 -100 0 q-40 16 -80 2 q-60 22 -110 0 q-40 18 -90 2 q-40 14 -60 0 q-50 18 -130 0 V100z", 70, 160, layer="fore")
+	# 一排冰溜子，最长的那根快碰到下面的雪了
+	ice = grad(sc, [(0, "#eaf4ff", 0.95), (0.6, "#a9c8ec", 0.8), (1, "#dbeaff", 0.5)], 0, 0, 1, 0)
+	xs = [40, 95, 150, 200, 262, 318, 372, 430, 488, 540, 600, 655, 712, 768, 820, 878, 925]
+	lens = [90, 160, 70, 230, 130, 300, 190, 455, 210, 120, 260, 90, 180, 330, 140, 220, 80]
+	out = []
+	for x, L in zip(xs, lens):
+		w = 14 + L * 0.06
+		y0 = 152
+		d = "M%s %s L%s %s Q%s %s %s %s L%s %s Q%s %s %s %s z" % (_f(x - w), _f(y0), _f(x + w), _f(y0), _f(x + w * 0.6), _f(y0 + L * 0.45), _f(x + w * 0.25), _f(y0 + L * 0.6), _f(x + 1), _f(y0 + L), _f(x - w * 0.5), _f(y0 + L * 0.4), _f(x - w), _f(y0))
+		out.append('<path d="%s" fill="%s"/>' % (d, ice))
+		out.append('<path d="M%s %s Q%s %s %s %s" stroke="#ffffff" stroke-width="2.5" fill="none" opacity="0.8"/>' % (_f(x - w * 0.4), _f(y0 + 6), _f(x - w * 0.2), _f(y0 + L * 0.5), _f(x), _f(y0 + L * 0.85)))
+		for r_ in range(int(L / 60)):
+			yy = y0 + 20 + r_ * 55
+			out.append('<path d="M%s %s q%s 4 %s 0" stroke="#7d9cc8" stroke-width="2" fill="none" opacity="0.6"/>' % (_f(x - w * 0.7), _f(yy), _f(w * 0.7), _f(w * 1.3)))
+		sc.glow(x, y0 + L, 18, "#ffffff", 0.6)
+	sc.fore('<g stroke="#5a78a8" stroke-width="1.5">%s</g>' % "".join(out))
+	# 叮叮当当：冰溜子碰在一起的小记号
+	for (x, y) in ((345, 330), (515, 260), (790, 300)):
+		sc.fore('<g stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.85"><line x1="%d" y1="%d" x2="%d" y2="%d"/><line x1="%d" y1="%d" x2="%d" y2="%d"/><line x1="%d" y1="%d" x2="%d" y2="%d"/></g>' % (x - 14, y - 8, x - 24, y - 16, x, y - 12, x, y - 26, x + 14, y - 8, x + 24, y - 16))
+	# 孩子站在最长那根旁边，还没它一半高
+	sc.add(kid(360, 640, 1.05))
+	sc.shadow(360, 642, 40)
+	party(sc, 700, 660, 0.42, ("moth", "rabbit"), 140)
+	snowfall(sc, 40, r=(1, 2.4))
+	return sc
+
+
+@scene
+def ev_skylight(sc=None):
+	sc = Scene("roof", 104, light=(490, 420), light_r=520, light_col="#ffe0a0", floor=False)
+	# 从屋顶上往下看：上面一窄条夜空和屋脊，下面整片都是雪坡
+	stars(sc, 30, 90)
+	sc.wall(moon(840, 50, 30, "#f0f0e4"))
+	town(sc, 110, 50, windows=4)
+	snow_plane(sc, "M-10 118 L970 108 V730 H-10z", 110, 720, "#c6d4ec", "#6a80a8")
+	tiles(sc, 130, 720, rows=9, op=0.14)
+	sc.add(path("M-10 112 L970 102 v12 L-10 124z"))
+	# 天窗：洞里是阁楼，地板上那盏小灯还亮着，梯子从灯旁边一直伸到窗口
+	hole = [(360, 300), (600, 300), (650, 540), (310, 540)]
+	poly = " ".join("%d,%d" % p for p in hole)
+	sc.defs.append('<clipPath id="hole"><polygon points="%s"/></clipPath>' % poly)
+	inside = grad(sc, [(0, "#1a0f08", 1), (0.55, "#5a3416", 1), (1, "#b2702a", 1)], user=(0, 300, 0, 540))
+	planks = "".join('<line x1="%d" y1="300" x2="%d" y2="540"/>' % (420 + k * 40, 330 + k * 70) for k in range(-3, 6))
+	lamp_ = '<g fill="#140c06">' + g(path("M-30 0l14 -44h32l14 44z") + rr(-3, 0, 6, 80, 2) + ell(0, 82, 26, 7), 545, 410, 0.9) + "</g>"
+	sc.wall('<g clip-path="url(#hole)"><polygon points="%s" fill="%s"/><g stroke="#000" stroke-opacity="0.25" stroke-width="3">%s</g>%s</g>' % (poly, inside, planks, lamp_))
+	sc.wall('<g clip-path="url(#hole)"><circle cx="545" cy="400" r="120" fill="%s" opacity="0.55" filter="url(#blur6)"/><path d="M518 410 l14 -44h26l14 44z" fill="#ffe6a8"/></g>' % "#ffcf70")
+	sc.glow(545, 395, 160, "#ffd27a", 0.85)
+	sc.wall('<g clip-path="url(#hole)"><polygon points="360,300 600,300 588,340 372,340" fill="#120a05" opacity="0.85"/><polygon points="360,300 372,340 330,540 310,540" fill="#120a05" opacity="0.7"/></g>')
+	# 窗框和支起来的玻璃盖子（盖子上落了一层雪）
+	sc.add('<polygon points="%s" fill="none" stroke="#000" stroke-width="18"/>' % poly)
+	sc.add(path("M352 300 L608 300 L622 160 L338 160z M366 288 L594 288 L604 174 L356 174z", 'fill-rule="evenodd"'))
+	sc.wall('<polygon points="366,288 594,288 604,174 356,174" fill="#2c3c5c" opacity="0.7"/><path d="M380 270 L420 190 M400 280 L450 180" stroke="#cfe0ff" stroke-width="4" opacity="0.35"/>')
+	snow_plane(sc, "M334 164 q140 -26 292 -4 l-4 10 q-140 -14 -284 4z", 140, 170, layer="fore")
+	sc.add(rr(354, 288, 8, 40, 2) + rr(598, 288, 8, 40, 2))
+	# 梯子：从阁楼地板斜靠到窗口，最上面两格露在雪外头
+	sc.add(ladder(430, 545, 455, 250, 64, 8, 9, 8))
+	# 暖光从窗口漏到雪上
+	sc.beam([(310, 540), (650, 540), (760, 720), (200, 720)], 0.35, "#ffcf70")
+	# 孩子的一串小脚印从窗口走向屋脊
+	for k in range(9):
+		fx = 640 + k * 26 + (k % 2) * 10
+		fy = 300 - k * 22
+		sc.wall('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="#3e5480" opacity="0.65" transform="rotate(-40 %s %s)"/>' % (_f(fx), _f(fy), _f(9 - k * 0.5), _f(5 - k * 0.25), _f(fx), _f(fy)))
+	party(sc, 110, 650, 0.48, ("rabbit",), 0)
+	party(sc, 840, 660, 0.48, ("ghost",), 0)
+	snowfall(sc, 50, r=(1, 2.6), op=(0.3, 0.8))
+	return sc
+
+
+@scene
+def ev_pigeon_coop(sc=None):
+	sc = Scene("roof", 105, light=(700, 150), light_r=560, light_col="#e4ecff", floor=False)
+	stars(sc, 50, 380)
+	sc.wall(moon(760, 120, 46, "#f2f0e2"))
+	sc.glow(760, 120, 160, "#eef0ff", 0.4)
+	town(sc, 520, 70, windows=6)
+	snow_plane(sc, "M-10 560 Q480 540 970 556 V730 H-10z", 540, 720)
+	tiles(sc, 580, 720, rows=4, op=0.16)
+	# 大烟囱，帽檐上蹲着一只鸽子
+
+	sc.add(g(ell(0, -30, 40, 26) + circ(34, -58, 16) + path("M48 -60 l14 4 l-14 4z") + path("M-36 -36 l-40 -10 l6 18z") + rr(-6, -6, 4, 10, 1) + rr(8, -6, 4, 10, 1), 400, 152, 1.1))
+	sc.glow(442, 88, 14, "#ffb36a", 0.8)
+	sc.fore('<circle cx="442" cy="88" r="3.5" fill="#ffb36a"/>')
+	# 烟囱后面的窝：乱糟糟的树枝
+	nest_c, nest_y = 590, 640
+	twigs = []
+	for i in range(70):
+		a = sc.rng.uniform(-0.5, 0.5)
+		cx = nest_c + sc.rng.uniform(-120, 120)
+		cy = nest_y - 50 + sc.rng.uniform(-38, 40) * (1 - abs(cx - nest_c) / 200)
+		L = sc.rng.uniform(40, 110)
+		twigs.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke-width="%s"/>' % (_f(cx - L / 2 * math.cos(a)), _f(cy - L / 2 * math.sin(a)), _f(cx + L / 2 * math.cos(a)), _f(cy + L / 2 * math.sin(a)), _f(sc.rng.uniform(2, 5))))
+	sc.add(path("M460 645 q-10 -80 40 -100 q90 -20 190 0 q50 20 40 100z") + '<g stroke="%s" stroke-linecap="round">%s</g>' % (PAL["roof"]["sil"], "".join(twigs)))
+	sc.fore('<g stroke="#4a5a7a" stroke-opacity="0.55" stroke-linecap="round">%s</g>' % "".join(twigs[::2]))
+	# 窝躲在烟囱后面：烟囱压在窝的左边
+	sc.add(chimney(330, 640, 220, 470, 1.0, pots=False))
+	chimney_snow(sc, 330, 640, 220, 470)
+	# 窝里的东西：羽毛、瓶盖、一把钥匙
+	feather = '<path d="M0 0 q-12 -26 -2 -58 q16 26 2 58z" fill="#eef2fa"/><path d="M0 4 q-2 -30 -1 -58" stroke="#5a6a8a" stroke-width="1.6" fill="none"/>'
+	for (fx, fy, r_) in ((498, 556, -64), (530, 540, -30), (688, 548, 56), (656, 536, 24), (716, 568, 84), (474, 574, -86), (610, 560, 70)):
+		sc.fore('<g opacity="0.92" transform="translate(%d %d) rotate(%d)">%s</g>' % (fx, fy, r_, feather))
+	for (cx, cy, c) in ((560, 548, "#c9d3e4"), (600, 556, "#e8d68a"), (630, 546, "#9fb0cc"), (548, 566, "#d0a868"), (670, 566, "#c9d3e4")):
+		teeth = "".join('<circle cx="%s" cy="%s" r="2.8"/>' % (_f(cx + 16 * math.cos(k * math.tau / 14)), _f(cy + 7 * math.sin(k * math.tau / 14))) for k in range(14))
+		sc.fore('<g fill="%s"><ellipse cx="%d" cy="%d" rx="16" ry="7"/>%s</g><ellipse cx="%d" cy="%d" rx="10" ry="3.5" fill="#fff" opacity="0.75"/>' % (c, cx, cy, teeth, cx - 2, cy - 1))
+		sc.glow(cx, cy, 20, "#ffffff", 0.5)
+	key = g(circ(0, 0, 14) + rr(10, -4, 56, 8, 2) + rr(52, 2, 6, 12, 1) + rr(42, 2, 6, 9, 1), 588, 528, 1.1, rot=-14)
+	sc.fore('<g fill="%s">%s</g><circle cx="588" cy="528" r="6" fill="#3a2608"/>' % (WARM, key))
+	sc.glow(612, 520, 70, WARM, 0.85)
+	sc.fore(spark(648, 506, 0.7, "#fff4c8"))
+	# 飘着的几根羽毛
+	for (fx, fy, r_) in ((760, 380, 40), (840, 460, -20), (700, 300, 70)):
+		sc.fore('<g opacity="0.7" transform="translate(%d %d) rotate(%d) scale(0.7)">%s</g>' % (fx, fy, r_, feather))
+	party(sc, 120, 680, 0.42, ("hag",), 0)
+	party(sc, 840, 680, 0.42, ("rabbit",), 0)
+	snowfall(sc, 40, r=(1, 2.4))
+	return sc
+
+
+@scene
+def ev_snowball_fight(sc=None):
+	sc = Scene("roof", 106, light=(560, 260), light_r=560, light_col="#e4ecff", floor=False)
+	stars(sc, 60, 260)
+	sc.wall(moon(180, 110, 44, "#f2f0e2"))
+	town(sc, 330, 60, windows=6)
+	snow_plane(sc, "M-10 350 Q480 330 970 346 V730 H-10z", 330, 720)
+	tiles(sc, 380, 720, rows=7, op=0.13)
+	sc.add(path("M-10 352 Q480 332 970 348 v10 Q480 342 -10 362z"))
+	skylight_glow(sc, [(420, 400), (520, 398), (530, 444), (410, 446)])
+	# 远处雪堆后面探出来的黑影
+	for (hx, hy, s_) in ((610, 410, 1.0), (690, 398, 0.85), (775, 412, 1.1)):
+		sc.add(g(path("M-34 40 q-6 -60 10 -80 q24 -22 48 0 q16 20 10 80z") + path("M-20 -36 l-8 -24 l14 14z M16 -38 l10 -22 l-2 22z"), hx, hy, s_))
+		eyes_glow(sc, hx, hy - 20 * s_, 14 * s_, 3.6 * s_, "#dff2ff")
+	snow_plane(sc, "M520 470 q30 -60 80 -50 q30 -40 80 -20 q40 -30 90 0 q50 -20 80 30 q30 20 30 50 z", 400, 470, layer="fore")
+	# 近处的雪堆，孩子躲在后面举着一个雪球
+	sc.add(kid(230, 700, 1.2, reach=0.8))
+	sc.fore('<circle cx="267" cy="%s" r="14" fill="%s"/>' % (_f(700 - 1.2 * 204), SNOW))
+	snow_plane(sc, "M-10 730 V620 q60 -60 140 -40 q70 -50 150 -10 q80 -10 120 60 q20 30 20 120z", 560, 730, layer="fore")
+	# 天上飞来飞去的雪球（带一道拖尾），一个砸在近处雪堆上炸开
+	for (x0, y0, x1, y1, r_) in ((600, 360, 410, 250, 12), (690, 380, 520, 300, 10), (280, 470, 450, 330, 13), (760, 360, 640, 240, 9)):
+		sc.fore('<path d="M%d %d Q%d %d %d %d" stroke="#eef4ff" stroke-opacity="0.35" stroke-width="%d" stroke-linecap="round" fill="none"/>' % (x0, y0, (x0 + x1) // 2, min(y0, y1) - 60, x1, y1, r_))
+		sc.fore('<circle cx="%d" cy="%d" r="%d" fill="#f6f9ff"/>' % (x1, y1, r_ + 3))
+		sc.glow(x1, y1, 30, "#ffffff", 0.5)
+	for i in range(26):
+		a = sc.rng.uniform(math.pi * 1.05, math.pi * 1.95)
+		d = sc.rng.uniform(10, 60)
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#f6f9ff" opacity="0.9"/>' % (_f(380 + math.cos(a) * d * 1.4), _f(590 + math.sin(a) * d), _f(sc.rng.uniform(2, 6))))
+	sc.fore('<circle cx="380" cy="592" r="18" fill="#f6f9ff"/>')
+	party(sc, 840, 690, 0.4, ("moth",), 0)
+	snowfall(sc, 40, r=(1, 2.4))
+	return sc
+
+
+@scene
+def ev_tv_antenna(sc=None):
+	sc = Scene("roof", 107, light=(560, 230), light_r=560, light_col="#e4ecff", floor=False)
+	stars(sc, 70, 420)
+	sc.wall(moon(150, 110, 48, "#f2f0e2"))
+	# 楼下的窗户：电视的雪花屏把整扇窗照得一闪一闪
+	sc.wall('<rect x="0" y="470" width="330" height="260" fill="#0c1424"/><path d="M-10 478 L340 464 v-14 L-10 462z" fill="#070b14"/>')
+	snow_plane(sc, "M-10 464 q170 -24 350 -16 v10 q-170 -4 -350 18z", 440, 470)
+	sc.defs.append('<filter id="static" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="11"/><feColorMatrix type="matrix" values="0 0 0 0 0.75  0 0 0 0 0.85  0 0 0 0 1  0 0 0 2.2 -0.9"/></filter>')
+	sc.wall('<rect x="70" y="540" width="170" height="140" fill="#5f7fb0"/><rect x="70" y="540" width="170" height="140" filter="url(#static)"/>')
+	sc.wall('<g fill="#0a0e18">%s</g>' % (g(rr(-50, -60, 100, 60, 8) + path("M-30 -60 l-20 -30 M30 -60 l20 -30", 'stroke="#0a0e18" stroke-width="3"') + rr(-60, 0, 120, 30, 2), 155, 680, 1.0)))
+	sc.wall('<rect x="113" y="626" width="70" height="44" rx="6" fill="#dbe8ff"/><rect x="113" y="626" width="70" height="44" rx="6" filter="url(#static)"/>')
+	sc.wall('<g stroke="#0a0c14" stroke-width="9" fill="none"><rect x="70" y="540" width="170" height="140"/><line x1="155" y1="540" x2="155" y2="620"/></g>')
+	sc.glow(155, 610, 220, "#b8d4ff", 0.7)
+	# 屋顶的雪坡和屋檐（屋檐在左边断开，下面就是那扇窗）
+	snow_plane(sc, "M330 560 Q640 520 970 500 V730 H300z", 500, 720)
+	tiles(sc, 560, 720, x0=320, rows=4, op=0.16)
+	sc.add(path("M300 730 L330 560 L344 562 L316 730z"))
+	snow_plane(sc, "M318 566 q10 -20 30 -12 l-20 170 q-14 4 -14 -10z", 560, 720, layer="fore", op=0.9)
+	# 天线：底下一截是直的，在中间被风吹折了，上面的横杆歪向一边
+	bx, by, kx, ky = 640, 560, 640, 360
+	ang = math.radians(28)
+	tx, ty = kx + math.sin(ang) * 240, ky - math.cos(ang) * 240
+	mast = '<line x1="%s" y1="%s" x2="%s" y2="%s"/><line x1="%s" y1="%s" x2="%s" y2="%s"/>' % (bx, by, kx, ky, kx, ky, _f(tx), _f(ty))
+	boom = []
+	ux, uy = math.cos(ang), math.sin(ang)       # 横杆方向（和上面那截杆垂直）
+	for k, L in enumerate((240, 200, 170, 140, 110)):
+		t = 0.25 + k * 0.18
+		cx_, cy_ = kx + (tx - kx) * t, ky + (ty - ky) * t
+		boom.append('<line x1="%s" y1="%s" x2="%s" y2="%s"/>' % (_f(cx_ - ux * L / 2), _f(cy_ - uy * L / 2), _f(cx_ + ux * L / 2), _f(cy_ + uy * L / 2)))
+	sc.add('<g stroke="%s" stroke-width="12" stroke-linecap="round">%s</g><g stroke="%s" stroke-width="7" stroke-linecap="round">%s</g>' % (PAL["roof"]["sil"], mast, PAL["roof"]["sil"], "".join(boom)))
+	sc.add(rr(600, 556, 80, 14, 3) + path("M620 556 l-40 0 l-6 10 h50z"))
+	# 结在铁杆上的冰：一层浅色的壳 + 一串小冰溜子
+	sc.fore('<g stroke="%s" stroke-width="4" stroke-linecap="round" opacity="0.85" transform="translate(-3 -4)">%s</g>' % (SNOW, "".join(boom) + '<line x1="%s" y1="%s" x2="%s" y2="%s"/>' % (kx, ky, _f(tx), _f(ty))))
+	for k in range(5):
+		t = 0.25 + k * 0.18
+		cx_, cy_ = kx + (tx - kx) * t, ky + (ty - ky) * t
+		for j in (-0.4, -0.15, 0.1, 0.35):
+			L = (240 - k * 30) * j
+			px, py = cx_ + ux * L, cy_ + uy * L
+			sc.fore('<path d="M%s %s l4 %s l4 -%s z" fill="#e6f0ff" opacity="0.85"/>' % (_f(px - 4), _f(py + 3), _f(14 + abs(j) * 20), _f(14 + abs(j) * 20)))
+	# 折断的地方冒着电火花，一根电线垂下去爬进楼下的窗户
+	sc.fore('<path d="M%d %d q-80 120 -250 140 q-60 10 -95 40" stroke="#0a0c14" stroke-width="5" fill="none"/>' % (kx, ky + 10))
+	for (sx, sy, s_) in ((kx + 10, ky - 6, 1.6), (kx - 22, ky + 16, 1.0), (kx + 26, ky + 22, 0.8)):
+		sc.fore(spark(sx, sy, s_, "#fff2a0"))
+	sc.fore('<path d="M%d %d l-14 -18 l10 -2 l-12 -22" stroke="#e8f6ff" stroke-width="3" fill="none"/><path d="M%d %d l18 -10 l-4 10 l20 -8" stroke="#e8f6ff" stroke-width="3" fill="none"/>' % (kx - 6, ky - 20, kx + 18, ky + 4))
+	sc.glow(kx, ky, 110, "#fff2a0", 0.85)
+	sc.glow(kx, ky, 40, "#ffffff", 0.9)
+	party(sc, 790, 640, 0.44, ("rabbit", "hag"), 100)
+	snowfall(sc, 40, r=(1, 2.4))
+	return sc
+
+
+@scene
+def ev_chimney_soot(sc=None):
+	sc = Scene("roof", 108, light=(160, 60), light_r=520, light_col="#dfe8ff", floor=False)
+	# 从上面往烟囱里看：四圈砖口，往下越来越黑，最底下一点余火
+	snow_plane(sc, "M-10 -10 H970 V730 H-10z", 0, 720, "#aebfdc", "#4a5f86")
+	tiles(sc, 0, 720, rows=10, op=0.14)
+	O = [(190, 60), (770, 60), (810, 540), (150, 540)]      # 砖口外沿
+	I = [(290, 150), (670, 150), (695, 460), (265, 460)]    # 砖口内沿
+	B = [(440, 280), (520, 280), (526, 350), (434, 350)]    # 远远的底
+	P = lambda pts: " ".join("%d,%d" % p for p in pts)
+	# 化掉的雪：砖口周围一圈湿的深色
+	sc.wall('<polygon points="%s" fill="#2a3448" opacity="0.8" filter="url(#blur6)" transform="translate(480 370) scale(1.12) translate(-480 -370)"/>' % P(O))
+	inner = grad(sc, [(0, "#1a110b", 1), (1, "#040202", 1)], user=(0, 150, 0, 350))
+	sc.wall('<polygon points="%s" fill="%s"/>' % (P(I), inner))
+	for k in range(4):
+		a, b = I[k], I[(k + 1) % 4]
+		c, d = B[(k + 1) % 4], B[k]
+		shade = ("#22160e", "#150e09", "#0a0604", "#1a110b")[k]
+		wg = grad(sc, [(0, shade, 1), (1, "#3a1408", 1)], user=(a[0], a[1], (c[0] + d[0]) / 2, (c[1] + d[1]) / 2))
+		sc.wall('<polygon points="%s" fill="%s"/>' % (P([a, b, c, d]), wg))
+		# 内壁上一圈圈的砖缝，往下越来越密
+		for t in (0.3, 0.55, 0.75, 0.9):
+			p0 = (a[0] + (d[0] - a[0]) * t, a[1] + (d[1] - a[1]) * t)
+			p1 = (b[0] + (c[0] - b[0]) * t, b[1] + (c[1] - b[1]) * t)
+			sc.wall('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#000" stroke-opacity="0.5" stroke-width="2"/>' % (_f(p0[0]), _f(p0[1]), _f(p1[0]), _f(p1[1])))
+	sc.wall('<polygon points="%s" fill="#5a1c08"/>' % P(B))
+	sc.wall('<g fill="#ff8a3c">%s</g>' % "".join(circ(446 + sc.rng.uniform(0, 70), 290 + sc.rng.uniform(0, 52), sc.rng.uniform(1.5, 4)) for i in range(14)))
+	sc.glow(480, 315, 130, "#ff7a30", 0.75)
+	sc.glow(480, 315, 40, "#ffc070", 0.6)
+	# 底下有东西：一对眼睛，正被烟呛得咳嗽
+	eyes_glow(sc, 484, 262, 28, 6.5, "#ffe070")
+	# 烟囱朝我们这一面的砖墙
+	sc.add('<polygon points="150,540 810,540 830,730 130,730"/>')
+	# 砖口：剪影 + 砖缝
+	sc.add('<polygon points="%s %s" fill-rule="evenodd"/>' % (P(O), P(I[::-1])))
+	brick = []
+	for k in range(1, 4):
+		t = k / 4
+		lerp = lambda p, q: (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+		ring = [lerp(O[j], I[j]) for j in range(4)]
+		brick.append('<polygon points="%s" fill="none"/>' % " ".join("%s,%s" % (_f(a), _f(b)) for a, b in ring))
+	for j in range(4):
+		brick.append('<line x1="%d" y1="%d" x2="%d" y2="%d"/>' % (O[j] + I[j]))
+	for k in range(1, 9):
+		t = k / 9
+		for (p0, p1, q0, q1) in ((O[0], O[1], I[0], I[1]), (O[3], O[2], I[3], I[2])):
+			x0_, y0_ = p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t
+			x1_, y1_ = q0[0] + (q1[0] - q0[0]) * t, q0[1] + (q1[1] - q0[1]) * t
+			brick.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke-dasharray="%s"/>' % (_f(x0_), _f(y0_), _f(x1_), _f(y1_), "28 28" if k % 2 else "0 28 28 0"))
+	sc.fore('<g stroke="#3a4a6a" stroke-width="2.5" stroke-opacity="0.6" fill="none">%s</g>' % "".join(brick))
+	sc.fore('<polygon points="%s" fill="none" stroke="#ff9a4a" stroke-width="3" opacity="0.35"/>' % P(I))
+	# 一团一团往上冒的黑烟灰
+	sc.defs.append('<filter id="puff" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>')
+	for (x, y, r_, op) in ((520, 210, 60, 0.7), (580, 140, 80, 0.6), (640, 70, 100, 0.5), (700, 0, 120, 0.4), (470, 120, 50, 0.4)):
+		sc.fore('<circle cx="%d" cy="%d" r="%d" fill="#2a2c36" opacity="%s" filter="url(#puff)"/>' % (x, y, r_, _f(min(1, op * 1.4))))
+	for i in range(50):
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#14141a" opacity="0.85"/>' % (_f(sc.rng.uniform(440, 820)), _f(sc.rng.uniform(0, 260)), _f(sc.rng.uniform(1.5, 4.5))))
+	sc.fore('<text x="720" y="210" font-family="WenQuanYi Zen Hei" font-size="44" fill="#e6ecf8" opacity="0.9" transform="rotate(12 720 210)">咳！</text><text x="300" y="120" font-family="WenQuanYi Zen Hei" font-size="30" fill="#e6ecf8" opacity="0.75" transform="rotate(-10 300 120)">咳咳……</text>')
+	# 烟囱口是热的：边上的雪化了，往下淌水，冒着一点热气
+	for x in (250, 420, 600, 760):
+		drops(sc, x + sc.rng.uniform(-30, 30), 552, 600, 2, "#cfe0ff")
+	for x in (230, 470, 730):
+		sc.fore('<path d="M%d 70 q-14 -20 0 -40 q14 -20 0 -40" stroke="#ffd6a0" stroke-opacity="0.35" stroke-width="5" fill="none" filter="url(#soft)"/>' % x)
+	party(sc, 70, 720, 0.5, ("rabbit",), 0)
+	party(sc, 900, 730, 0.5, ("hag",), 0)
+	return sc
+
+
+# ===================================================================== 策划案 20 第 3 批：铁皮小火车、泡泡
+@scene
+def ev_toy_train(sc=None):
+	sc = Scene("nursery", 209, light=(470, 380), light_r=420, light_col="#ffd8a0")
+	sc.add_far(bed(560, FLOOR + 10, 1.1))
+	# 床底一道暗缝，小火车顶着一团灰开出来
+	sc.add(tin_train(400, FLOOR + 130, 1.25, True))
+	for i in range(9):
+		x, y = sc.rng.uniform(500, 640), sc.rng.uniform(FLOOR + 40, FLOOR + 120)
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#b8b0a8" opacity="0.35"/>' % (_f(x), _f(y), _f(sc.rng.uniform(6, 16))))
+	sc.glow(268, FLOOR + 50, 16, "#fff6dc", 0.9)      # 车头灯
+	sc.glow(360, FLOOR - 70, 90, "#ffd8a0", 0.3)
+	sc.add(blocks(760, FLOOR + 120, 0.6, 5, sc.rng))
+	party(sc, 120, FLOOR + 200, 0.46, ("rabbit", "moth"), 120)
+	return sc
+
+
+@scene
+def ev_track_set(sc=None):
+	sc = Scene("any", 210, light=(480, 340), light_r=440, light_col="#ffe2b0")
+	# 地上拼了一半的一圈轨道（椭圆，缺一截）
+	for i in range(26):
+		if 19 <= i <= 21:
+			continue
+		a = 2 * math.pi * i / 26
+		x, y = 480 + math.cos(a) * 270, FLOOR + 90 + math.sin(a) * 70
+		sc.add(g(rr(-16, -5, 32, 10, 2), x, y, 1.0, rot=math.degrees(a) + 90))
+	sc.add(ell(480, FLOOR + 90, 270, 70).replace("<ellipse", '<ellipse fill="none" stroke="#0b0a10" stroke-width="5"'))
+	sc.add(g(rr(-16, -5, 32, 10, 2), 690, FLOOR + 210, 1.2, rot=30))      # 那最后一截
+	sc.add(rr(780, FLOOR + 10, 140, 70, 6))                                  # 盒子
+	sc.glow(480, FLOOR + 80, 160, "#ffe2b0", 0.25)
+	party(sc, 400, FLOOR + 175, 0.44, ("train", "ghost"), 150)
+	return sc
+
+
+@scene
+def ev_bubble_bottle(sc=None):
+	sc = Scene("bathroom", 211, light=(520, 300), light_r=420, light_col="#e0f0ff")
+	sc.add_far(bathtub(330, FLOOR + 40, 1.1))
+	sc.add(bottle(600, FLOOR - 20, 0.7))
+	sc.add(bubble_doll(560, FLOOR - 120, 1.2))
+	sc.glow(560, FLOOR - 250, 150, "#f0d8ff", 0.35)
+	sc.glow(520, FLOOR - 280, 16, "#ffffff", 0.9)
+	for i in range(10):
+		x, y = sc.rng.uniform(150, 850), sc.rng.uniform(80, FLOOR - 40)
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="none" stroke="#e8f4ff" stroke-width="2" opacity="0.45"/>' % (_f(x), _f(y), _f(sc.rng.uniform(5, 16))))
+	party(sc, 140, FLOOR + 200, 0.46, ("ghost", "hag"), 120)
+	return sc
+
+
+@scene
+def ev_foam_flood(sc=None):
+	sc = Scene("bathroom", 212, light=(480, 320), light_r=460, light_col="#eaf4ff")
+	sc.add_far(door(480, FLOOR + 10, 1.0, open_=0.15, light="#eaf4ff"))
+	# 门缝下挤出来的泡沫堆，越堆越高
+	for i in range(60):
+		x = sc.rng.gauss(470, 120)
+		y = FLOOR + 40 - abs(sc.rng.gauss(0, 50)) + sc.rng.uniform(0, 120)
+		r = sc.rng.uniform(10, 34)
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#eef6ff" opacity="0.55"/>' % (_f(x), _f(y), _f(r)))
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#ffffff" opacity="0.7"/>' % (_f(x - r * 0.35), _f(y - r * 0.35), _f(r * 0.2)))
+	sc.glow(480, FLOOR + 60, 200, "#eaf4ff", 0.3)
+	party(sc, 120, FLOOR + 200, 0.44, ("bubble", "rabbit"), 130)
+	return sc

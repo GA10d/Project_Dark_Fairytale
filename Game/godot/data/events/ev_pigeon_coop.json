@@ -1,0 +1,110 @@
+{
+ "schema": 1,
+ "id": "ev_pigeon_coop",
+ "title": "烟囱后面的鸽子窝",
+ "rooms": [
+  "roof"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "烟囱后面搭着一个乱糟糟的窝，里面全是羽毛、亮闪闪的瓶盖，还有一把不知道谁的钥匙。",
+ "options": [
+  {
+   "id": "A",
+   "text": "掏一把亮东西",
+   "preview": "+30 金；下一场开局多 1 只鸽子",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "pigeon",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "撒点面包屑",
+   "preview": "−10 金；+1 安稳度",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "拿走那把钥匙",
+   "preview": "从 3 件普通遗物里选 1；下一场开局多 1 只本房间的精英（它在找钥匙）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common",
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start",
+       "elite": true
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让毒系怪物在窝边留点味道",
+   "preview": "+20 金；下一场开局敌人全部中毒 1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "poison",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "毒"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

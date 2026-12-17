@@ -1,0 +1,126 @@
+{
+ "schema": 1,
+ "id": "ev_icicles",
+ "title": "屋檐下的冰溜子",
+ "rooms": [
+  "roof"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "屋檐下面挂着一排冰溜子，最长的比孩子还高。风一吹，它们互相碰着，叮叮当当地响。",
+ "options": [
+  {
+   "id": "A",
+   "text": "一根一根敲下来",
+   "preview": "+20 金（冰溜子里冻着硬币）；下一场：冰溜子每 2 轮落下 2 处",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "hail",
+       "n": 2,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "绕着走",
+   "preview": "下一场开局敌人一侧 3 格空地长出冰刺",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "冰刺",
+       "n": 3,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "掰一根带着",
+   "preview": "从 3 件霜类遗物里选 1；下一场：冰溜子每轮落下 2 处",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common",
+     "tags": [
+      "霜"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "hail",
+       "n": 2,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让电系怪物把冰溜子震下来",
+   "preview": "+15 金；下一场开局敌人一侧 2 格空地长出冰刺，敌人全部冰冷 2",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "冰刺",
+       "n": 2,
+       "where": "enemy_half"
+      },
+      {
+       "op": "enemy_status",
+       "status": "chill",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

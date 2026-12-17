@@ -1,0 +1,98 @@
+{
+ "schema": 1,
+ "id": "ev_bubble_bottle",
+ "title": "浴缸边的泡泡瓶",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [
+  "recruit"
+ ],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "spare_has",
+   "v": "bubble01"
+  }
+ ],
+ "ready": true,
+ "text": "浴缸边上倒着一个吹泡泡的小瓶子，瓶盖不见了。一个比脸盆还大的泡泡从瓶口慢慢升起来，在你面前停住，映出了你的样子。",
+ "options": [
+  {
+   "id": "A",
+   "text": "伸手请它下来",
+   "preview": "泡泡加入这一局",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "bubble01",
+     "choices": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把剩下的泡泡水倒掉",
+   "preview": "下一场开局：场上所有泡沫消失；+20 金",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "泡沫"
+       ],
+       "to": ""
+      }
+     ]
+    },
+    {
+     "op": "gold",
+     "v": 20
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "轻轻吹一口气，让它飘走",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "【蓝】溺水童灵托住了它",
+   "preview": "队伍里有溺水童灵：泡泡加入这一局，+1 安稳度",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "bubble01",
+     "choices": 1
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "water01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

@@ -555,6 +555,38 @@ def pinwheel_doll(x, y=FLOOR + 40, s=1.0, flip=False):
 	return g(b, x, y, s, flip)
 
 
+def tin_train(x, y=FLOOR + 40, s=1.0, flip=False):
+	"""铁皮小火车（策划案 20）：圆锅炉、烟囱、驾驶室、四个轮子、驾驶室上探出一个小锡兵"""
+	b = rr(-90, -36, 180, 16, 3)                                                 # 底盘
+	b += rr(-86, -100, 110, 64, 30)                                              # 锅炉
+	b += rr(20, -130, 70, 94, 4) + rr(14, -138, 82, 10, 3)                      # 驾驶室 + 顶
+	b += path("M-62 -100l-6 -44h26l-6 44z") + rr(-74, -152, 38, 10, 3)         # 烟囱
+	b += path("M-90 -36l-22 30h22z")                                             # 排障器
+	for k in (-60, -24, 30, 66):
+		b += circ(k, -16, 18)
+	b += rr(46, -168, 14, 30, 4) + rr(44, -182, 18, 16, 3) + circ(53, -146, 7)  # 小锡兵
+	b += rr(92, -96, 8, 6, 2) + path("M100 -108l14 8l-14 8z")                   # 发条钥匙
+	return g(b, x, y, s, flip)
+
+
+def ring(x, y, r, w):
+	"""圆环（剪影层里画空心的泡泡）"""
+	d = "M%s %sa%s %s 0 1 0 %s 0a%s %s 0 1 0 %s 0z" % (_f(x - r), _f(y), _f(r), _f(r), _f(2 * r), _f(r), _f(r), _f(-2 * r))
+	r2 = r - w
+	d += "M%s %sa%s %s 0 1 1 %s 0a%s %s 0 1 1 %s 0z" % (_f(x - r2), _f(y), _f(r2), _f(r2), _f(2 * r2), _f(r2), _f(r2), _f(-2 * r2))
+	return path(d, 'fill-rule="evenodd"')
+
+
+def bubble_doll(x, y=FLOOR + 40, s=1.0, flip=False):
+	"""泡泡（策划案 20）：一个大泡泡（空心圈 + 半透明肚子），戴着瓶盖，举着泡泡棒，旁边两个小泡泡"""
+	b = ring(0, -110, 70, 7)
+	b += '<circle cx="0" cy="-110" r="64" opacity="0.22"/>'
+	b += rr(-18, -192, 36, 14, 4)                                                # 瓶盖
+	b += path("M-66 -96l-40 -60l6 -4l40 60z")                                   # 泡泡棒
+	b += ring(-112, -176, 20, 5) + ring(62, -196, 10, 3) + ring(82, -150, 6, 2.5)
+	return g(b, x, y, s, flip)
+
+
 def crawler(x, y=FLOOR + 40, s=1.0, flip=False):
 	"""爬行者：一团身子很多条腿"""
 	b = ell(0, -40, 60, 34) + circ(46, -54, 22)

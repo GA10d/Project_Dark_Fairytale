@@ -1836,7 +1836,7 @@ func test_wax01_passives() -> void:
 	ok(w.burn == 0, "长明：不会燃烧")
 
 func test_new_monsters_in_pools() -> void:
-	for k in ["frost01", "wax01", "grass01", "wind01"]:
+	for k in ["frost01", "wax01", "grass01", "wind01", "train01", "bubble01"]:
 		var ids := Profile.slot_ids(k)
 		ok(ids.size() == 10, "%s 技能池 10 个，实际 %d" % [k, ids.size()])
 		ok(Profile.starter_ids(k).size() == 4, "%s 起始 4 个" % k)
@@ -2080,3 +2080,374 @@ func test_grass_kindling() -> void:
 	Rules.new(s).kill(m2)
 	ok(s.g(Vector2i(3, 5)) == "", "没烧着死掉：不留火")
 	ok(Rules.unit_rule("scarecrow").has("kindling") and Rules.unit_rule("oak3").has("kindling"), "稻草人、老橡树三阶段也是草身")
+
+# ---------------------------------------------------------------- 屋顶（策划案 20）
+func test_roof_enemies_from_config() -> void:
+	for kind in ["pigeon", "icicle", "snowman", "vane", "vane2", "snowking", "snowball", "blackcat"]:
+		var nm := EnemyAI.skill_of(kind)
+		ok(nm != "" and EnemyAI.is_skill(nm), "%s 的普攻 %s 在技能配置和 skill_fx 里" % [kind, nm])
+		ok(HUD.UNIT_NAME.has(kind), "%s 应该有中文名" % kind)
+	ok(EnemyAI.elem("坠冰") == "霜" and EnemyAI.elem("扑翅") == "风", "坠冰是霜攻，扑翅是风攻")
+	ok(int(EnemyAI.DB["units"]["snowman"].get("max", 0)) == 1, "雪人是光环敌人：一场最多 1 只")
+	ok(Rules.unit_has_prop(Flow.place_enemy(board(), "pigeon", Vector2i(1, 1)), "flying"), "鸽子会飞")
+
+func test_snow_terrain() -> void:
+	var s := board()
+	var h := s.add_unit("water01", "hero", Vector2i(1, 3))
+	ground_(s, Vector2i(3, 3), "积雪")
+	ground_(s, Vector2i(2, 3), "冰面")
+	Rules.new(s).push(h, Vector2i(1, 0), 1)
+	ok(h.pos == Vector2i(3, 3), "冰面上滑进积雪，停在积雪里，实际 %s" % h.pos)
+	ok(h.chill > 0, "踩进积雪：冰冷")
+	ground_(s, Vector2i(5, 5), "积雪")
+	Rules.new(s).element_ground(Vector2i(5, 5), "火")
+	ok(s.g(Vector2i(5, 5)) == "水洼", "火攻：积雪化成水洼")
+	var f := s.add_unit("fire01", "hero", Vector2i(6, 6))
+	f.burn = 2
+	ground_(s, Vector2i(6, 5), "积雪")
+	Rules.new(s).push(f, Vector2i(0, -1), 1)
+	ok(f.burn == 0 and s.g(Vector2i(6, 5)) == "水洼", "燃烧的单位进积雪：灭火，雪化成水洼")
+
+func test_roof_slope_conveyor() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(1, 3))
+	var e := s.add_unit("crawler", "enemy", Vector2i(5, 3))
+	ground_(s, Vector2i(1, 3), "瓦坡←")
+	ground_(s, Vector2i(0, 3), "坑洞")
+	ground_(s, Vector2i(5, 3), "瓦坡→")
+	ground_(s, Vector2i(6, 3), "坑洞")
+	Rules.new(s).conveyor_phase()
+	ok(h.pos == Vector2i(0, 3) or not h.alive, "瓦坡把我方往屋檐带：掉下去")
+	ok(not e.alive, "瓦坡把敌人带下屋檐：掉出战斗")
+	var s2 := board()
+	s2.params["slope_guard"] = 1
+	var h2 := s2.add_unit("elec01", "hero", Vector2i(1, 3))
+	ground_(s2, Vector2i(1, 3), "瓦坡←")
+	Rules.new(s2).conveyor_phase()
+	ok(h2.pos == Vector2i(1, 3), "雪地靴：我方不被瓦坡带走")
+
+func test_snowman_aura_and_snowball() -> void:
+	var s := board()
+	s.add_unit("snowman", "enemy", Vector2i(1, 1))
+	ground_(s, Vector2i(4, 4), "水洼")
+	Rules.new(s).dot_phase()
+	ok(s.g(Vector2i(4, 4)) == "冰面", "结冰：水洼结成冰面")
+	var s2 := board()
+	var sm := s2.add_unit("snowman", "enemy", Vector2i(3, 5))
+	intent_(sm, "雪球", Vector2i(0, -1), Vector2i(0, -2))
+	Rules.new(s2).execute_intent(sm)
+	ok(s2.g(Vector2i(3, 3)) == "积雪", "雪球落在空地留下积雪，实际 %s" % s2.g(Vector2i(3, 3)))
+
+func test_icicle_chills_then_slides() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 1))
+	var ic := s.add_unit("icicle", "enemy", Vector2i(3, 4))
+	intent_(ic, "坠冰", Vector2i(0, -1))
+	Rules.new(s).execute_intent(ic)
+	ok(h.chill > 0, "坠冰：冰冷")
+	Rules.new(s).push(h, Vector2i(1, 0), 1)
+	ok(h.pos == Vector2i(7, 1), "冰冷的单位被推一路滑到撞墙，实际 %s" % h.pos)
+
+func test_vane_phases_and_gust() -> void:
+	var s := board()
+	s.phase = "player"
+	var lvl := {"goal": "boss", "phases": {"vane2": {"ground": {"冰面": [[2, 3]]}, "spawn": [{"kind": "pigeon", "pos": [0, 0]}]}}}
+	var v := Flow.place_enemy(s, "vane", Vector2i(3, 1), {"boss": true, "hp": 1})
+	var flow := Flow.new(s, lvl)
+	ok(v.move == 0 and v.clock == 3 and v.gates.size() == 1, "风向鸡钉在屋脊上，时钟 3，一个关卡")
+	var h := s.add_unit("water01", "hero", Vector2i(5, 5))
+	ground_(s, Vector2i(7, 5), "坑洞")
+	v.intent = {"skill": "转风", "dir": Vector2i(1, 0), "offset": Vector2i(1, 0)}
+	Rules.new(s).execute_intent(v)
+	ok(not h.alive or h.pos != Vector2i(5, 5), "转风：顺风推 2 格，背后是屋檐就掉下去")
+	Rules.new(s).damage(v, 99, "物理")
+	flow.resolve_phases()
+	ok(v.kind == "vane2" and v.move == 2 and v.clock == 2, "换成暴风雪：会走，时钟 2，实际 %s %d %d" % [v.kind, v.move, v.clock])
+	ok(s.g(Vector2i(2, 3)) == "冰面" and s.alive_units("enemy").any(func(u): return u.kind == "pigeon"), "暴风雪：冰面 + 一只鸽子")
+
+func test_snowking_warm_and_split() -> void:
+	var s := board()
+	var k := Flow.place_enemy(s, "snowking", Vector2i(4, 4), {"boss": true})
+	s.add_unit("water01", "hero", Vector2i(0, 7))
+	var hp0 := k.hp
+	Rules.new(s).damage(k, 2, "物理")
+	ok(k.hp == hp0, "冻得太硬：没烤火打不动")
+	Rules.new(s).element_unit(k, "火")
+	ok(k.burn > 0, "雪人会燃烧（烤化）")
+	Rules.new(s).damage(k, 99, "物理")
+	var kids := s.alive_units("enemy").filter(func(u): return u.kind == "snowball")
+	ok(kids.size() == 2 and kids.all(func(u): return u.boss), "倒下碎成 2 个雪球，也是首领")
+	var fl := Flow.new(s, {"goal": "boss"})
+	ok(fl.result() == "", "雪球还在：没赢")
+	for b in kids: Rules.new(s).damage(b, 99, "物理")
+	ok(fl.result() == "win" and s.g(kids[0].pos) == "积雪", "雪球都打碎：赢，原地积雪")
+
+func test_blackcat_hurt_only() -> void:
+	var s := board()
+	var c := Flow.place_enemy(s, "blackcat", Vector2i(3, 3), {"boss": true})
+	var hp0 := c.hp
+	var r := Rules.new(s)
+	r.damage(c, 3, "物理"); r.damage(c, 2, "火"); r.damage(c, 1, "燃烧")
+	ok(c.hp == hp0, "黑猫：打、烧都不疼")
+	ok(r.ev.any(func(x): return x["t"] == "immune" and x.get("why", "") == "fur"), "有打不疼的事件")
+	r.push(c, Vector2i(1, 0), 5)
+	ok(c.hp == hp0 - 1, "撞墙：1 点，实际 %d" % (hp0 - c.hp))
+	ground_(s, Vector2i(7, 4), "坑洞")
+	c.pos = Vector2i(7, 3)
+	Rules.new(s).push(c, Vector2i(0, 1), 1)
+	ok(c.hp == hp0 - 1 - 3 and c.pos == Vector2i(7, 3), "推下屋檐：3 点，爬回原处，实际 hp %d pos %s" % [c.hp, c.pos])
+
+func test_roof_relic_params() -> void:
+	var s := board()
+	s.params["foe_chill"] = 1
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	Rules.new(s).aura_phase()
+	ok(e.chill == 2, "北风：敌方回合开始敌人冰冷（撑过场景回合）")
+	Rules.new(s).status_countdown()
+	ok(e.chill == 1, "场景回合以后还冰冷：我方回合推它会滑")
+	var s2 := board()
+	s2.params["chill_bump"] = 1
+	var e2 := s2.add_unit("crawler", "enemy", Vector2i(7, 3))
+	e2.chill = 1
+	var hp0 := e2.hp
+	Rules.new(s2).push(e2, Vector2i(1, 0), 1)
+	ok(hp0 - e2.hp == 2, "冻疮：冰冷的敌人撞墙多 1 点，实际 %d" % (hp0 - e2.hp))
+	var s3 := board()
+	Relics.apply(s3, ["r_mittens", "r_icicle_charm"])
+	var h := s3.add_unit("elec01", "hero", Vector2i(1, 1))
+	ground_(s3, Vector2i(2, 1), "积雪")
+	Rules.new(s3).push(h, Vector2i(1, 0), 1)
+	ok(h.chill == 0, "连指手套：积雪不冰冷")
+	Rules.new(s3).element_ground(Vector2i(5, 5), "霜")
+	ok(s3.g(Vector2i(5, 5)) == "积雪", "冰溜子挂坠：霜攻打中空地留下积雪")
+	var s4 := board()
+	Relics.apply(s4, ["r_eaves"])
+	var b := Flow.place_enemy(s4, "crawler", Vector2i(3, 3), {"elite": true})
+	ground_(s4, Vector2i(3, 4), "坑洞")
+	var hb := b.hp
+	Rules.new(s4).push(b, Vector2i(0, 1), 1)
+	ok(hb - b.hp == 5, "屋檐：精英掉坑 5 点，实际 %d" % (hb - b.hp))
+
+func test_final_pool_doors() -> void:
+	var finals := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("final", false) and Expedition.ROOMS[t].get("mvp", false))
+	ok(finals.has("backyard") and finals.has("roof"), "终局池里有后院和屋顶")
+	for sd in 20:
+		var run := RunState.start(700 + sd)
+		Expedition.begin(run, ["fire01", "water01", "poison01", "elec01"])
+		for i in 3:
+			ok(run.door_offer.all(func(d): return not finals.has(d["type"])), "前三个房间没有终局")
+			Expedition.choose_door(run, 0)
+			Expedition.offer_doors(run)       # 跳过房间里的节点，直接抽下一个房间的门
+		ok(run.door_offer.size() == mini(2, finals.size()) and run.door_offer.all(func(d): return finals.has(d["type"])), "第 4 个房间从终局池里抽 2 扇门")
+	var r2 := RunState.start(5)
+	r2.rooms = [{"type": "roof", "boss": "boss_blackcat"}]
+	ok(Expedition.ending(r2)["sub"].contains("黑猫"), "结局按 Boss 写")
+	r2.rooms = [{"type": "roof", "boss": "nope"}]
+	ok(Expedition.ending(r2)["sub"] != "", "没对上 Boss 时用池子里第一个或房子的结局")
+	var r3 := RunState.start(9)
+	Expedition.begin(r3, ["fire01", "water01", "poison01", "elec01"])
+	r3.room_index = 3
+	r3.rooms = [{"type": "nursery"}, {"type": "bathroom"}, {"type": "kitchen"}, {"type": "roof", "boss": "boss_snowking"}]
+	var bc := Expedition.boss_card(r3)
+	ok(bc.get("hazards", []).any(func(h): return h["id"] == "embers"), "雪人王的地图自带壁炉火星")
+
+# ---------------------------------------------------------------- 策划案 20 第 3 批：铁皮小火车、泡泡
+func test_train01_toot_tin() -> void:
+	var s := board()
+	var t := s.add_unit("train01", "hero", Vector2i(3, 4))
+	var e := _tough(s, "crawler", "enemy", Vector2i(3, 3))
+	cast_(s, t, "鸣笛", Vector2i(3, 3))
+	ok(e.hp == 8 and e.pos == Vector2i(3, 2), "鸣笛：1 点，推 1 格，实际 -%d %s" % [9 - e.hp, e.pos])
+	var r := Rules.new(s)
+	var hp0 := t.hp
+	r.damage(t, 2, "物理")
+	ok(hp0 - t.hp == 1, "铁皮：这一轮第一下 −1，实际 -%d" % (hp0 - t.hp))
+	r.damage(t, 2, "物理")
+	ok(hp0 - t.hp == 3, "铁皮：第二下不减")
+	s.turn_no = 1
+	r.start_player_turn()
+	ok(t.tin == 0, "铁皮：我方回合开始清零")
+	s.params["tin_bonus"] = 1
+	t.hp = t.max_hp
+	r.damage(t, 1, "物理"); r.damage(t, 1, "物理")
+	ok(t.hp == t.max_hp, "旧铁皮：前两下都 −1")
+	var p0 := t.pos
+	r.push(t, Vector2i(1, 0), 2)
+	ok(t.pos == p0, "铁皮：推不动")
+	ground_(s, p0, "玩具轨道→")
+	r.conveyor_phase()
+	ok(t.pos == p0 + Vector2i(1, 0), "铁皮：坐玩具轨道照样走")
+
+func test_train01_dash_car_chain() -> void:
+	var s := board()
+	var t := s.add_unit("train01", "hero", Vector2i(0, 3))
+	var m := _tough(s, "water01", "hero", Vector2i(0, 2))
+	_lo(t, ["n_train01_dash", "n_train01_car", "n_train01_chain", "n_train01_tin"])
+	var a := _tough(s, "crawler", "enemy", Vector2i(5, 3))
+	var b := _tough(s, "crawler", "enemy", Vector2i(6, 3))
+	ground_(s, Vector2i(2, 3), "火焰")
+	var ts := Rules.new(s).targets(t, sk("train01", "冲刺"))
+	ok(ts.any(func(x): return x["cell"] == a.pos and x["dir"] == Vector2i(1, 0)), "冲刺：往右的落点就是撞上的敌人")
+	cast_(s, t, "冲刺", a.pos, Vector2i(1, 0))
+	ok(t.pos == Vector2i(4, 3), "冲刺：开到敌人面前，实际 %s" % t.pos)
+	ok(t.burn == 0, "冲刺：路过的火焰不结算")
+	ok(a.hp == 9 - 2 - 1 and a.pos == Vector2i(5, 3), "冲刺：2 点 + 推 1 格撞上另一个敌人，实际 -%d %s" % [9 - a.hp, a.pos])
+	ok(b.pos == Vector2i(7, 3) and b.hp == 8, "连环撞：被撞的也推 1 格，实际 %s" % b.pos)
+	ok(m.pos == Vector2i(3, 3), "车厢：队友跟到小火车身后，实际 %s" % m.pos)
+	var s2 := board()
+	var t2 := s2.add_unit("train01", "hero", Vector2i(0, 3))
+	_lo(t2, ["n_train01_dash", "n_train01_chain"])
+	var c := _tough(s2, "crawler", "enemy", Vector2i(3, 3))
+	var d := _tough(s2, "crawler", "enemy", Vector2i(4, 3))
+	s2.params["dash_bonus"] = 1
+	cast_(s2, t2, "冲刺", c.pos, Vector2i(1, 0))
+	ok(c.hp == 9 - 3 - 1, "发条钥匙：冲刺 3 点，实际 -%d" % (9 - c.hp))
+	ok(d.pos == Vector2i(5, 3), "连环撞：被撞的敌人也推 1 格，实际 %s" % d.pos)
+	var s3 := board()
+	var t3 := s3.add_unit("train01", "hero", Vector2i(0, 3))
+	ground_(s3, Vector2i(3, 3), "坑洞")
+	cast_(s3, t3, "冲刺", Vector2i(2, 3), Vector2i(1, 0))
+	ok(t3.alive and t3.pos == Vector2i(2, 3), "冲刺：开到坑边停下")
+
+func test_train01_rail_flip_derail_speed() -> void:
+	var s := board()
+	var t := s.add_unit("train01", "hero", Vector2i(3, 6))
+	cast_(s, t, "铺轨", Vector2i(3, 5), Vector2i(0, -1))
+	ok(s.g(Vector2i(3, 5)) == "玩具轨道↑" and s.g(Vector2i(3, 3)) == "玩具轨道↑" and s.g(Vector2i(3, 2)) == "", "铺轨：3 格朝上的轨道")
+	ok(s.heart == 5, "铺轨花 1 心力")
+	var e := _tough(s, "crawler", "enemy", Vector2i(3, 4))
+	Rules.new(s).conveyor_phase()
+	ok(e.pos == Vector2i(3, 3), "玩具轨道：送 1 格")
+	t.acted = false
+	cast_(s, t, "调头", Vector2i(3, 5))
+	ok(s.g(Vector2i(3, 5)) == "玩具轨道↓" and s.g(Vector2i(3, 3)) == "玩具轨道↓", "调头：整段同方向轨道掉头")
+	_lo(t, ["n_train01_speed"])
+	e.pos = Vector2i(3, 3)
+	Rules.new(s).conveyor_phase()
+	ok(e.pos == Vector2i(3, 5), "加速：送 2 格，实际 %s" % e.pos)
+	t.acted = false
+	t.pos = Vector2i(1, 1)
+	cast_(s, t, "脱轨", Vector2i(3, 3))
+	ok(s.g(Vector2i(3, 4)) == "" and s.g(Vector2i(3, 5)) == "", "脱轨：整段轨道收掉")
+	ok(e.hp == 9 - 2 and e.pos == Vector2i(2, 5), "脱轨：上面的敌人 2 点，推向右手边（往下开 → 往左），实际 -%d %s" % [9 - e.hp, e.pos])
+	var s2 := board()
+	var t2 := s2.add_unit("train01", "hero", Vector2i(0, 3))
+	s2.rs = s2.rs.duplicate(true)
+	s2.rs["skill_mods"]["铺轨"] = {"extend": 1}
+	cast_(s2, t2, "铺轨", Vector2i(1, 3), Vector2i(1, 0))
+	ok(s2.g(Vector2i(4, 3)) == "玩具轨道→" and s2.g(Vector2i(5, 3)) == "", "道岔：铺 4 格")
+
+func test_train01_whistle() -> void:
+	var s := board()
+	var t := s.add_unit("train01", "hero", Vector2i(3, 3))
+	var e := _tough(s, "crawler", "enemy", Vector2i(4, 4))
+	var far := _tough(s, "crawler", "enemy", Vector2i(6, 6))
+	e.intent = {"skill": "x", "dir": Vector2i(0, -1), "offset": Vector2i(0, -1)}
+	far.intent = {"skill": "x", "dir": Vector2i(0, -1), "offset": Vector2i(0, -1)}
+	cast_(s, t, "汽笛", t.pos)
+	ok(e.intent["dir"] == Vector2i(0, 1), "汽笛：周围 8 格的敌人意图掉头")
+	ok(far.intent["dir"] == Vector2i(0, -1), "汽笛：远处的不变")
+
+func test_bubble01_blow_body_shield() -> void:
+	var s := board()
+	var b := s.add_unit("bubble01", "hero", Vector2i(3, 6))
+	var e := _tough(s, "crawler", "enemy", Vector2i(3, 3))
+	cast_(s, b, "泡泡水", Vector2i(3, 3))
+	ok(e.hp == 9 and e.wet and s.g(Vector2i(3, 3)) == "泡沫", "泡泡水：0 伤害，打湿，脚下变泡沫")
+	cast_(s, b, "泡泡水", Vector2i(3, 4))
+	ok(s.g(Vector2i(3, 4)) == "泡沫", "泡泡水：空地变泡沫")
+	s.rs = s.rs.duplicate(true)
+	s.rs["skill_mods"]["泡泡水"] = {"cross": 1}
+	cast_(s, b, "泡泡水", Vector2i(6, 6))
+	ok(s.g(Vector2i(5, 6)) == "泡沫" and s.g(Vector2i(6, 5)) == "泡沫", "泡泡枪：十字 5 格")
+	var r := Rules.new(s)
+	ground_(s, Vector2i(2, 6), "泡沫"); ground_(s, Vector2i(1, 6), "泡沫")
+	r.push(b, Vector2i(-1, 0), 1)
+	ok(b.pos == Vector2i(2, 6), "泡身：在泡沫上不滑，实际 %s" % b.pos)
+	var hp0 := b.hp
+	r.damage(b, 2, "水")
+	ok(b.hp == hp0, "泡身：不受水攻伤害")
+	var s2 := board()
+	var b2 := s2.add_unit("bubble01", "hero", Vector2i(1, 1))
+	var m := s2.add_unit("water01", "hero", Vector2i(3, 2))
+	cast_(s2, b2, "泡泡盾", m.pos)
+	ok(m.shield == 1 and s2.g(Vector2i(3, 1)) == "泡沫" and s2.g(Vector2i(4, 2)) == "泡沫" and s2.g(Vector2i(3, 2)) == "", "泡泡盾：+1 护盾，四周空地变泡沫")
+	s2.params["bubble_shield_bonus"] = 1
+	b2.acted = false
+	cast_(s2, b2, "泡泡盾", b2.pos)
+	ok(b2.shield == 2, "肥皂盒：泡泡盾 +2")
+	Rules.new(s2).kill(b2)
+	ok(s2.g(Vector2i(1, 1)) == "泡沫", "泡身：倒下留一片泡沫")
+
+func test_bubble01_trap_float_chain() -> void:
+	var s := board()
+	var b := s.add_unit("bubble01", "hero", Vector2i(1, 3))
+	_lo(b, ["n_bubble01_trap", "n_bubble01_float", "n_bubble01_chain", "n_bubble01_body"])
+	var e := _tough(s, "crawler", "enemy", Vector2i(3, 3))
+	var f := _tough(s, "crawler", "enemy", Vector2i(4, 4))
+	e.intent = {"skill": "x", "dir": Vector2i(0, -1), "offset": Vector2i(0, -1)}
+	ok(Rules.new(s).targets(b, sk("bubble01", "困泡")).size() == 1, "困泡：只能选射程内的敌人")
+	cast_(s, b, "困泡", e.pos)
+	ok(e.frozen == 1 and e.bubbled and e.intent.is_empty(), "困泡：困 1 轮，意图取消")
+	var r := Rules.new(s)
+	r.damage(e, 3, "物理")
+	ok(e.hp == 9 and e.frozen == 0 and not e.bubbled, "困泡：挡掉一下再破")
+	ok(e.wet and s.g(Vector2i(3, 2)) == "泡沫" and s.g(Vector2i(2, 3)) == "泡沫", "浮起：破掉时潮湿，四周空地变泡沫")
+	ok(f.frozen == 1 and f.bubbled, "连泡：相邻的另一个敌人被困")
+	var s2 := board()
+	var b2 := s2.add_unit("bubble01", "hero", Vector2i(1, 3))
+	var g := _tough(s2, "crawler", "enemy", Vector2i(3, 3))
+	s2.params["trap_bonus"] = 1
+	cast_(s2, b2, "困泡", g.pos)
+	ok(g.frozen == 2, "彩虹膜：困 2 轮")
+	Rules.new(s2).status_countdown()
+	Rules.new(s2).status_countdown()
+	ok(g.frozen == 0 and not g.bubbled, "困泡：到时间自己破，不触发浮起")
+
+func test_bubble01_bath_soap_big_static() -> void:
+	var s := board()
+	var b := s.add_unit("bubble01", "hero", Vector2i(1, 1))
+	var e := _tough(s, "crawler", "enemy", Vector2i(3, 3))
+	cast_(s, b, "泡沫浴", Vector2i(3, 3))
+	ok(e.wet and s.g(Vector2i(3, 3)) == "泡沫" and s.g(Vector2i(2, 3)) == "泡沫" and s.g(Vector2i(3, 4)) == "泡沫", "泡沫浴：十字变泡沫，单位潮湿")
+	ok(s.heart == 4, "泡沫浴花 2 心力")
+	var s2 := board()
+	var b2 := s2.add_unit("bubble01", "hero", Vector2i(3, 3))
+	var a := _tough(s2, "crawler", "enemy", Vector2i(4, 3))
+	var c := _tough(s2, "crawler", "enemy", Vector2i(3, 2))
+	var m := s2.add_unit("water01", "hero", Vector2i(2, 3))
+	for p in [Vector2i(4, 3), Vector2i(5, 3), Vector2i(6, 3), Vector2i(2, 3)]: ground_(s2, p, "泡沫")
+	cast_(s2, b2, "肥皂水", b2.pos)
+	ok(a.pos == Vector2i(7, 3), "肥皂水：泡沫上的敌人推出去一路滑，实际 %s" % a.pos)
+	ok(c.pos == Vector2i(3, 2), "肥皂水：不在泡沫上的不推")
+	ok(m.pos == Vector2i(2, 3), "肥皂水：不推队友")
+	var s3 := board()
+	var b3 := s3.add_unit("bubble01", "hero", Vector2i(1, 1))
+	var h := s3.add_unit("water01", "hero", Vector2i(5, 5))
+	h.shield = 2
+	cast_(s3, b3, "大泡泡", b3.pos)
+	ok(b3.shield == 1 and h.shield == 2, "大泡泡：全队 +1 护盾，最多存 2 点")
+	var s4 := board()
+	var b4 := s4.add_unit("bubble01", "hero", Vector2i(1, 1))
+	_lo(b4, ["n_bubble01_static"])
+	var x := _tough(s4, "crawler", "enemy", Vector2i(5, 5))
+	var y := _tough(s4, "crawler", "enemy", Vector2i(2, 5))
+	ground_(s4, Vector2i(5, 5), "泡沫")
+	x.wet = false
+	var r := Rules.new(s4)
+	r.elec_at(Vector2i(5, 5), 1)
+	r.elec_hit = {}
+	r.elec_at(Vector2i(2, 5), 1)
+	ok(9 - x.hp == 2 and 9 - y.hp == 1, "静电：泡沫上的敌人挨电 +1，实际 -%d -%d" % [9 - x.hp, 9 - y.hp])
+
+func test_track_loop_mod() -> void:
+	# 轨道玩具套装（20 §4.5）：地图中间一圈顺时针的玩具轨道，只铺在空地上
+	var rows := []
+	for y in 8: rows.append("PPPPPPPP" if y == 7 else "........")
+	rows[2] = "...#...."
+	var card := {"start_ground": {}, "goal": {"type": "kill"}}
+	Expedition._mod_track_loop(card, {"map": rows})
+	var sg: Dictionary = card["start_ground"]
+	ok(sg.get("2,2", "") == "玩具轨道→" and sg.get("5,2", "") == "玩具轨道↓" and sg.get("5,5", "") == "玩具轨道←" and sg.get("2,5", "") == "玩具轨道↑", "轨道一圈顺时针，实际 %s" % sg)
+	ok(not sg.has("3,2") and not sg.has("3,3"), "障碍上、圈里面不铺")
+	ok(sg.size() == 11, "4×4 一圈 12 格去掉 1 格障碍，实际 %d" % sg.size())

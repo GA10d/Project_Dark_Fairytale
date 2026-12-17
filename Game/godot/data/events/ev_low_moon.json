@@ -1,0 +1,107 @@
+{
+ "schema": 1,
+ "id": "ev_low_moon",
+ "title": "低垂的月亮",
+ "rooms": [
+  "roof"
+ ],
+ "room_weight": {},
+ "tags": [
+  "story"
+ ],
+ "weight": 3,
+ "appear": [],
+ "ready": true,
+ "text": "月亮挂得那么低，好像踮一下脚就能摸到。孩子说，月亮上面有人在等他。",
+ "options": [
+  {
+   "id": "A",
+   "text": "伸手去够",
+   "preview": "+2 安稳度；选 1 只怪物得到 1 道伤痕（差点掉下去，本局最大血量 −1）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "对着月亮许个愿",
+   "preview": "从 2 件稀有遗物里选 1；−1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "choices": 2
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "告诉孩子那只是月亮",
+   "preview": "+20 金；下一场开局多 1 只本房间的敌人（孩子不高兴了）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让火系怪物点一盏灯给月亮看",
+   "preview": "+1 安稳度；本房间首领战：上场的火系怪物开局护盾 2",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "$elem:火",
+       "status": "shield",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

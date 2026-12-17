@@ -2891,6 +2891,449 @@
      "value": 1
     }
    ]
+  },
+  {
+   "id": "r_mittens",
+   "name": "连指手套",
+   "rarity": "common",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "积雪",
+    "冰冷"
+   ],
+   "role": "util",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "snow",
+   "text": "积雪不再让单位冰冷（敌我都算）。",
+   "ops": [
+    {
+     "op": "set_rule",
+     "path": "terrain.积雪.enter",
+     "value": [
+      {
+       "when": "burning",
+       "set": {
+        "burn": 0
+       },
+       "react": "灭火",
+       "status": "extinguish",
+       "ground_to": "水洼"
+      }
+     ]
+    }
+   ],
+   "source": "策划案 22 §3.6"
+  },
+  {
+   "id": "r_crampons",
+   "name": "防滑钉",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "冰面",
+    "滑行"
+   ],
+   "role": "util",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "spike",
+   "text": "冰面、毒冰不再滑（敌我都算；冰冷的单位照样滑）。",
+   "ops": [
+    {
+     "op": "remove_prop",
+     "target": "terrain:冰面",
+     "prop": "slide"
+    },
+    {
+     "op": "remove_prop",
+     "target": "terrain:毒冰",
+     "prop": "slide"
+    }
+   ],
+   "source": "策划案 22 §3.6"
+  },
+  {
+   "id": "r_snow_boots",
+   "name": "雪地靴",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "瓦坡"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "shoe",
+   "text": "我方单位站在瓦坡上不会被带着往下滑。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "slope_guard",
+     "value": 1
+    }
+   ],
+   "source": "策划案 22 §3.6"
+  },
+  {
+   "id": "r_snowglobe",
+   "name": "雪景球",
+   "rarity": "common",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "积雪"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "snow",
+   "text": "每场开始时，4 格空地积雪（位置由种子决定，开战前就看得到）。",
+   "ops": [
+    {
+     "op": "add_trigger",
+     "on": "battle_start",
+     "do": {
+      "ground": "积雪",
+      "count": 4
+     }
+    }
+   ],
+   "source": "策划案 22 §3.6"
+  },
+  {
+   "id": "r_eaves",
+   "name": "屋檐",
+   "rarity": "rare",
+   "element": [],
+   "keywords": [
+    "坑洞",
+    "坠落",
+    "精英",
+    "首领"
+   ],
+   "role": "attack",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "pit",
+   "text": "精英、首领掉进坑洞受 5 点伤害（原来 3 点；带着绳梯的我方也一样）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "fall_big_dmg",
+     "value": 2
+    }
+   ],
+   "source": "策划案 22 §3.6"
+  },
+  {
+   "id": "r_chilblain",
+   "name": "冻疮",
+   "rarity": "rare",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "冰冷",
+    "撞击"
+   ],
+   "role": "attack",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "ice",
+   "text": "冰冷的敌人撞上东西时多受 1 点伤害。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "chill_bump",
+     "value": 1
+    }
+   ],
+   "source": "策划案 22 §3.6"
+  },
+  {
+   "id": "r_icicle_charm",
+   "name": "冰溜子挂坠",
+   "rarity": "rare",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "积雪",
+    "霜攻"
+   ],
+   "role": "util",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "icicle",
+   "text": "霜攻打中空地时留下积雪（敌我都算）。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "row": {
+      "el": "霜",
+      "ground": "",
+      "to": "积雪",
+      "why": "积雪"
+     }
+    }
+   ],
+   "source": "策划案 22 §3.6"
+  },
+  {
+   "id": "r_north_wind",
+   "name": "北风",
+   "rarity": "legendary",
+   "element": [
+    "风",
+    "霜"
+   ],
+   "keywords": [
+    "冰冷",
+    "推动"
+   ],
+   "role": "keystone",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "blizzard",
+   "text": "每个敌方回合开始，所有敌人冰冷（我方回合推它们时一路滑到撞上为止）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "foe_chill",
+     "value": 1
+    }
+   ],
+   "source": "策划案 22 §3.6"
+  },
+  {
+   "id": "r_windup_key",
+   "name": "发条钥匙",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "冲刺",
+    "伤害"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "train01"
+   },
+   "excludes": [],
+   "icon": "windup",
+   "text": "冲刺撞上单位造成 3 点伤害（原来 2 点）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "dash_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_switch_track",
+   "name": "道岔",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "铺轨",
+    "玩具轨道"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "train01"
+   },
+   "excludes": [],
+   "icon": "track",
+   "text": "铺轨铺 4 格（原来 3 格）。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "铺轨",
+     "mod": "extend",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_tin_passengers",
+   "name": "锡兵乘客",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "车厢",
+    "队友"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "train01"
+   },
+   "excludes": [],
+   "icon": "soldier",
+   "text": "车厢可以带 2 个队友一起冲。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "carriage_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_old_tin",
+   "name": "旧铁皮",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "铁皮",
+    "减伤"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {
+    "unit": "train01"
+   },
+   "excludes": [],
+   "icon": "wall",
+   "text": "铁皮每轮挡 2 次（前两次受到的伤害各 −1）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "tin_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_bubble_gun",
+   "name": "泡泡枪",
+   "rarity": "exclusive",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "泡泡水",
+    "泡沫"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "bubble01"
+   },
+   "excludes": [],
+   "icon": "bubble",
+   "text": "泡泡水的落点十字 5 格都打湿、变泡沫。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "泡泡水",
+     "mod": "cross",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_soap_dish",
+   "name": "肥皂盒",
+   "rarity": "exclusive",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "泡泡盾",
+    "护盾"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "bubble01"
+   },
+   "excludes": [],
+   "icon": "shield",
+   "text": "泡泡盾给 2 点护盾（原来 1 点）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "bubble_shield_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_rainbow_film",
+   "name": "彩虹膜",
+   "rarity": "exclusive",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "困泡"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "bubble01"
+   },
+   "excludes": [],
+   "icon": "trap",
+   "text": "困泡困 2 轮（原来 1 轮）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "trap_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_bottle_cap",
+   "name": "瓶盖",
+   "rarity": "exclusive",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "心力",
+    "开局"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {
+    "unit": "bubble01"
+   },
+   "excludes": [],
+   "icon": "heart",
+   "text": "每场第 1 回合心力 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "heart_start",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
   }
  ]
 }

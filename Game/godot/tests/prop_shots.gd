@@ -44,7 +44,7 @@ func _ready() -> void:
 			n.rotation.y = 0.0
 			row.add_child(n)
 		var span := names.size() * 1.25
-		cam.position = Vector3(0, span * 0.32 + 1.2, span * 0.62 + 1.5)
+		cam.position = Vector3(0, span * 0.38 + 1.2, span * 0.8 + 1.5)
 		cam.look_at(Vector3(0, 0.55, 0))
 		await get_tree().process_frame
 		await get_tree().create_timer(0.4).timeout

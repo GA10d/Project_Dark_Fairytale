@@ -34,7 +34,12 @@
   "b": "泡沫",
   "k": "火炉",
   "K": "灶火",
-  "g": "油渍"
+  "g": "油渍",
+  "s": "积雪",
+  "⇡": "瓦坡↑",
+  "⇢": "瓦坡→",
+  "⇣": "瓦坡↓",
+  "⇠": "瓦坡←"
  },
  "props": [
   "prop_wardrobe",
@@ -52,6 +57,7 @@
   "master": ["mas_bed", "mas_vanity", "mas_armchair", "mas_clock", "mas_nightstand", "mas_cradle"],
   "backyard": ["yard_swing", "yard_sandbox", "yard_doghouse", "yard_wheelbarrow", "yard_bush", "yard_stump"],
   "garden": ["gar_roses", "gar_pots", "gar_birdbath", "gar_coldframe", "yard_bush", "yard_wheelbarrow", "yard_stump"],
-  "treehouse": ["tree_crates", "tree_fort", "tree_lantern", "tree_branch", "tree_chest", "telescope"]
+  "treehouse": ["tree_crates", "tree_fort", "tree_lantern", "tree_branch", "tree_chest", "telescope"],
+  "roof": ["roof_chimney", "roof_antenna", "roof_skylight", "roof_vent", "roof_snowdrift", "roof_nest"]
  }
 }

@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "id": "ev_chimney_soot",
+ "title": "烟囱里的灰",
+ "rooms": [
+  "roof"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "烟囱口还是热的。往里面看，黑洞洞的，有什么东西在底下咳嗽。",
+ "options": [
+  {
+   "id": "A",
+   "text": "伸手进去掏",
+   "preview": "+25 金；下一场开局 4 格空地起雾（烟灰）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 4,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "对着烟囱喊一声",
+   "preview": "+1 安稳度；下一场开局多 1 只本房间的敌人",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让火系怪物钻进去暖和一下",
+   "preview": "从 3 件火类遗物里选 1；火系怪物下一场开局燃烧 2",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common",
+     "tags": [
+      "火"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "$elem:火",
+       "status": "burn",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

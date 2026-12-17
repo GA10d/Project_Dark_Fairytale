@@ -3,7 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform float width = 8.0;
 uniform int night = 0;
 uniform float show_grid = 1.0;   // 安全屋不画格子
-// 新房子（3 厨房、4 阁楼、5 地下室、6 主卧、7 后院、8 花园、9 树屋）的门缝光：门的位置、往房间里斜的程度、强度
+// 新房子（3 厨房、4 阁楼、5 地下室、6 主卧、7 后院、8 花园、9 树屋、10 屋顶）的门缝光：门的位置、往房间里斜的程度、强度
 uniform float leak_x = 1.64;
 uniform float leak_slant = .34;
 uniform float leak_amount = 1.;
@@ -111,6 +111,27 @@ vec3 house(int k,float aa,out float rough,out float spec){
    c=mix(c,brick,path);
   }
   rough=.95; spec=.1;
+  return c;
+ }
+ if(k==10){ // 屋顶：深色石板瓦，一排排错缝，瓦缝和下沿积着雪，几片被风吹成的雪斑
+  vec2 q=wp*vec2(3.,4.); q.x+=.5*mod(floor(q.y),2.);
+  vec2 f=fract(q), id=floor(q);
+  float b=rnd(id);
+  float lip=1.-smoothstep(.0,.07,f.y);                     // 上一排压下来的边：一道暗缝
+  float side=1.-smoothstep(.0,.035,min(f.x,1.-f.x));
+  float chip=step(.86,rnd(id+3.))*(1.-smoothstep(.0,.18,length(f-vec2(rnd(id+5.),.85))));  // 缺角
+  vec3 c=mix(vec3(.125,.137,.17),vec3(.17,.18,.215),b)*(.82+.25*noise2(wp*vec2(30.,6.))+.12*n);
+  c*=1.-.28*smoothstep(.55,1.,f.y);                      // 每片瓦靠上一点被上一排挡着，暗一点
+  c=mix(c,c*.35,max(lip*.85,side*.6));
+  c=mix(c,vec3(.09,.095,.11),chip*.7);
+  float wind=fbm(wp*vec2(.9,1.6)+vec2(4.,1.));
+  float groove=(1.-smoothstep(.04,.1+.14*wind,f.y))*smoothstep(.35,.65,noise2(wp*2.3+b*3.))*.85;
+  float drift=smoothstep(.66,.72,wind+.06*noise2(wp*7.))*(.55+.25*noise2(wp*9.));
+  float edge=smoothstep(width*.5-.05,width*.5+.5,max(abs(wp.x),abs(wp.y)));
+  float snow=clamp(max(max(groove,drift),edge*smoothstep(.3,.5,wind+.2*noise2(wp*5.)))+side*.2*wind,0.,1.);
+  vec3 sc=vec3(.74,.79,.87)*(.92+.1*fine);
+  c=mix(c,sc,snow);
+  rough=mix(.5+.2*b,.92,snow); spec=mix(.38,.2,snow);
   return c;
  }
  // 9 树屋：短而不齐的粗木板，板缝里是黑的

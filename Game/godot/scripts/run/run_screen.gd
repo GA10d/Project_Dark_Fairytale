@@ -259,6 +259,11 @@ func _door_card(d: Dictionary, i: int) -> Control:
 	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(cv)
 	cv.add_child(_door_art(d["type"], c))
+	if rd.get("final", false):
+		# 终局池（22 §1）：离开家的路，打赢就天亮
+		var fl := UIKit.label("最后一站 · 离开家的路", 16, Color(1.0, 0.86, 0.6))
+		fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cv.add_child(fl)
 	var nm := UIKit.label(rd["name"], 34, Color("f5e6ca"))
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cv.add_child(nm)
@@ -789,8 +794,9 @@ func _shop_slot(i: int) -> Control:
 func _end() -> void:
 	var v := _center_col()
 	var win := run.result == "clear"
-	var title := {"clear": "黎明", "be": "孩子醒了", "abandon": "回家"}.get(run.result, "结束")
-	var sub := {"clear": "老橡树松开了树屋。孩子顺着绳梯爬下来，天亮了", "be": "安稳度耗尽。梦碎了，但你们走过的路还在"}.get(run.result, "")
+	var end := Expedition.ending(run)
+	var title := {"clear": str(end["title"]), "be": "孩子醒了", "abandon": "回家"}.get(run.result, "结束")
+	var sub := {"clear": str(end["sub"]), "be": "安稳度耗尽。梦碎了，但你们走过的路还在"}.get(run.result, "")
 	v.add_child(_title(title, sub))
 	var p := UIKit.panel(0.9, Color(0.85, 0.7, 0.45, 0.5) if win else Color(0.8, 0.35, 0.4, 0.5))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
