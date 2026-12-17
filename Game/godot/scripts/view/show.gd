@@ -78,7 +78,7 @@ func generic(g: Array) -> void:
 		"射击", "抛射":
 			await v.throw_pose()
 		_:
-			if nm in ["毒气喷发", "低语", "众口", "爆燃", "积雨云", "泼洒", "漩涡", "放电"]:
+			if nm in ["毒气喷发", "低语", "众口", "爆燃", "积雨云", "泼洒", "漩涡", "放电", "趋光", "传话", "咽下", "雨幕", "啸叫", "牵云"]:
 				await v.cast_pose(0.22)
 				if v.kind == "poison01": _mouths(v, 1.5)
 			else:
@@ -255,6 +255,15 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 				Audio.hero_hold_layer("fire01", false)
 		"spawn":
 			pass
+		"passive":
+			# 12 第 3.7 节的被动生效：在它起作用的格子上飘出被动名
+			var pv := view(e["uid"])
+			var col: Color = UnitView.ELEM_COL.get(pv.kind, Color(1, 0.9, 0.7)) if pv else Color(1, 0.9, 0.7)
+			m.hud.float_text(screen(P(e["cell"], 1.4)), e["name"], col.lightened(0.3), 24)
+			if e["name"] == "鳞粉":
+				var t = m.s.unit_at(e["cell"])
+				if t and view(t.uid): view(t.uid).shield_hit()
+			await wait(0.12)
 		"relic":
 			# 遗物生效：HUD 上对应的图标闪一下（"为什么这里爆炸了"能找到原因）
 			m.hud.flash_relic(e["id"])

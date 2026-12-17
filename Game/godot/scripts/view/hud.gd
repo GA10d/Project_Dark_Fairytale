@@ -14,6 +14,8 @@ const SKILL_ICON := {
 	"低语": "whisper", "众口": "mouth", "众口同声": "scream", "毒气喷发": "gas",
 	"水弹": "bullet", "泼洒": "wave", "漩涡": "vortex", "冲浪": "surf", "拍打": "slap",
 	"触电": "zap", "积雨云": "cloud", "雷暴": "storm", "放电": "discharge", "引雷": "thunder",
+	"垂灯": "droplamp", "趋光": "phototaxis", "吐息": "breath", "传话": "pass", "咽下": "swallow",
+	"触须": "tentacle", "雨幕": "curtain", "啸叫": "screech", "牵云": "dragcloud",
 }
 const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap"}
 const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔"}

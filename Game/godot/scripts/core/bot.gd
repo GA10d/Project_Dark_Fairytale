@@ -40,7 +40,8 @@ static func threats(st: GState) -> int:
 static func extra_for(sk: Dictionary, t: Dictionary) -> Dictionary:
 	var ex := {}
 	if sk["name"] == "众口": ex["cells"] = [t["cell"], t["cell"] + Vector2i(1, 0)]
-	if t.has("victim"): ex["victim"] = t["victim"]
+	for k in t:
+		if k != "cell" and k != "dir": ex[k] = t[k]   # 吸火的 victim；传话、牵云的 src / dist
 	return ex
 
 static func score_events(s: GState, ev: Array) -> int:

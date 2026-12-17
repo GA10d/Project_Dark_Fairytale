@@ -279,3 +279,275 @@ func test_enemy_damage_single_source() -> void:
 	var hp0 := h.hp
 	Rules.new(s).execute_intent(e)
 	ok(hp0 - h.hp == EnemyAI.dmg("滚撞"), "滚撞实际伤害 = 配置伤害，实际 %d" % (hp0 - h.hp))
+
+# ---------------------------------------------------------------- S3b：12 第 3.7 节的 17 个新技能
+const Z := Vector2i.ZERO
+
+func cast_(s: GState, u, nm: String, cell: Vector2i, dir := Vector2i.ZERO, extra := {}) -> Array:
+	return Rules.new(s).cast(u, sk(u.kind, nm), cell, dir, extra)
+
+func ground_(s: GState, c: Vector2i, g: String) -> void:
+	s.ground[c] = g
+	if s.has_dur(g): s.gtime[c] = s.dur(g)
+
+func test_new_passives_are_opt_in() -> void:
+	var s := board()
+	var w := s.add_unit("water01", "hero", Vector2i(1, 1))
+	ok(not Rules.unit_has_passive(w, "ripple"), "空配装不该带上涟漪（opt_in）")
+	ok(Rules.unit_has_passive(w, "water_body"), "空配装仍然带上水体")
+	w.loadout = ["n_water01_ripple"]
+	ok(Rules.unit_has_passive(w, "ripple"), "配装里带了涟漪就生效")
+
+func test_droplamp_empty_and_unit() -> void:
+	var s := board()
+	var f := s.add_unit("fire01", "hero", Vector2i(3, 4))
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 1))
+	var ts := Rules.new(s).targets(f, sk("fire01", "垂灯"))
+	ok(ts.any(func(t): return t["cell"] == Vector2i(3, 1)), "垂灯能选正交 3 格")
+	ok(not ts.any(func(t): return t["cell"] == Vector2i(3, 3)), "垂灯不能选 1 格")
+	cast_(s, f, "垂灯", Vector2i(3, 1))
+	ok(s.g(Vector2i(3, 1)) == "火焰", "垂灯在空地上生成火焰，实际 %s" % s.g(Vector2i(3, 1)))
+	ok(e.burn == 1, "站在垂灯格上的单位叠 1 层燃烧，实际 %d" % e.burn)
+	ok(e.hp == e.max_hp, "垂灯本身没有伤害")
+
+func test_droplamp_reactions() -> void:
+	var s := board()
+	var f := s.add_unit("fire01", "hero", Vector2i(3, 4))
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 2))
+	ground_(s, Vector2i(3, 2), "毒雾")
+	ground_(s, Vector2i(5, 4), "水洼")
+	var hp0 := e.hp
+	cast_(s, f, "垂灯", Vector2i(3, 2))
+	ok(hp0 - e.hp == 2, "垂灯落在毒雾上爆炸（2 点），实际 %d" % (hp0 - e.hp))
+	ok(s.g(Vector2i(3, 2)) == "", "爆炸后是空地")
+	f.acted = false
+	cast_(s, f, "垂灯", Vector2i(5, 4))
+	ok(s.g(Vector2i(5, 4)) == "雾", "垂灯落在水洼上变雾，实际 %s" % s.g(Vector2i(5, 4)))
+
+func test_phototaxis_pulls_to_fire() -> void:
+	var s := board()
+	var f := s.add_unit("fire01", "hero", Vector2i(0, 3))
+	var a := s.add_unit("crawler", "enemy", Vector2i(3, 1))
+	var b := s.add_unit("crawler", "enemy", Vector2i(5, 3))
+	ground_(s, Vector2i(3, 3), "火焰")
+	var ts := Rules.new(s).targets(f, sk("fire01", "趋光"))
+	ok(ts.size() == 1 and ts[0]["cell"] == Vector2i(3, 3), "趋光只能选火焰格或燃烧单位，实际 %s" % str(ts.map(func(t): return t["cell"])))
+	cast_(s, f, "趋光", Vector2i(3, 3))
+	ok(a.pos == Vector2i(3, 2) and b.pos == Vector2i(4, 3), "离中心 2 格的单位各被拉近 1 格，实际 %s %s" % [a.pos, b.pos])
+	ok(a.wet == false and a.hp == a.max_hp, "趋光不打湿、不伤害")
+
+func test_passlamp_transfers_burn() -> void:
+	for on in [true, false]:
+		var s := board()
+		var f := s.add_unit("fire01", "hero", Vector2i(0, 0))
+		f.loadout = ["n_fire01_passlamp"] if on else ["s_001"]
+		var a := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+		var b := s.add_unit("crawler", "enemy", Vector2i(3, 4))
+		var c := s.add_unit("crawler", "enemy", Vector2i(4, 3))
+		a.burn = 3; c.burn = 1
+		Rules.new(s).damage(a, 9, "物理")
+		ok(not a.alive, "被打死")
+		if on: ok(b.burn == 3 and c.burn == 1, "传灯：层数转给层数最少的相邻敌人，实际 b=%d c=%d" % [b.burn, c.burn])
+		else: ok(b.burn == 0, "没带传灯时燃烧随死亡消失")
+
+func test_passlamp_not_after_absorb_or_when_down() -> void:
+	var s := board()
+	var f := s.add_unit("fire01", "hero", Vector2i(0, 0))
+	f.loadout = ["n_fire01_passlamp"]
+	f.alive = false
+	var a := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	var b := s.add_unit("crawler", "enemy", Vector2i(3, 4))
+	a.burn = 3
+	Rules.new(s).damage(a, 9, "物理")
+	ok(b.burn == 0, "天蛾人倒地后传灯失效")
+
+func test_scales_shields_ally() -> void:
+	var s := board()
+	var f := s.add_unit("fire01", "hero", Vector2i(3, 5))
+	f.loadout = ["s_001", "n_fire01_scales"]
+	var p := s.add_unit("poison01", "hero", Vector2i(3, 3))
+	p.wet = true
+	cast_(s, f, "火蛾", Vector2i(3, 3))
+	ok(p.hp == p.max_hp and p.burn == 0, "鳞粉：火攻打队友不伤害、不叠燃烧")
+	ok(p.shield == 1, "鳞粉给 1 点护盾，实际 %d" % p.shield)
+	ok(not p.wet, "烘干照常")
+	for i in 2:
+		f.acted = false
+		cast_(s, f, "火蛾", Vector2i(3, 3))
+	ok(p.shield == 2, "鳞粉的护盾最多存 2 点，实际 %d" % p.shield)
+
+func test_breath_makes_fog_or_explodes() -> void:
+	var s := board()
+	var p := s.add_unit("poison01", "hero", Vector2i(3, 3))
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 2))
+	cast_(s, p, "吐息", Vector2i(3, 2))
+	ok(s.g(Vector2i(3, 2)) == "毒雾", "吐息生成毒雾")
+	ok(e.poison == 1 and Rules.new(s).blind(e), "格上的单位中毒 1 层并致盲")
+	ground_(s, Vector2i(4, 3), "火焰")
+	var e2 := s.add_unit("crawler", "enemy", Vector2i(5, 3))
+	p.acted = false
+	cast_(s, p, "吐息", Vector2i(4, 3))
+	ok(s.g(Vector2i(4, 3)) == "" and e2.hp == e2.max_hp, "吐息落在火焰上立刻爆炸（爆炸只炸那一格）")
+
+func test_pass_poison_moves_and_bursts() -> void:
+	var s := board()
+	var p := s.add_unit("poison01", "hero", Vector2i(3, 3))
+	var a := s.add_unit("crawler", "enemy", Vector2i(3, 1))
+	var b := s.add_unit("roller", "enemy", Vector2i(5, 1))
+	a.poison = 2; b.poison = 1
+	var ts := Rules.new(s).targets(p, sk("poison01", "传话"))
+	ok(ts.any(func(t): return t["src"] == a.pos and t["cell"] == b.pos), "传话：来源 a → 去向 b 可选")
+	ok(not ts.any(func(t): return t["src"] == p.pos), "自己没中毒时不能当来源")
+	cast_(s, p, "传话", b.pos, Z, {"src": a.pos})
+	ok(a.poison == 0 and b.poison == 3, "中毒全部挪过去，实际 a=%d b=%d" % [a.poison, b.poison])
+	var c := s.add_unit("crawler", "enemy", Vector2i(4, 2))
+	c.poison = 3
+	p.acted = false
+	var ev := cast_(s, p, "传话", c.pos, Z, {"src": b.pos})
+	ok(ev.any(func(e): return e["t"] == "burst"), "加到 5 层立刻毒爆")
+	ok(not c.alive or c.poison == 1, "毒爆后层数回到 1")
+
+func test_swallow_cleans_and_stacks() -> void:
+	var s := board()
+	var p := s.add_unit("poison01", "hero", Vector2i(3, 3))
+	p.loadout = ["s_102", "n_poison01_swallow"]
+	var w := s.add_unit("water01", "hero", Vector2i(3, 4))
+	w.poison = 2
+	ground_(s, Vector2i(2, 3), "毒雾")
+	ground_(s, Vector2i(4, 3), "毒池")
+	cast_(s, p, "咽下", p.pos)
+	ok(s.g(Vector2i(2, 3)) == "" and s.g(Vector2i(4, 3)) == "水洼", "毒雾 → 空地，毒池 → 水洼")
+	ok(w.poison == 0, "队友的中毒清掉")
+	ok(p.poison == 3, "吸了 3 份，自己中毒 +3，实际 %d" % p.poison)
+
+func test_skirt_fog_ally() -> void:
+	var s := board()
+	var p := s.add_unit("poison01", "hero", Vector2i(3, 3))
+	p.loadout = ["n_poison01_skirt"]
+	var near := s.add_unit("elec01", "hero", Vector2i(3, 4))
+	var far := s.add_unit("water01", "hero", Vector2i(6, 6))
+	for c in [Vector2i(3, 3), Vector2i(3, 4), Vector2i(6, 6)]: ground_(s, c, "毒雾")
+	var r := Rules.new(s)
+	ok(not r.blind(near) and not r.blind(p), "裙下：身边队友和自己在雾里不致盲")
+	ok(r.blind(far), "范围外照常致盲")
+	r.enter(near, near.pos)
+	r.enter(p, p.pos)
+	ok(near.poison == 0, "队友不吃毒雾的中毒")
+	ok(p.poison == 1, "噤声婆自己照常中毒")
+
+func test_family_spreads_only_to_enemies() -> void:
+	for on in [true, false]:
+		var s := board()
+		var p := s.add_unit("poison01", "hero", Vector2i(0, 0))
+		p.loadout = ["n_poison01_family"] if on else ["s_005"]
+		var a := s.add_unit("roller", "enemy", Vector2i(3, 3))
+		var b := s.add_unit("roller", "enemy", Vector2i(3, 4))
+		var w := s.add_unit("water01", "hero", Vector2i(4, 3))
+		a.poison = 1
+		Rules.new(s).dot_phase()
+		if on: ok(b.poison == 2 and w.poison == 0, "家事：只传敌人，每次 2 层，实际 b=%d w=%d" % [b.poison, w.poison])
+		else: ok(b.poison == 1 and w.poison == 1, "没带家事时敌我都传 1 层")
+
+func test_tentacle_pull() -> void:
+	var s := board()
+	var w := s.add_unit("water01", "hero", Vector2i(3, 6))
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 2))
+	cast_(s, w, "触须", Vector2i(3, 2))
+	ok(e.wet, "触须先打湿")
+	ok(e.pos == Vector2i(3, 3), "P4-B 之前最多拉 pull_max=1 格，实际 %s" % e.pos)
+	var s2 := board()
+	s2.params["pull_max"] = 9
+	var w2 := s2.add_unit("water01", "hero", Vector2i(3, 6))
+	var e2 := s2.add_unit("crawler", "enemy", Vector2i(3, 2))
+	cast_(s2, w2, "触须", Vector2i(3, 2))
+	ok(e2.pos == Vector2i(3, 5), "放开上限后一直拉到相邻，实际 %s" % e2.pos)
+
+func test_curtain_fog_on_empty_only() -> void:
+	var s := board()
+	var w := s.add_unit("water01", "hero", Vector2i(3, 6))
+	ground_(s, Vector2i(3, 4), "低草")
+	cast_(s, w, "雨幕", Vector2i(3, 5), Vector2i(0, -1))
+	ok(s.g(Vector2i(3, 5)) == "雾" and s.g(Vector2i(3, 3)) == "雾", "空地生成雾")
+	ok(s.g(Vector2i(3, 4)) == "低草", "其他地面不变")
+
+func test_ripple_passes_bump() -> void:
+	for on in [true, false]:
+		var s := board()
+		var w := s.add_unit("water01", "hero", Vector2i(3, 6))
+		w.loadout = ["s_008", "n_water01_ripple"] if on else ["s_008"]
+		var a := s.add_unit("roller", "enemy", Vector2i(3, 4))
+		var b := s.add_unit("roller", "enemy", Vector2i(3, 3))
+		cast_(s, w, "水弹", Vector2i(3, 4))
+		ok(a.pos == Vector2i(3, 4), "被推的那个撞上了，留在原地")
+		if on: ok(b.pos == Vector2i(3, 2), "涟漪：被撞的再推 1 格，实际 %s" % b.pos)
+		else: ok(b.pos == Vector2i(3, 3), "没带涟漪时被撞的不动")
+
+func test_leftover_puddles() -> void:
+	var s := board()
+	var w := s.add_unit("water01", "hero", Vector2i(3, 6))
+	w.loadout = ["s_008", "s_009", "n_water01_leftover"]
+	ground_(s, Vector2i(3, 4), "火焰")
+	cast_(s, w, "水弹", Vector2i(3, 4))
+	ok(s.g(Vector2i(3, 4)) == "水洼", "余水：浇灭的火焰变水洼，实际 %s" % s.g(Vector2i(3, 4)))
+	ground_(s, Vector2i(4, 6), "雾")
+	w.acted = false
+	cast_(s, w, "泼洒", Vector2i(4, 6), Vector2i(1, 0))
+	ok(s.g(Vector2i(4, 6)) == "水洼", "余水：水攻打中雾变水洼，实际 %s" % s.g(Vector2i(4, 6)))
+
+func test_screech_pushes_all_four() -> void:
+	var s := board()
+	var el := s.add_unit("elec01", "hero", Vector2i(3, 3))
+	var a := s.add_unit("crawler", "enemy", Vector2i(3, 2))
+	var b := s.add_unit("crawler", "enemy", Vector2i(4, 3))
+	var h := s.add_unit("water01", "hero", Vector2i(2, 3))
+	s.props[Vector2i(1, 3)] = "box"
+	cast_(s, el, "啸叫", el.pos)
+	ok(a.pos == Vector2i(3, 1) and b.pos == Vector2i(5, 3), "四周的单位各推开 1 格")
+	ok(h.pos == Vector2i(2, 3) and h.hp == h.max_hp - 1, "敌我不分：撞上障碍扣 1 点")
+
+func test_drag_cloud() -> void:
+	var s := board()
+	var el := s.add_unit("elec01", "hero", Vector2i(0, 7))
+	for c in [Vector2i(2, 2), Vector2i(3, 2)]:
+		ground_(s, c, "乌云"); s.gtime[c] = 1
+	ground_(s, Vector2i(5, 2), "低草")
+	var ts := Rules.new(s).targets(el, sk("elec01", "牵云"))
+	ok(ts.any(func(t): return t["src"] == Vector2i(2, 2) and t["cell"] == Vector2i(4, 2) and t["dist"] == 2), "牵云：选乌云再选方向 × 2 格")
+	cast_(s, el, "牵云", Vector2i(4, 2), Vector2i(1, 0), {"src": Vector2i(2, 2), "dist": 2})
+	ok(s.g(Vector2i(4, 2)) == "乌云" and s.g(Vector2i(5, 2)) == "乌云", "整片乌云平移 2 格")
+	ok(s.g(Vector2i(2, 2)) == "" and s.g(Vector2i(3, 2)) == "", "原来的位置空出来")
+	ok(int(s.gtime[Vector2i(5, 2)]) == 1, "保留剩余持续时间")
+	el.acted = false
+	cast_(s, el, "牵云", Vector2i(6, 2), Vector2i(1, 0), {"src": Vector2i(4, 2), "dist": 2})
+	cast_(s, el, "牵云", Vector2i(7, 2), Vector2i(1, 0), {"src": Vector2i(6, 2), "dist": 1})
+	ok(s.g(Vector2i(7, 2)) == "乌云" and s.ground.keys().filter(func(c): return s.g(c) == "乌云").size() == 1, "出界的部分消失")
+
+func test_clockwork_extra_move() -> void:
+	for wet in [true, false]:
+		var s := board()
+		var el := s.add_unit("elec01", "hero", Vector2i(3, 3))
+		el.loadout = ["s_011", "n_elec01_clockwork"]
+		var e := s.add_unit("roller", "enemy", Vector2i(3, 2))
+		e.wet = wet
+		ground_(s, Vector2i(3, 1), "水洼")
+		el.moved = true
+		cast_(s, el, "触电", Vector2i(3, 2))
+		if wet:
+			ok(not el.moved and el.move_range() == 2, "发条：导电后还能再走一次，最多 2 格")
+			ok(el.acted, "之后不能再行动")
+		else: ok(el.moved, "没有导电就没有额外移动")
+		Rules.new(s).start_player_turn()
+		ok(el.move_cap == -1 and not el.clock_used, "新回合清掉发条状态")
+
+func test_grounding_spares_allies() -> void:
+	for on in [true, false]:
+		var s := board()
+		var el := s.add_unit("elec01", "hero", Vector2i(3, 3))
+		el.loadout = ["s_011", "s_104", "n_elec01_ground"] if on else ["s_011", "s_104"]
+		var e := s.add_unit("roller", "enemy", Vector2i(3, 2))
+		var w := s.add_unit("water01", "hero", Vector2i(3, 4))
+		e.wet = true; w.wet = true
+		cast_(s, el, "触电", Vector2i(3, 2))
+		ok(e.hp < e.max_hp, "敌人照常挨电")
+		if on: ok(w.hp == w.max_hp, "接地：网里的队友不挨电")
+		else: ok(w.hp < w.max_hp, "没带接地时队友挨电")

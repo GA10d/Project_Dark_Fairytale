@@ -33,7 +33,7 @@
   "absorb_adjacent": 0,
   "goal_rounds_delta": 0,
   "opening_no_attack": 0,
-  "hide_intent_dmg_turn1": 0
+  "hide_intent_dmg_turn1": 0, "pull_max": 1
  },
  "explode": {"to": ""},
  "terrain": {
