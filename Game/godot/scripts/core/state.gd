@@ -36,6 +36,8 @@ class GUnit:
 	var gates: Array = []     # 每个关卡的血量（开场时按 enemy_ai.json 的 phase 链算好）
 	var shifting := false     # 刚卡在关卡上、还没换阶段：免疫伤害
 	var cyc := 0              # 换形态（19 §3，enemy_ai.json 的 cycle）：还剩几轮换下一个形态；0 = 不换
+	var dmg_up := 0           # 攻击直接打中敌人时多打的伤害（恋人、请战"憋着一口气"，21）
+	var extra_acts := 0       # 还能多出手几次（请战"抢着上"）：出手以后不算行动过，不能再走
 	var boost := 0            # 这回合额外的移动（新鞋子：每场第 1 回合），回合开始时重算
 
 	## 下一个血量关卡（没有 = 0）
@@ -44,7 +46,7 @@ class GUnit:
 
 	func clone() -> GUnit:
 		var u := GUnit.new()
-		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock", "phase", "shifting", "cyc", "boost"]:
+		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock", "phase", "shifting", "cyc", "boost", "dmg_up", "extra_acts"]:
 			u.set(k, get(k))
 		u.gates = gates.duplicate()
 		u.intent = intent.duplicate(true)
@@ -94,6 +96,11 @@ var hazard_rules: Array = []
 var hazards: Array = []
 ## 刚卡在血量关卡上、等着换阶段的 Boss（uid，18 §6）。每次行动结算完由 Flow.resolve_phases 处理
 var phase_queue: Array = []
+## 羁绊（21）：同时上场的仇人 [[kindA, kindB]]；这个我方回合里谁打过哪个敌人 {敌人 uid: [我方 kind]}（只在有仇人时记）
+var rivals: Array = []
+var hit_turn := {}
+## 这一场每只我方怪物的亲手击杀数 {kind: n}（经验，14 §5.5）
+var kills_by := {}
 
 func clone() -> GState:
 	var s := GState.new()
@@ -110,6 +117,7 @@ func clone() -> GState:
 	s.phase = phase; s.stats = stats.duplicate()
 	s.hazard_rules = hazard_rules; s.hazards = hazards.duplicate(true)
 	s.phase_queue = phase_queue.duplicate()
+	s.rivals = rivals; s.hit_turn = hit_turn.duplicate(true); s.kills_by = kills_by.duplicate()
 	return s
 
 ## 这一格上落下的灾害（没有返回 {}）

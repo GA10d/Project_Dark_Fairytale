@@ -326,21 +326,21 @@ func sim_bot(runs: int) -> void:
 					if Expedition.lose_calm(run, downs):
 						Expedition.battle_done(run, {"win": false, "stats": bs.s.stats})
 						break
-					Expedition.battle_done(run, {"win": r == "win", "all_down": bs.s.alive_units("hero").is_empty(), "stats": bs.s.stats, "turn_no": bs.s.turn_no, "party": party})
+					Expedition.battle_done(run, {"win": r == "win", "all_down": bs.s.alive_units("hero").is_empty(), "stats": bs.s.stats, "turn_no": bs.s.turn_no, "party": party, "kills_by": bs.s.kills_by})
 					while run.pending.size():
 						Expedition.take_pending(run, run.pending[0]["ids"][0])
 		res[run.result] = res.get(run.result, 0) + 1
 		rooms_reached.append(run.room_index + 1)
 		gold_end.append(run.gold)
 		relic_n.append(run.relics.size())
-		print("  局 %d：%s，走到房间 %d，安稳度 %d，金 %d，遗物 %d" % [i, run.result, run.room_index + 1, run.calm, run.gold, run.relics.size()])
+		print("  局 %d：%s，走到房间 %d，安稳度 %d，金 %d，遗物 %d，等级 %s，经验 %s" % [i, run.result, run.room_index + 1, run.calm, run.gold, run.relics.size(), run.level, run.xp])
 	print("RUN_SIM bot runs=%d %s" % [runs, res])
 	print("  进第 4 个房间时的安稳度：", calm4)
 	print("  走到第几个房间：", rooms_reached, "  剩余金：", gold_end, "  遗物数：", relic_n)
 	print("  输掉的主目标：", losses)
 
 # ---------------------------------------------------------------- 事件（14 §4）
-const OPS := ["gold", "calm", "calm_set", "relic", "relic_trade", "scar", "heal_scars", "bench", "next_battle", "boss_battle", "chain",
+const OPS := ["gold", "calm", "calm_set", "relic", "relic_trade", "scar", "heal_scars", "bench", "next_battle", "boss_battle", "chain", "bond", "bond_change", "xp",
 	"shop_mod", "story", "flag", "recruit"]
 const MOD_OPS := ["hazard", "enemy_add", "enemy_status", "ground_add", "ground_convert", "hero_status", "hero_hp", "param", "no_bonus", "bonus_mult", "boss_boost"]
 

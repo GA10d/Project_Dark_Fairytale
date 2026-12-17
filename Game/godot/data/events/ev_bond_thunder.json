@@ -1,0 +1,92 @@
+{
+ "schema": 1,
+ "id": "ev_bond_thunder",
+ "title": "雷雨夜",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "bond",
+  "lovers"
+ ],
+ "weight": 2,
+ "appear": [
+  {
+   "k": "bondable",
+   "v": 2
+  }
+ ],
+ "ready": true,
+ "pair": "free",
+ "_doc": "羁绊事件（策划案 21 §3）：{a}{b}和 $a $b 是 Bonds.pair_for_event 定下的那一对",
+ "text": "窗外打了一个很响的雷。{a}一下子钻进了{b}的窝里。{b}没有把它赶出去，只是往里挪了挪，让出半个位置。",
+ "options": [
+  {
+   "id": "A",
+   "text": "别吵醒它们",
+   "preview": "{a}和{b}成为恋人（两只同时上场时，攻击伤害各 +1）；下一场它们开局潮湿（窗缝漏了一夜的雨）",
+   "effects": [
+    {
+     "op": "bond",
+     "type": "lovers"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "$a",
+       "status": "wet",
+       "n": 1
+      },
+      {
+       "op": "hero_status",
+       "target": "$b",
+       "status": "wet",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把它们分开，各回各窝",
+   "preview": "+1 安稳度（大家都睡了个整觉）；它们不会成为恋人",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让天蛾人提着夜灯守在旁边",
+   "preview": "{a}和{b}成为恋人；不用淋雨；−10 金（夜灯亮了一整夜）",
+   "effects": [
+    {
+     "op": "bond",
+     "type": "lovers"
+    },
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "fire01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

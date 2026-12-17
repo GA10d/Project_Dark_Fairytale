@@ -1093,3 +1093,101 @@ def ev_wet_doll(sc=None):
 	sc.fore('<circle cx="468" cy="%d" r="6" fill="#e0d0b0"/><path d="M486 %d l12 12 M498 %d l-12 12" stroke="#e0d0b0" stroke-width="3"/>' % (FLOOR + 100 - 99, FLOOR + 100 - 105, FLOOR + 100 - 105))
 	party(sc, 130, FLOOR + 190, 0.5, ("moth", "rabbit"), 600)
 	return sc
+
+
+# ===================================================================== 羁绊（策划案 21）
+def _cookie(x, y, s=1.0):
+	b = circ(0, 0, 34) + '<circle cx="0" cy="0" r="26" fill="none" stroke="#0b0a10" stroke-width="3" opacity="0.6"/>'
+	for (dx, dy) in ((-12, -8), (10, -12), (4, 10), (-8, 12), (14, 6)):
+		b += '<circle cx="%d" cy="%d" r="3" fill="#0b0a10" opacity="0.6"/>' % (dx, dy)
+	return g(b, x, y, s, extra='fill="#c89a5a"')
+
+
+def _bolt(x, y, s=1.0):
+	return g(path("M0 0 l-30 70 h24 l-26 80 l60 -100 h-26 l30 -50z"), x, y, s, extra='fill="#f0f4ff"')
+
+
+@scene
+def ev_bond_thunder(sc=None):
+	sc = Scene("nursery", 201, light=(360, 200), light_r=460, light_col="#cfe0ff")
+	sc.wall(window(260, 60, 220, 260, moon=False, rain=True, sky="#1d2740"))
+	sc.fore(_bolt(380, 80, 1.0)); sc.glow(370, 160, 160, "#dfe8ff", 0.9)
+	sc.beam([(260, 320), (480, 320), (640, 700), (200, 700)], 0.18, "#cfe0ff")
+	sc.add(bed(640, FLOOR + 90, 1.3))
+	# 一个窝里挤着两只：一床被子底下鼓起两个包
+	sc.add(path("M520 %d c20 -70 70 -90 110 -60 c30 -40 90 -30 110 20 c10 20 10 40 0 50z" % (FLOOR + 40)))
+	sc.fore(eyes(590, FLOOR - 20, 12, 4, "#ffd36a")); sc.fore(eyes(700, FLOOR - 30, 12, 4, "#9cff6a"))
+	sc.glow(640, FLOOR - 20, 90, "#ffcf8a", 0.4)
+	party(sc, 150, FLOOR + 160, 0.5, ("moth", "ghost"), 140)
+	return sc
+
+
+@scene
+def ev_bond_cookie(sc=None):
+	sc = Scene("nursery", 202, light=(480, 300), light_r=420, light_col="#ffd8a0")
+	sc.wall(window(390, 60, 180, 200, moon=True))
+	sc.add(ell(480, FLOOR + 100, 230, 60)); sc.shadow(480, FLOOR + 130, 220)
+	sc.fore(_cookie(480, FLOOR + 50, 1.3)); sc.glow(480, FLOOR + 50, 90, "#ffcf8a", 0.6)
+	sc.fore('<path d="M478 %d l6 14 l-6 10 l8 12" stroke="#0b0a10" stroke-width="3" fill="none"/>' % (FLOOR + 22))
+	sc.add(rabbit(300, FLOOR + 170, 0.75, False)); sc.shadow(300, FLOOR + 170, 50)
+	sc.add(ghost_child(670, FLOOR + 170, 0.85, True)); sc.shadow(670, FLOOR + 170, 50)
+	# 两只手伸向饼干
+	sc.add(path("M330 %d c50 -20 90 -30 120 -40 l4 10 c-30 12 -70 24 -118 44z" % (FLOOR + 70)))
+	sc.add(path("M640 %d c-50 -20 -90 -30 -120 -40 l-4 10 c30 12 70 24 118 44z" % (FLOOR + 66)))
+	return sc
+
+
+@scene
+def ev_bond_lesson(sc=None):
+	sc = Scene("any", 203, light=(300, FLOOR - 70), light_r=360, light_col="#ffe2a8")
+	sc.add(table(300, FLOOR + 80, 0.9, cloth=False))
+	sc.add(lamp(300, FLOOR - 120, 0.9)); sc.glow(300, FLOOR - 120, 140, "#ffe2a8", 0.9)
+	sc.beam([(320, FLOOR - 120), (340, FLOOR - 110), (900, 80), (720, 40)], 0.2, "#ffe2a8")
+	# 墙上的手影：说是吓人的影子，看着像一只兔子
+	sc.wall(g(path("M0 0 c-40 -10 -60 -60 -30 -90 c-6 -50 0 -100 16 -110 c10 20 10 60 4 100 c10 -40 30 -80 46 -84 c6 20 -10 70 -26 96 c30 20 30 70 -10 88z"), 700, 300, 1.4, extra='fill="#000" opacity="0.55"'))
+	sc.add(moth_man(520, FLOOR + 160, 0.55)); sc.fore(moth_eyespots(520, FLOOR + 160, 0.55)); sc.shadow(520, FLOOR + 160, 50)
+	sc.add(ghost_child(640, FLOOR + 170, 0.6)); sc.shadow(640, FLOOR + 170, 40)
+	return sc
+
+
+@scene
+def ev_bond_same_dream(sc=None):
+	sc = Scene("any", 204, light=(480, 260), light_r=380, light_col="#b8c4ff")
+	sc.add(bed(480, FLOOR + 110, 1.4))
+	# 头顶一个梦泡：空荡荡的房子
+	sc.fore('<g fill="none" stroke="#e8ecff" stroke-width="4" opacity="0.8">%s%s%s</g>' % (circ(480, 170, 110), circ(400, 300, 14), circ(380, 330, 8)))
+	sc.fore('<path d="M430 210 v-50 l50 -40 l50 40 v50z M470 210 v-30 h20 v30" fill="none" stroke="#e8ecff" stroke-width="4" opacity="0.8"/>')
+	sc.glow(480, 170, 140, "#b8c4ff", 0.5)
+	sc.add(hag(400, FLOOR + 50, 0.85)); sc.fore(hag_mouths(400, FLOOR + 50, 0.85))
+	sc.add(rabbit(570, FLOOR + 50, 0.85, True))
+	sc.fore(eyes(408, FLOOR - 140, 12, 4, "#e8ecff")); sc.fore(eyes(576, FLOOR - 66, 12, 4, "#e8ecff"))
+	return sc
+
+
+@scene
+def ev_bond_quarrel(sc=None):
+	sc = Scene("nursery", 205, light=(480, FLOOR - 40), light_r=360, light_col="#ffcf8a")
+	sc.wall(window(120, 70, 160, 200, moon=True))
+	sc.add(lamp(480, FLOOR - 40, 0.8)); sc.glow(480, FLOOR - 50, 150, "#ffcf8a", 0.9)
+	# 背对背坐着
+	sc.add(hag(370, FLOOR + 150, 0.6, True)); sc.fore(hag_mouths(370, FLOOR + 150, 0.6, flip=True)); sc.shadow(370, FLOOR + 150, 50)
+	sc.add(ghost_child(600, FLOOR + 160, 0.7)); sc.shadow(600, FLOOR + 160, 40)
+	sc.fore('<text x="290" y="%d" font-family="WenQuanYi Zen Hei" font-size="34" fill="%s" opacity="0.85">哼</text>' % (FLOOR - 40, sc.p["accent"]))
+	sc.fore('<text x="640" y="%d" font-family="WenQuanYi Zen Hei" font-size="34" fill="%s" opacity="0.85">哼</text>' % (FLOOR - 60, sc.p["accent"]))
+	return sc
+
+
+@scene
+def ev_bond_duel(sc=None):
+	sc = Scene("any", 206, light=(480, FLOOR + 40), light_r=420, light_col="#ffd8a0")
+	sc.add(ell(480, FLOOR + 110, 330, 70)); sc.fore('<ellipse cx="480" cy="%d" rx="270" ry="50" fill="none" stroke="%s" stroke-width="4" opacity="0.5"/>' % (FLOOR + 110, sc.p["accent"]))
+	sc.add(rabbit(370, FLOOR + 130, 0.7, False)); sc.shadow(370, FLOOR + 130, 50)
+	sc.add(moth_man(610, FLOOR + 140, 0.5, True)); sc.fore(moth_eyespots(610, FLOOR + 140, 0.5, flip=True)); sc.shadow(610, FLOOR + 140, 50)
+	# 两把塑料尺子交叉
+	sc.fore(g(rr(-80, -8, 160, 16, 3) + ''.join('<rect x="%d" y="-8" width="2" height="8" fill="#0b0a10"/>' % (-70 + i * 14) for i in range(11)), 455, FLOOR - 60, 1.0, rot=-30, extra='fill="#9ad8ff"'))
+	sc.fore(g(rr(-80, -8, 160, 16, 3) + ''.join('<rect x="%d" y="-8" width="2" height="8" fill="#0b0a10"/>' % (-70 + i * 14) for i in range(11)), 525, FLOOR - 60, 1.0, rot=30, extra='fill="#ffd36a"'))
+	sc.glow(490, FLOOR - 60, 60, "#ffffff", 0.5)
+	# 围观的
+	sc.add(teddy(130, FLOOR + 190, 0.5)); sc.add(toy_soldier(830, FLOOR + 190, 0.7, True))
+	sc.add(hag(230, FLOOR + 30, 0.4)); sc.add(ghost_child(760, FLOOR + 30, 0.45, True))
+	return sc

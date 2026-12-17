@@ -83,6 +83,8 @@ static func cond(run: RunState, c: Dictionary) -> bool:
 		"flag": return bool(run.flags.get(str(c["v"]), false)) == bool(c.get("is", true))
 		"meta_last_run": return str(run.meta_info.get("last_run", "")) == str(c["v"])
 		"roster_spare": return _cmp(run.meta_info.get("spare", []).size(), op, int(c["v"]))
+		"bondable": return _cmp(Bonds.free_kinds(run).size(), op, int(c["v"]))     # 还没有羁绊的怪物（21）
+		"bond_any": return not Bonds.existing_pair(run, c.get("types", [])).is_empty()
 	push_warning("未知的事件条件：%s" % c["k"])
 	return false
 
@@ -99,6 +101,8 @@ static func cond_text(c: Dictionary) -> String:
 		"relic_tag": return "持有%s类遗物 %s %d 件" % [c["v"], opn, int(c.get("n", 1))]
 		"scar_any": return "有怪物带伤痕"
 		"meta_last_run": return "上一局%s" % ("失败" if c["v"] == "lose" else "通关")
+		"bondable": return "还没有羁绊的怪物 %s %d 只" % [opn, int(c["v"])]
+		"bond_any": return "队伍里有%s" % ("、".join(c.get("types", []).map(func(t): return Bonds.bond_def(t).get("name", t))) if c.get("types", []).size() else "羁绊")
 		"flag": return "本局没做过某件事" if not c.get("is", true) else "本局做过某件事"
 		"room_index": return "第 %s %d 个房间" % [opn, int(c["v"]) + 1]
 	var fmt: String = COND_TEXT.get(c["k"], c["k"] + " %s %d")
@@ -156,7 +160,8 @@ static func draw(run: RunState) -> String:
 static func choose(run: RunState, ev_id: String, opt_id: String, pick := "") -> Dictionary:
 	var ev := def(ev_id)
 	var opt := option(ev_id, opt_id)
-	var rep := {"event": ev_id, "title": ev.get("title", ""), "option": opt.get("text", ""), "lines": [], "be": false}
+	cur_pair = Bonds.pair_for_event(run, ev)      # 羁绊事件的那一对（$a $b），效果改动羁绊之前先定下来
+	var rep := {"event": ev_id, "title": ev.get("title", ""), "option": fill(run, ev_id, opt.get("text", "")), "lines": [], "be": false}
 	var k := 0
 	for e in opt.get("effects", []):
 		_effect(run, ev, e, pick, rep, "event_relic/%d/%d" % [run.room_index, k])
@@ -169,8 +174,15 @@ static func choose(run: RunState, ev_id: String, opt_id: String, pick := "") -> 
 	if not rep["be"]: Expedition.advance(run)
 	return rep
 
+## 正在执行的羁绊事件说的那一对（choose 里定下来）
+static var cur_pair: Array = []
+
 static func _targets(run: RunState, target: String, pick: String) -> Array:
 	if target == "pick" or target == "$picked": return [pick] if pick != "" else []
+	if target == "$a" or target == "$b":
+		var i := 0 if target == "$a" else 1
+		return [cur_pair[i]] if cur_pair.size() > i and run.team.has(cur_pair[i]) else []
+	if target == "$pair": return cur_pair.filter(func(x): return run.team.has(x))
 	if target == "all": return run.team.duplicate()
 	if target.begins_with("$elem:"):
 		var el := target.substr(6)
@@ -245,6 +257,24 @@ static func _effect(run: RunState, ev: Dictionary, e: Dictionary, pick: String, 
 			lines.append(["moon", "记起了一段往事", "good"])
 		"flag":
 			run.flags[str(e["v"])] = true
+		"bond":
+			# 结成羁绊（21）：事件说的那一对
+			if cur_pair.size() == 2 and Bonds.add_bond(run, cur_pair[0], cur_pair[1], str(e.get("type", "lovers"))):
+				var bd := Bonds.bond_def(str(e.get("type", "lovers")))
+				lines.append([str(bd.get("icon", "love")), "%s和%s成了%s：%s" % [_name(cur_pair[0]), _name(cur_pair[1]), bd.get("name", ""), Bonds.bond_text(run.bonds[-1]).split("：", true, 1)[-1]], "good"])
+		"bond_change":
+			# 改变 / 解除羁绊：to = 新的类型，"" = 解除
+			if cur_pair.size() == 2:
+				var old := Bonds.remove_bond(run, cur_pair[0], cur_pair[1])
+				var to: String = str(e.get("to", ""))
+				if to != "" and Bonds.add_bond(run, cur_pair[0], cur_pair[1], to):
+					lines.append([str(Bonds.bond_def(to).get("icon", "rival")), "%s和%s从%s变成了%s" % [_name(cur_pair[0]), _name(cur_pair[1]), Bonds.bond_def(str(old.get("type", ""))).get("name", "朋友"), Bonds.bond_def(to).get("name", to)], "bad" if to == "rivals" else "good"])
+				elif not old.is_empty():
+					lines.append(["act", "%s和%s不再是%s了" % [_name(cur_pair[0]), _name(cur_pair[1]), Bonds.bond_def(str(old["type"])).get("name", "")], "dim"])
+		"xp":
+			for kd in _targets(run, str(e.get("target", "pick")), pick):
+				lines.append(["star", "%s +%d 经验" % [_name(kd), int(e.get("v", 1))], "good"])
+				lines.append_array(Bonds.add_xp(run, kd, int(e.get("v", 1))))
 		"recruit":
 			var spare: Array = run.meta_info.get("spare", []).filter(func(x): return not run.team.has(x))
 			var r := RunSeed.rng(run.seed_value, key)
@@ -307,11 +337,22 @@ static func _resolve_mods(run: RunState, ev: Dictionary, mods: Array, pick: Stri
 	for m in mods:
 		var d: Dictionary = m.duplicate(true)
 		if d.get("target", "") in ["pick", "$picked"]: d["target"] = pick
+		if d.get("target", "") in ["$a", "$b"]:
+			var who := _targets(run, str(d["target"]), pick)
+			if who.is_empty(): continue
+			d["target"] = who[0]
 		d["src"] = ev.get("title", "")
 		out.append(d)
 	return out
 
 # ================================================================ 文字
+## 羁绊事件的文字：{a}{b} 换成那一对的名字（21）
+static func fill(run: RunState, ev_id: String, text: String) -> String:
+	if not text.contains("{"): return text
+	var pr := Bonds.pair_for_event(run, def(ev_id))
+	if pr.size() < 2: return text
+	return text.replace("{a}", _name(pr[0])).replace("{b}", _name(pr[1]))
+
 static func mod_text(m: Dictionary) -> String:
 	match m["op"]:
 		"enemy_add":

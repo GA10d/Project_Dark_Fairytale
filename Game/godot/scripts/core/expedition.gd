@@ -809,6 +809,9 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 	if card.has("enemy_status"): L["enemy_status"] = card["enemy_status"].duplicate()
 	if card.has("hazards"): L["hazards"] = card["hazards"].duplicate(true)
 	L["hero_mods"] = hero_mods(card, run)
+	if run != null:
+		L["bonds"] = run.bonds.duplicate(true)       # 羁绊、请战（21）：上场的怪物定了以后在 Levels.build_from 里生效
+		L["volunteer"] = Bonds.volunteer(run)
 	return L
 
 ## 每只怪物开局的改动：{kind 或 "*": {max_hp, hp, shield, burn, wet, poison}}
@@ -818,6 +821,7 @@ static func hero_mods(card: Dictionary, run: RunState) -> Dictionary:
 	if run != null:
 		for k in run.scars:
 			if int(run.scars[k]) > 0: out[k] = {"max_hp": -int(run.scars[k])}
+		Bonds.level_mods(run, out)       # 升级选的属性、请战的加成（21）
 	for md in card.get("hero_mods", []):
 		var t: String = str(md.get("target", ""))
 		var kinds := []
@@ -865,6 +869,11 @@ static func battle_done(run: RunState, outcome: Dictionary) -> Dictionary:
 	var st: Dictionary = outcome.get("stats", {})
 	var rep := {"win": win, "lines": [], "be": false, "boss": card.get("boss", false), "retry": false, "title": card.get("title", "")}
 	run.last_report = rep
+	# 请战、经验（21、14 §5.5）：赢输都结算，倒地扣安稳度之前算好（局状态还是这一场开打时的样子）
+	var party0: Array = outcome.get("party", run.team)
+	var vol := Bonds.volunteer(run)
+	var xl := Bonds.award_xp(run, party0, outcome.get("kills_by", {}), int(st.get("env_kills", 0)))
+	xl.append_array(Bonds.after_battle(run, party0, win, outcome.get("downed", []), vol))
 	run.stats["battles"] += 1
 	run.stats["downs"] += int(st.get("hero_downs", 0))
 	run.stats["hand_kills"] += int(st.get("hand_kills", 0))
@@ -872,6 +881,7 @@ static func battle_done(run: RunState, outcome: Dictionary) -> Dictionary:
 	run.rooms[run.room_index]["downs"] = int(run.room().get("downs", 0)) + int(st.get("hero_downs", 0))
 	if int(st.get("hero_downs", 0)) > 0:
 		rep["lines"].append(["calm", "倒地 %d 次：安稳度 −%d" % [st["hero_downs"], st["hero_downs"]], "bad"])
+	rep["lines"].append_array(xl)
 	if run.phase == "end":     # 战斗中安稳度已经归零
 		rep["be"] = true
 		return rep
@@ -947,6 +957,9 @@ static func _note_history(run: RunState) -> void:
 static func take_pending(run: RunState, id: String) -> void:
 	if run.pending.is_empty(): return
 	var p: Dictionary = run.pending.pop_front()
+	if p.get("kind", "") == "levelup":
+		Bonds.take_levelup(run, p, id)
+		return
 	if p.get("kind", "") == "recruit":
 		if id != "" and not run.team.has(id): run.team.append(id)
 		return
