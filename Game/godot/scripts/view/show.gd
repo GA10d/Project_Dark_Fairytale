@@ -185,6 +185,12 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			if cv: m.hud.float_text(screen(cv.top()), str(e.get("name", "")), Color(1.0, 0.85, 0.5), 30)
 			Audio.sfx("whoosh")
 			await wait(0.4)
+		"kindle":
+			# 草身（草系敌人被点着，脚下也烧起来）：火星从身上落到地上
+			var kv := view(int(e["uid"]))
+			if kv: m.hud.float_text(screen(kv.top()), "草身着火！", Color(1.0, 0.6, 0.2), 24)
+			FX.one_shot(m.board, FX.embers(24, Vector3(0.25, 0.4, 0.25)), P(e["cell"], 0.6), 1.4)
+			await wait(0.1)
 		"defuse", "cool":
 			# 高压锅泄压（19 §2）
 			var dv := view(int(e["uid"]))
