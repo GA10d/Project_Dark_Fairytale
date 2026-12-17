@@ -27,6 +27,7 @@ static var MODS: Dictionary = _read(DIR + "room_mods.json")
 static var DIFF: Dictionary = _read(DIR + "difficulty.json")
 static var ECON: Dictionary = _read(DIR + "economy.json")
 static var BONUS: Dictionary = _read(DIR + "bonus.json").get("bonus", {})
+static var VARIETY: Dictionary = _read(DIR + "variety.json")
 static var TEMPLATES: Dictionary = _load_templates()
 ## 账号第一局的写死流程（策划案 36）：data/run/first_run.json
 static var FIRST: Dictionary = _read(DIR + "first_run.json")
@@ -288,6 +289,7 @@ static func enter_node(run: RunState) -> void:
 
 static func choose_card(run: RunState, i: int) -> void:
 	run.card = run.card_offer[i]
+	_note_seen(run, str(run.card.get("map", "")), str(run.card.get("goal", {}).get("type", "")))
 	run.card_offer = []
 	run.phase = "node"
 
@@ -390,14 +392,21 @@ static func draw_cards(run: RunState) -> Array:
 			pool = _pool(run, cards, nm, true)
 		if pool.is_empty(): pool = _pool(run, cards, nm, true, false)     # 渐进解锁（34）把池子筛空了：不筛
 		if pool.is_empty(): break
-		var ws := pool.map(func(id): return float(TEMPLATES[id].get("weight", 1)) * (3.0 if TEMPLATES[id]["room_type"] == run.room()["type"] else 1.0))
+		var ws := pool.map(func(id): return float(TEMPLATES[id].get("weight", 1)) * (3.0 if TEMPLATES[id]["room_type"] == run.room()["type"] else 1.0) * recent_map_weight(run, id))
 		var tid: String = pool[RunSeed.pick_weighted(r, ws)]
 		var goals: Array = TEMPLATES[tid].get("goals", [])
-		var gw := goals.map(func(g): return 0.0 if (slot == 1 and g["type"] == goal_a and goals.size() > 1) else (0.3 if g["type"] == prev_goal else 1.0))
+		var played := _played_goals(run, tid)
+		var gw := goals.map(func(g): return 0.0 if (slot == 1 and g["type"] == goal_a and goals.size() > 1) else (0.3 if g["type"] == prev_goal else 1.0) * recent_goal_weight(run, tid, g["type"]))
+		# 兜底 ① 放开了"本局用过"（14 §3.5）：同一张图不配本局已经打过的目标（做不到时才允许）
+		if played.size() and goals.size() > 1:
+			var gw2 := []
+			for i in goals.size(): gw2.append(0.0 if played.has(goals[i]["type"]) else float(gw[i]))
+			if gw2.any(func(x): return x > 0.0): gw = gw2
 		var gi := RunSeed.pick_weighted(r, gw)
 		var goal: Dictionary = goals[maxi(0, gi)]
 		if slot == 0: goal_a = goal["type"]
 		run.used_maps.append(tid)
+		_note_seen(run, tid, "")
 		cards.append(build_card(run, tid, goal, slot, nm))
 	return cards
 
@@ -411,8 +420,71 @@ static func _script_cards(run: RunState) -> Array:
 		var goals: Array = TEMPLATES[tid].get("goals", [])
 		if goals.is_empty(): continue
 		run.used_maps.append(tid)
+		_note_seen(run, tid, "")
 		cards.append(build_card(run, tid, goals[clampi(int(e.get("goal", 0)), 0, goals.size() - 1)], cards.size(), bool(e.get("nightmare", false))))
 	return cards
+
+# ================================================================ 最近见过的地图（14 §3.5、15 §10.5，D108）
+## 这个房间里见过的地图记在 rooms[i].seen：{地图 id: 打了的目标类型（没选 = ""）}；
+## 一局结束后 note_recent 把它并进局外记录 recent = {maps: {房子: [最近一次到访的 seen, 再往前一次……]}, events: [[上一局的事件], …]}，
+## 出发时 Meta 把 recent 放进 meta_info.recent；没有（测试、bot、老存档）= 不降权，抽法和以前完全一样
+static func _note_seen(run: RunState, tid: String, goal: String) -> void:
+	if tid == "" or run.room_index < 0 or run.room_index >= run.rooms.size(): return
+	var seen: Dictionary = run.rooms[run.room_index].get("seen", {})
+	if goal != "" or not seen.has(tid): seen[tid] = goal
+	run.rooms[run.room_index]["seen"] = seen
+
+## 本局（任何房间）在这张图上已经打过的目标类型
+static func _played_goals(run: RunState, tid: String) -> Array:
+	var out := []
+	for rm in run.rooms:
+		var g := str(rm.get("seen", {}).get(tid, ""))
+		if g != "": out.append(g)
+	return out
+
+static func _vcfg(key: String, i: int) -> float:
+	var row: Array = VARIETY.get(key, [])
+	return float(row[i]) if i < row.size() else 1.0
+
+static func _recent_visits(run: RunState) -> Array:
+	var t: String = run.room().get("type", "") if run.room_index >= 0 else ""
+	return run.meta_info.get("recent", {}).get("maps", {}).get(t, [])
+
+## 地图权重系数：这个房子最近几次到访打过 / 见过这张图（variety.json map_played / map_shown，按到访先后取，几次都有就相乘）
+static func recent_map_weight(run: RunState, tid: String) -> float:
+	var w := 1.0
+	var visits := _recent_visits(run)
+	for i in visits.size():
+		var v: Dictionary = visits[i]
+		if not v.has(tid): continue
+		w *= _vcfg("map_played", i) if str(v[tid]) != "" else _vcfg("map_shown", i)
+	return w
+
+## 目标权重系数：这张图最近几次到访打的就是这个目标（goal_played）
+static func recent_goal_weight(run: RunState, tid: String, goal: String) -> float:
+	var w := 1.0
+	var visits := _recent_visits(run)
+	for i in visits.size():
+		if str(visits[i].get(tid, "")) == goal: w *= _vcfg("goal_played", i)
+	return w
+
+## 一局结束（打完、梦碎、放弃）：把这一局每个房间见过的地图、遇到的事件并进局外记录，返回新的记录（不改传进来的）
+static func note_recent(recent: Dictionary, run: RunState) -> Dictionary:
+	var out := recent.duplicate(true)
+	var maps: Dictionary = out.get("maps", {})
+	var keep := int(VARIETY.get("visits_remembered", 3))
+	for rm in run.rooms:
+		var seen: Dictionary = rm.get("seen", {})
+		if seen.is_empty(): continue
+		var t := str(rm.get("type", ""))
+		var list: Array = maps.get(t, [])
+		list.push_front(seen.duplicate())
+		maps[t] = list.slice(0, keep)
+	out["maps"] = maps
+	var evs: Array = out.get("events", [])
+	evs.push_front(run.events_seen.duplicate())
+	out["events"] = evs.slice(0, int(VARIETY.get("runs_remembered", 2)))
+	return out
 
 static func _pool(run: RunState, cards: Array, nightmare: bool, allow_used := false, gate := true) -> Array:
 	var ri := run.room_index

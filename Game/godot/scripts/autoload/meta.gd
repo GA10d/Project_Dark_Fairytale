@@ -58,7 +58,7 @@ func start_run(team: Array, loadouts: Dictionary) -> void:
 	var spare := profile.kinds().filter(func(k): return not team.has(k))
 	var asc := clampi(profile.asc_pick, 0, profile.asc_unlocked())     # 长夜（32）：第 ③ 步选的等级
 	var info := {"spare": spare, "last_run": profile.last_result, "runs_done": profile.runs_done, "houses_beaten": profile.houses_beaten(),
-		"ascension": asc, "asc_top": profile.asc_top}
+		"ascension": asc, "asc_top": profile.asc_top, "recent": profile.recent.duplicate(true)}     # 最近见过的地图 / 事件降权（D108）
 	if not profile.mechs_complete() and not Progression.force_all:
 		info["mechs"] = profile.open_mechs()      # 渐进解锁（34）：这一局梦里出现哪些进阶机制；不写 = 全开
 	Expedition.begin(RunState.start(randi()), team, first, info)     # 这一局的种子、遗物、金钱、安稳度、门（13、14）
@@ -149,6 +149,7 @@ func end_run(result: String) -> void:
 		if rs and rs.expedition and rs.rooms.size() > 0 and rs.rooms[0].get("result", "") == "clear": run["room1_cleared"] = true
 		profile.last_result = "win" if result == "clear" else "lose"
 		var mechs_before: Array = rs.meta_info.get("mechs", Progression.mech_ids()) if rs else profile.open_mechs()
+		if rs and rs.expedition: profile.recent = Expedition.note_recent(profile.recent, rs)     # 下一局少抽到这一局见过的地图和事件（D108）
 		last_settle = {"result": result, "room1_cleared": run["room1_cleared"], "members": profile.settle(run, result)}
 		var prog: Dictionary = Progression.settle_info(mechs_before, profile.open_mechs(), profile.nights)     # 渐进解锁（34）：梦里新出现的机制
 		if prog["new"].size() or prog["secret"] or not prog["next"].is_empty(): last_settle["progress"] = prog
