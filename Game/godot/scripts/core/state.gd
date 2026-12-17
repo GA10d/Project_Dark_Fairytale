@@ -22,21 +22,25 @@ class GUnit:
 	var intent := {}          # {skill, dir:Vector2i, offset:Vector2i}
 	var facing := Vector2i(0, 1)
 	var loadout: Array = []   # 这一局带上的占槽技能 id（D67）；空 = 全部技能都能用（敌人、测试）
+	var clock_used := false   # 发条：这回合已经多走过一次
+	var move_cap := -1        # 发条：这次补的移动最多几格（-1 = 不限）
 
 	func clone() -> GUnit:
 		var u := GUnit.new()
-		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing"]:
+		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap"]:
 			u.set(k, get(k))
 		u.intent = intent.duplicate(true)
 		u.loadout = loadout   # 一局里不变，共享即可
 		return u
 
 	func move_range() -> int:
+		var r := move
 		if Rules.unit_has_passive(self, "silence"):
-			return move + poison      # 噤声：每层中毒 +1 移动
-		if kind == "fire01" and rage > 0:
-			return move + 1           # 狂怒形态：移动 3 → 4
-		return move
+			r = move + poison         # 噤声：每层中毒 +1 移动
+		elif kind == "fire01" and rage > 0:
+			r = move + 1              # 狂怒形态：移动 3 → 4
+		if move_cap >= 0: r = mini(r, move_cap)
+		return r
 
 var w := 8
 var h := 8

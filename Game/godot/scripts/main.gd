@@ -18,6 +18,7 @@ var sel_uid := -1
 var sel_skill := {}
 var targets: Array = []
 var pend_marks: Array = []   # 众口：已经点了、还差最后一格的标记
+var pend_src = null          # 两段选点（传话、牵云）：第一段选中的格子；null = 还在选第一段
 var hover := Vector2i(-99, -99)
 var reach := {}
 var test_mode := ""
@@ -271,6 +272,7 @@ func _select(uid: int) -> void:
 	sel_uid = uid
 	sel_skill = {}
 	pend_marks = []
+	pend_src = null
 	_show_move()
 	_refresh_hud()
 
@@ -322,28 +324,52 @@ func _on_skill(i: int) -> void:
 	Audio.sfx("ui_click")
 	sel_skill = sk
 	pend_marks = []
+	pend_src = null
 	targets = Rules.new(s).targets(u, sk)
 	board.clear_marks("move"); board.clear_marks("preview")
-	board.clear_marks("target")
-	var cells := {}
-	for t in targets: cells[t["cell"]] = true
-	board.mark("target", cells.keys(), Color(1.0, 0.65, 0.25), 1, 1.0, 0.5)
+	_mark_targets()
 	# 自身 / 全场技能：直接预览
 	var mode: String = sk.get("target", {}).get("mode", "格子")
 	if targets.size() == 1 and (mode in ["自身", "全场"]) and sk["name"] != "恐惧":
 		_preview(targets[0])
 	_refresh_hud()
 
+## 可点的格子：两段选点的技能先只标第一段（来源），选好来源后再标第二段
+func _two_stage() -> bool:
+	return targets.size() > 0 and targets[0].has("src")
+
+func _mark_targets() -> void:
+	board.clear_marks("target")
+	var cells := {}
+	if _two_stage() and pend_src == null:
+		for t in targets: cells[t["src"]] = true
+		board.mark("target", cells.keys(), Color(0.6, 1.0, 0.3), 1, 1.0, 0.5)
+		return
+	for t in targets:
+		if pend_src == null or t.get("src") == pend_src: cells[t["cell"]] = true
+	board.mark("target", cells.keys(), Color(1.0, 0.65, 0.25), 1, 1.0, 0.5)
+	if pend_src != null: board.mark("target", [pend_src], Color(0.6, 1.0, 0.3), 0, 1.5, 1.0)
+
+## 技能额外参数：目标条目里除了 cell / dir 的字段都带上（吸火 victim；传话、牵云 src / dist）
+func _extra_of(t: Dictionary) -> Dictionary:
+	var extra := {}
+	if sel_skill.get("name", "") == "众口": extra["cells"] = pend_marks + [t["cell"]]
+	for k in t:
+		if k != "cell" and k != "dir": extra[k] = t[k]
+	return extra
+
 func _cancel_skill() -> void:
 	sel_skill = {}
 	pend_marks = []
+	pend_src = null
 	board.clear_marks("target"); board.clear_marks("preview")
 	_show_move()
 	_refresh_hud()
 
 func _target_for(c: Vector2i):
+	if _two_stage() and pend_src == null: return null
 	for t in targets:
-		if t["cell"] == c: return t
+		if t["cell"] == c and (pend_src == null or t.get("src") == pend_src): return t
 	return null
 
 # ---------------------------------------------------------------- 预览（不能撤销，所以结果要完整）
@@ -354,11 +380,7 @@ func _preview(t) -> void:
 	var sim := s.clone()
 	var su := sim.unit(u.uid)
 	var r := Rules.new(sim)
-	var extra := {}
-	if sel_skill["name"] == "众口":
-		extra["cells"] = pend_marks + [t["cell"]]
-	if t.has("victim"): extra["victim"] = t["victim"]
-	var ev := r.cast(su, sel_skill, t["cell"], t["dir"], extra)
+	var ev := r.cast(su, sel_skill, t["cell"], t["dir"], _extra_of(t))
 	var cells := {}
 	var el := ""
 	for e in ev:
@@ -534,6 +556,13 @@ func _highlight_intent(e) -> void:
 func _click(c: Vector2i) -> void:
 	if not s.in_bounds(c): return
 	if not sel_skill.is_empty():
+		if _two_stage() and (pend_src == null or (pend_src != c and _target_for(c) == null)) and targets.any(func(x): return x["src"] == c):
+			# 两段选点：先选来源（再点别的来源可以换）
+			pend_src = c
+			board.clear_marks("preview")
+			_mark_targets()
+			Audio.sfx("ui_click")
+			return
 		var t = _target_for(c)
 		if t == null:
 			var u0 := s.unit_at(c)
@@ -570,12 +599,11 @@ func _do_skill(t: Dictionary) -> void:
 	var sk := sel_skill
 	if sk.is_empty() or u == null or u.acted:
 		phase = "player"; return
-	var extra := {}
-	if sk["name"] == "众口": extra["cells"] = pend_marks + [t["cell"]]
-	if t.has("victim"): extra["victim"] = t["victim"]
+	var extra := _extra_of(t)
 	board.clear_marks("target"); board.clear_marks("preview"); board.clear_marks("move"); board.clear_marks("hover"); board.clear_marks("sel")
 	sel_skill = {}
 	pend_marks = []
+	pend_src = null
 	hud.set_skills([])
 	var ev := Rules.new(s).cast(u, sk, t["cell"], t["dir"], extra)
 	await show.perform(ev)
@@ -981,6 +1009,7 @@ func _test_step(step: String, dir: String) -> void:
 						if list[i]["name"] == plan["sk"]["name"]: idx = i
 					if idx < 0: continue
 					_on_skill(idx)
+					if plan["t"].has("src"): pend_src = plan["t"]["src"]
 					var t: Variant = _target_for(plan["t"]["cell"])
 					if t == null: continue
 					if plan["sk"]["name"] == "众口":

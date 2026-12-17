@@ -2,10 +2,14 @@ extends Node
 ## 规则压力测试：随机打很多局，每一步之后检查状态是否合法，并检查"预览 = 实际结果"。
 ## 运行：Godot --headless --path Game/godot res://tests/fuzz.tscn -- [局数] [种子] [relics]
 ## 第三个参数写 relics：每局随机带 0~6 件遗物（不管前置条件），不变式必须全过。
+## 第三个参数写 skills：每只怪物从技能池（12 第 3.7 节，10 个）随机挑 4 个当配装，新被动也一起压。
+## 两个都要就写 relics+skills。
 ## 走的是和游戏一样的 Rules + Flow，不创建任何画面。
 
 const GROUNDS := ["", "低草", "高草", "火焰", "水洼", "毒池", "雾", "毒雾", "乌云", "荆棘"]
 var relic_mode := false
+var skill_mode := false
+var skill_use := {}           # 技能模式：每个技能被带了几次
 var relic_use := {}           # 遗物模式：每件遗物被带了几局
 const HEROES := ["fire01", "poison01", "water01", "elec01"]
 
@@ -21,7 +25,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var games := int(args[0]) if args.size() > 0 else 200
 	var seed0 := int(args[1]) if args.size() > 1 else 1
-	relic_mode = args.size() > 2 and args[2] == "relics"
+	relic_mode = args.size() > 2 and "relics" in args[2]
+	skill_mode = args.size() > 2 and "skills" in args[2]
 	var t0 := Time.get_ticks_msec()
 	ev_hash.start(HashingContext.HASH_MD5)
 	for gi in games:
@@ -48,6 +53,10 @@ func _ready() -> void:
 	keys.sort()
 	print("  覆盖到的事件/反应：", ", ".join(keys.map(func(x): return "%s×%d" % [x, reactions[x]])))
 	if relic_mode: print("  遗物覆盖：%d / %d 件被带过" % [relic_use.size(), Relics.all_ids().size()])
+	if skill_mode:
+		var total := 0
+		for k in HEROES: total += Profile.slot_ids(k).size()
+		print("  技能覆盖：%d / %d 个占槽技能被带过" % [skill_use.size(), total])
 	print("  事件指纹：", ev_hash.finish().hex_encode())
 	print("FUZZ_RESULT ", "FAIL %d" % fails if fails > 0 else "PASS")
 	get_tree().quit(1 if fails > 0 else 0)
@@ -66,11 +75,19 @@ var cur := ""
 func _play(li: int, team: Array, sd: int, rel := []) -> String:
 	var L: Dictionary = Levels.LIST[li]
 	s = Levels.build(li, team, rel, sd)
+	if skill_mode:
+		for h in s.alive_units("hero"):
+			var pool := Profile.slot_ids(h.kind)
+			_shuffle(pool)
+			var pick := pool.slice(0, 4)
+			for sid in pick: skill_use[sid] = skill_use.get(sid, 0) + 1
+			h.loadout = Profile.expand(h.kind, pick)
 	flow = Flow.new(s, L)
 	step_log = []
 	globe_pos = {}
 	for g in s.alive_units("target"): globe_pos[g.uid] = g.pos
 	cur = "L%d seed %d team %s relics %s" % [li + 1, sd, "+".join(team), ",".join(rel)]
+	if skill_mode: cur += " loadouts %s" % str(s.alive_units("hero").map(func(h): return h.loadout))
 	# 开局：遗物开战触发器，敌人原地宣告，排第一波增援
 	_ev("开战", flow.battle_start())
 	flow.begin_plan()
@@ -140,7 +157,7 @@ func _random_move(h) -> bool:
 func _skills(h) -> Array:
 	var out := []
 	var r := Rules.new(s)
-	for sk in Data.skills_of(h.kind):
+	for sk in (Bot.skills_of(h) if skill_mode else Data.skills_of(h.kind)):
 		if r.skill_usable(h, sk): out.append(sk)
 	return out
 
@@ -158,7 +175,8 @@ func _random_skill(h) -> bool:
 		extra["cells"] = [t["cell"]]
 		for i in int(s.params["marks_max"]) - 1:
 			extra["cells"].append(ts[rng.randi_range(0, ts.size() - 1)]["cell"])
-	if t.has("victim"): extra["victim"] = t["victim"]
+	for k in t:
+		if k != "cell" and k != "dir": extra[k] = t[k]   # 吸火 victim；传话、牵云 src / dist
 	var heart_before := s.heart
 	# 预览：在副本上结算
 	var sim := s.clone()
@@ -190,6 +208,8 @@ func _ev(what: String, ev: Array) -> void:
 			_fail("事件缺少类型字段：%s" % e); continue
 		var k: String = e["t"]
 		if k == "heart" and e.has("kind"): k = "反应:" + str(e["kind"])
+		if k == "passive": k = "被动:" + str(e["name"])
+		if k == "cast" and skill_mode: reactions["技能:" + str(e["skill"])] = reactions.get("技能:" + str(e["skill"]), 0) + 1
 		reactions[k] = reactions.get(k, 0) + 1
 		if e["t"] == "damage":
 			var u := s.unit(e["uid"])
@@ -197,7 +217,7 @@ func _ev(what: String, ev: Array) -> void:
 			var kind: String = e["kind"]
 			var bad := (u.kind == "fire01" and kind in ["火", "爆炸"]) or (u.kind == "water01" and kind == "水") \
 				or (u.kind == "elec01" and kind == "电") or (u.kind == "poison01" and kind == "中毒")
-			if bad: _fail("免疫失效：%s 受到了 %s 伤害" % [u.kind, kind])
+			if bad and Rules.unit_immune(u, kind): _fail("免疫失效：%s 受到了 %s 伤害" % [u.kind, kind])
 			if e["amount"] <= 0: _fail("出现了 0 或负数伤害事件：%s" % e)
 		if e["t"] == "relic" and not (e["id"] in s.relics): _fail("没带的遗物发了生效事件：%s" % e["id"])
 
@@ -214,7 +234,7 @@ func _check(where: String) -> bool:
 		var burst_at := int(s.params["poison_burst_at"])
 		if u.poison < 0 or u.poison >= burst_at: return _fail("%s：中毒层数不合法 %s#%d poison=%d（满 %d 应该毒爆）" % [where, u.kind, u.uid, u.poison, burst_at])
 		if u.rage < 0 or u.rage > int(s.params["rage_turns"]): return _fail("%s：狂怒回合数不合法 %d" % [where, u.rage])
-		if u.kind == "fire01" and u.burn > 0: return _fail("%s：火01 身上有燃烧" % where)
+		if u.burn > 0 and "火" in Rules.unit_rule(u).get("reaction_immune", []): return _fail("%s：%s 免疫燃烧（灯下）却身上有燃烧" % [where, u.kind])
 		if u.side == "target":
 			if u.burn > 0 or u.poison > 0 or u.wet: return _fail("%s：玻璃球吃到了状态（违反 D58）" % where)
 			if globe_pos.get(u.uid, u.pos) != u.pos: return _fail("%s：玻璃球被移动了" % where)

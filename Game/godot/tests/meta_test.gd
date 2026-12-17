@@ -99,9 +99,14 @@ func test_candidates_full_pool() -> void:
 
 func test_candidates_skip_unimplemented() -> void:
 	var p := Profile.create(TMP)
-	for c in p.candidates("fire01"):
-		ok(Profile.enabled(Profile.entry("fire01", c)), "没实现的技能不进候选")
-	ok(p.candidates("poison01") == [sid("poison01", "众口")], "毒01 现在只剩众口可解锁")
+	for k in Profile.DB.get("starters", []):
+		ok(Profile.pool(k).all(func(e): return Profile.enabled(e)), "%s：12 第 3.7 节的技能都实现了，池子里没有关着的" % k)
+	ok(p.candidates("poison01") == [sid("poison01", "吐息"), sid("poison01", "传话")], "毒01 的候选是 L1 的两个")
+	# 开关机制本身：临时给传话加一个没打开的开关，它就不进候选，由下一个补上
+	var e := Profile.entry("poison01", sid("poison01", "传话"))
+	e["requires"] = ["测试开关"]
+	ok(p.candidates("poison01") == [sid("poison01", "吐息"), sid("poison01", "众口")], "没实现的技能不进候选")
+	e.erase("requires")
 
 # ---------------------------------------------------------------- 结算（第 3.3、3.4 节）
 func test_settle_sortie_rules() -> void:
@@ -138,12 +143,15 @@ func test_settle_catchup() -> void:
 
 func test_settle_epilogues() -> void:
 	var p := Profile.create(TMP)
-	# 现在毒01 只剩 1 个可解锁（众口）
+	# 让毒01 只剩 1 个可解锁
+	var rest: Array = p.remaining("poison01")
+	p.member("poison01")["unlocked"] += rest.slice(0, rest.size() - 1)
+	var last: String = rest[-1]
 	var r := p.settle(run_with({"poison01": 1}), "clear")
 	ok(r["poison01"]["unlocks"] == 1 and r["poison01"]["epilogues"] == 0, "还有技能时给解锁")
 	r = p.settle(run_with({"poison01": 1}), "clear")
 	ok(r["poison01"]["unlocks"] == 0 and r["poison01"]["epilogues"] == 1, "待领的已经占满池子：改给尾声")
-	ok(p.claim_unlock("poison01", sid("poison01", "众口")) == 1, "领众口")
+	ok(p.claim_unlock("poison01", last) >= 1, "领最后一个")
 	ok(p.claim_epilogue("poison01") == 1, "播第 1 段尾声")
 	for i in 5: p.settle(run_with({"poison01": 1}), "clear")
 	ok(p.member("poison01")["pending_epilogues"] == 2, "尾声最多 3 段（已播 1 段）")
@@ -185,7 +193,7 @@ func test_loadout_limits_skills() -> void:
 	names = Bot.skills_of(u).map(func(x): return x["name"])
 	ok(names.has("扑火") and not names.has("火蛾"), "狂怒时附属的扑火跟着吸火来")
 	var free := s.add_unit("fire01", "hero", Vector2i(5, 5))
-	ok(Bot.skills_of(free).size() == 5, "没有配装 = 全部技能（开发试玩、测试）")
+	ok(Bot.skills_of(free).size() == 7, "没有配装 = 全部主动技能（开发试玩、测试；含垂灯、趋光），实际 %d" % Bot.skills_of(free).size())
 
 func test_passive_can_be_unequipped() -> void:
 	var s := GState.new(); s.w = 8; s.h = 8; s.heart = 6
