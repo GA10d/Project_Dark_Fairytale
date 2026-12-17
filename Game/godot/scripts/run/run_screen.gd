@@ -880,6 +880,9 @@ func _levelup(p: Dictionary) -> void:
 	UIKit.bob(pt, 5.0, 3.0)
 	row.add_child(who)
 	var cards := []
+	var strip := UIKit.paper_panel("ash", "paper", 14)
+	strip.custom_minimum_size = Vector2(440, 230)
+	strip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	for id in p["ids"]:
 		var ci := Bonds.choice_info(id)
 		var tone := {"stat": "jade", "boost": "brass", "up": "plum"}.get(str(ci.get("kind", "")), "brass")
@@ -919,10 +922,23 @@ func _levelup(p: Dictionary) -> void:
 			Audio.sfx("ui_confirm")
 			Expedition.take_pending(run, iid)
 			refresh())
+		b.mouse_entered.connect(func(): _levelup_demo(strip, str(p["unit"]), iid))
 		row.add_child(b)
 		cards.append(b)
 		UIKit.lift(b, [-1.5, 1.0, -0.5][(cards.size() - 1) % 3])
 	UIKit.deal(cards, 0.1)
+	# 卡下面一条演示：鼠标放在强化 / 升级卡上，同一个小场景放两遍（现在 → 选了以后）
+	v.add_child(strip)
+	for id in p["ids"]:
+		if str(Bonds.choice_info(id).get("kind", "")) != "stat":
+			_levelup_demo(strip, str(p["unit"]), id)
+			break
+
+func _levelup_demo(strip: Control, kind: String, id: String) -> void:
+	if not is_instance_valid(strip) or str(strip.get_meta("for", "")) == id: return
+	strip.set_meta("for", id)
+	UIKit.clear(strip)
+	strip.add_child(SkillDemo.levelup_view(run, kind, id, 170))
 
 func _center_label(t: String, size: int, col: Color) -> Label:
 	var l := UIKit.label(t, size, col)
@@ -1029,6 +1045,9 @@ func _relic_detail(id: String) -> void:
 	var tags := "、".join(d.get("element", []))
 	var sub := "%s%s%s" % [Relics.RARITY_NAME.get(d.get("rarity", ""), ""), ("  ·  " + tags) if tags != "" else "", "  ·  敌我通用" if d.get("both_sides", false) else ""]
 	_shop_say(str(d.get("name", id)), sub, str(d.get("text", "")) + (("\n（%s）" % d["note"]) if d.has("note") else ""), Relics.color(id))
+	# 悬停：同一个小场景放两遍，左边没有它、右边有了它（13 §7、策划案 39）
+	if is_instance_valid(shop_detail) and shop_detail.get_child_count():
+		shop_detail.get_child(0).add_child(SkillDemo.relic_view(id, 150, "shop"))
 
 func _shop_slot(i: int) -> Control:
 	var s: Dictionary = run.shop["slots"][i]

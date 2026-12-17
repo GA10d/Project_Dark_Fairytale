@@ -27,6 +27,7 @@ var edit_idx := 0
 var sel_slot := -1
 var filter := ""
 var hovered := ""
+var just_set := -1            # 刚换上技能的槽（重建页面后播盖章动画）
 
 func _ready() -> void:
 	layer = 6
@@ -413,6 +414,8 @@ func open_ceremony(kind: String, then: Callable) -> void:
 			UIKit.lift(bc, [-2.0, 1.5, -1.0][dealt.size() % 3])
 			dealt.append(bc)
 			var b := UIKit.button("收下" if cands.size() == 1 else "选这个", true, 18)
+			b.custom_minimum_size = Vector2(220, 52)
+			b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			var s_id: String = sid
 			b.pressed.connect(func():
 				prof.claim_unlock(kind, s_id)
@@ -464,18 +467,23 @@ func _after_ceremony(kind: String, then: Callable) -> void:
 		close_modal()
 
 ## 一张技能牌：竖卡，顶上大圆章（技能图标），名字、类型和花费的小标签，说明，会引发的反应
+## 一张技能牌：左边圆章、名字、类型和花费、说明、会引发的反应；右边 5×5 小棋盘真的放一遍（12 §1.6：二选一的每张卡都带演示）
 func _big_card(kind: String, sid: String) -> Control:
 	var s := Profile.skill_info(kind, sid)
 	var col := UIKit.skill_color(kind, s)
-	var p := UIKit.paper_panel("brass", "card", 26)
-	p.custom_minimum_size = Vector2(300, 330)
+	var p := UIKit.paper_panel("brass", "card", 24)
+	p.custom_minimum_size = Vector2(300, 300)
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	var h := UIKit.hbox(14)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
 	var v := UIKit.vbox(8, BoxContainer.ALIGNMENT_BEGIN)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(v)
+	v.custom_minimum_size = Vector2(250, 0)
+	h.add_child(v)
 	var mc := CenterContainer.new()
 	mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var md := UIKit.medal(UIKit.skill_icon(s), col, 104)
+	var md := UIKit.medal(UIKit.skill_icon(s), col, 84)
 	mc.add_child(md)
 	v.add_child(mc)
 	UIKit.bob(md, 3.0)
@@ -496,6 +504,25 @@ func _big_card(kind: String, sid: String) -> Control:
 		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rl.custom_minimum_size = Vector2(250, 0)
 		v.add_child(rl)
+	var lo: Array = prof.preset(kind)["skills"]
+	var demo: Control = null
+	if s.get("kind") == "被动":
+		var pp := DemoSim.passive(kind, sid, lo)
+		if not pp.is_empty():
+			demo = UIKit.vbox(4, BoxContainer.ALIGNMENT_CENTER)
+			for i in 2:
+				var cap := UIKit.label("不带" if i == 0 else "带上", 13, UIKit.DIM if i == 0 else Color(1.0, 0.85, 0.55))
+				cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				demo.add_child(cap)
+				var d := SkillDemo.single(pp["without"] if i == 0 else pp["with"], 118)
+				d.clock_key = "card_" + sid
+				demo.add_child(d)
+	else:
+		var tl := DemoSim.skill(kind, s, lo + [sid])
+		if not tl.is_empty(): demo = _center(SkillDemo.single(tl, 200))
+	if demo:
+		demo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(demo)
 	p.tooltip_text = UIKit.skill_tip(kind, s)
 	return p
 
@@ -604,16 +631,20 @@ func open_archive(kind: String) -> void:
 func _step_loadout(kinds: Array, idx: int) -> void:
 	edit_idx = clampi(idx, 0, kinds.size() - 1)
 	var kind: String = kinds[edit_idx]
+	var first := modal == null or str(modal.get_meta("loadout", "")) != kind     # 换了怪物才发牌
 	var v := _open_modal(0.82, false)
+	modal.set_meta("loadout", kind)
 	v.custom_minimum_size = Vector2(W, 0)
+	v.add_theme_constant_override("separation", 10)
 	_title(v, "挑 4 个" if flow_mode == "sortie" else "画本", "" if flow_mode == "sortie" else "不出征时也能改预设", "night" if flow_mode == "sortie" else "moon")
-	# 队伍头像栏
+	# 队伍头像栏（怪物多的时候只放头像，名字在悬停提示里）
 	var tabs := UIKit.hbox(10, BoxContainer.ALIGNMENT_CENTER)
+	var compact := kinds.size() > 6
 	for i in kinds.size():
 		var k: String = kinds[i]
 		var n: int = prof.preset(k)["skills"].size()
 		var tb := Button.new()
-		tb.custom_minimum_size = Vector2(190, 56)
+		tb.custom_minimum_size = Vector2(104 if compact else 190, 56)
 		var on := i == edit_idx
 		for st in ["normal", "hover", "pressed"]:
 			var sb: StyleBox = UIKit.paper("brass" if on else "ash", "tab", 8)
@@ -627,23 +658,25 @@ func _step_loadout(kinds: Array, idx: int) -> void:
 		th.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		th.position = Vector2(6, 4)
 		th.add_child(UIKit.portrait(k, 46))
-		th.add_child(UIKit.label("%s %d/4%s" % [SortieCheck.name_of(k), n, "  !" if prof.pending(k) > 0 else ""], 16, Color("f5e6ca") if n == 4 else Color(1, 0.7, 0.5)))
+		var tl := "%d/4%s" % [n, "  !" if prof.pending(k) > 0 else ""]
+		th.add_child(UIKit.label(tl if compact else "%s %s" % [SortieCheck.name_of(k), tl], 16, Color("f5e6ca") if n == 4 else Color(1, 0.7, 0.5)))
 		tb.add_child(th)
+		tb.tooltip_text = SortieCheck.name_of(k)
 		var ii := i
-		tb.pressed.connect(func(): sel_slot = -1; _step_loadout(kinds, ii))
+		tb.pressed.connect(func(): sel_slot = -1; hovered = ""; _step_loadout(kinds, ii))
 		tabs.add_child(tb)
 	v.add_child(tabs)
-	var main := UIKit.hbox(26)
+	var main := UIKit.hbox(22)
 	v.add_child(main)
 	# 左：一张竖卡——立绘、血量 / 移动、预设
 	var lp := UIKit.paper_panel("brass", "card", 22)
 	lp.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	UIKit.tilt(lp, -1.2)
 	var left := UIKit.vbox(10)
-	left.custom_minimum_size = Vector2(240, 0)
+	left.custom_minimum_size = Vector2(220, 0)
 	lp.add_child(left)
 	var lpc := CenterContainer.new()
-	lpc.add_child(_glow_portrait(kind, 210))
+	lpc.add_child(_glow_portrait(kind, 190))
 	left.add_child(lpc)
 	var ln := UIKit.label(SortieCheck.name_of(kind), 26, Color("f5e6ca"))
 	ln.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -656,7 +689,7 @@ func _step_loadout(kinds: Array, idx: int) -> void:
 	var ls := UIKit.label("想起了 %d/%d 个技能" % [prof.unlocked(kind).size(), Profile.slot_ids(kind).size()], 15, UIKit.DIM)
 	ls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(ls)
-	left.add_child(UIKit.divider(220))
+	left.add_child(UIKit.divider(200))
 	var pl := UIKit.label("预设", 15, UIKit.DIM)
 	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(pl)
@@ -670,21 +703,23 @@ func _step_loadout(kinds: Array, idx: int) -> void:
 		pr.add_child(pb)
 	left.add_child(pr)
 	main.add_child(lp)
-	# 右：已装备、技能池、详情
-	var right := UIKit.vbox(10)
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	main.add_child(right)
-	right.add_child(UIKit.label("已装备（先点一个槽，再点下面的技能，就换掉这个槽；右键卸下）", 15, UIKit.DIM))
-	var slots := UIKit.hbox(12)
+	# 中：已装备（4 个大槽）、技能池
+	var mid := UIKit.vbox(8)
+	mid.custom_minimum_size = Vector2(760, 0)
+	main.add_child(mid)
+	mid.add_child(UIKit.label("已装备　把下面的技能拖到槽里换上；也可以先点槽再点技能。右键或拖回技能池卸下", 15, UIKit.DIM))
+	var slots := UIKit.hbox(10)
+	slots.name = "Slots"
 	var cur: Array = prof.preset(kind)["skills"]
 	for i in 4:
 		var sid: String = cur[i] if i < cur.size() else ""
 		slots.add_child(_slot_card(kinds, kind, i, sid))
-	right.add_child(slots)
+	mid.add_child(slots)
+	var att_line := []
 	for sid in cur:
 		var att: Array = Profile.attached_of(kind, sid).map(func(a): return Profile.skill_info(kind, a).get("name", ""))
-		if not att.is_empty():
-			right.add_child(UIKit.label("附属：%s（跟着%s，不占槽）" % ["、".join(att), Profile.skill_info(kind, sid).get("name", "")], 14, UIKit.DIM))
+		if not att.is_empty(): att_line.append("%s（跟着%s，不占槽）" % ["、".join(att), Profile.skill_info(kind, sid).get("name", "")])
+	if not att_line.is_empty(): mid.add_child(UIKit.label("附属：" + "；".join(att_line), 14, UIKit.DIM))
 	var fl := UIKit.hbox(6)
 	for f in ["", "普攻", "主动", "被动"]:
 		var fb := _tab_btn("全部" if f == "" else f, f == filter, 16)
@@ -693,22 +728,42 @@ func _step_loadout(kinds: Array, idx: int) -> void:
 		fb.pressed.connect(func(): filter = ff; _step_loadout(kinds, edit_idx))
 		fl.add_child(fb)
 	fl.add_child(UIKit.label("　技能池：彩色 = 已解锁，暗色 = 未解锁", 14, UIKit.DIM))
-	right.add_child(fl)
+	mid.add_child(fl)
 	var grid := GridContainer.new()
+	grid.name = "Pool"
 	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
+	var pool_cards := []
 	for e in Profile.pool(kind):
 		var s := Profile.skill_info(kind, e["id"])
 		if filter != "" and s.get("kind") != filter: continue
-		grid.add_child(_pool_card(kinds, kind, e["id"]))
-	right.add_child(grid)
+		var pc := _pool_card(kinds, kind, e["id"])
+		grid.add_child(pc)
+		pool_cards.append(pc)
+	# 把槽里的技能拖回技能池 = 卸下
+	grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	grid.custom_minimum_size = Vector2(760, 140)
+	grid.set_drag_forwarding(Callable(), func(_p, dd): return _can_unequip(kind, dd), func(_p, dd): _drop_unequip(kinds, kind, dd))
+	mid.add_child(grid)
+	# 右：演示台（两块小棋盘：换下 → 换上）+ 一行行对比
 	var detail := PanelContainer.new()
 	detail.name = "Detail"
 	detail.add_theme_stylebox_override("panel", UIKit.paper("ash", "paper", 18))
-	detail.custom_minimum_size = Vector2(0, 150)
-	right.add_child(detail)
+	detail.custom_minimum_size = Vector2(400, 470)
+	detail.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	main.add_child(detail)
+	UIKit.tilt(detail, 0.8)
 	_fill_detail(detail, kind, hovered if Profile.entry(kind, hovered).size() > 0 else "")
+	if first: UIKit.deal(pool_cards, 0.03, 0.3)
+	# 拖拽时给能放的槽描一圈光
+	var dw := DragGlow.new()
+	dw.slots = slots
+	modal.add_child(dw)
+	# 刚换上的槽：盖章动画
+	if just_set >= 0 and just_set < slots.get_child_count():
+		_stamp(slots.get_child(just_set))
+	just_set = -1
 	# 底部
 	var missing := 0
 	for k in kinds:
@@ -728,28 +783,124 @@ func _step_loadout(kinds: Array, idx: int) -> void:
 	if missing > 0:
 		hb.add_child(UIKit.label("还差 %d 个" % missing, 17, Color(1, 0.7, 0.5)))
 
+## 换上以后，那个槽像盖了个章：先放大再落下，闪一下光
+func _stamp(c: Control) -> void:
+	c.pivot_offset = c.custom_minimum_size * 0.5
+	c.scale = Vector2(1.18, 1.18)
+	c.modulate = Color(1.6, 1.45, 1.1)
+	var tw := c.create_tween().set_parallel(true)
+	tw.tween_property(c, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "modulate", Color.WHITE, 0.5)
+	Audio.sfx("card_deal", -4.0, 0.1)
+
+## 拖拽：池里的卡 → 槽（换上）；槽 → 槽（对调）；槽 → 技能池（卸下）
+## 拖的数据：{"skill_drag": true, kind, sid, from: "pool" / "slot", i}
+class DragGlow extends Node:
+	var slots: Control
+	func _notification(what: int) -> void:
+		if slots == null or not is_instance_valid(slots): return
+		if what == NOTIFICATION_DRAG_BEGIN:
+			var dd = get_viewport().gui_get_drag_data()
+			if not (dd is Dictionary and dd.get("skill_drag", false)): return
+			for c in slots.get_children():
+				if int(dd.get("i", -1)) == c.get_index() and dd.get("from") == "slot": continue
+				var tw := c.create_tween().set_loops()
+				tw.tween_property(c, "modulate", Color(1.35, 1.25, 0.95), 0.35)
+				tw.tween_property(c, "modulate", Color(1.0, 1.0, 1.0), 0.35)
+				c.set_meta("glow", tw)
+		elif what == NOTIFICATION_DRAG_END:
+			for c in slots.get_children():
+				if c.has_meta("glow"):
+					(c.get_meta("glow") as Tween).kill()
+					c.remove_meta("glow")
+				c.modulate = Color.WHITE
+
+func _drag_preview(kind: String, sid: String) -> Control:
+	var s := Profile.skill_info(kind, sid)
+	var col := UIKit.skill_color(kind, s)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UIKit.skill_style(s, Color(0.1, 0.09, 0.12, 0.95), col))
+	var h := UIKit.hbox(8)
+	h.add_child(UIKit.icon(UIKit.skill_icon(s), 34, col))
+	h.add_child(UIKit.label(str(s.get("name", "")), 18, Color("f5e6ca")))
+	p.add_child(h)
+	p.rotation_degrees = -4.0
+	p.modulate.a = 0.92
+	var c := Control.new()      # 预览挂在鼠标右下一点（不挡住下面的槽）
+	c.add_child(p)
+	p.position = Vector2(-30, -20)
+	return c
+
+func _start_drag(src: Control, kind: String, sid: String, from: String, i := -1) -> Variant:
+	if sid == "" or not prof.unlocked(kind).has(sid): return null
+	src.set_drag_preview(_drag_preview(kind, sid))
+	Audio.sfx("card_deal", -10.0, 0.15)
+	return {"skill_drag": true, "kind": kind, "sid": sid, "from": from, "i": i}
+
+func _can_drop_slot(kind: String, i: int, dd) -> bool:
+	if not (dd is Dictionary and dd.get("skill_drag", false) and dd["kind"] == kind): return false
+	if dd["from"] == "slot" and int(dd["i"]) == i: return false
+	# 拖到某个槽上面：右边的演示台马上对比"换下这个槽 → 换上拖着的"
+	if modal and str(modal.get_meta("drag_over", "")) != "%s:%d" % [dd["sid"], i]:
+		modal.set_meta("drag_over", "%s:%d" % [dd["sid"], i])
+		var det := modal.find_child("Detail", true, false)
+		if det: _fill_detail(det, kind, str(dd["sid"]), i)
+	return true
+
+func _drop_slot(kinds: Array, kind: String, i: int, dd) -> void:
+	var cur: Array = prof.preset(kind)["skills"].duplicate()
+	var sid: String = dd["sid"]
+	if dd["from"] == "slot":
+		var j := int(dd["i"])
+		if i >= cur.size(): cur.remove_at(j); cur.append(sid)     # 拖到空槽：挪过去
+		else:
+			var tmp = cur[i]; cur[i] = cur[j]; cur[j] = tmp
+	else:
+		var was := cur.find(sid)
+		if was >= 0:
+			if i < cur.size(): var tmp2 = cur[i]; cur[i] = sid; cur[was] = tmp2
+		elif i >= cur.size(): cur.append(sid)
+		else: cur[i] = sid
+	if prof.set_loadout(kind, cur):
+		just_set = mini(i, cur.size() - 1)
+		hovered = sid
+		if prof.member(kind)["new_skills"].has(sid): prof.mark_seen(kind, sid)
+	sel_slot = -1
+	_step_loadout(kinds, edit_idx)
+
+func _can_unequip(kind: String, dd) -> bool:
+	return dd is Dictionary and dd.get("skill_drag", false) and dd["kind"] == kind and dd["from"] == "slot"
+
+func _drop_unequip(kinds: Array, kind: String, dd) -> void:
+	var cur: Array = prof.preset(kind)["skills"].duplicate()
+	cur.erase(dd["sid"])
+	prof.set_loadout(kind, cur)
+	sel_slot = -1
+	Audio.sfx("ui_cancel", -4.0)
+	_step_loadout(kinds, edit_idx)
+
 func _slot_card(kinds: Array, kind: String, i: int, sid: String) -> Control:
 	var s := Profile.skill_info(kind, sid) if sid != "" else {}
 	var col := UIKit.skill_color(kind, s) if sid != "" else Color(0.4, 0.42, 0.5)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(250, 84)
+	b.custom_minimum_size = Vector2(182, 78)
 	var bg := Color(0.16, 0.12, 0.08, 0.98) if i == sel_slot else Color(0.07, 0.07, 0.1, 0.95)
 	var border := Color.WHITE if i == sel_slot else col
 	b.add_theme_stylebox_override("normal", UIKit.skill_style(s, bg, border) if sid != "" else UIKit.box(bg, border * Color(1, 1, 1, 0.5), 8, 1))
 	b.add_theme_stylebox_override("hover", UIKit.skill_style(s, Color(0.12, 0.1, 0.14, 0.98), Color.WHITE) if sid != "" else UIKit.box(Color(0.12, 0.1, 0.14, 0.98), Color.WHITE, 8, 1))
 	b.add_theme_stylebox_override("pressed", b.get_theme_stylebox("hover"))
-	var h := UIKit.hbox(10)
+	var h := UIKit.hbox(8)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.position = Vector2(12, 10)
+	h.position = Vector2(10, 10)
 	if sid != "":
-		h.add_child(UIKit.icon(UIKit.skill_icon(s), 42, col))
+		h.add_child(UIKit.icon(UIKit.skill_icon(s), 40, col))
 		var hv := UIKit.vbox(2)
-		hv.add_child(UIKit.label(str(s.get("name", "")), 20, Color("f5e6ca")))
+		hv.add_child(UIKit.label(str(s.get("name", "")), 19, Color("f5e6ca")))
 		hv.add_child(UIKit.label("%s · %s" % [s.get("kind", ""), UIKit.cost_text(s)], 14, UIKit.DIM))
 		h.add_child(hv)
 		b.tooltip_text = UIKit.skill_tip(kind, s)
 	else:
-		h.add_child(UIKit.label("空", 20, UIKit.DIM))
+		h.add_child(UIKit.label("空　（拖一个技能进来）", 16, UIKit.DIM))
 	b.add_child(h)
 	b.pressed.connect(func():
 		sel_slot = -1 if sel_slot == i else i
@@ -763,6 +914,9 @@ func _slot_card(kinds: Array, kind: String, i: int, sid: String) -> Control:
 			Audio.sfx("ui_cancel", -4.0)
 			_step_loadout(kinds, edit_idx))
 	b.mouse_entered.connect(func(): _hover_skill(kind, sid))
+	b.set_drag_forwarding(func(_p): return _start_drag(b, kind, sid, "slot", i),
+		func(_p, dd): return _can_drop_slot(kind, i, dd),
+		func(_p, dd): _drop_slot(kinds, kind, i, dd))
 	return b
 
 func _pool_card(kinds: Array, kind: String, sid: String) -> Control:
@@ -774,29 +928,33 @@ func _pool_card(kinds: Array, kind: String, sid: String) -> Control:
 	var cand := not have and prof.candidates(kind).has(sid)
 	var col := UIKit.skill_color(kind, s)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(196, 74)
+	b.custom_minimum_size = Vector2(144, 64)
 	var bg := Color(0.07, 0.07, 0.1, 0.95) if have else Color(0.03, 0.03, 0.04, 0.9)
 	var border := (UIKit.BRASS if equipped else col) if have else Color(0.3, 0.3, 0.35, 0.5)
 	b.add_theme_stylebox_override("normal", UIKit.skill_style(s, bg, border))
 	b.add_theme_stylebox_override("hover", UIKit.skill_style(s, Color(0.12, 0.1, 0.14, 0.98), Color.WHITE if have else Color(0.5, 0.5, 0.55)))
 	b.add_theme_stylebox_override("pressed", b.get_theme_stylebox("hover"))
-	var h := UIKit.hbox(8)
+	var h := UIKit.hbox(6)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.position = Vector2(10, 8)
-	h.add_child(UIKit.icon(UIKit.skill_icon(s) if open else "eye", 34, col if have else Color(0.12, 0.12, 0.14)))
-	var hv := UIKit.vbox(1)
-	hv.add_child(UIKit.label(str(s.get("name", "")) if open else "……", 17, Color("f5e6ca") if have else Color(0.5, 0.5, 0.55)))
+	h.position = Vector2(8, 8)
+	h.add_child(UIKit.icon(UIKit.skill_icon(s) if open else "eye", 30, col if have else Color(0.12, 0.12, 0.14)))
+	var hv := UIKit.vbox(0)
+	hv.add_child(UIKit.label(str(s.get("name", "")) if open else "……", 16, Color("f5e6ca") if have else Color(0.5, 0.5, 0.55)))
 	var tag := "%s · %s" % [s.get("kind", ""), UIKit.cost_text(s)]
 	if not open: tag = "还没想起来"
-	elif equipped: tag += " · 已装备"
 	elif cand: tag = "下次可选"
 	elif not have: tag = "未解锁"
 	hv.add_child(UIKit.label(tag, 13, Color(1, 0.8, 0.5) if cand else UIKit.DIM))
 	h.add_child(hv)
 	b.add_child(h)
-	if have and prof.member(kind)["new_skills"].has(sid):
+	if equipped:
+		var eb := UIKit.label("✓", 16, UIKit.BRASS)
+		eb.position = Vector2(124, 2)
+		b.add_child(eb)
+		b.modulate = Color(0.78, 0.76, 0.72)      # 已经在槽里的：淡一点
+	elif have and prof.member(kind)["new_skills"].has(sid):
 		var nb := UIKit.label("新", 14, Color(1, 0.85, 0.4))
-		nb.position = Vector2(170, 4)
+		nb.position = Vector2(122, 2)
 		b.add_child(nb)
 	b.tooltip_text = UIKit.skill_tip(kind, s) if have else ("下一次解锁可以选它\n\n" + UIKit.skill_tip(kind, s) if cand else ("未解锁" if open else "还没想起来（制作中）"))
 	b.mouse_entered.connect(func():
@@ -811,9 +969,13 @@ func _pool_card(kinds: Array, kind: String, sid: String) -> Control:
 		if at >= cur.size(): cur.append(sid)
 		else: cur[at] = sid
 		prof.set_loadout(kind, cur)
+		just_set = mini(at, cur.size() - 1)
 		sel_slot = -1
 		hovered = sid
 		_step_loadout(kinds, edit_idx))
+	b.set_drag_forwarding(func(_p): return _start_drag(b, kind, sid, "pool"),
+		func(_p, dd): return _can_unequip(kind, dd),
+		func(_p, dd): _drop_unequip(kinds, kind, dd))
 	return b
 
 ## "要被换掉的那个"（第 2.3 节）：点中的槽 → 空槽 → 同类型里最右边的 → 最右边的槽。返回下标（= size 表示追加）
@@ -826,61 +988,126 @@ static func replace_index(kind: String, cur: Array, incoming: String, selected: 
 	return cur.size() - 1
 
 func _hover_skill(kind: String, sid: String) -> void:
+	if hovered == sid and modal and modal.has_meta("detail_for") and str(modal.get_meta("detail_for")) == kind + "/" + sid: return
 	hovered = sid
 	if modal == null: return
 	var d := modal.find_child("Detail", true, false)
 	if d: _fill_detail(d, kind, sid)
 
-## 详情：左 = 要被换掉的那个，右 = 正在悬停的那个
-func _fill_detail(d: Node, kind: String, sid: String) -> void:
+## 演示台：左 = 要被换掉的那个，右 = 正在悬停（或拖着）的那个，两块小棋盘同步播；下面一行行对比。
+## slot = 拖拽时悬停的槽（-1 = 按"要被换掉的那个"的规则找）
+func _fill_detail(d: Node, kind: String, sid: String, slot := -1) -> void:
 	UIKit.clear(d)
-	var h := UIKit.hbox(30)
-	d.add_child(h)
+	if modal: modal.set_meta("detail_for", kind + "/" + sid)
+	var v := UIKit.vbox(8)
+	d.add_child(v)
 	if sid == "":
-		h.add_child(UIKit.label("把鼠标放在技能上看详情", 16, UIKit.DIM))
+		var hc := CenterContainer.new()
+		hc.custom_minimum_size = Vector2(360, 200)
+		hc.add_child(SkillDemo.single({}, 200, "把鼠标放在技能上看演示"))
+		v.add_child(hc)
+		v.add_child(_center(UIKit.label("技能在 5×5 的小棋盘上真的放一遍：\n演示的结果就是实战的结果", 15, UIKit.DIM)))
 		return
 	var cur: Array = prof.preset(kind)["skills"]
+	var have := prof.unlocked(kind).has(sid)
 	var out_sid := ""
-	if not cur.has(sid) and prof.unlocked(kind).has(sid):
-		var at := replace_index(kind, cur, sid, sel_slot)
+	var swapping := have and (not cur.has(sid) or slot >= 0)
+	if swapping:
+		var at := slot if slot >= 0 else replace_index(kind, cur, sid, sel_slot)
 		if at < cur.size(): out_sid = cur[at]
-	if not cur.has(sid) and prof.unlocked(kind).has(sid):
-		h.add_child(_detail_col(kind, out_sid, "换下"))
-		h.add_child(UIKit.label("→", 28, UIKit.BRASS))
-	h.add_child(_detail_col(kind, sid, "换上" if out_sid != "" or (not cur.has(sid) and prof.unlocked(kind).has(sid)) else ""))
-
-func _detail_col(kind: String, sid: String, caption_txt: String) -> Control:
-	var v := UIKit.vbox(4)
-	v.custom_minimum_size = Vector2(560, 0)
-	if caption_txt != "": v.add_child(UIKit.label(caption_txt, 14, UIKit.DIM))
-	if sid == "":
-		v.add_child(UIKit.label("空", 18, UIKit.DIM))
-		return v
+		if out_sid == sid: swapping = false
 	var s := Profile.skill_info(kind, sid)
-	var open := Profile.enabled(Profile.entry(kind, sid))
 	var col := UIKit.skill_color(kind, s)
+	var open := Profile.enabled(Profile.entry(kind, sid))
+	# 标题：图标 + 名字 + 类型 / 花费
 	var hh := UIKit.hbox(8)
 	hh.add_child(UIKit.icon(UIKit.skill_icon(s), 30, col))
-	hh.add_child(UIKit.label("%s　%s · %s" % [s.get("name", "") if open else "……", s.get("kind", ""), UIKit.cost_text(s)], 19, Color("f5e6ca")))
+	hh.add_child(UIKit.label(str(s.get("name", "")) if open else "……", 21, Color("f5e6ca")))
+	hh.add_child(UIKit.pill(str(s.get("kind", "")), col, "", 13))
+	hh.add_child(UIKit.pill(UIKit.cost_text(s), Color(1, 0.55, 0.62) if UIKit.cost_text(s).ends_with("♥") else UIKit.DIM, "", 13))
 	v.add_child(hh)
-	if not open:
-		v.add_child(UIKit.label("还没想起来（这个技能还在制作中）", 15, UIKit.DIM))
-		return v
-	var facts := []
-	if str(s.get("type", "无")) != "无" and s.has("type"): facts.append("选点：" + str(s["type"]))
-	var dmg := int(s.get("damage", 0))
-	if dmg > 0: facts.append("伤害 %d" % dmg)
-	var el := Data.elem_of(s.get("tag", ""))
-	if el != "": facts.append("元素：" + el)
-	var g := Data.tag(s.get("ground", ""))
-	if g != "": facts.append("生成：" + g)
-	if not facts.is_empty(): v.add_child(UIKit.label("　".join(facts), 15, UIKit.DIM))
-	var eff := UIKit.label(str(s.get("effect", "")), 15, UIKit.TEXT, true)
-	eff.custom_minimum_size = Vector2(540, 0)
-	v.add_child(eff)
-	var rs := SortieCheck.reactions_of(kind, s)
-	if not rs.is_empty(): v.add_child(UIKit.label("会引发：" + "、".join(rs), 14, col.lerp(Color.WHITE, 0.3)))
-	return v
+	if not have:
+		var hc2 := CenterContainer.new()
+		hc2.add_child(SkillDemo.single({}, 180, "还没想起来" if not open else ("下次可选" if prof.candidates(kind).has(sid) else "未解锁")))
+		v.add_child(hc2)
+		if open: v.add_child(_wrap(str(s.get("effect", "")), 15, UIKit.TEXT))
+		return
+	# 小棋盘
+	var lo_now: Array = cur.duplicate()
+	var lo_new: Array = cur.duplicate()
+	if swapping:
+		var at2 := lo_new.find(out_sid)
+		if at2 >= 0: lo_new[at2] = sid
+		else: lo_new.append(sid)
+	var demo: Control
+	var note := ""
+	if s.get("kind") == "被动":
+		var pp := DemoSim.passive(kind, sid, lo_new)
+		if pp.is_empty():
+			note = "被动：上场就一直生效（这个效果在小棋盘上演示不出来）"
+			demo = _center(UIKit.medal(UIKit.skill_icon(s), col, 96))
+		else:
+			demo = SkillDemo.pair(pp["without"], pp["with"], "不带", "带上", 168, "detail")
+	elif swapping:
+		var out_s := Profile.skill_info(kind, out_sid) if out_sid != "" else {}
+		var ltl := {}
+		if out_s.get("kind") == "被动":
+			var pp2 := DemoSim.passive(kind, out_sid, lo_now)
+			ltl = pp2.get("with", {})
+		elif not out_s.is_empty(): ltl = DemoSim.skill(kind, out_s, lo_now)
+		demo = SkillDemo.pair(ltl, DemoSim.skill(kind, s, lo_new), "换下 " + str(out_s.get("name", "空槽")), "换上 " + str(s.get("name", "")), 168, "detail")
+		if ltl.is_empty():
+			for dd in demo.find_children("*", "SkillDemo", true, false):
+				if (dd as SkillDemo).tl.is_empty(): (dd as SkillDemo).empty_text = "空槽" if out_sid == "" else "（演示不出来）"
+	else:
+		demo = _center(SkillDemo.single(DemoSim.skill(kind, s, lo_now), 230))
+	v.add_child(demo)
+	if note != "": v.add_child(_wrap(note, 14, UIKit.DIM))
+	# 对比行（换的时候）或要点（不换的时候）
+	var out_info := Profile.skill_info(kind, out_sid) if swapping and out_sid != "" else {}
+	v.add_child(_compare_rows(kind, out_info, s, swapping))
+	v.add_child(_wrap(str(s.get("effect", "")), 14, UIKit.TEXT))
+
+func _center(c: Control) -> CenterContainer:
+	var cc := CenterContainer.new()
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cc.add_child(c)
+	return cc
+
+func _wrap(txt: String, size: int, col: Color) -> Label:
+	var l := UIKit.label(txt, size, col, true)
+	l.custom_minimum_size = Vector2(360, 0)
+	return l
+
+## 一行行对比（12 §2.3）：类型、消耗、选点、范围、伤害、元素、推拉、生成地面、会引发的反应。
+## 两边不同的行亮起来；数值不同的标 ↑ / ↓（对玩家好的方向是绿色）；反应按并集列，各自打 ✓
+func _compare_rows(kind: String, a: Dictionary, b: Dictionary, both: bool) -> Control:
+	var g := GridContainer.new()
+	g.columns = 4 if both else 2
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 2)
+	var fa := SkillFacts.of(kind, a) if both else {}
+	var fb := SkillFacts.of(kind, b)
+	for row in SkillFacts.ROWS:
+		var key: String = row[0]
+		var va = fa.get(key, "—") if both else ""
+		var vb = fb.get(key, "—")
+		if not both and str(vb) in ["—", "", "0"]: continue
+		if both and str(va) == "—" and str(vb) == "—": continue
+		var same := str(va) == str(vb)
+		var lc := UIKit.DIM if same or not both else Color(1.0, 0.86, 0.55)
+		g.add_child(UIKit.label(str(row[1]), 14, lc))
+		if both:
+			g.add_child(UIKit.label(SkillFacts.show(key, va), 14, UIKit.DIM if same else Color(0.8, 0.8, 0.86)))
+			g.add_child(UIKit.label("→", 14, UIKit.DIM if same else UIKit.BRASS))
+		var txt := SkillFacts.show(key, vb)
+		var vc := Color("f5e6ca")
+		if both and not same:
+			var arrow := SkillFacts.arrow(key, va, vb)
+			txt += arrow[0]
+			vc = arrow[1]
+		g.add_child(UIKit.label(txt, 14, vc))
+	return g
 
 # ---------------------------------------------------------------- 第 ③ 步：全队检查
 func _step_review() -> void:
