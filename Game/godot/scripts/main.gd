@@ -27,6 +27,7 @@ var pause_menu
 var tips: TipLayer             # 新手引导：第一场的引导员 + 提示卡（23 §3、§4）
 var onboarded := false         # 这一场的开场提示已经弹过
 static var next_room := {}
+var formation_override := ""   # --formation=：换开局站位试玩（28）
 var house_override := ""   # --house=：用另一栋房子的布景和家具打这张图（美术自测）
 ## 一局（14）里的这一场：由走廊上选的任务卡生成的关卡；空 = 直接试玩（Demo 三关、--map）
 var exp_L := {}
@@ -35,6 +36,8 @@ var battle_info := {}           # 这一场怎么开的：{heroes, loadouts, see
 var battle_run := {}            # 开打那一刻的局状态（存档用；安稳度在战斗里实时扣，读档时回放重新扣）
 var calm_charged := 0        # 这一场已经扣过安稳度的倒地次数
 var be := false              # 安稳度在这一场里归零了
+signal deploy_done             # 布阵阶段点了"开战"（28）
+var deploy_zone: Array = []    # 布阵阶段能摆的格子
 
 func _ready() -> void:
 	Settings.enter_battle(true)      # 战斗速度（23 §2）；测试的 fast 步骤会再改
@@ -100,6 +103,8 @@ func _ready() -> void:
 		if a.begins_with("--relics="): start_relics = Array(a.substr(9).split(",", false))
 		# 换一套布景看看（美术自测）：--house=kitchen
 		if a.begins_with("--house="): house_override = a.substr(8)
+		# 换开局站位试玩（28）：--formation=ambush / scout / center / line
+		if a.begins_with("--formation="): formation_override = a.substr(12)
 		if a.begins_with("--map="):
 			# 直接试玩某张地图（地图编辑工具的"试玩"）：不在关卡序列里就临时加到末尾
 			var id := a.substr(6)
@@ -110,6 +115,7 @@ func _ready() -> void:
 				Levels.LIST.append(Levels.load_map(id))
 				level_i = Levels.LIST.size() - 1
 	if house_override != "" and level_i >= 0 and level_i < Levels.LIST.size(): Levels.LIST[level_i]["scene"] = house_override
+	if formation_override != "" and level_i >= 0 and level_i < Levels.LIST.size(): Levels.LIST[level_i]["formation"] = formation_override
 	if RunState.current == null or (next_room.is_empty() and (start_relics.size() or run_seed >= 0)):
 		RunState.start(run_seed if run_seed >= 0 else randi(), start_relics)
 	if not next_room.is_empty():
@@ -224,7 +230,8 @@ func _begin_select() -> void:
 		if not extras.get("volunteer", {}).is_empty(): TipLayer.tip("volunteer")
 		if RunState.current.bonds.size(): TipLayer.tip("bond")
 
-func _start_level() -> void:
+## resumed：读档回到布阵阶段（这一场已经记过出场了）
+func _start_level(resumed := false) -> void:
 	L = _level()
 	var run := RunState.current
 	if exp_L.is_empty():
@@ -239,14 +246,16 @@ func _start_level() -> void:
 	calm_charged = 0
 	be = false
 	for u in s.alive_units("hero"): u.loadout = Meta.battle_loadout(u.kind)
-	Meta.note_battle(hero_kinds)
+	if not resumed: Meta.note_battle(hero_kinds)
 	if not exp_L.is_empty():
 		battle_log = []
 		battle_run = run.to_dict()
 		_save_battle()
 	flow = Flow.new(s, L)
+	# 开打前能布阵（28）：遗物的开战触发器（有的看我方站在哪）等摆好以后再结算
+	var deploy_on := _deploy_wanted()
 	# 遗物的开战触发器：在搭棋盘之前结算，地形和状态直接画出来；遗物图标等开场以后再闪
-	var open_ev := flow.battle_start()
+	var open_ev: Array = [] if deploy_on else flow.battle_start()
 	over = false
 	hud.set_visible_hud(false)
 	hud.title_card(L.get("motto", ""), L.get("motto_sub", ""))
@@ -273,6 +282,13 @@ func _start_level() -> void:
 	hud.show_banner(L["title"], HUD.GOAL_ICON[L["goal"]], Color(0.92, 0.85, 1.0), L["sub"], 1.6)
 	await rig.restore(2.2)
 	sfx.letterbox(false, 0.6)
+	if Deploy.formation(L) == "ambush":
+		hud.show_banner("遭到突袭", "fear", Color(1.0, 0.5, 0.42), "怪物们被打散在房间各处", 1.8)
+		TipLayer.tip("ambush")
+		await get_tree().create_timer(1.2, false).timeout
+	if deploy_on:
+		await _deploy_phase()
+		open_ev = _open_after_deploy()
 	for e in open_ev:
 		if e["t"] == "relic": hud.flash_relic(e["id"])
 	await _enemy_plan(false)
@@ -373,6 +389,8 @@ func _onboard_state() -> void:
 	if s.ground.values().any(func(g): return str(g) == "火焰"): TipLayer.tip("fire")
 
 func _select(uid: int) -> void:
+	if phase == "deploy":
+		_deploy_pick(uid); return
 	if phase != "player": return
 	var u := s.unit(uid)
 	if u == null or not u.alive or u.side != "hero": return
@@ -611,6 +629,8 @@ func _arrow(layer: String, a: Vector2i, b: Vector2i, col: Color) -> void:
 
 # ---------------------------------------------------------------- 输入
 func _unhandled_input(e: InputEvent) -> void:
+	if phase == "deploy":
+		_deploy_input(e); return
 	if phase != "player": return
 	if e is InputEventMouseMotion:
 		var c := _mouse_cell(e.position)
@@ -898,6 +918,8 @@ func _emerge() -> void:
 
 # ---------------------------------------------------------------- 敌方回合 + 场景回合
 func _end_turn() -> void:
+	if phase == "deploy":
+		deploy_done.emit(); return
 	if phase != "player": return
 	phase = "busy"
 	_log({"t": "end"})
@@ -943,6 +965,115 @@ func _end_turn() -> void:
 	refresh_intents()
 	await _player_turn()
 
+# ---------------------------------------------------------------- 开打前布阵（28）
+## 这一场开打前要不要让玩家摆（测试里只有写了 deploy 才摆）
+func _deploy_wanted() -> bool:
+	if test_mode != "" and not ("deploy" in test_mode.split(",")): return false
+	return Deploy.can_choose(s, L)
+
+## 布阵阶段：亮出布阵区和出生点，点怪物再点格子（点另一只就换位），点"开战"结束
+func _deploy_phase() -> void:
+	phase = "deploy"
+	deploy_zone = Deploy.zone(s, L)
+	var d := Deploy.info(Deploy.formation(L))
+	reach = {}
+	sel_uid = -1
+	hud.set_deploy(true)
+	hud.set_skills([])
+	hud.show_banner("布阵", str(d.get("icon", "soldier")), Color(0.62, 0.95, 0.75), str(d.get("text", "")), 1.6)
+	_deploy_marks()
+	var hs := s.alive_units("hero")
+	if hs.size(): _deploy_pick(hs[0].uid)
+	TipLayer.tip("deploy")
+	await deploy_done
+	phase = "busy"
+	hud.set_deploy(false)
+	for l in ["deploy", "deploy_sp", "sel", "hover", "preview", "terrain"]: board.clear_marks(l)
+	hud.show_info(null, "")
+	Audio.sfx("ui_confirm")
+	if not exp_L.is_empty():
+		battle_info["deploy"] = Deploy.placement_of(s)
+		_save_battle()
+
+func _deploy_marks() -> void:
+	board.clear_marks("deploy"); board.clear_marks("deploy_sp")
+	board.mark("deploy", deploy_zone, Color(0.35, 0.95, 0.6), 0, 0.75, 0.6)
+	board.mark("deploy_sp", s.spawn_points, Color(0.85, 0.35, 1.0), 1, 1.2, 0.0, 0.03)
+
+func _deploy_pick(uid: int) -> void:
+	var u := s.unit(uid)
+	sel_uid = uid if (u and u.alive and u.side == "hero") else -1
+	board.clear_marks("sel")
+	if sel_uid >= 0:
+		board.mark("sel", [u.pos], UnitView.ELEM_COL[u.kind], 1, 1.6, 1.0, 0.03)
+		Audio.sfx("ui_click", -6.0)
+	hud.set_roster(s.units.filter(func(x): return x.side == "hero"), sel_uid)
+
+func _deploy_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion:
+		var c := _mouse_cell(e.position)
+		if c != hover:
+			hover = c
+			_on_hover(c)
+	elif e is InputEventMouseButton and e.pressed:
+		if e.button_index == MOUSE_BUTTON_LEFT: _deploy_click(_mouse_cell(e.position))
+		elif e.button_index == MOUSE_BUTTON_RIGHT: _deploy_pick(-1)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		match e.keycode:
+			KEY_SPACE, KEY_ENTER: deploy_done.emit()
+			KEY_TAB:
+				var hs := s.alive_units("hero")
+				if hs.size():
+					var i := 0
+					for k in hs.size():
+						if hs[k].uid == sel_uid: i = (k + 1) % hs.size()
+					_deploy_pick(hs[i].uid)
+
+## 点一格：没选中时点怪物 = 拿起；选中后点布阵区的空格 = 放过去，点另一只怪物 = 换位
+func _deploy_click(c: Vector2i) -> void:
+	if not s.in_bounds(c): return
+	var u := s.unit_at(c)
+	var me := s.unit(sel_uid) if sel_uid >= 0 else null
+	if me == null or u == me:
+		_deploy_pick(u.uid if (u and u.side == "hero" and u != me) else -1)
+		return
+	var other: bool = u != null and u.side == "hero"
+	if not deploy_zone.has(c) or (other and not deploy_zone.has(me.pos)):
+		if other: _deploy_pick(u.uid)
+		else: Audio.sfx("ui_deny", -6.0)
+		return
+	_deploy_move(me, c, u if other else null)
+
+## 把 me 放到 c（other 换到 me 原来的格子）；走 Deploy.apply 的同一套检查
+func _deploy_move(me, c: Vector2i, other = null) -> bool:
+	var want := Deploy.placement_of(s)
+	if other: want[other.kind] = me.pos
+	want[me.kind] = c
+	if not Deploy.apply(s, L, want):
+		Audio.sfx("ui_deny", -6.0)
+		return false
+	for u in [me, other]:
+		if u == null: continue
+		var v: UnitView = views.get(u.uid)
+		if v == null: continue
+		var tw := v.create_tween()
+		tw.tween_property(v, "position", board.cell_pos(u.pos), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	Audio.sfx("ui_click")
+	_deploy_pick(-1)
+	return true
+
+## 摆好以后再结算开战触发器：遗物改的地面、落物这时候才画出来
+func _open_after_deploy() -> Array:
+	var before := s.ground.duplicate()
+	var ev := flow.battle_start()
+	for c in s.ground:
+		if str(before.get(c, "")) != str(s.ground[c]): board.set_ground(c, s.ground[c])
+	for c in before:
+		if not s.ground.has(c): board.set_ground(c, "")
+	refresh_hazards()
+	_sync_all()
+	return ev
+
 # ---------------------------------------------------------------- 局内存档（14 §6.1）
 func _save_battle() -> void:
 	var b := battle_info.duplicate(true)
@@ -963,6 +1094,13 @@ func _resume_battle(b: Dictionary) -> void:
 	battle_info = {"heroes": hero_kinds.duplicate(), "loadouts": b.get("loadouts", {}), "seed": int(b["seed"]), "seed_i": int(b.get("seed_i", 0))}
 	battle_run = run.to_dict()
 	var bs := BattleSim.new(L, hero_kinds, run.relics, int(b["seed"]), b.get("loadouts", {}), int(b.get("seed_i", 0)))
+	if b.get("log", []).is_empty() and not b.has("deploy") and Deploy.can_choose(bs.s, L):
+		# 布阵摆到一半退出的：回到布阵（28）
+		_start_level(true)
+		return
+	if b.has("deploy"):
+		battle_info["deploy"] = b["deploy"]
+		if not bs.deploy(b["deploy"]): push_warning("读档：布阵站位不合法，用地图默认站位")
 	bs.open()
 	battle_log = []
 	for a in b.get("log", []):
@@ -1211,6 +1349,23 @@ func _test_step(step: String, dir: String) -> void:
 	var a := step.split(":")
 	match a[0]:
 		"wait": await get_tree().create_timer(float(a[1])).timeout
+		"place":
+			# 布阵阶段（--test=...,deploy,...）：place:种类:x:y 把这只摆过去（别的怪物在那就换位）
+			var h = _hero(a[1])
+			var c := Vector2i(int(a[2]), int(a[3]))
+			if h and phase == "deploy":
+				var o := s.unit_at(c)
+				_deploy_move(h, c, o if (o and o.side == "hero" and o != h) else null)
+			await get_tree().create_timer(0.3).timeout
+		"pickup":
+			var h = _hero(a[1])
+			if h and phase == "deploy": _deploy_pick(h.uid)
+			await get_tree().process_frame
+		"fight":
+			# 布阵完开打，等到我方回合
+			if phase == "deploy": deploy_done.emit()
+			while phase != "player" and not over:
+				await get_tree().create_timer(0.2).timeout
 		"later":
 			var nm := a[2]
 			get_tree().create_timer(float(a[1]), true, false, true).timeout.connect(func(): _shot(dir, nm))

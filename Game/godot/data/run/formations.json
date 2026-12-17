@@ -1,0 +1,34 @@
+{
+ "schema": 1,
+ "_doc": "开局站位（策划案 28）。地图 JSON 写 formation（不写 = line）；事件的战斗修正 {op: formation, v: ambush} 会把下一场改掉。deploy_zone（地图 JSON，可选）= 自己指定可布阵的格子。choose = 开打前玩家能不能自己摆；depth = 列阵时从部署格那一排往里数几排；hero_gap / enemy_gap = 切比雪夫距离。",
+ "formations": {
+  "line": {
+   "name": "列阵",
+   "text": "开打前在下面两排自由布阵",
+   "icon": "soldier",
+   "choose": true,
+   "depth": 2
+  },
+  "center": {
+   "name": "被包围",
+   "text": "在地图中间布阵，敌人从四面八方来",
+   "icon": "area",
+   "choose": true
+  },
+  "scout": {
+   "name": "抢占先机",
+   "text": "离敌人至少 3 格的空地都能布阵",
+   "icon": "eye",
+   "choose": true,
+   "enemy_gap": 3
+  },
+  "ambush": {
+   "name": "遭到突袭",
+   "text": "上场的怪物被随机打散在地图上，不能布阵",
+   "icon": "fear",
+   "choose": false,
+   "hero_gap": 3,
+   "enemy_gap": 2
+  }
+ }
+}

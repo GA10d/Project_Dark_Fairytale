@@ -1,0 +1,112 @@
+{
+ "schema": 2,
+ "id": "bas_11",
+ "room": "",
+ "room_type": "basement",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "锅炉边上",
+ "sub": "锅炉还热着，是整个地下室唯一不结霜的地方。寒气和东西一起从四个角落围过来。",
+ "music_base": 1,
+ "formation": "center",
+ "map": [
+  "##.S..##",
+  "#~....s#",
+  ".s.~...~",
+  "S..PP.B.",
+  ".B.PP..S",
+  "~...~.s.",
+  "#s....~#",
+  "##..S.##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   5,
+   0
+  ]
+ ],
+ "goal": "survive",
+ "rounds": 5,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "hazards": [
+  {
+   "id": "cold_snap",
+   "n": 99,
+   "from": 2,
+   "every": 3
+  }
+ ]
+}

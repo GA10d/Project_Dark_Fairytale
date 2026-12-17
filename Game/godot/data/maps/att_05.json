@@ -1,0 +1,132 @@
+{
+ "schema": 2,
+ "id": "att_05",
+ "room": "",
+ "room_type": "attic",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "吊灯下",
+ "sub": "唯一的灯泡吊在正中间。灯照不到的地方，有东西在织网。",
+ "music_base": 2,
+ "formation": "center",
+ "map": [
+  "##.S..##",
+  "#..%%..#",
+  ".%.....%",
+  "S..PPP..",
+  "..%PGP%S",
+  "...PPP..",
+  "#%..%..#",
+  "##..S.##"
+ ],
+ "goals": [
+  {
+   "type": "guard",
+   "rounds": 5
+  },
+  {
+   "type": "destroy",
+   "need": 2,
+   "rounds": 5,
+   "object": "cocoon"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    7
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "guard",
+ "rounds": 5,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "objects": [
+  {
+   "kind": "cocoon",
+   "pos": [
+    0,
+    2
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    7,
+    5
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    4,
+    0
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    2,
+    7
+   ]
+  }
+ ]
+}

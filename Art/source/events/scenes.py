@@ -2637,3 +2637,43 @@ def ev_old_tricycle(sc=None):
 	sc.glow(430, FLOOR - 140, 60, "#ffe080", 0.8)
 	party(sc, 760, FLOOR + 170, 0.46, ("rabbit",), 0)
 	return sc
+
+
+# ===================================================================== 开局站位（策划案 28）
+@scene
+def ev_footsteps(sc=None):
+	sc = Scene("any", 241, light=(480, FLOOR + 40), light_r=380, light_col="#ffd88a")
+	sc.wall(frame(170, 140, 100, 130, "#3a3040"))
+	sc.add_far(door(480, FLOOR + 10, 1.15, open_=0.0))
+	# 门缝下的光，被两只脚挡住
+	sc.fore('<rect x="396" y="%s" width="168" height="8" fill="#ffd88a" opacity="0.95"/>' % _f(FLOOR + 2))
+	for fx in (446, 506):
+		sc.fore('<rect x="%s" y="%s" width="30" height="9" rx="3" fill="#07060a"/>' % (_f(fx), _f(FLOOR + 1)))
+	sc.glow(480, FLOOR + 8, 150, "#ffcf7a", 0.6)
+	for k in range(4):
+		sc.fore('<path d="M%s %s q8 -6 16 0" stroke="#ffd88a" stroke-width="2" fill="none" opacity="%s"/>' % (_f(420 + k * 40), _f(FLOOR + 40 + k * 12), _f(0.5 - k * 0.1)))
+	party(sc, 110, FLOOR + 190, 0.46, ("moth", "hag"), 120)
+	party(sc, 690, FLOOR + 190, 0.46, ("ghost", "rabbit"), 120)
+	return sc
+
+
+@scene
+def ev_wind_clock(sc=None):
+	sc = Scene("nursery", 242, light=(500, 300), light_r=420, light_col="#ffe9b8")
+	sc.wall(window(110, 80, 180, 220, moon=True))
+	sc.add(bed(640, FLOOR + 140, 0.85, True))
+	sc.add(table(380, FLOOR + 110, 0.55, cloth=False))
+	# 闹钟：两个铃、腿、发条在转
+	cx, cy = 380, FLOOR - 50
+	b = '<circle cx="0" cy="0" r="46" fill="#0b0a10"/><circle cx="0" cy="0" r="36" fill="#efe4c8"/>'
+	b += '<circle cx="-36" cy="-42" r="18" fill="#0b0a10"/><circle cx="36" cy="-42" r="18" fill="#0b0a10"/>'
+	b += '<path d="M-30 40l-12 18M30 40l12 18" stroke="#0b0a10" stroke-width="7"/>'
+	b += '<path d="M0 0v-26M0 0l18 8" stroke="#120e14" stroke-width="5" stroke-linecap="round"/>'
+	b += '<path d="M46 0h14m0 -10v20" stroke="#0b0a10" stroke-width="6"/>'
+	sc.fore(g(b, cx, cy, 1.1, rot=-8))
+	for k, (ax, ay) in enumerate(((300, cy - 90), (460, cy - 100), (270, cy - 30), (490, cy - 40))):
+		sc.fore('<path d="M%s %s l%s -10" stroke="%s" stroke-width="4" stroke-linecap="round" opacity="0.8"/>' % (_f(ax), _f(ay), _f(-14 if ax < cx else 14), sc.p["glow"]))
+	sc.glow(cx, cy, 160, "#ffe9b8", 0.45)
+	eyes_glow(sc, 640, FLOOR + 90, 14, 4, "#ff5a3c")
+	party(sc, 120, FLOOR + 175, 0.44, ("pinwheel", "train"), 150)
+	return sc

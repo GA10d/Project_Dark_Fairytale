@@ -21,6 +21,7 @@
   "nm_eyes":      {"name": "黑暗里的眼睛", "text": "地图上多开 1 个出生点", "extra_spawns": true, "ready": true},
   "nm_sleepless": {"name": "无眠", "text": "多一波增援", "wave_add": 1, "ready": true},
   "nm_shell":     {"name": "硬壳", "text": "所有非精英敌人 +1 血", "hp_add": 1, "ready": true},
+  "nm_ambush":    {"name": "被包抄", "text": "遭到突袭：上场的怪物被随机打散在地图上，不能布阵", "formation": "ambush", "ready": true},
   "nm_lord":      {"name": "梦魇之主", "text": "开局一只敌人换成 Alpha 版", "ready": false, "needs": "Alpha 版敌人"}
  }
 }

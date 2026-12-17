@@ -1,0 +1,131 @@
+{
+ "schema": 2,
+ "id": "bath_10",
+ "room": "",
+ "room_type": "bathroom",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "下水口",
+ "sub": "四个下水口同时咕噜作响。中间的瓷砖是干的——暂时。",
+ "music_base": 2,
+ "formation": "center",
+ "map": [
+  "##.S..##",
+  "#⇩.~~.⇩#",
+  "...b....",
+  "S~.PP.~.",
+  ".~.PP.~S",
+  "....b...",
+  "#⇧.~~.⇧#",
+  "##..S.##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "destroy",
+   "need": 2,
+   "rounds": 5,
+   "object": "cocoon"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    0
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    7
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "objects": [
+  {
+   "kind": "cocoon",
+   "pos": [
+    0,
+    2
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    7,
+    5
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    5,
+    0
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    2,
+    7
+   ]
+  }
+ ]
+}

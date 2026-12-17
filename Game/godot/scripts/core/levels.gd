@@ -100,7 +100,7 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 				var g := s.add_unit("globe", "target", c)
 				var ghp := int(s.params["guard_hp"])
 				g.hp = ghp; g.max_hp = ghp; g.move = 0
-	# 我方从中间的部署格开始放
+	# 我方从中间的部署格开始放（开打前还能在布阵区里重新摆，见 Deploy）
 	deploy.sort_custom(func(a, b): return abs(a.x - s.w / 2.0) < abs(b.x - s.w / 2.0))
 	var placed := deploy.slice(0, heroes.size())
 	placed.sort_custom(func(a, b): return a.x < b.x)
@@ -121,6 +121,8 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 	for e in L["enemies"]:
 		if e.size() > 2: Flow.place_enemy(s, e[0], e[1], e[2])
 		else: s.add_unit(e[0], "enemy", e[1])
+	# 遭到突袭（28）：敌人放好以后把我方随机打散（按这一场的种子，读档回放一样）
+	if Deploy.formation(L) == "ambush": Deploy.scatter(s, L)
 	# 一局里的伤痕和事件给的开局状态（14 §4.2、§5.4）
 	var hm: Dictionary = L.get("hero_mods", {})
 	for u in s.alive_units("hero"):
