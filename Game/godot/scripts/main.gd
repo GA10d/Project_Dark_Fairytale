@@ -74,7 +74,7 @@ func _ready() -> void:
 		if not Meta.resume_battle.is_empty():
 			var b: Dictionary = Meta.resume_battle
 			Meta.resume_battle = {}
-			Audio.start_music()
+			Audio.play_battle(exp_L)
 			_resume_battle(b)
 			return
 		# 暂时不能上场的（事件）不进默认阵容；可上场的不足 3 只就全部上场（14 §1.3）
@@ -83,7 +83,7 @@ func _ready() -> void:
 		for k in field:
 			if hero_kinds.size() >= mini(3, field.size()): break
 			if not hero_kinds.has(k): hero_kinds.append(k)
-		Audio.start_music()
+		Audio.play_battle(exp_L)
 		Audio.set_intensity(0)
 		_begin_select()
 		return
@@ -209,6 +209,7 @@ func _begin_select() -> void:
 	phase = "select"
 	over = false
 	var LL: Dictionary = _level()
+	Audio.play_battle(LL)
 	Audio.set_intensity(0)
 	var gt: String = HUD.GOAL_TEXT[LL["goal"]]
 	if not exp_L.is_empty(): gt = Expedition.goal_text(exp_L["card"]["goal"])
@@ -271,6 +272,7 @@ func _start_level(resumed := false) -> void:
 	_update_goal()
 	_hud_heart(s.heart)
 	phase = "busy"
+	Audio.play_battle(L)
 	Audio.set_intensity(L["music_base"])
 	# 开场镜头：低角度扫过棋盘再升起（先摆好机位，藏在黑幕后面）
 	sfx.letterbox(true, 0.01)

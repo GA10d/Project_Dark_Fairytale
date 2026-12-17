@@ -6,6 +6,7 @@ Game/dist/
 Game/_shots/
 Game/godot/assets/models/_preview/
 Game/godot/tools/audio/_preview/
+Game/godot/tools/audio/_previews/
 # ---- 美术工作区里的缓存、实验和日志
 Art/cache/
 Art/_shots/

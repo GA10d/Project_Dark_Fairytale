@@ -57,7 +57,7 @@ func _ready() -> void:
 		if focused != "":
 			_unfocus(); return true
 		return false
-	Audio.start_music()
+	Audio.play_place("safehouse")
 	Audio.set_intensity(0)
 	if dawn:
 		ui.show_settlement(Meta.last_settle)

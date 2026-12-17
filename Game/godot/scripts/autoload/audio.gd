@@ -1,28 +1,38 @@
 extends Node
 ## 动态音乐 + 音效。
-## 所有循环分轨同时播放、长度完全一样（16 小节，90 BPM），按战况淡入淡出：
-##   强度 0 摇篮曲 → 1 加心跳 → 2 加低音 → 3 加紧张弦乐 → 4 加大鼓。
+## 每个地方一首自己的曲子（策划案 33）：标题、安全屋、走廊、每个房子的战斗曲、Boss、终局 Boss。
+## 一首曲子 = 一组分轨，长度完全一样（16 小节），同时播放，按战况淡入淡出：
+##   强度 0 旋律 + 和声 → 1 加心跳/房间声 → 2 加低音 → 3 加紧张弦乐 → 4 加鼓。
 ## 每个英雄有自己的乐器分轨：行动时在下一拍"卡点"切进来，持续几小节后退出；火01 狂怒期间唢呐一直在。
+## 换地方 = 换曲子：旧的一组淡出，新的一组从头淡入。哪里放哪首、各强度的音量写在 data/music.json。
 
+const THEMES_PATH := "res://assets/audio/themes.json"
+const CFG_PATH := "res://data/music.json"
 const MUSIC_DIR := "res://assets/audio/music/"
 const SFX_DIR := "res://assets/audio/sfx/"
-const LOOPS := ["m_lullaby", "m_pad", "m_pulse", "m_bass", "m_strings", "m_drums", "h_fire", "h_poison", "h_water", "h_elec"]
 const HERO_LAYER := {"fire01": "h_fire", "poison01": "h_poison", "water01": "h_water", "elec01": "h_elec", "frost01": "h_water", "wax01": "h_fire", "grass01": "h_poison", "wind01": "h_elec", "train01": "h_fire", "bubble01": "h_water", "tooth01": "h_elec", "doll01": "h_poison"}
-const LEVELS := [
-	{"m_lullaby": 1.0, "m_pad": 0.75},
-	{"m_lullaby": 0.85, "m_pad": 0.9, "m_pulse": 0.7},
-	{"m_lullaby": 0.35, "m_pad": 0.8, "m_pulse": 0.9, "m_bass": 0.85},
-	{"m_lullaby": 0.0, "m_pad": 0.7, "m_pulse": 1.0, "m_bass": 1.0, "m_strings": 0.9},
-	{"m_lullaby": 0.0, "m_pad": 0.6, "m_pulse": 1.0, "m_bass": 1.0, "m_strings": 1.0, "m_drums": 1.0},
+## data/music.json 读不到时的兜底（和以前的摇篮曲分层一样）
+const DEFAULT_LEVELS := [
+	{"lead": 1.0, "pad": 0.75},
+	{"lead": 0.85, "pad": 0.9, "pulse": 0.7},
+	{"lead": 0.35, "pad": 0.8, "pulse": 0.9, "bass": 0.85},
+	{"lead": 0.0, "pad": 0.7, "pulse": 1.0, "bass": 1.0, "high": 0.9},
+	{"lead": 0.0, "pad": 0.6, "pulse": 1.0, "bass": 1.0, "high": 1.0, "drums": 1.0},
 ]
 
+var themes := {}         # 曲名 -> {bpm, shift, stems: {分轨角色: 路径}}
+var cfg := {}
+var theme := ""          # 正在放的曲子
+var theme_t0 := 0.0      # 它开始的时刻（clock）
 var bpm := 90.0
 var beat_len := 60.0 / 90.0
-var players := {}        # 分轨名 -> AudioStreamPlayer
-var target := {}         # 分轨名 -> 0..1
+var shift := 0           # 这首曲子离 D 几个半音（一次性的 stinger 按它升降调）
+var players := {}        # 分轨角色 -> AudioStreamPlayer（当前曲子）
+var target := {}         # 分轨角色 -> 0..1
 var cur := {}
-var hero_until := {}     # 分轨名 -> 截止时间（秒）
-var hero_hold := {}      # 分轨名 -> 常驻（狂怒）
+var fading: Array = []   # 淡出中的旧曲子：[{players, cur, f}]
+var hero_until := {}     # 分轨角色 -> 截止时间（秒）
+var hero_hold := {}      # 分轨角色 -> 常驻（狂怒）
 var intensity := 0
 var master_music := 0.85
 var duck := 0.0
@@ -56,30 +66,21 @@ func _ready() -> void:
 	lim.ceiling_db = -1.0
 	lim.pre_gain_db = 0.0
 	AudioServer.add_bus_effect(0, lim)
-	var mf := FileAccess.open("res://assets/audio/manifest.json", FileAccess.READ)
-	if mf:
-		var m = JSON.parse_string(mf.get_as_text())
-		if m is Dictionary: bpm = float(m.get("bpm", 90)); beat_len = 60.0 / bpm
-	for n in LOOPS:
-		var st = _stream(MUSIC_DIR + n + ".wav")
-		if st == null: continue
-		if st is AudioStreamWAV:
-			st.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			st.loop_begin = 0
-			st.loop_end = int(round(st.get_length() * st.mix_rate))
-		var p := AudioStreamPlayer.new()
-		p.stream = st
-		p.bus = "Music"
-		p.volume_db = -80.0
-		add_child(p)
-		players[n] = p
-		target[n] = 0.0
-		cur[n] = 0.0
+	_t0 = Time.get_ticks_usec() / 1000000.0
+	_last = _t0
+	themes = _json(THEMES_PATH).get("themes", {})
+	cfg = _json(CFG_PATH)
 	for i in 16:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
 		add_child(p)
 		sfx_pool.append(p)
+
+func _json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null: return {}
+	var d = JSON.parse_string(f.get_as_text())
+	return d if d is Dictionary else {}
 
 func _make_bus(bus_name: String, db: float) -> void:
 	if AudioServer.get_bus_index(bus_name) != -1: return
@@ -100,21 +101,87 @@ func _stream(path: String):
 	cache[path] = st
 	return st
 
-func start_music() -> void:
-	if started: return
-	started = true
-	for n in players: players[n].play()
-	clock = 0.0
+## 音乐分轨不进 cache：换了曲子，旧的放完淡出就能释放
+func _music_stream(path: String):
+	if not ResourceLoader.exists(path): return null
+	var st = load(path)
+	if st is AudioStreamWAV:
+		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		st.loop_begin = 0
+		st.loop_end = int(round(st.get_length() * st.mix_rate))
+	elif st is AudioStreamOggVorbis:
+		st.loop = true
+		st.loop_offset = 0.0
+	return st
 
-var _t0 := -1.0
+# ---------------------------------------------------------------- 选曲
+## 地方 -> 曲名（data/music.json 的 places）：title / safehouse / corridor / battle / boss / final_boss
+func theme_for_place(place: String) -> String:
+	return str(cfg.get("places", {}).get(place, place))
+
+## 一场战斗放哪首：房子的战斗曲；Boss 战放 Boss 曲，终局房间（后院/屋顶/门外的路）的 Boss 放终局曲；
+## 故障房的 Boss 还是故障房的曲子
+func theme_for_battle(L: Dictionary) -> String:
+	var room := str(L.get("room_type", ""))
+	var houses: Dictionary = cfg.get("houses", {})
+	var boss: bool = str(L.get("goal", "")) == "boss" or str(L.get("id", "")).begins_with("boss_")
+	if boss and not cfg.get("boss_keeps_house_theme", []).has(room):
+		var final_room: bool = room != "" and bool(Expedition.ROOMS.get(room, {}).get("final", false))
+		return theme_for_place("final_boss" if final_room else "boss")
+	if houses.has(room): return str(houses[room])
+	return theme_for_place("battle")
+
+func play_place(place: String) -> void:
+	play_theme(theme_for_place(place))
+
+func play_battle(L: Dictionary) -> void:
+	play_theme(theme_for_battle(L))
+
+## 换曲：旧的一组淡出（刚开始放不到半秒的直接停，比如安全屋一进来就被标题盖掉），新的一组从头淡入
+func play_theme(id: String) -> void:
+	if not themes.has(id): id = theme_for_place("battle")
+	if id == theme or not themes.has(id): return
+	if not players.is_empty():
+		if Time.get_ticks_usec() / 1000000.0 - _t0 - theme_t0 < 0.5:
+			for p in players.values(): p.queue_free()
+		else:
+			fading.append({"players": players, "cur": cur, "f": 1.0})
+	var T: Dictionary = themes[id]
+	theme = id
+	theme_t0 = Time.get_ticks_usec() / 1000000.0 - _t0
+	bpm = float(T.get("bpm", 90)); beat_len = 60.0 / bpm
+	shift = int(T.get("shift", 0))
+	players = {}; target = {}; cur = {}
+	for role in T.get("stems", {}):
+		var st = _music_stream(str(T["stems"][role]))
+		if st == null: continue
+		var p := AudioStreamPlayer.new()
+		p.stream = st
+		p.bus = "Music"
+		p.volume_db = -80.0
+		add_child(p)
+		players[role] = p
+		target[role] = 0.0
+		cur[role] = 0.0
+	started = true
+	for p in players.values(): p.play()
+	set_intensity(intensity)
+
+## 以前的入口：还没放任何曲子就放默认的战斗曲
+func start_music() -> void:
+	if theme == "": play_theme(theme_for_place("battle"))
+
+var _t0 := 0.0
 var _last := 0.0
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec() / 1000000.0
-	if _t0 < 0.0: _t0 = now; _last = now
 	var delta := now - _last
 	_last = now
 	clock = now - _t0
 	duck = maxf(0.0, duck - delta * 1.2)
+	var fade_in := maxf(0.1, float(cfg.get("fade_in", 1.6)))
+	var fade_out := maxf(0.1, float(cfg.get("fade_out", 2.4)))
+	var gain := master_music * (1.0 - 0.45 * duck)
 	for n in players:
 		var t: float = target[n]
 		if n.begins_with("h_"):
@@ -124,9 +191,16 @@ func _process(_delta: float) -> void:
 			var speed := 16.0 if t > cur[n] else 0.35
 			cur[n] = move_toward(cur[n], t, delta * speed)
 		else:
-			cur[n] = move_toward(cur[n], t, delta * 0.45)
-		var v: float = cur[n] * master_music * (1.0 - 0.45 * duck)
-		players[n].volume_db = linear_to_db(maxf(v, 0.0001))
+			cur[n] = move_toward(cur[n], t, delta * (1.0 / fade_in if cur[n] < t else 0.45))
+		players[n].volume_db = linear_to_db(maxf(cur[n] * gain, 0.0001))
+	for i in range(fading.size() - 1, -1, -1):
+		var fs: Dictionary = fading[i]
+		fs["f"] = maxf(0.0, fs["f"] - delta / fade_out)
+		for n in fs["players"]:
+			fs["players"][n].volume_db = linear_to_db(maxf(fs["cur"][n] * fs["f"] * fs["f"] * gain, 0.0001))
+		if fs["f"] <= 0.0:
+			for p in fs["players"].values(): p.queue_free()
+			fading.remove_at(i)
 
 ## 当前处在第几拍（浮点）
 func beat_pos() -> float:
@@ -141,20 +215,27 @@ func time_to_beat(div := 1.0) -> float:
 	var t: float = (ceil(b + 0.02) - b) / div * beat_len
 	return t
 
+## 这首曲子各强度的音量表（data/music.json：theme_levels 里有就用它的，没有用通用的 levels）
+func levels() -> Array:
+	var tl: Dictionary = cfg.get("theme_levels", {})
+	if tl.has(theme): return tl[theme]
+	return cfg.get("levels", DEFAULT_LEVELS)
+
 func set_intensity(level: int) -> void:
-	intensity = clampi(level, 0, LEVELS.size() - 1)
-	var L: Dictionary = LEVELS[intensity]
+	var LV := levels()
+	intensity = clampi(level, 0, 4)
+	var L: Dictionary = LV[mini(intensity, LV.size() - 1)]
 	for n in players:
 		if not n.begins_with("h_"):
-			target[n] = L.get(n, 0.0)
+			target[n] = float(L.get(n, 0.0))
 
-## 直接给常驻分轨定音量（标题画面只留八音盒）；没写的分轨淡出。set_intensity 会盖掉它
+## 直接给常驻分轨定音量（按分轨角色：lead / pad / color ...）；没写的分轨淡出。set_intensity 会盖掉它
 func set_mix(mix: Dictionary) -> void:
 	for n in players:
 		if not n.begins_with("h_"):
 			target[n] = float(mix.get(n, 0.0))
 
-## 英雄行动：下一拍切进它的乐器，持续 bars 小节
+## 英雄行动：下一拍切进它的乐器，持续 bars 小节（这首曲子没有英雄分轨就什么也不做）
 func hero_cue(kind: String, bars := 4.0) -> void:
 	var n: String = HERO_LAYER.get(kind, "")
 	if n == "" or not players.has(n): return
@@ -183,7 +264,7 @@ func stinger(stinger_name: String, quantize := 0.0, vol_db := 0.0) -> void:
 	var fire := func():
 		duck = 1.0
 		if log_cues: print("CUE stinger ", stinger_name, " t=%.3f beat=%.3f" % [clock, beat_pos()])
-		_play(st, vol_db, 1.0)
+		_play(st, vol_db, pow(2.0, shift / 12.0))
 	if quantize > 0.0:
 		var w := time_to_beat(quantize)
 		if w > 0.02:
