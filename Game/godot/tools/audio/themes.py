@@ -1009,8 +1009,167 @@ BATTLE_ROLES = ["lead", "pad", "pulse", "bass", "high", "drums", "h_fire", "h_po
 CALM_ROLES = ["lead", "pad", "color"]
 
 
+
+# ------------------------------------------------------------------------------------------- glitch room: the music itself glitches
+# One shared plan of edits, applied identically to every stem of the theme, so the whole mix stutters, drops out,
+# reverses and "crashes" together, always on the beat grid. (bar, beat, length in beats, kind[, slice in beats])
+# Nothing touches the last 1/8 beat of the loop, so the seam stays the untouched original audio.
+GLITCH_PLAN = [
+    (1, 3.5, 0.5, "stutter", 1 / 8),
+    (2, 2.75, 0.25, "dropout"),
+    (3, 3.0, 1.0, "roll"),                 # 1/8 -> 1/16 -> 1/32 slices, a buffer "revving up"
+    (5, 1.5, 0.5, "reverse"),
+    (6, 1.0, 0.125, "dropout"), (6, 3.25, 0.125, "dropout"),
+    (7, 2.0, 2.0, "tapestop"),             # the system "crashes" ... (glitch stem: power-down sweep)
+    (8, 0.0, 0.5, "dropout"),              # ... silence, then the glitch stem's reboot chime
+    (9, 1.5, 0.5, "stutter", 1 / 4),
+    (10, 0.0, 2.0, "crush"),
+    (11, 3.0, 1.0, "roll"),
+    (12, 2.5, 0.25, "skip"),               # CD skip: jumps back half a beat
+    (13, 0.5, 0.25, "dropout"), (13, 2.5, 0.5, "reverse"),
+    (14, 2.0, 2.0, "stutter", 1 / 4),
+    (15, 3.0, 0.875, "roll"),
+]
+
+
+def glitch_fx(y):
+    """Apply GLITCH_PLAN to a finished loop stem (length L, stereo)."""
+    y = y.copy()
+    src = y.copy()
+    B = music.BEAT_N
+    xf = secs(0.003)
+    for ev in GLITCH_PLAN:
+        bar, beat, dur, kind = ev[:4]
+        s = int(round((bar * 4 + beat) * B))
+        e = min(int(round((bar * 4 + beat + dur) * B)), music.L - B // 8)
+        n = e - s
+        if n <= 2 * xf:
+            continue
+        seg = src[s:e]
+        if kind == "dropout":
+            r = np.zeros_like(seg)
+        elif kind == "reverse":
+            r = seg[::-1].copy()
+        elif kind == "crush":
+            r = bitcrush(seg * 1.3, bits=4, hold=10) * 0.75
+        elif kind == "skip":
+            back = int(B * 0.5)
+            r = src[s - back:s - back + n].copy()
+        elif kind in ("stutter", "roll"):
+            r = np.zeros_like(seg)
+            pos = 0
+            k = 0
+            while pos < n:
+                if kind == "stutter":
+                    sl = int(B * ev[4])
+                else:                           # roll: thirds of the event at 1/8, 1/16, 1/32
+                    sl = int(B / 8 / 2 ** min(2, int(3 * pos / n)))
+                sl = max(sl, 64)
+                piece = src[s:s + sl].copy()
+                f = min(secs(0.0015), sl // 4)
+                w = np.ones(sl)
+                w[:f] = np.linspace(0, 1, f)
+                w[-f:] = np.linspace(1, 0, f)
+                piece *= (w * (0.92 ** k))[:, None]
+                m = min(sl, n - pos)
+                r[pos:pos + m] = piece[:m]
+                pos += sl
+                k += 1
+        elif kind == "tapestop":
+            t = np.arange(n) / n
+            speed = (1 - t) ** 1.6
+            idx = np.cumsum(speed)
+            idx = np.clip(idx, 0, n - 1)
+            i0 = idx.astype(int)
+            fr = idx - i0
+            i1 = np.minimum(i0 + 1, n - 1)
+            r = seg[i0] * (1 - fr)[:, None] + seg[i1] * fr[:, None]
+            r = lp(r, 6000) * (1 - t ** 3)[:, None]
+        else:
+            continue
+        w = np.ones(n)
+        w[:xf] = np.linspace(0, 1, xf)
+        w[-xf:] = np.linspace(1, 0, xf)
+        y[s:e] = y[s:e] * (1 - w)[:, None] + r * w[:, None]
+    return y
+
+
+def chip_beep(m, dur, vel=1.0, duty=0.25):
+    n = secs(dur)
+    f = float(midi_hz(m))
+    y = pulse(f, n, duty=duty) * adsr(n, 0.001, 0.03, 0.7, 0.01, note_len=dur * 0.85)
+    return bitcrush(y * 0.7, bits=4, hold=5) * vel
+
+
+def data_chatter(dur, vel=1.0):
+    """Sample-and-hold 'data' noise: a new random pitch every 1/32 beat."""
+    n = secs(dur)
+    step = max(64, music.BEAT_N // 8)
+    f = np.repeat(dsp.RNG.uniform(300, 3200, size=n // step + 1), step)[:n]
+    y = pulse(f, n, duty=0.5) * 0.5 + bitcrush(noise(n), 2, 12) * 0.25
+    return y * np.sin(np.pi * tvec(n) / (n / SR)) ** 0.3 * vel * 0.5
+
+
+def modem(dur, vel=1.0):
+    n = secs(dur)
+    t = tvec(n)
+    f = 1200 + 900 * np.sin(2 * np.pi * 7 * t) + 600 * (dsp.RNG.random(n // 400 + 1).repeat(400)[:n] > 0.5)
+    y = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.4 * np.sin(2 * np.pi * 2100 * t) * (t % 0.1 < 0.05)
+    return hp(y, 400) * np.minimum(1, (n / SR - t) / 0.05) * vel * 0.35
+
+
+def power_down(dur, vel=1.0):
+    n = secs(dur)
+    t = tvec(n) / (n / SR)
+    f = 40 + 900 * (1 - t) ** 2.2
+    y = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.3 * pulse(f, n, duty=0.5)
+    return y * (1 - t) ** 0.5 * vel * 0.5
+
+
+def stem_glitchfx(T):
+    """The glitch room's extra stem: error beeps on the chords, data chatter, modem chirps, CD-skip clicks,
+    and a crash (power-down at bar 8) + reboot chime (bar 9) that line up with GLITCH_PLAN."""
+    dsp.reseed(seed_of(T, "glitch"))
+    buf = new_buf()
+    B = music.BEAT
+    for bar in range(16):
+        ch = music.PROG[bar]
+        # error beeps, 3-3-2 on 16ths, every other bar, chord tones high up
+        if bar % 2 == 0 and bar not in (8,):
+            for k, st in enumerate((0, 3, 6)):
+                m = ct(ch, (bar // 2 + k) % 3, 84)
+                place(buf, pan(chip_beep(m, 0.2 * B, 0.55 if k else 0.7), 0.5 if k % 2 else -0.5), bt(bar, st * 0.25))
+        # CD-skip clicks: a little triplet of ticks before beat 3
+        if bar % 4 == 1:
+            for k in range(3):
+                place(buf, pan(click_digital(0.9), 0.3), bt(bar, 1.75 + k / 12))
+        # data chatter on the 'and' of 4 every 4th bar
+        if bar % 4 == 2:
+            place(buf, pan(data_chatter(0.5 * B, 0.9), -0.4), bt(bar, 3.5))
+    place(buf, pan(modem(1.0 * B, 0.9), 0.35), bt(3, 2))
+    place(buf, pan(modem(1.0 * B, 0.9), -0.35), bt(11, 2))
+    place(buf, pan(data_chatter(1.0 * B, 1.0), 0.0), bt(14, 0.5))
+    place(buf, power_down(2.0 * B, 1.0), bt(7, 2))
+    for k, idx in enumerate((0, 1, 2, 3, 4)):              # reboot chime after the half-beat of silence
+        place(buf, pan(chip_beep(ct(music.PROG[8], idx, 72), 0.3 * B, 0.6, duty=0.5), -0.4 + 0.2 * k), bt(8, 0.5 + k * 0.25))
+    for bar in range(16):
+        if bar % 4 == 3:                                    # buzz under the 'roll' fills
+            n = secs(0.9 * B)
+            place(buf, pan(bitcrush(saw(np.full(n, 55.0 * (1 + bar / 16)), n) * 0.4, 3, 16) * exp_env(n, 0.3), 0), bt(bar, 3.0))
+    return finish(buf, rt=1.2, mix=0.15, seed=21, target=-21.0)
+
+
 def render(T, role):
     apply_grid(T)
+    y = _render(T, role)
+    if T.get("glitch_fx") and role != "glitch":
+        y = glitch_fx(y)
+    return y
+
+
+def _render(T, role):
+    if role == "glitch":
+        return stem_glitchfx(T)
     if role == "lead":
         if T.get("lead") == "lullaby":
             return music.stem_lullaby()
@@ -1102,7 +1261,7 @@ THEMES = [
     M(id="glitch", name="未完成的房间", kind="battle", bpm=120, tonic=1, scale=MINOR, shift=-1,
       prog=["C#m", "C#m", "C", "G#", "C#m", "A", "Bb", "G#", "F#m", "G", "F#m", "C#m", "A", "Bb", "G#sus4", "G#"],
       lead="chiplead", lead_lo=72, pad="synth", pad_crush=True, pulse="glitch", bass="chip", high="chiparp", high_lo=72,
-      drums="chipkit", lift=0,
+      drums="chipkit", lift=0, glitch_fx=True, extra_roles=["glitch"],
       melody=dict(a=[(0, 0, .25), (.25, 2, .25), (.5, 4, .5), (1, 3, .5), (1.5, 2, .25), (1.75, ("c", 2, -1), .25), (2, 1, 1), (3, 4, .5), (3.5, 0, .5)],
                   b=[(0, 2, .5), (.5, 2, .5), (1, ("c", 2, 1), .5), (1.5, 3, .5), (2, 1, 2)],
                   c=[(0, 4, .25), (.25, 3, .25), (.5, 2, .25), (.75, 1, .25), (1, 0, 1), (2, 4, 1), (3, ("c", 4, -1), 1)],
@@ -1124,4 +1283,4 @@ BY_ID = {t["id"]: t for t in THEMES}
 
 
 def roles_of(T):
-    return BATTLE_ROLES if T["kind"] == "battle" else CALM_ROLES
+    return (BATTLE_ROLES if T["kind"] == "battle" else CALM_ROLES) + T.get("extra_roles", [])

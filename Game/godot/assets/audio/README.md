@@ -171,3 +171,4 @@ python tools/audio/make_themes.py --preview     # 另写 tools/audio/_previews/ 
 - 哪里放哪首、每级强度各层多响：`data/music.json`。
 - 格式 Ogg Vorbis q3（约 112 kbps）。Godot 里 Ogg 循环是采样级无缝的（实测和 WAV 一样）。
 - 校验：长度 = 16 小节、峰值不过 0 dBFS、循环接缝（跳变 ≤ 1.5 倍典型跳变，接缝高频 < 其他小节线 3 倍）。
+- 故障房（`glitch`）多一条 `glitch` 分轨，而且所有分轨按 `themes.py` 的 `GLITCH_PLAN` 做同一套故障剪辑（策划案 33 §3.1）。
