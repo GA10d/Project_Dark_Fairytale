@@ -475,6 +475,7 @@ func kill(u) -> void:
 	var od: Dictionary = unit_rule(u).get("on_death", {})
 	if od.has("ground") and not s.solid(u.pos): set_ground(u.pos, str(od["ground"]), "死亡")
 	if od.has("split") and u.side == "enemy": _split(u, od["split"])
+	if u.burn > 0 and unit_rule(u).get("kindling", {}).get("on_death", false): kindle(u)   # 草身：烧着死掉，原地剩一堆火
 	if u.side == "enemy" and u.burn > 0: _pass_lamp(u)
 	if u.uid == s.bounty_uid and s.bounty_gold > 0:
 		# 碎镜子：击杀被标记的敌人得金钱
@@ -571,10 +572,27 @@ func run_fx(u, rows: Array, c: Vector2i) -> void:
 func unit_react(u, el: String, n := -1) -> void:
 	if u.side == "target" and not obj_accepts(u, el): return   # D58：守护目标不吃状态（目标物另有 accept）
 	if el in unit_rule(u).get("reaction_immune", []): return
+	var b0: int = u.burn
 	for row in s.rs["unit_reactions"]:
 		if row["el"] != el or not _fx_match(u, row): continue
 		_fx_apply(u, row, u.pos, n if n >= 0 else num(row.get("n", 1)))
-		if not row.get("pass", false) or not u.alive: return
+		if not row.get("pass", false) or not u.alive: break
+	if el == "火" and u.alive and u.burn > b0: kindle(u)
+
+## 草身（units.json 的 kindling）：草系敌人像草一样，被点着（燃烧层数变多）时脚下也烧起来。
+## 只烧空地和可燃地形（草、荆棘、油渍、熔蜡按各自的点燃规则）；水、冰、坑这些不着。脚下已经是火焰就不续时，
+## 免得站着不动的敌人（稻草人）被自己的火一直续下去。
+func kindle(u) -> void:
+	if not unit_rule(u).has("kindling") or s.solid(u.pos): return
+	var gn := s.g(u.pos)
+	if gscene(gn, "spread_fire"): return
+	if gn == "":
+		set_ground(u.pos, str(unit_rule(u)["kindling"].get("ground", "火焰")), "草身")
+		react("点燃", u.pos)
+	elif gprop(gn, "flammable"):
+		element_ground(u.pos, "火")
+	else: return
+	ev.append({"t": "kindle", "uid": u.uid, "cell": u.pos})
 
 # ---------------------------------------------------------------- 元素
 func add_burn(u, n: int) -> void:

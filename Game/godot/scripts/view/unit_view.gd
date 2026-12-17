@@ -23,6 +23,11 @@ const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.
 	"cooker": 0.7, "trunk": 0.7, "ratking": 0.48, "spiderqueen": 0.75, "eggsac": 0.9, "crow": 0.5,
 	"scarecrow": 1.77, "scarecrow2": 1.8, "shroom": 1.06, "shroom2": 1.2,
 	"pigeon": 0.6, "icicle": 0.62, "snowman": 0.7, "snowball": 0.46, "vane": 1.75, "vane2": 1.65, "snowking": 1.65, "blackcat": 1.52}
+## 夜景里太暗、看不清轮廓的单位：[边光颜色, 边光强度, 底亮, 边光宽窄（越大越细）]（shaders/rim）
+## 影子只描一圈细边、身体保持黑，还是"一团影子"
+const RIM := {"crow": [Color(0.62, 0.74, 1.0), 0.9, 0.1, 2.4], "shade": [Color(0.7, 0.55, 1.0), 1.1, 0.02, 3.2],
+	"oak": [Color(0.78, 0.92, 0.6), 0.8, 0.03, 2.8], "oak2": [Color(0.78, 0.92, 0.6), 0.8, 0.03, 2.8], "oak3": [Color(1.0, 0.78, 0.5), 0.8, 0.03, 2.8],
+	"blackcat": [Color(0.7, 0.8, 1.0), 0.8, 0.03, 2.8], "pigeon": [Color(0.62, 0.74, 1.0), 0.7, 0.06, 2.6], "vane": [Color(0.62, 0.8, 1.0), 0.7, 0.04, 2.8], "vane2": [Color(0.62, 0.8, 1.0), 0.7, 0.04, 2.8]}
 
 var uid := 0
 var kind := ""
@@ -68,6 +73,9 @@ func setup(u, camera: Camera3D) -> void:
 	flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	flash_mat.albedo_color = Color(1, 1, 1, 0)
+	if RIM.has(kind):
+		var rim: Array = RIM[kind]
+		flash_mat.next_pass = FX.smat("rim", {"col": rim[0], "strength": rim[1], "fill": rim[2], "power": rim[3]})
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		mi.material_overlay = flash_mat
 	# 敌人：脚下一圈暗红光，我方：元素色

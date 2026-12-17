@@ -666,6 +666,9 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 			var items := []
 			for ic in bt[0]: items.append([ic, Color(1.0, 0.8, 0.35)])
 			_row(items, bt[1])
+		var kd: Dictionary = Rules.unit_rule(unit).get("kindling", {})
+		if unit.side == "enemy" and not kd.is_empty():
+			_row([["grass", Color(0.6, 0.95, 0.4)], ["fire", Color(1.0, 0.55, 0.2)]], "草身：被点着时脚下的空地、草地也烧起来" + ("；烧着死掉，原地留一堆火" if kd.get("on_death", false) else ""))
 		var trt: Dictionary = Rules.unit_rule(unit).get("trait", {})
 		if unit.side == "enemy" and not trt.is_empty():
 			# 机制 Boss 的「怎么打它」（19 §1）+ 现在的状态
