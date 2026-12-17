@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform float width = 8.0;
 uniform int night = 0;
+uniform float show_grid = 1.0;   // 安全屋不画格子
 varying vec2 wp;
 void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;}
 float rnd(vec2 a){
@@ -66,7 +67,7 @@ ALBEDO=wood*(1.-joint*.46)*(.5+.5*inside)*.35;
  ROUGHNESS=night==1?.32+grain*.24:.69+board*.19;
  SPECULAR=night==1?.37:.27;
 vec3 ink=vec3(.036,.091,.142);
- vec3 e=ink*(grid*inside*.42+stroke(sd,.011,aa)*.86);
+ vec3 e=ink*(grid*inside*.42+stroke(sd,.011,aa)*.86)*show_grid;
  // West sash. Coordinates in the window plane; projected to the floor along the moon direction.
  vec2 uv=vec2(wp.y+.12-(p.x+1.1)*.31,(p.x+1.1)*.94-.5);
  vec2 sash=abs(fract(uv/vec2(.823,.98)+.5)-.5);

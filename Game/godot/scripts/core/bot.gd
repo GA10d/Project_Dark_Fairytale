@@ -7,10 +7,17 @@ extends RefCounted
 ## 每改变一次地形或状态 +1；每解除一条打到我方的敌人意图 +6；走得越远略微扣分。
 ## noise > 0 时给每个候选加一点随机分，让平衡报告能跑出不同的对局。
 
-## 这个单位当前能用的主动技能（不含被动；火01 狂怒时普攻换成扑火）
+## 这个单位当前能用的主动技能（不含被动；火01 狂怒时普攻换成扑火）。
+## 带了配装（u.loadout，含附属技能）就只给配装里的，按配装顺序。
 static func skills_of(u) -> Array:
 	var out := []
-	for sk in Data.skills_of(u.kind):
+	var all: Array = Data.skills_of(u.kind)
+	if not u.loadout.is_empty():
+		all = []
+		for sid in u.loadout:
+			for sk in Data.skills_of(u.kind):
+				if sk["id"] == sid: all.append(sk)
+	for sk in all:
 		if sk.get("kind") == "被动": continue
 		if u.kind == "fire01":
 			if sk["name"] == "扑火" and u.rage <= 0: continue

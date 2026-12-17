@@ -22,6 +22,7 @@ var hover := Vector2i(-99, -99)
 var reach := {}
 var test_mode := ""
 var over := false
+var pause_menu
 static var next_room := {}
 
 func _ready() -> void:
@@ -33,8 +34,11 @@ func _ready() -> void:
 	var timeline = Show.new(self)
 	if timeline is Node: add_child(timeline)
 	show = timeline
-	var pause_menu := preload("res://scripts/view/pause_menu.gd").new()
+	pause_menu = preload("res://scripts/view/pause_menu.gd").new()
+	pause_menu.run_mode = Meta.in_run()
+	pause_menu.room1_cleared = Meta.in_run() and Meta.run["room1_cleared"]
 	add_child(pause_menu)
+	pause_menu.home_requested.connect(func(): Meta.end_run("abandon"))
 	pause_menu.shade.theme = hud.root.theme
 	pause_menu.restart_requested.connect(func(): _change_room(level_i, phase != "select"))
 	pause_menu.level_requested.connect(func(index: int): _change_room(index, false))
@@ -47,6 +51,10 @@ func _ready() -> void:
 	hud.hero_pressed.connect(func(uid): _select(uid))
 	hud.heroes_chosen.connect(func(k): hero_kinds = k; _start_level())
 	hud.result_closed.connect(_on_result)
+	if Meta.in_run() and next_room.is_empty():
+		# 从安全屋出发：第一个房间，默认带队伍里的前 3 只上场
+		level_i = 0
+		hero_kinds = Meta.run["team"].slice(0, 3)
 	Audio.start_music()
 	Audio.set_intensity(0)
 	var args := OS.get_cmdline_user_args()
@@ -153,11 +161,16 @@ func _begin_select() -> void:
 	var gt: String = HUD.GOAL_TEXT[LL["goal"]]
 	if "%d" in gt: gt = gt % LL["rounds"]
 	hud.set_visible_hud(false)
-	hud.show_select("%s · %s" % [LL["title"], LL["sub"]], HUD.GOAL_ICON[LL["goal"]], gt, hero_kinds)
+	var pool: Array = Meta.run["team"] if Meta.in_run() else HUD.HERO_NAME.keys()
+	var los := {}
+	for k in pool: los[k] = Meta.battle_loadout(k)
+	hud.show_select("%s · %s" % [LL["title"], LL["sub"]], HUD.GOAL_ICON[LL["goal"]], gt, hero_kinds.filter(func(k): return pool.has(k)), pool, los)
 
 func _start_level() -> void:
 	L = Levels.LIST[level_i]
 	s = Levels.build(level_i, hero_kinds)
+	for u in s.alive_units("hero"): u.loadout = Meta.battle_loadout(u.kind)
+	Meta.note_battle(hero_kinds)
 	flow = Flow.new(s, L)
 	over = false
 	hud.set_visible_hud(false)
@@ -718,14 +731,23 @@ func _finish(win: bool) -> void:
 		sfx.tint(Color(1, 0.9, 0.7, 0.12), 1.5)
 	else:
 		sfx.desat(0.9, 1.5)
+	var downed := []
+	for u in s.units:
+		if u.side == "hero" and not u.alive: downed.append(u.kind)
+	Meta.note_battle_end(level_i, win, downed)
+	if Meta.in_run(): pause_menu.room1_cleared = Meta.run["room1_cleared"]
 	await get_tree().create_timer(1.2, false).timeout
-	hud.show_result(win, level_i >= Levels.LIST.size() - 1)
+	hud.show_result(win, level_i >= Levels.LIST.size() - 1, Meta.in_run())
 	if test_mode != "": return
 
-func _on_result(retry: bool) -> void:
+## action：next（下一夜）/ retry（再试一次）/ clear（通关回家）/ be（失败回家）
+func _on_result(action: String) -> void:
 	sfx.tint(Color(1, 1, 1, 0), 0.3)
 	sfx.desat(0.0, 0.3)
-	if not retry:
+	if action in ["clear", "be"]:
+		Meta.end_run(action)
+		return
+	if action == "next":
 		level_i = (level_i + 1) % Levels.LIST.size()
 	_begin_select()
 

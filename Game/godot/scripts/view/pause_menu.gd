@@ -2,6 +2,13 @@ extends CanvasLayer
 
 signal restart_requested
 signal level_requested(index: int)
+signal home_requested
+
+## 安全屋里：只有继续 / 退出
+var home_mode := false
+## 一局进行中：多一个"回家"（放弃这一局）；room1_cleared = 打完第 1 个房间（放弃也结算）
+var run_mode := false
+var room1_cleared := false
 
 var shade := ColorRect.new()
 var choices := VBoxContainer.new()
@@ -69,9 +76,21 @@ func _display(next: String) -> void:
 		"pause":
 			heading.text = "游戏暂停"
 			_button("继续游戏", _resume)
-			_button("重来本关", _display.bind("restart"))
-			_button("选择关卡", _display.bind("levels"))
+			if not home_mode:
+				_button("重来本关", _display.bind("restart"))
+				_button("选择关卡", _display.bind("levels"))
+				if run_mode: _button("回家", _display.bind("home"))
 			_button("退出游戏", _display.bind("quit"))
+		"home":
+			heading.text = "回安全屋？"
+			if not room1_cleared:
+				var note := Label.new()
+				note.text = "现在放弃，这一局不算出征"
+				note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				note.add_theme_color_override("font_color", Color(1, 0.75, 0.55))
+				choices.add_child(note)
+			_button("返回", _display.bind("pause"))
+			_button("放弃这一局，回家", home_requested.emit)
 		"levels":
 			heading.text = "选择关卡"
 			for i in Levels.LIST.size():
@@ -84,7 +103,9 @@ func _display(next: String) -> void:
 			_button("返回", _display.bind("pause"))
 			if page == "restart": _button("重新开始", restart_requested.emit)
 			else: _button("退出游戏", _quit_game)
-	choices.get_child(1).grab_focus()
+	for child in choices.get_children():
+		if child is Button:
+			child.grab_focus(); break
 
 func _quit_game() -> void:
 	set_process_input(false)
