@@ -49,7 +49,7 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 141, "遗物池应为 141 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 25 主卧 6 件进池以后），实际 %d" % ids.size())
+	ok(ids.size() == 141, "遗物池应为 141 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 26 主卧 6 件进池以后），实际 %d" % ids.size())
 	var want := {"common": 40, "rare": 36, "legendary": 11, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4}
 	var got := {}
 	for id in ids:
@@ -1167,7 +1167,7 @@ func test_new_element_relics() -> void:
 	ok(z.pos == Vector2i(3, 1), "风铃：风攻推 2 格，实际 %s" % z.pos)
 	ok(Relics.eligible("r_wind_chime", [], ["wind01"]), "风铃：带了风系怪物进池")
 
-# ---------------------------------------------------------------- 主卧（策划案 25）
+# ---------------------------------------------------------------- 主卧（策划案 26）
 func test_master_eye_mask() -> void:
 	var s := rb(["r_eye_mask"])
 	var h := tough(s, "fire01", "hero", Vector2i(3, 3))
