@@ -111,7 +111,7 @@ func _play(L: Dictionary, team: Array, noise: float, skill_use: Dictionary, reac
 			if e["t"] == "heart" and e.has("kind"): reactions[e["kind"]] = reactions.get(e["kind"], 0) + 1
 			if e["t"] == "death" and e.get("side", "") == "enemy": tally["kills"] += 1
 	flow.begin_plan()
-	for e in flow.enemies_in_order(): flow.plan_one(e, false)
+	for e in flow.plan_queue(): flow.plan_one(e, false)
 	flow.schedule_spawns()
 	var result := ""
 	for round_i in MAX_ROUNDS:
@@ -153,7 +153,7 @@ func _play(L: Dictionary, team: Array, noise: float, skill_use: Dictionary, reac
 			if result != "": break
 		if result != "": break
 		flow.begin_plan()
-		for e in flow.enemies_in_order(): flow.plan_one(e, true)
+		for e in flow.plan_queue(): flow.plan_one(e, true)
 		for sp in s.pending_spawns: count_ev.call(flow.emerge_one(sp)["ev"])
 		s.pending_spawns = []
 		flow.plan_new()

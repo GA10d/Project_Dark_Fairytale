@@ -82,6 +82,7 @@ var busy := false
 var rest := {}   # 部件的初始变换
 var affix := ""  # 精英词缀（15 §6）：星标旁边加词缀图标
 var clock := 0   # Boss 时钟（15 §7）：还有几轮放大招；0 = 没有时钟
+var order := 0   # 出手顺序（38 §3）：这一轮第几个出手；0 = 没有宣告
 var rank := ""   # boss（首领：放大、王冠）/ elite（精英：略大、星标）
 var glow: OmniLight3D       # 电视屏幕 / 鼠标肚皮的光（待机时闪）
 var screen_mat: ShaderMaterial
@@ -1145,6 +1146,16 @@ func refresh_status() -> void:
 		var ab := _sprite(str(ad.get("icon", "star")), Color(0.85, 0.55, 1.0), 0.0026)
 		ab.position = Vector3(x0 - w - 0.06 - 0.16, 0.01, 0)
 		status_root.add_child(ab)
+	if order > 0:
+		# 出手顺序（38 §3）：排在词缀、星标左边
+		var ox := x0 - w - 0.06 - (0.16 if rank != "" else 0.0) - (0.16 if affix != "" else 0.0) - (0.04 if rank != "" or affix != "" else 0.0)
+		var ob := _sprite("order", Color(0.92, 0.22, 0.18), 0.0034)
+		ob.position = Vector3(ox, 0.01, 0)
+		status_root.add_child(ob)
+		var ol := _label(str(order), Color(1, 1, 1), 40)
+		ol.outline_size = 10
+		ol.position = ob.position + Vector3(0, -0.005, 0.01)
+		status_root.add_child(ol)
 	if clock > 0:
 		# 时钟：沙漏 + 还有几轮；到 1 变红（这一轮宣告的就是大招）
 		var cc := Color(1.0, 0.3, 0.25) if clock == 1 else Color(1.0, 0.85, 0.5)
@@ -1197,6 +1208,12 @@ func sync(u) -> void:
 func set_clock(n: int) -> void:
 	if n == clock: return
 	clock = n
+	refresh_status()
+
+## 出手顺序（38 §3）：血条左边一个红色圆牌写着第几个出手
+func set_order(n: int) -> void:
+	if n == order: return
+	order = n
 	refresh_status()
 
 # ---------------------------------------------------------------- 状态特效

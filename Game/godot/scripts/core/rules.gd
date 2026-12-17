@@ -452,6 +452,7 @@ func atk_bonus(src, t, base: int) -> int:
 func damage(u, amount: int, kind: String) -> void:
 	if u == null or not u.alive or amount <= 0: return
 	if obj_role(u) == "device": return      # 客厅的电器（电视、落地扇）：打不坏，电从它身上过
+	if actor != null and actor.side == "hero" and u.side == "enemy": u.grudge = actor.uid     # 记仇（38 §4）
 	# 仇人（21）：记下这回合谁打过这个敌人
 	if not s.rivals.is_empty() and actor != null and actor.side == "hero" and s.phase == "player" and u.side == "enemy":
 		var who: Array = s.hit_turn.get(u.uid, [])

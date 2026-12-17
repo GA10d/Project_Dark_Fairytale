@@ -30,7 +30,7 @@ func deploy(placement: Dictionary) -> bool:
 func open() -> void:
 	flow.battle_start()
 	flow.begin_plan()
-	for e in flow.enemies_in_order(): flow.plan_one(e, false)
+	for e in flow.plan_queue(): flow.plan_one(e, false)
 	flow.after_opening()
 	flow.schedule_spawns()
 	_player_turn()
@@ -95,7 +95,7 @@ func end_turn() -> void:
 		flow.execute(e)
 		if _check(): return
 	flow.begin_plan()
-	for e in flow.enemies_in_order(): flow.plan_one(e, true)
+	for e in flow.plan_queue(): flow.plan_one(e, true)
 	for sp in s.pending_spawns: flow.emerge_one(sp)
 	s.pending_spawns = []
 	flow.plan_new()

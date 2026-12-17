@@ -946,6 +946,95 @@ func test_ai_judge_api() -> void:
 	ok(m["hero_loss"] == 2 and m["loss"].get(h.uid, 0) == 2 and m["hero_down"] == 0, "metrics：我方掉 2")
 	ok(EnemyAI.judge(s, after, EnemyAI.weights("crawler")) == 12 and EnemyAI.judge(s, after, EnemyAI.weights("crawler"), {h.uid: 2}) == 0, "judge：直接伤害不重复算")
 
+# ---------------------------------------------------------------- 38：敌人协同（出手顺序、封走位）和性格标签
+func test_ai_order_setup_before_payoff() -> void:
+	# 漏电 uid 小，但吹泡是打底的（水）：吹泡先规划、先出手，漏电排在后面，头上标 1、2
+	var s := board()
+	var sp := s.add_unit("sparker", "enemy", Vector2i(3, 4))
+	var bub := s.add_unit("bubbler", "enemy", Vector2i(5, 1))
+	s.add_unit("fire01", "hero", Vector2i(3, 2))
+	s.add_unit("poison01", "hero", Vector2i(5, 4))
+	ok(EnemyAI.prio(bub) < EnemyAI.prio(sp), "吹泡（水）档位比漏电（电）靠前：%d < %d" % [EnemyAI.prio(bub), EnemyAI.prio(sp)])
+	var fl := Flow.new(s, {})
+	fl.begin_plan()
+	var q := fl.plan_queue()
+	ok(q[0] == bub and q[1] == sp, "规划顺序：先吹泡再漏电")
+	for e in q: fl.plan_one(e, false)
+	ok(bub.order == 1 and sp.order == 2, "宣告时排号：吹泡 1、漏电 2，实际 %d、%d" % [bub.order, sp.order])
+	var ex := fl.enemies_in_order()
+	ok(ex[0] == bub and ex[1] == sp, "执行顺序跟着排号走，不再按 uid")
+	var rk := EnemyAI.ranks(s)
+	ok(rk.get(bub.uid) == 1 and rk.get(sp.uid) == 2, "头上标的号")
+	fl.execute(bub)
+	ok(EnemyAI.ranks(s).get(sp.uid) == 2 - 1, "前面的出完手，后面的号往前补")
+
+func test_ai_order_projects_by_order() -> void:
+	# 出手在后面的敌人才看得见前面的宣告：漏电先出手时，吹泡的宣告不算进它的模拟
+	var s := board()
+	var bub := s.add_unit("bubbler", "enemy", Vector2i(5, 1))
+	var e := s.add_unit("sparker", "enemy", Vector2i(3, 4))
+	s.add_unit("fire01", "hero", Vector2i(3, 2))
+	var b := s.add_unit("poison01", "hero", Vector2i(5, 4))
+	bub.intent = {"skill": "吹泡", "dir": Vector2i(0, 1), "offset": Vector2i(0, 3)}
+	bub.order = 2; e.order = 1
+	var p := EnemyAI.project(s, e)
+	ok(not p.unit(b.uid).wet, "漏电排第 1：吹泡还没泼")
+	e.order = 3
+	ok(EnemyAI.project(s, e).unit(b.uid).wet, "漏电排第 3：吹泡已经泼湿了")
+
+func test_ai_pin_prefers_rooted() -> void:
+	# 两只一样能咬：定身的那只躲不掉（封走位 38 §2），咬它
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	var a := s.add_unit("poison01", "hero", Vector2i(3, 2))
+	var b := s.add_unit("fire01", "hero", Vector2i(4, 3))
+	_with_tags("crawler", [], func():
+		var first: int = EnemyAI.plan(s, e, {}, {}, {}, false)["victim"]
+		var other = b if first == a.uid else a
+		other.rooted = 2
+		var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+		ok(res["victim"] == other.uid, "定身的躲不掉：改咬它，实际 %d（定身的 %d）" % [res["victim"], other.uid]))
+
+func test_ai_pin_net_shot() -> void:
+	# 墙角的我方已经被瞄准、只剩一格退路：后面的敌人去堵那一格，而不是再打它一次
+	var s := board()
+	var h := s.add_unit("poison01", "hero", Vector2i(0, 0))
+	h.move = 1
+	s.props[Vector2i(0, 1)] = "box"
+	var e := s.add_unit("crawler", "enemy", Vector2i(2, 0))
+	var esc := EnemyAI.escapes(s, {Vector2i(0, 0): true}, {})
+	ok(esc[h.uid]["free"].size() == 1 and esc[h.uid]["free"].has(Vector2i(1, 0)), "退路只有 (1,0)")
+	_with_tags("crawler", [], func():
+		var res := EnemyAI.plan(s, e, {h.uid: 1, "n%d" % h.uid: 1}, {}, {Vector2i(0, 0): true}, false)
+		ok(not res["intent"].is_empty() and res["intent"]["offset"] == Vector2i(-1, 0), "咬空格 (1,0)，堵住最后一格退路，实际 %s" % res["intent"])
+		var w0 := EnemyAI.weights("crawler").duplicate()
+		EnemyAI._w_cache["crawler"] = w0.merged({"pin": 0, "trap": 0}, true)
+		var off := EnemyAI.plan(s, e, {h.uid: 1, "n%d" % h.uid: 1}, {}, {Vector2i(0, 0): true}, false)
+		ok(off["intent"].is_empty(), "封走位关掉：不会去咬空格"))
+
+func test_ai_tag_flanker_and_grudge() -> void:
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	var a := s.add_unit("poison01", "hero", Vector2i(3, 2))
+	var b := s.add_unit("fire01", "hero", Vector2i(4, 3))
+	s.add_unit("elec01", "hero", Vector2i(6, 3))      # b 身边 2 格有队友，a 是落单的
+	_with_tags("crawler", ["flanker"], func():
+		ok(EnemyAI.plan(s, e, {}, {}, {}, false)["victim"] == a.uid, "包抄：咬落单的"))
+	var r := Rules.new(s)
+	r.actor = b
+	r.damage(e, 1, "物理")
+	ok(e.grudge == b.uid, "被打中记下是谁打的")
+	_with_tags("crawler", ["grudge"], func():
+		ok(EnemyAI.plan(s, e, {}, {}, {}, false)["victim"] == b.uid, "记仇：咬上一次打它的"))
+
+func test_ai_tag_restless() -> void:
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	s.add_unit("poison01", "hero", Vector2i(3, 2))
+	_with_tags("crawler", ["restless"], func():
+		var res := EnemyAI.plan(s, e, {}, {}, {}, true)
+		ok(res["cell"] != Vector2i(3, 3) and not res["intent"].is_empty(), "闲不住：换个格子再咬，实际 %s" % res["cell"]))
+
 # ---------------------------------------------------------------- 15：儿童房、浴室的新敌人和新规则
 func intent_(e, skill: String, d: Vector2i, off := Vector2i(99, 99)) -> void:
 	e.intent = {"skill": skill, "dir": d, "offset": d if off == Vector2i(99, 99) else off}

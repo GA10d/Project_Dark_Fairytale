@@ -456,7 +456,7 @@ func test_v_broken_puppet() -> void:
 	var s := Levels.build(0, ["fire01", "water01", "elec01"], ["r_broken_puppet"])
 	var fl := Flow.new(s, Levels.LIST[0])
 	fl.begin_plan()
-	for e in fl.enemies_in_order(): fl.plan_one(e, false)
+	for e in fl.plan_queue(): fl.plan_one(e, false)
 	var ev := fl.after_opening()
 	ok(s.alive_units("enemy").all(func(e): return e.intent.is_empty()), "断线木偶：第 1 回合敌人不攻击")
 	ok(has_ev(ev, "relic", "id", "r_broken_puppet"), "断线木偶发遗物事件")
