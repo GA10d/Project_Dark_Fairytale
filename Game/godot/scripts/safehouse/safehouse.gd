@@ -420,6 +420,34 @@ func fidget(kind: String) -> void:
 			await v.cast_pose(0.2)
 			for i in 3:
 				_puff(cell_pos(n["target"], 0.15) + Vector3(randf_range(-.25, .25), 0, randf_range(-.25, .25)), Color(0.7, 0.68, 0.66))
+		"steam_spin":
+			# 铁皮小火车：冒一口白汽，在积木旁边原地转一圈（策划案 20 §3）
+			v.face_point(tgt)
+			for i in 2:
+				_puff(v.position + Vector3(0, 0.75 + i * 0.2, 0), Color(0.95, 0.95, 0.95))
+			await get_tree().create_timer(0.3).timeout
+			var tw := create_tween()
+			tw.tween_property(v.model, "rotation:y", v.model.rotation.y + TAU, 0.9).set_trans(Tween.TRANS_SINE)
+			await tw.finished
+		"blow_bubble":
+			# 泡泡：对着洗手盆吹出一个小泡泡，飘一会儿破掉
+			v.face_point(tgt)
+			await v.cast_pose(0.2)
+			var mi := MeshInstance3D.new()
+			var sm := SphereMesh.new(); sm.radius = 0.09; sm.height = 0.18
+			mi.mesh = sm
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(0.85, 0.93, 1.0, 0.4); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.02; m.rim_enabled = true; m.rim = 1.0
+			mi.material_override = m
+			add_child(mi)
+			var p0 := v.position + Vector3(0, 0.6, 0)
+			mi.position = p0
+			var tw := create_tween()
+			tw.tween_property(mi, "position", p0.lerp(tgt, 0.5) + Vector3(0, 0.7, 0), 1.6).set_trans(Tween.TRANS_SINE)
+			await tw.finished
+			_puff(mi.position, Color(0.85, 0.93, 1.0))
+			mi.queue_free()
 		_:
 			await v.cast_pose(0.3)
 	await get_tree().create_timer(0.6).timeout

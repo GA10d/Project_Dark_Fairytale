@@ -1,0 +1,71 @@
+{
+ "schema": 1,
+ "id": "ev_track_set",
+ "title": "轨道玩具套装",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "地上摊着一整盒轨道玩具，弯道、直道、道岔，拼了一半。最后一截轨道还捏在谁的手心里。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把那一圈拼完",
+   "preview": "下一场：地图中间铺一圈玩具轨道（顺时针，每轮把上面的单位送 1 格）；+30 金",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "track_loop"
+      }
+     ]
+    },
+    {
+     "op": "gold",
+     "v": 30
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把轨道收进盒子",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "【蓝】小火车认得这套轨道",
+   "preview": "队伍里有铁皮小火车：得到它的一件专属遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "pool": "exclusive",
+     "unit": "train01"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "train01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

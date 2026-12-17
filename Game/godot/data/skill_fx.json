@@ -149,6 +149,26 @@
   "狂风": {"icon": "gale"},
   "吹散": {"icon": "fog", "target": "gas", "effects": [{"op": "scatter", "n": 2}]},
   "风眼": {"icon": "eye"},
-  "风筝线": {"icon": "kite"}
+  "风筝线": {"icon": "kite"},
+  "鸣笛": {"icon": "screech"},
+  "铁皮": {"icon": "wall"},
+  "冲刺": {"icon": "roll", "target": "dash", "effects": [{"op": "dash"}]},
+  "铺轨": {"icon": "track", "effects": [{"op": "lay_track"}]},
+  "调头": {"icon": "dir", "target": "track", "effects": [{"op": "flip_track"}]},
+  "车厢": {"icon": "soldier"},
+  "脱轨": {"icon": "crack", "target": "track", "effects": [{"op": "derail", "n": 2}]},
+  "加速": {"icon": "flow"},
+  "连环撞": {"icon": "fist"},
+  "汽笛": {"icon": "steam", "effects": [{"op": "reverse_area"}]},
+  "泡泡水": {"icon": "bubble", "effects": [{"op": "attack"}, {"op": "place_ground", "ground": "泡沫", "cells": "area", "only_on": [""]}]},
+  "泡身": {"icon": "wet"},
+  "泡泡盾": {"icon": "shield", "target": "ally", "effects": [{"op": "bubble_shield"}]},
+  "困泡": {"icon": "trap", "target": "enemy", "effects": [{"op": "bubble_trap"}]},
+  "泡沫浴": {"icon": "puddle", "effects": [{"op": "attack"}, {"op": "place_ground", "ground": "泡沫", "cells": "area", "only_on": [""]}]},
+  "浮起": {"icon": "drip"},
+  "肥皂水": {"icon": "slide", "effects": [{"op": "soap"}]},
+  "大泡泡": {"icon": "globe", "effects": [{"op": "team_shield", "cap": 2}]},
+  "静电": {"icon": "zap"},
+  "连泡": {"icon": "web"}
  }
 }

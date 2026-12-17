@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "id": "ev_toy_train",
+ "title": "床底的小火车",
+ "rooms": [
+  "nursery"
+ ],
+ "room_weight": {},
+ "tags": [
+  "recruit"
+ ],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "spare_has",
+   "v": "train01"
+  }
+ ],
+ "ready": true,
+ "text": "床底下传来咔哒、咔哒的声音。一辆红色的铁皮小火车顶着一团灰开了出来，在你脚边停住，车厢里的小锡兵朝你敬了个礼。",
+ "options": [
+  {
+   "id": "A",
+   "text": "让它上车",
+   "preview": "铁皮小火车加入这一局",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "train01",
+     "choices": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把床底的积木都扒出来",
+   "preview": "+30 金",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把它推回床底",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "【蓝】发条兔帮它上紧了发条",
+   "preview": "队伍里有发条兔：铁皮小火车加入这一局，下一场开局我方全部 +1 护盾",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "train01",
+     "choices": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}
