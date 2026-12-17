@@ -61,6 +61,14 @@
   "scarecrow": {"tags": [], "clock": {"every": 3, "skill": "叫乌鸦"}, "phase": {"at": 0.5, "to": "scarecrow2", "name": "着火了", "text": "乌鸦散了。稻草人从杆子上挣下来，身上烧着了"}},
   "scarecrow2": {"tags": ["fireproof"], "clock": {"every": 2, "skill": "燎原"}},
   "shroom": {"tags": ["grass_lover"], "clock": {"every": 3, "skill": "蘑菇圈"}, "phase": {"at": 0.5, "to": "shroom2", "name": "孢子云", "text": "蘑菇王的伞盖裂开了，孢子飘满了院子"}},
-  "shroom2": {"tags": [], "clock": {"every": 2, "skill": "爆孢"}}
+  "shroom2": {"tags": [], "clock": {"every": 2, "skill": "爆孢"}},
+  "pigeon": {"tags": []},
+  "icicle": {"tags": ["sniper"]},
+  "snowman": {"tags": ["sniper"], "max": 1},
+  "vane": {"tags": [], "clock": {"every": 3, "skill": "转风"}, "phase": {"at": 0.5, "to": "vane2", "name": "暴风雪", "text": "风向鸡从杆子上挣断下来。雪横着刮，屋顶上什么都站不稳"}},
+  "vane2": {"tags": [], "skill": "铁喙", "clock": {"every": 2, "skill": "暴风雪"}},
+  "snowking": {"tags": [], "clock": {"every": 3, "skill": "塌雪"}},
+  "snowball": {"tags": []},
+  "blackcat": {"tags": ["finisher"], "clock": {"every": 3, "skill": "炸毛"}}
  }
 }

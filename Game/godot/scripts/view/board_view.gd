@@ -112,6 +112,8 @@ func _make_ground(gname: String, c: Vector2i) -> Node3D:
 		"泥": return _liquid(Color(0.08, 0.05, 0.02), Color(0.32, 0.22, 0.12), Color(0, 0, 0))
 		"泡沫": return _foam()
 		"油渍": return _oil()
+		"积雪": return _snow()
+		"瓦坡": return _slope(dir)
 	return null
 
 static func _mat(col: Color, rough := 0.6, metal := 0.0, alpha := 1.0) -> StandardMaterial3D:
@@ -165,6 +167,102 @@ func _oil() -> Node3D:
 		mi.rotation.y = randf_range(0.0, PI)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(mi)
+	return n
+
+## 积雪（屋顶）：盖满一格的软雪堆，几团鼓包，表面有几点闪光。和冰面（贴地、透明的蓝）、泡沫（水上的泡泡）分开：雪是不透明的哑光白，鼓起来
+func _snow() -> Node3D:
+	var n := Node3D.new()
+	var white := _mat(Color(0.86, 0.9, 0.97), 0.95)
+	white.emission_enabled = true
+	white.emission = Color(0.55, 0.62, 0.78)
+	white.emission_energy_multiplier = 0.12
+	var shade := _mat(Color(0.66, 0.73, 0.86), 0.95)
+	var mounds := [[Vector3(0, 0, 0), Vector3(0.96, 0.12, 0.96), white]]
+	for sx in [-1, 1]:
+		for sz in [-1, 1]:     # 四个角也盖上，整格是雪，不是一个圆垫子
+			mounds.append([Vector3(sx * 0.3, 0.0, sz * 0.3), Vector3(randf_range(0.36, 0.44), randf_range(0.08, 0.12), randf_range(0.36, 0.44)), white])
+	for i in 4:
+		var a := i * TAU / 4.0 + randf_range(-0.5, 0.5)
+		var r := randf_range(0.1, 0.24)
+		mounds.append([Vector3(cos(a) * r, 0.02, sin(a) * r), Vector3(randf_range(0.3, 0.46), randf_range(0.1, 0.2), randf_range(0.26, 0.4)), white if i % 3 else shade])
+	for m in mounds:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.5; sm.height = 1.0; sm.radial_segments = 14; sm.rings = 7
+		mi.mesh = sm
+		mi.material_override = m[2]
+		mi.scale = m[1]
+		mi.position = m[0]
+		mi.rotation.y = randf() * TAU
+		n.add_child(mi)
+	# 闪光：几颗一明一暗的小星点
+	var glint := FX.glow_mat(Color(0.9, 0.95, 1.0), 2.6)
+	for i in 6:
+		var q := MeshInstance3D.new()
+		var qm := QuadMesh.new(); qm.size = Vector2(0.05, 0.05)
+		q.mesh = qm; q.material_override = glint
+		q.position = Vector3(randf_range(-0.36, 0.36), 0.0, randf_range(-0.36, 0.36))
+		q.position.y = 0.08 + 0.1 * (1.0 - q.position.length() * 1.6)
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(q)
+		var tw := q.create_tween().set_loops()
+		tw.tween_interval(randf_range(0.2, 2.0))
+		tw.tween_property(q, "scale", Vector3.ONE * 1.6, 0.15)
+		tw.tween_property(q, "scale", Vector3.ONE * 0.3, 0.5)
+	return n
+
+## 瓦坡（屋顶）：一条鼓起来的石板瓦斜坡，一排压一排往 dir 那边低下去；上面几道冰蓝的箭头往下滑（每回合把格上的单位往 dir 推一格）
+func _slope(dir: Vector2i) -> Node3D:
+	var n := Node3D.new()
+	var root := Node3D.new()
+	root.rotation.y = atan2(-float(dir.x), -float(dir.y))
+	n.add_child(root)
+	root.add_child(_box(Vector3(0.96, 0.05, 0.96), Vector3(0, 0.025, 0), _mat(Color(0.1, 0.11, 0.14), 0.8)))
+	# 坡面：本地 -z 是下坡方向，上坡那头高 0.17
+	var deck := Node3D.new()
+	deck.rotation.x = -atan2(0.13, 0.92)
+	deck.position.y = 0.1
+	root.add_child(deck)
+	var tones := [_mat(Color(0.2, 0.23, 0.31), 0.5), _mat(Color(0.16, 0.18, 0.25), 0.5), _mat(Color(0.24, 0.27, 0.36), 0.5)]
+	var frost := _mat(Color(0.82, 0.88, 0.97), 0.9)
+	for r in 4:
+		var z := 0.345 - r * 0.23
+		var off := 0.15 if r % 2 else 0.0
+		var x := -0.46 - off
+		var k := 0
+		while x < 0.46:
+			var a := maxf(x, -0.46)
+			var b := minf(x + 0.3, 0.46)
+			if b - a > 0.06:
+				var t := _box(Vector3(b - a - 0.015, 0.035, 0.3), Vector3((a + b) * 0.5, 0.0, z), tones[(r + k) % 3])
+				t.rotation.x = 0.12        # 每片瓦的下沿翘起来压住下一排
+				deck.add_child(t)
+			x += 0.3
+			k += 1
+		deck.add_child(_box(Vector3(0.9, 0.02, 0.035), Vector3(0, 0.028, z - 0.14), frost))   # 下沿积的一道白霜
+	# 箭头：冰蓝、自己发光，顺坡往下走
+	var glow := _mat(Color(0.6, 0.85, 1.0), 0.4)
+	glow.emission_enabled = true
+	glow.emission = Color(0.55, 0.85, 1.0)
+	glow.emission_energy_multiplier = 1.6
+	for i in 2:
+		# 尖朝 -z（下坡）："∨" 的两臂往上坡张开
+		var ch := Node3D.new()
+		ch.add_child(_box(Vector3(0.34, 0.025, 0.085), Vector3(-0.11, 0.06, 0.08), glow, 0.75))
+		ch.add_child(_box(Vector3(0.34, 0.025, 0.085), Vector3(0.11, 0.06, 0.08), glow, -0.75))
+		ch.position.z = 0.22 - i * 0.36
+		deck.add_child(ch)
+		var tw := ch.create_tween().set_loops()
+		tw.tween_property(ch, "position:z", ch.position.z - 0.36, 1.4)
+		tw.tween_property(ch, "position:z", ch.position.z, 0.0)
+	# 下坡那头：一小堆被推下来的雪
+	for i in 3:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = 1.0; sm.radial_segments = 10; sm.rings = 5
+		mi.mesh = sm; mi.material_override = frost
+		mi.scale = Vector3(randf_range(0.18, 0.28), 0.08, 0.12)
+		mi.position = Vector3(-0.3 + i * 0.3 + randf_range(-0.05, 0.05), 0.03, -0.47)
+		root.add_child(mi)
 	return n
 
 ## 冰面：贴地的一块半透明冰，边上斜切，表面几道白色划痕

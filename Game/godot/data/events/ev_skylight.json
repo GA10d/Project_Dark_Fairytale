@@ -1,0 +1,116 @@
+{
+ "schema": 1,
+ "id": "ev_skylight",
+ "title": "天窗外的梯子",
+ "rooms": [
+  "roof"
+ ],
+ "room_weight": {},
+ "tags": [
+  "story"
+ ],
+ "weight": 3,
+ "appear": [],
+ "ready": true,
+ "text": "天窗下面靠着一把木梯子，是孩子爬上来时踩的。从这里往下看，阁楼里还亮着那盏小灯。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把梯子拉上来",
+   "preview": "+1 安稳度；本房间首领战开局多 1 只鸽子（没有退路了）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "pigeon",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "回阁楼里拿件厚衣服",
+   "preview": "本房间首领战：上场的怪物开局护盾 1；−1 安稳度（耽搁了）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把梯子推下去",
+   "preview": "+30 金（梯子上挂着谁的零钱包）；本房间首领：血量 +2",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "boss_boost",
+       "hp": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让水系怪物把梯子冻在屋檐上",
+   "preview": "本房间首领战：开局敌人全部冰冷 2；−10 金",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "chill",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "水"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

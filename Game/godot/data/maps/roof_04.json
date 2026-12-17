@@ -1,0 +1,115 @@
+{
+ "schema": 2,
+ "id": "roof_04",
+ "room": "",
+ "room_type": "roof",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "鸽子窝",
+ "sub": "烟囱后面一窝鸽子蛋，比鸽子还大。",
+ "music_base": 2,
+ "map": [
+  "#S.##.S#",
+  "o......o",
+  "o.s..s.o",
+  "o⇠....⇢o",
+  "o......o",
+  "o.s..s.o",
+  "o......o",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "destroy",
+   "need": 2,
+   "rounds": 5,
+   "object": "cocoon"
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    2,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "destroy",
+ "rounds": 5,
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "objects": [
+  {
+   "kind": "cocoon",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    6,
+    1
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    3,
+    3
+   ]
+  }
+ ]
+}

@@ -38,7 +38,7 @@
   "fall_big_dmg": 3, "spike_dmg": 1, "slide_max": 16,
   "grass_armor": 0, "wind_anchor": 0, "push_clears_gas": 0, "fuse": 0, "elec_guard": 0,
   "explode_heal": 0, "hero_regen": 0, "enemy_regen": 0, "stove_every": 1, "stove_extra": 0, "root_guard": 0, "pit_guard": 0, "phase_heal": 0, "grass_regen": 0,
-  "hero_hp_bonus": 0, "hero_move_bonus": 0, "hero_shield_start": 0, "first_turn_move": 0, "first_turn_dmg": 0, "big_foe_dmg": 0, "hero_dmg_bonus": 0, "turn2_shield": 0, "revive": 0, "freeze_bonus": 0, "snow_scarf": 0, "shatter_bonus": 2, "wax_fire_dur": 0, "seal_dmg": 0, "wax_tears": 0, "photo_bonus": 0, "entangle_bonus": 0, "sweep_bonus": 0, "swirl_bonus": 0, "paper_star": 0, "draft": 0
+  "hero_hp_bonus": 0, "hero_move_bonus": 0, "hero_shield_start": 0, "first_turn_move": 0, "first_turn_dmg": 0, "big_foe_dmg": 0, "hero_dmg_bonus": 0, "turn2_shield": 0, "revive": 0, "freeze_bonus": 0, "snow_scarf": 0, "shatter_bonus": 2, "wax_fire_dur": 0, "seal_dmg": 0, "wax_tears": 0, "photo_bonus": 0, "entangle_bonus": 0, "sweep_bonus": 0, "swirl_bonus": 0, "paper_star": 0, "draft": 0, "slope_guard": 0, "chill_bump": 0, "foe_chill": 0
  },
  "explode": {"to": ""},
  "terrain": {
@@ -91,6 +91,13 @@
   "裂蜡块": {"ui": {"icon": "wax", "col": [0.8, 0.7, 0.5]}, "props": ["block", "fragile"], "bump_to": "", "occupied_to": "熔蜡"},
   "坑洞": {"ui": {"icon": "pit", "col": [0.55, 0.5, 0.65]}, "props": ["fall"]},
   "裂地板": {"ui": {"icon": "crack", "col": [0.8, 0.65, 0.5]}, "props": ["crack"], "crack_to": "坑洞"},
+  "积雪": {"ui": {"icon": "snow", "col": [0.92, 0.95, 1.0]}, "props": ["stop"],
+   "enter": [{"when": "burning", "set": {"burn": 0}, "react": "灭火", "status": "extinguish", "ground_to": "水洼", "else": [{"set": {"chill": 1}, "status": "chill"}]}]},
+  "瓦坡": {"ui": {"icon": "slope", "col": [0.62, 0.66, 0.78]}, "props": ["conveyor"], "conveyor": [0, 1]},
+  "瓦坡↑": {"like": "瓦坡", "conveyor": [0, -1]},
+  "瓦坡→": {"like": "瓦坡", "conveyor": [1, 0]},
+  "瓦坡↓": {"like": "瓦坡", "conveyor": [0, 1]},
+  "瓦坡←": {"like": "瓦坡", "conveyor": [-1, 0]},
   "玩具轨道": {"ui": {"icon": "track", "col": [0.95, 0.6, 0.4]}, "props": ["conveyor"], "conveyor": [0, 1]},
   "玩具轨道↑": {"like": "玩具轨道", "conveyor": [0, -1]},
   "玩具轨道→": {"like": "玩具轨道", "conveyor": [1, 0]},
@@ -112,6 +119,7 @@
   {"el": "火", "ground_prop": "explosive", "special": "explode"},
   {"el": "火", "ground": ["水洼", "水流", "水流↑", "水流→", "水流↓", "水流←", "泡沫"], "to": "雾", "why": "蒸汽", "react": "蒸汽"},
   {"el": "火", "ground": ["冰面", "冰刺"], "to": "水洼", "why": "融化", "react": "融化"},
+  {"el": "火", "ground": "积雪", "to": "水洼", "why": "融化", "react": "融化"},
   {"el": "火", "ground": "毒冰", "to": "毒池", "why": "融化", "react": "融化"},
   {"el": "火", "ground": "熔蜡", "to": "火焰", "dur": 4, "why": "点燃", "react": "点燃"},
   {"el": "火", "ground": ["蜡块", "裂蜡块"], "to": "熔蜡", "why": "融化", "react": "融化"},

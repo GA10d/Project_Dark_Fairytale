@@ -90,13 +90,15 @@ static func offer_doors(run: RunState) -> void:
 	var ri := run.room_index + 1
 	var r := RunSeed.rng(run.seed_value, "doors/%d" % ri)
 	var used := run.rooms.map(func(x): return x["type"])
-	# 最后一个房子（final，18 §1：后院，树屋里打最终 Boss）：前面的门里不出现，最后一扇门只有它
+	# 终局池（final，22 §1，D90）：离开家的地方（后院、屋顶、门外的路……）。前三个房间的门里不出现；
+	# 最后一个房间只从终局池里抽 doors_final 扇门
 	var finals := ROOMS.keys().filter(func(t): return ROOMS[t].get("mvp", false) and ROOMS[t].get("final", false))
 	var last := ri == rooms_per_run() - 1 and finals.size() > 0
 	var types := ROOMS.keys().filter(func(t): return ROOMS[t].get("mvp", false) and not used.has(t) and bool(ROOMS[t].get("final", false)) == last)
 	types.sort()
 	RunSeed.shuffle(r, types)
 	var n := int(LAYOUT.get("doors_first", 2)) if ri == 0 else int(LAYOUT.get("doors", 3))
+	if last: n = int(LAYOUT.get("doors_final", 2))
 	var biases := BIAS.keys()
 	biases.sort()
 	RunSeed.shuffle(r, biases)
@@ -114,6 +116,15 @@ static func pick_boss(run: RunState, t: String, ri: int) -> String:
 	if pool.is_empty(): return ""
 	var r := RunSeed.rng(run.seed_value, "boss/%d/%s" % [ri, t])
 	return str(pool[r.randi_range(0, pool.size() - 1)]["id"])
+
+## 打赢最后一站以后的结局（22 §1）：Boss 自己写了 ending 用 Boss 的，没写用房子的 {title, sub}
+static func ending(run: RunState) -> Dictionary:
+	var out := {"title": "黎明", "sub": ""}
+	if run.rooms.is_empty(): return out
+	var last: Dictionary = run.rooms[-1]
+	out.merge(ROOMS.get(str(last.get("type", "")), {}).get("ending", {}), true)
+	out.merge(boss_of(str(last.get("type", "")), str(last.get("boss", ""))).get("ending", {}), true)
+	return out
 
 ## 一个房子的 Boss 定义：按 id 找，找不到用池子里第一个（旧存档、测试）
 static func boss_of(t: String, id: String) -> Dictionary:
@@ -345,6 +356,7 @@ static func build_card(run: RunState, tid: String, goal: Dictionary, slot: int, 
 	_gen_enemies(run, card, m, key, nm_mod)
 	card["start_ground"] = _gen_ground(run, m, mod, "battle_mods/" + key, card)
 	_gen_bonus(run, card, m, key)
+	_map_hazards(card, m)
 	apply_mods(run, card, m, run.mods_next, "event_mods/" + key)
 	var gold := int(ECON.get("gold_nightmare", 30)) if nightmare else int(ECON.get("gold_battle", 15))
 	if not nightmare:
@@ -353,6 +365,16 @@ static func build_card(run: RunState, tid: String, goal: Dictionary, slot: int, 
 	card["base_gold"] = maxi(0, gold)
 	card["relic"] = nightmare
 	return card
+
+## 地图自带的灾害（22 §2：屋顶烟囱的火星、门外的路的车道）：格式同事件的 hazard 修正 {id, n, from, every}，卡面上照样列出来
+static func _map_hazards(card: Dictionary, m: Dictionary) -> void:
+	if m.get("hazards", []).is_empty(): return
+	var hz: Array = card.get("hazards", [])
+	for h in m["hazards"]:
+		var d: Dictionary = h.duplicate(true)
+		d["src"] = str(m.get("title", ""))
+		hz.append(d)
+	card["hazards"] = hz
 
 ## 敌人：scaling auto 按房间序号生成，fixed（Demo 地图）用模板里写死的
 static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: String, nm_mod: String) -> void:
@@ -731,6 +753,7 @@ static func boss_card(run: RunState) -> Dictionary:
 	if run.room().get("mod", "") != "": card["mods_applied"].append("room:" + run.room()["mod"])
 	for op in mod.get("ops", []): card["ops"].append(["room:" + run.room()["mod"], op])
 	card["start_ground"] = _gen_ground(run, m, mod, "battle_mods/%d/boss" % ri, card)
+	_map_hazards(card, m)
 	var mods := run.mods_boss.duplicate(true)
 	for c in run.chains:
 		if c.get("at", "") == "next_room_boss" and int(c.get("room", -1)) == ri: mods.append_array(c["mods"])

@@ -1,0 +1,92 @@
+{
+ "schema": 1,
+ "id": "ev_snowball_fight",
+ "title": "打雪仗",
+ "rooms": [
+  "roof"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "屋顶上的雪又软又厚。不知道谁先扔了第一个雪球——是那些东西，还是孩子？",
+ "options": [
+  {
+   "id": "A",
+   "text": "扔回去！",
+   "preview": "下一场开局敌人全部冰冷 2（被推时会一路滑）；上场的怪物也冰冷 1",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "chill",
+       "n": 2
+      },
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "chill",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "堆一个雪人当掩护",
+   "preview": "+1 安稳度；下一场开局多 1 只雪人",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "snowman",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让水系怪物把雪浇成冰道",
+   "preview": "下一场：开局所有积雪变成冰面（推出去滑得更远，敌我都是）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "积雪"
+       ],
+       "to": "冰面"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "水"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

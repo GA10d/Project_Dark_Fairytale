@@ -1397,7 +1397,7 @@ func _unit_extra(u) -> Dictionary:
 		# 机制 Boss 现在打不打得动（19 §1）
 		match r.guard_why(u):
 			"ward": ex["guard_now"] = "现在打不动：还有 %d 个护符" % r.wards_of(u).size()
-			"dark": ex["guard_now"] = "现在打不动：太暗了"
+			"dark": ex["guard_now"] = "现在打不动：%s" % str(Rules.unit_rule(u).get("lit_word", "太暗了"))
 			"ground": ex["guard_now"] = "现在打不动：站在草上"
 			_:
 				if Rules.unit_rule(u).has("warded_by") or Rules.unit_rule(u).has("lit_only") or Rules.unit_rule(u).has("immune_on"):
