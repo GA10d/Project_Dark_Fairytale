@@ -29,6 +29,7 @@
   }
  ],
  "scaling": "auto",
+ "boss_target_add": -1,
  "boss_pos": [
   3,
   1
@@ -92,13 +93,6 @@
       1,
       1
      ]
-    },
-    {
-     "kind": "vine",
-     "pos": [
-      6,
-      1
-     ]
     }
    ]
   },
@@ -148,13 +142,6 @@
     ]
    },
    "spawn": [
-    {
-     "kind": "flytrap",
-     "pos": [
-      1,
-      4
-     ]
-    },
     {
      "kind": "flytrap",
      "pos": [

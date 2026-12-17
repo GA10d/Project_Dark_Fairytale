@@ -66,6 +66,13 @@
     3
    ],
    "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    2
+   ],
+   "role": "any"
   }
  ],
  "nightmare_ok": true,
