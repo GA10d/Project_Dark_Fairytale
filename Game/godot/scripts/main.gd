@@ -792,8 +792,11 @@ func refresh_intents() -> void:
 	board.clear_marks("intent_path")
 	if s == null: return
 	var r := Rules.new(s)
+	var ranks := EnemyAI.ranks(s)     # 出手顺序（38 §3）：头上标 1、2、3
 	for e in s.alive_units("enemy"):
-		if views.has(e.uid): views[e.uid].set_clock(e.clock)
+		if views.has(e.uid):
+			views[e.uid].set_clock(e.clock)
+			views[e.uid].set_order(int(ranks.get(e.uid, 0)))
 		if e.intent.is_empty(): continue
 		var cells := r.intent_cells(e)
 		board.mark("intent", cells, Color(1.0, 0.15, 0.12), 2, 1.3, 1.0, 0.025)
@@ -895,7 +898,7 @@ func refresh_marks() -> void:
 
 func _enemy_plan(can_move: bool) -> void:
 	flow.begin_plan()
-	for e in flow.enemies_in_order():
+	for e in flow.plan_queue():
 		var ev := flow.plan_one(e, can_move)
 		if ev.size() > 0:
 			await show.perform(ev)
@@ -1643,7 +1646,7 @@ func _unit_extra(u) -> Dictionary:
 				break
 		var sk: String = u.intent["skill"]
 		ex["intent"] = {"icon": str(Rules.FX.get(sk, {}).get("icon", "claw")), "dmg": EnemyAI.dmg(sk, s), "name": sk,
-			"effect": str(Data.skill(u.kind, sk).get("effect", "")), "target": tgt}
+			"effect": str(Data.skill(u.kind, sk).get("effect", "")), "target": tgt, "order": int(EnemyAI.ranks(s).get(u.uid, 0))}
 	elif u.side != "enemy":
 		var inc := 0
 		for e in _attackers(u):

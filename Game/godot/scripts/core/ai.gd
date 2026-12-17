@@ -104,15 +104,88 @@ static func skill_now(e) -> String:
 ## 场景机制给站位加分的钩子（25 §4）：Callable(s: GState, e, cell: Vector2i) -> int。房间代码（客厅的电视……）往里加
 static var cell_bonus: Array = []
 
+# ---------------------------------------------------------------- 出手顺序（38 §3）
+## 这只敌人这一轮排第几档：数字小的先规划、先出手（同档按 uid）。enemy_ai.json 的 units.<种类>.prio 直接给；
+## 否则看这一轮要放的技能：引爆的（order.payoff_elems：电、火）排后面，打底的（order.setup_elems：水、霜、蜡、毒、草，
+## 或者会推、会拽、会留地形、会定身）排前面，其余是 order.default。这样「先泼湿再电」「先倒油再点火」不靠 uid 碰运气
+static func prio(e) -> int:
+	var ud: Dictionary = DB.get("units", {}).get(e.kind, {})
+	if ud.has("prio"): return int(ud["prio"])
+	var od: Dictionary = DB.get("order", {})
+	var sk := skill_now(e)
+	if sk == "": return int(od.get("default", 5))
+	var el := elem(sk)
+	if el != "" and el in od.get("payoff_elems", []): return int(od.get("payoff", 7))
+	var fx: Dictionary = Rules.FX.get(sk, {})
+	if (el != "" and el in od.get("setup_elems", [])) or intent_shape(sk) in ["hook", "gust"] or fx.has("ground") or fx.has("push") or fx.has("root"):
+		return int(od.get("setup", 3))
+	return int(od.get("default", 5))
+
+## a 在 b 之前出手吗：order 小的先（0 = 还没排，放最后），同样按 uid
+static func acts_before(a, b) -> bool:
+	var oa: int = a.order if a.order > 0 else 1 << 20
+	var ob: int = b.order if b.order > 0 else 1 << 20
+	return oa < ob or (oa == ob and a.uid < b.uid)
+
+## 头上标的出手顺序：有宣告的敌人按出手先后编 1、2、3……（中间有被打死、被冻住取消的就往前补）。{uid: 第几个}
+static func ranks(s: GState) -> Dictionary:
+	var es: Array = s.alive_units("enemy").filter(func(o): return not o.intent.is_empty())
+	es.sort_custom(acts_before)
+	var out := {}
+	for i in es.size(): out[es[i].uid] = i + 1
+	return out
+
+# ---------------------------------------------------------------- 封走位（38 §2）
+## 宣告的攻击打的是格子，我方下回合先动，能走开就躲掉了。所以几只敌人要一起把人围住：
+## 每个我方下回合能走到、又没被已宣告的攻击和危险格盖住的格子 = 它的退路。{uid: {pos, free: {格: true}, hit: 脚下是不是已经被瞄准}}
+## 冻住的不算（冰会挡掉下一下）；定身的退路只有原地
+static func escapes(s: GState, claimed: Dictionary, danger: Dictionary) -> Dictionary:
+	var out := {}
+	var r := Rules.new(s)
+	for h in s.alive_units("hero"):
+		if h.frozen > 0: continue
+		var free := {}
+		for c in r.reachable(h):
+			if c == h.pos or claimed.has(c) or danger.has(c): continue
+			var o = s.unit_at(c)
+			if o != null and o != h: continue
+			free[c] = true
+		out[h.uid] = {"pos": h.pos, "free": free, "hit": claimed.has(h.pos)}
+	return out
+
+## 被瞄准、还剩 n 格退路的我方值多少分：退路少于 pin_k 格，每少一格 +pin；一格都没有（躲不掉）再 +trap
+static func _pin_val(n: int, hit: bool, w: Dictionary) -> int:
+	if not hit: return 0
+	var v: int = int(w.get("pin", 0)) * maxi(0, int(w.get("pin_k", 3)) - n)
+	if n == 0: v += int(w.get("trap", 0))
+	return v
+
+## 这一下（打 cells 这些格子）让我方「被瞄准 + 退路少」多了多少分：打中人 = 它被瞄准了；打空格 = 堵掉它的退路
+static func pin_gain(esc: Dictionary, cells: Array, w: Dictionary) -> int:
+	var g := 0
+	for uid in esc:
+		var x: Dictionary = esc[uid]
+		var hit_after: bool = x["hit"] or cells.has(x["pos"])
+		if not hit_after: continue
+		var n0: int = x["free"].size()
+		var n1 := n0
+		var seen := {}
+		for c in cells:
+			if x["free"].has(c) and not seen.has(c):
+				seen[c] = true; n1 -= 1
+		g += _pin_val(n1, true, w) - _pin_val(n0, x["hit"], w)
+	return g
+
 # ---------------------------------------------------------------- 模拟结算打分（25 §3）
-## 把这一轮已经宣告、会在 e 之前执行的攻击（uid 比 e 小的敌人）先在克隆棋盘上结算掉：
+## 把这一轮已经宣告、会在 e 之前执行的攻击（出手顺序在 e 前面的敌人，38 §3）先在克隆棋盘上结算掉：
 ## 「先泼湿再电」「先倒油再点火」这种配合，后面的敌人就看得见。返回克隆，不改 s
 static func project(s: GState, e) -> GState:
 	var p := s.clone()
 	var r := Rules.new(p)
 	r.preview = true
-	var es: Array = p.units.filter(func(o): return o.alive and o.side == "enemy" and o.uid < e.uid and not o.intent.is_empty())
-	es.sort_custom(func(a, b): return a.uid < b.uid)
+	# 出手在 e 之前的（38 §3）；e 自己还没排上号（正在规划）时，已经宣告的都在它前面
+	var es: Array = p.units.filter(func(o): return o.alive and o.side == "enemy" and o.uid != e.uid and not o.intent.is_empty() and (e.order <= 0 or acts_before(o, e)))
+	es.sort_custom(acts_before)
 	for o in es:
 		if o.alive and not o.intent.is_empty(): r.execute_intent(o)
 	return p
@@ -272,8 +345,9 @@ static func options(e, r: Rules = null) -> Array:
 				out.append({"skill": sk, "dir": Rules.dominant(off), "offset": off})
 	return out
 
-## 行为标签的目标偏好：prefer = {wet / burning / poisoned / chilled / low_hp: 加分}
-static func _prefer_bonus(w: Dictionary, t) -> int:
+## 行为标签的目标偏好：prefer = {wet / burning / poisoned / chilled / low_hp / alone / grudge: 加分}
+## alone = 身边 2 格内没有别的我方（包抄，38 §4）；grudge = 上一次打中这只敌人的就是它（记仇）
+static func _prefer_bonus(w: Dictionary, t, e = null, st: GState = null) -> int:
 	var pr: Dictionary = w.get("prefer", {})
 	if pr.is_empty(): return 0
 	var b := 0
@@ -284,6 +358,9 @@ static func _prefer_bonus(w: Dictionary, t) -> int:
 			"poisoned": if t.poison > 0: b += int(pr[c])
 			"chilled": if t.chill > 0 or t.frozen > 0: b += int(pr[c])
 			"low_hp": b += int(pr[c]) * maxi(0, t.max_hp - t.hp)
+			"grudge": if e != null and e.grudge == t.uid: b += int(pr[c])
+			"alone":
+				if st != null and t.side == "hero" and not st.alive_units("hero").any(func(o): return o != t and Rules.manhattan(o.pos, t.pos) <= 2): b += int(pr[c])
 	return b
 
 ## 为一个敌人决定终点和意图。planned: uid -> 已被宣告的伤害；lethal: 已处于致死威胁的 uid 集合；claimed: 已被宣告攻击的格子
@@ -306,6 +383,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 	var always: bool = sim_on and _board_sim(s)
 	var d0: Dictionary = Rules.new(base).danger_cells() if sim_on else {}
 	var memo := {}     # 结果和站位无关的模拟（单格攻击、站在空地上）按落点记下来，不重复算
+	var esc: Dictionary = escapes(s, claimed, danger) if int(w.get("pin", 0)) != 0 or int(w.get("trap", 0)) != 0 else {}   # 封走位（38 §2）
 	_status_memo = {}  # 遗物会改规则表，每次打分重新记
 	for c in cells:
 		# 06 §5：危险格、会被友军打到的格、出生点直接排除。原地也一样，只有无处可去时才留在原地
@@ -315,6 +393,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 		var blind_here: bool = Rules.has_prop(s.g(c), "blind")
 		var pos_score := 0
 		if c.x == 0 or c.y == 0 or c.x == s.w - 1 or c.y == s.h - 1: pos_score += int(w["edge"])
+		if c == home and can_move: pos_score += int(w.get("stay", 0))     # 闲不住（38 §4）：原地不动扣分
 		var near := 999
 		for t in targets: near = mini(near, Rules.manhattan(c, t.pos))
 		for hook in cell_bonus: pos_score += int(hook.call(s, e, c))    # 房间机制给站位加分
@@ -331,7 +410,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 			elif not opt.is_empty() and intent_shape(opt["skill"]) == "gust":
 				e.intent = opt
 				for h in s.alive_units("hero"):
-					var sc = _score_hit(w, h, opt["skill"], planned, lethal, r)
+					var sc = _score_hit(w, h, opt["skill"], planned, lethal, r, e)
 					if sc != null: score += int(sc) + _gust_bonus(s, h, opt["dir"], int(Rules.FX.get(opt["skill"], {}).get("push_dist", 2)))
 			elif not opt.is_empty():
 				e.intent = opt
@@ -341,6 +420,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 				if hit_cells.is_empty() or not s.in_bounds(hit_cells[0]): continue
 				var burst := intent_shape(opt["skill"]) in ["burst", "ground"]
 				var sim_it: bool = sim_on and _wants_sim(base, opt["skill"], hit_cells, always)
+				var pin: int = pin_gain(esc, hit_cells, w) if not esc.is_empty() else 0     # 封走位：这一下让被打的我方还剩几格能躲
 				var ts := []
 				if burst:
 					for hc in hit_cells:
@@ -349,11 +429,11 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 				else:
 					var t0 = s.unit_at(hit_cells[0])
 					if t0 == e: continue
-					if t0 == null and not sim_it: continue
-					if t0 != null: ts = [t0]     # 没人的格子：只打地形（点油、电水洼），全看模拟
+					if t0 == null and not sim_it and pin <= 0: continue
+					if t0 != null: ts = [t0]     # 没人的格子：只打地形（点油、电水洼），全看模拟；或者堵住被围的我方最后几格退路
 				var skip := false
 				for t in ts:
-					var sc = _score_hit(w, t, opt["skill"], planned, lethal, r)
+					var sc = _score_hit(w, t, opt["skill"], planned, lethal, r, e)
 					if sc == null:
 						if burst: continue       # 范围攻击：这一格不算分，别的格照算
 						skip = true; break
@@ -363,6 +443,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 					if t.side != "enemy":
 						direct[t.uid] = mini(dmg_on(t, opt["skill"], s), maxi(0, t.hp + t.shield - int(planned.get(t.uid, 0))))
 				if skip: continue
+				score += pin
 				if sim_it:
 					var mk := _sim_key(s, e, c, opt, hit_cells)
 					var sr: Dictionary = memo.get(mk, {}) if mk.size() else {}
@@ -424,7 +505,7 @@ static func _gust_bonus(s: GState, h, d: Vector2i, n: int) -> int:
 	return 0
 
 ## 打中 t 值多少分；null = 这个选项不该选（单体攻击）/ 这一格不算（范围攻击）
-static func _score_hit(w: Dictionary, t, skill: String, planned: Dictionary, lethal: Dictionary, r: Rules):
+static func _score_hit(w: Dictionary, t, skill: String, planned: Dictionary, lethal: Dictionary, r: Rules, e = null):
 	if ranged(skill) and t.side == "hero" and r.hidden(t): return null   # 高草里隐匿
 	if t.side == "enemy": return int(w["friendly_fire"])
 	if t.side == "target" and Rules.obj_role(t) == "decoy": return int(w["hit_new"]) + 40   # 替身布偶（20 §4.8）：敌人优先打它
@@ -441,7 +522,7 @@ static func _score_hit(w: Dictionary, t, skill: String, planned: Dictionary, let
 		# 两个都是规则参数，难度表按第几个房间写（difficulty.json params，难度第二轮）
 		if lethal.size() >= maxi(1, int(r.s.params.get("ai_lethal_cap", 1))) and not lethal.has(t.uid): return null
 		score += int(w["lethal"]) + int(r.s.params.get("ai_lethal_add", 0))
-	return score + _prefer_bonus(w, t)
+	return score + _prefer_bonus(w, t, e, r.s)
 
 static func _better(a: Array, b: Array) -> bool:
 	for i in a.size():

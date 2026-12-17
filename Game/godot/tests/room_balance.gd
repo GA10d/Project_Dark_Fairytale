@@ -31,25 +31,25 @@ func _ready() -> void:
 	var lines := ["# 房间平衡报告（自动生成）", "",
 		"> `tests/room_balance.gd`，%s。按一局里真实生成的任务卡打（房间敌人池、精英、目标、Boss）。每组 %d 局，阵容轮换，自动玩家%s。不要手改，重跑覆盖。" % [Time.get_datetime_string_from_system(false, true), n, "（旧打分）" if Bot.legacy else "（只看一步 + 躲攻击）"],
 		"> 目标（15 §11）：每张图胜率 70~95%%；倒地是安稳度的主要消耗，平均每场倒地 < 1。", ""]
-	var tot := {"games": 0, "win": 0, "downs": 0}
+	var tot := {"games": 0, "win": 0, "downs": 0, "hurt": 0}
 	for house in houses:
 		for tier in tiers:
 			lines.append("## %s · 第 %d 个房间" % [Expedition.ROOMS.get(house, {}).get("name", house), tier])
 			lines.append("")
-			lines.append("| 地图 | 目标 | 胜 | 局 | 胜率 | 平均倒地 | 平均回合 |")
-			lines.append("|---|---|---|---|---|---|---|")
-			var sub := {"games": 0, "win": 0, "downs": 0}
+			lines.append("| 地图 | 目标 | 胜 | 局 | 胜率 | 平均倒地 | 平均回合 | 平均掉血 |")
+			lines.append("|---|---|---|---|---|---|---|---|")
+			var sub := {"games": 0, "win": 0, "downs": 0, "hurt": 0}
 			for row in _cards(house, tier):
 				var st := _play(row["card"], row["run"], n)
-				sub["games"] += n; sub["win"] += st["win"]; sub["downs"] += st["downs"]
+				sub["games"] += n; sub["win"] += st["win"]; sub["downs"] += st["downs"]; sub["hurt"] += st["hurt"]
 				var bg: Dictionary = by_goal.get(row["goal"], {"games": 0, "win": 0, "downs": 0, "turns": 0})
 				bg["games"] += n; bg["win"] += st["win"]; bg["downs"] += st["downs"]; bg["turns"] += st["turns"]
 				by_goal[row["goal"]] = bg
 				var flag := "" if st["win"] * 100 / n <= 95 and st["win"] * 100 / n >= 70 else " ⚠"
-				lines.append("| %s `%s` | %s | %d | %d | **%d%%**%s | %.1f | %.1f |" % [row["card"]["title"], row["card"]["map"], row["goal"], st["win"], n, 100 * st["win"] / n, flag, st["downs"] / float(n), st["turns"] / float(n)])
+				lines.append("| %s `%s` | %s | %d | %d | **%d%%**%s | %.1f | %.1f | %.1f |" % [row["card"]["title"], row["card"]["map"], row["goal"], st["win"], n, 100 * st["win"] / n, flag, st["downs"] / float(n), st["turns"] / float(n), st["hurt"] / float(n)])
 				print("ROW ", lines[-1])
 			lines.append("")
-			lines.append("小计：胜率 **%d%%**，平均每场倒地 **%.2f**（%d 场）。" % [100 * sub["win"] / maxi(1, sub["games"]), sub["downs"] / float(maxi(1, sub["games"])), sub["games"]])
+			lines.append("小计：胜率 **%d%%**，平均每场倒地 **%.2f**，平均每场我方掉血 **%.1f**（%d 场）。" % [100 * sub["win"] / maxi(1, sub["games"]), sub["downs"] / float(maxi(1, sub["games"])), sub["hurt"] / float(maxi(1, sub["games"])), sub["games"]])
 			lines.append("")
 			for k in tot: tot[k] += sub[k]
 	lines.append("按目标：")
@@ -60,14 +60,14 @@ func _ready() -> void:
 		var b: Dictionary = by_goal[g]
 		lines.append("| %s | %d | %d%% | %.2f | %.1f |" % [g, b["games"], 100 * b["win"] / maxi(1, b["games"]), b["downs"] / float(maxi(1, b["games"])), b["turns"] / float(maxi(1, b["games"]))])
 	lines.append("")
-	lines.append("**总计**：胜率 %d%%，平均每场倒地 %.2f（%d 场），耗时 %.0f 秒。" % [100 * tot["win"] / maxi(1, tot["games"]), tot["downs"] / float(maxi(1, tot["games"])), tot["games"], (Time.get_ticks_msec() - t0) / 1000.0])
+	lines.append("**总计**：胜率 %d%%，平均每场倒地 %.2f，平均每场我方掉血 %.1f（%d 场），耗时 %.0f 秒。" % [100 * tot["win"] / maxi(1, tot["games"]), tot["downs"] / float(maxi(1, tot["games"])), tot["hurt"] / float(maxi(1, tot["games"])), tot["games"], (Time.get_ticks_msec() - t0) / 1000.0])
 	var text := "\n".join(lines) + "\n"
 	if out_path == "-" or args.size() > 3 and args[3] == "-": print(text)
 	else:
 		var f := FileAccess.open(out_path, FileAccess.WRITE)
 		if f: f.store_string(text); f.close()
 		print(text)
-	print("ROOM_BALANCE win=%d games=%d downs=%d" % [tot["win"], tot["games"], tot["downs"]])
+	print("ROOM_BALANCE win=%d games=%d downs=%d hurt=%d" % [tot["win"], tot["games"], tot["downs"], tot["hurt"]])
 	get_tree().quit()
 
 ## 这个房子、这一层能出的所有 (模板, 目标) 卡，外加 Boss 卡
@@ -102,7 +102,7 @@ func _run(house: String, tier: int, sd: int) -> RunState:
 	return run
 
 func _play(card: Dictionary, run: RunState, n: int) -> Dictionary:
-	var st := {"win": 0, "downs": 0, "turns": 0}
+	var st := {"win": 0, "downs": 0, "turns": 0, "hurt": 0}
 	for i in n:
 		var party: Array = HEROES.slice(i % HEROES.size(), i % HEROES.size() + 3)
 		if party.size() < 3: party += HEROES.slice(0, 3 - party.size())
@@ -113,4 +113,5 @@ func _play(card: Dictionary, run: RunState, n: int) -> Dictionary:
 		if r == "win": st["win"] += 1
 		st["downs"] += int(bs.s.stats.get("hero_downs", 0))
 		st["turns"] += bs.s.turn_no
+		st["hurt"] += int(bs.s.stats.get("hero_dmg", 0))
 	return st
