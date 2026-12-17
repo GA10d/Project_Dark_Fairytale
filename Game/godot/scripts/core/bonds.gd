@@ -239,7 +239,7 @@ static func add_xp(run: RunState, k: String, g: int) -> Array:
 			"title": "%s 升到 %d 级" % [_name(k), lv], "sub": "选一项，这一局一直有效"})
 	return lines
 
-## 升级三选一（14 §5.5、23）：强化卡（随机 1 个还能强化的携带技能）、升级卡（随机 1 个还没升级的携带技能，
+## 升级三选一（14 §5.5、24）：强化卡（随机 1 个还能强化的携带技能）、升级卡（随机 1 个还没升级的携带技能，
 ## 没有就换成第二张强化）、属性卡（随机 1 项没到上限的属性）。种子 levelup/{怪物}/{等级}，读档不变。
 ## id：属性直接写属性名（hp / move / shield），技能写 boost:技能名 / up:技能名。一张都凑不出来就只给属性。
 static func levelup_choices(run: RunState, kind: String, lv := 0) -> Array:
