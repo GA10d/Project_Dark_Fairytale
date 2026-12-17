@@ -1,0 +1,83 @@
+{
+ "schema": 1,
+ "id": "ev_frosted_window",
+ "title": "窗上结霜",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "一夜之间，窗玻璃上结满了白霜，像有人用指甲画了一整面的花。屋里冷得能看见自己的呼吸。",
+ "options": [
+  {
+   "id": "A",
+   "text": "在霜上画一个雪人",
+   "preview": "下一场开局：敌人一侧 5 格空地变成冰面；我方全部冰冷 1 轮",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "冰面",
+       "n": 5,
+       "where": "enemy_half"
+      },
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "chill",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "哈气把霜化掉",
+   "preview": "下一场开局：6 格空地变成水洼",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 6,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "【蓝】它认得这扇窗",
+   "preview": "队伍里有冰柜雪人：得到它的一件专属遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "pool": "exclusive",
+     "unit": "frost01"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "frost01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

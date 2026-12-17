@@ -9,8 +9,8 @@ signal heroes_chosen(kinds: Array)
 signal result_closed(action: String)   # next / retry / clear / be
 signal relic_chosen(id: String)       # 遗物 / 契约三选一；跳过时 id = ""
 
-const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap"}
-const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔"}
+const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap", "frost01": "ice", "wax01": "wax"}
+const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔", "frost01":"冰柜雪人", "wax01":"烛泪"}
 const GOAL_ICON := {"sweep": "skull", "survive": "hourglass", "guard": "globe", "terraform": "grass", "boss": "crown", "destroy": "chrysalis", "assassinate": "move"}
 const GOAL_TEXT := {"sweep": "消灭所有敌人", "survive": "存活 %d 回合", "guard": "守护玻璃球 %d 回合", "terraform": "%d 回合内改造地形", "boss": "击败首领",
 	"destroy": "%d 回合内摧毁目标物", "assassinate": "%d 回合内击杀逃跑者，别让它跑到出口"}
@@ -85,6 +85,7 @@ static func panel_style(alpha := 0.72, radius := 14, border := Color(1, 1, 1, 0.
 	return sb
 
 func _portrait(kind: String, width: int) -> TextureRect:
+	if not kind in ["fire01","poison01","water01","elec01"]: return UIKit.portrait(kind, width)
 	var im := TextureRect.new()
 	var atlas := AtlasTexture.new()
 	atlas.atlas = preload("res://night/guardians.png")
@@ -598,7 +599,9 @@ const BOSS_TRAIT := {"bedbeast": [["burn"], "厚被子：不会燃烧（火伤�
 	"oak2": [["burn"], "湿树皮：不会燃烧（火伤害照吃）"],
 	"oak3": [["fire"], "树干透了：会燃烧"]}
 const IMMUNE := {"fire01": [["fire", "flare"], "免疫火焰和爆炸伤害，自己不会燃烧"], "water01": [["wet"], "免疫水伤害；被点燃会立刻变潮湿"],
-	"elec01": [["zap"], "免疫电伤害"], "poison01": [["poison"], "中毒不扣它的血；毒爆反而回 1 血"]}
+	"elec01": [["zap"], "免疫电伤害"], "poison01": [["poison"], "中毒不扣它的血；毒爆反而回 1 血"],
+	"frost01": [["ice"], "免疫霜和冰刺，不会被冻住；站在冰面上不打滑；怕火（火伤害 +1）"],
+	"wax01": [["wax"], "免疫蜡；火攻不会让它燃烧，反而回 1 血"]}
 
 ## extra: hidden, blind, intent{icon,dmg,name,effect,target}, incoming, lethal
 func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {}) -> void:

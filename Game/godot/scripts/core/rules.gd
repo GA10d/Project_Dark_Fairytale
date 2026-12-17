@@ -230,6 +230,13 @@ func mod_skill(sk: Dictionary) -> Dictionary:
 	if mods.has("push_dist"):
 		for c in cells:
 			if str(c.get("move", "")) != "": c["dist"] = int(c.get("dist", 1)) + int(mods["push_dist"])
+	if mods.has("widen"):
+		# 横向加宽（蜡笔：蜡墙两头各多 n 格）
+		var wmax := 0
+		for c in cells:
+			if int(c["y"]) == 0: wmax = maxi(wmax, absi(int(c["x"])))
+		for i in int(mods["widen"]):
+			cells.append({"x": wmax + i + 1, "y": 0}); cells.append({"x": -(wmax + i + 1), "y": 0})
 	if mods.has("extend") and cells.size() >= 2:
 		# 冲锋类：普通格沿直线往前多 n 格，末尾的推动格跟着往外挪
 		var plain := cells.filter(func(c): return str(c.get("move", "")) == "")
@@ -377,6 +384,8 @@ func atk_bonus(src, t, base: int) -> int:
 		b += prm("first_turn_dmg"); relic_ev("r_grumpy", t.pos)
 	if prm("big_foe_dmg") > 0 and (t.elite or t.boss):
 		b += prm("big_foe_dmg"); relic_ev("r_tin_soldier", t.pos)
+	if prm("seal_dmg") > 0 and t.rooted > 0:
+		b += prm("seal_dmg"); relic_ev("r_wax_seal", t.pos)     # 火漆印章：打定身的敌人 +1
 	return b
 
 func damage(u, amount: int, kind: String) -> void:
@@ -394,10 +403,13 @@ func damage(u, amount: int, kind: String) -> void:
 		u.frozen = 0
 		ev.append({"t": "thaw", "uid": u.uid, "cell": u.pos, "kind": kind})
 		status_ev(u, "thaw")
+		_shards(u)
 		return
 	if u.rooted > 0 and kind == "爆炸":
 		u.rooted = 0; status_ev(u, "unroot")
 	var a := amount
+	if kind == "火" and unit_has_passive(u, "snow_body") and prm("snow_scarf") <= 0:
+		a += 1      # 雪身（20 §4.1）：火攻打中冰柜雪人多 1 点（旧围巾去掉这个代价）
 	if u.side == "hero" and prm("grass_armor") > 0 and s.g(u.pos) == "高草" and not kind in ["燃烧", "中毒"]:
 		a = maxi(0, a - prm("grass_armor"))     # 压花：站在高草里受伤 −1（燃烧、中毒不算）
 		relic_ev("r_pressed_flower", u.pos)
@@ -477,12 +489,43 @@ func kill(u) -> void:
 	if od.has("split") and u.side == "enemy": _split(u, od["split"])
 	if u.burn > 0 and unit_rule(u).get("kindling", {}).get("on_death", false): kindle(u)   # 草身：烧着死掉，原地剩一堆火
 	if u.side == "enemy" and u.burn > 0: _pass_lamp(u)
+	if u.side == "hero" and u.kind == "wax01" and prm("wax_tears") > 0: _wax_tears(u)
 	if u.uid == s.bounty_uid and s.bounty_gold > 0:
 		# 碎镜子：击杀被标记的敌人得金钱
 		s.gold += s.bounty_gold
 		ev.append({"t": "gold", "value": s.bounty_gold, "cell": u.pos})
 		relic_ev("r_broken_mirror", u.pos)
 		s.bounty_uid = -1
+
+## 蜡泪瓶（20 §4.2）：烛泪倒下时全场熔蜡凝成蜡块（有人站着的不凝），相邻的敌人定身 2 轮
+func _wax_tears(u) -> void:
+	relic_ev("r_tear_bottle", u.pos)
+	for c in s.ground.keys():
+		if s.g(c) == "熔蜡" and s.unit_at(c) == null: set_ground(c, "蜡块", "凝固")
+	for d in D4 + DG:
+		var e = s.unit_at(u.pos + d)
+		if e and e.alive and e.side == "enemy" and not "蜡" in unit_rule(e).get("reaction_immune", []):
+			e.rooted = maxi(e.rooted, 2); status_ev(e, "rooted")
+
+## 冰棱（20 §4.1）：冻结的敌人破冰，相邻的其他敌人各受 1 点
+func _shards(u) -> void:
+	if u.side != "enemy": return
+	var h = holder("shards")
+	if h == null: return
+	passive_ev("冰棱", h.uid, u.pos)
+	for d in D4 + DG:
+		var e = s.unit_at(u.pos + d)
+		if e and e.alive and e.side == "enemy": damage(e, 1, "霜")
+
+## 冰封（20 §4.1）：敌人被冻结时脚下变冰面（坑洞、障碍、液体上不变）
+func _frost_floor(u) -> void:
+	if u.side != "enemy": return
+	var h = holder("frost_floor")
+	if h == null: return
+	var g := s.g(u.pos)
+	if g == "冰面" or gprop(g, "fall") or gprop(g, "block") or gprop(g, "liquid") or s.solid(u.pos): return
+	set_ground(u.pos, "冰面", "冰封")
+	passive_ev("冰封", h.uid, u.pos)
 
 ## 分裂（泡泡浴的大泡泡，19 §2）：死后在原地和四周的空地放 n 只 kind，继承首领 / 精英标记
 func _split(u, sp: Dictionary) -> void:
@@ -538,6 +581,7 @@ func _fx_apply(u, row: Dictionary, c: Vector2i, n: int) -> void:
 	for k in st: u.set(k, st[k])
 	if row.has("add"): u.set(row["add"], u.get(row["add"]) + n)
 	if row.has("damage"): damage(u, num(row["damage"]), row.get("kind", "物理"))
+	if row.has("heal"): heal(u, num(row["heal"]))
 	if row.has("react"): react(row["react"], c)
 	if row.has("status"): status_ev(u, row["status"])
 	if row.has("apply"): unit_react(u, row["apply"], num(row.get("n", 1)))
@@ -553,12 +597,14 @@ func _fx_apply(u, row: Dictionary, c: Vector2i, n: int) -> void:
 			elec_at(c, n)
 		"freeze":
 			# 冻结：n 轮；宣告的攻击取消（R5 §3.1）
-			u.frozen = maxi(u.frozen, n)
+			u.frozen = maxi(u.frozen, n + prm("freeze_bonus"))
+			if prm("freeze_bonus") > 0: relic_ev("r_ice_tray", u.pos)
 			u.chill = 0
 			if not u.intent.is_empty():
 				u.intent = {}
 				ev.append({"t": "intent_cancel", "uid": u.uid})
 			status_ev(u, "frozen")
+			_frost_floor(u)
 		var sp: push_error("未知的效果 special：" + str(sp))
 
 ## 地形效果：逐行执行（不是只取第一条）；条件不满足时执行 else
@@ -622,8 +668,14 @@ func element_unit(u, el: String) -> void:
 	var n := -1
 	if el == "火" and actor != null and actor.side == "hero" and prm("hero_burn_bonus") > 0:
 		n = 1 + prm("hero_burn_bonus")     # 火柴盒：我方火攻多叠燃烧
+	var was_rooted: int = u.rooted
 	unit_react(u, el, n)
 	if u.alive and el in unit_rule(u).get("cool", []): _cool(u)
+	# 凝固（20 §4.2）：烛泪的蜡攻定身的单位多定 1 轮
+	if el == "蜡" and u.alive and u.rooted > was_rooted and actor != null and unit_has_passive(actor, "set_harder"):
+		u.rooted += 1
+		passive_ev("凝固", actor.uid, u.pos)
+		status_ev(u, "rooted")
 
 ## 泄压（高压锅，19 §2）：被 cool 里的元素打中，时钟 +1；已经宣告了大招就直接哑火，时钟回到 2
 func _cool(u) -> void:
@@ -658,7 +710,13 @@ func element_ground(c: Vector2i, el: String) -> void:
 		if row.has("relic"): relic_ev(row["relic"], c)
 		match row.get("special", ""):
 			"":
-				set_ground(c, row["to"], row.get("why", ""), int(row.get("dur", 0)))
+				var dur := int(row.get("dur", 0))
+				if gn == "熔蜡" and row["to"] == "火焰" and dur > 0:
+					# 长明（20 §4.2）/ 生日蜡烛：熔蜡点着的火多烧几轮
+					var w = holder("wax_fire")
+					if w != null: dur += 2; passive_ev("长明", w.uid, c)
+					if prm("wax_fire_dur") > 0: dur += prm("wax_fire_dur"); relic_ev("r_birthday_candle", c)
+				set_ground(c, row["to"], row.get("why", ""), dur)
 				if row.has("react"): react(row["react"], c)
 			"explode": explode(c)
 			"extend":
@@ -879,6 +937,12 @@ func enter(u, c: Vector2i) -> void:
 ## 走完以后只在终点格结算一次完整的 enter（相遇反应）。
 func push(u, dir: Vector2i, dist := 1) -> void:
 	if u == null or not u.alive or dir == Vector2i.ZERO: return
+	if u.rooted > 0 and u.side == "enemy" and holder("set_harder") != null:
+		# 凝固（20 §4.2）：定身的敌人推不动；推的方向上有东西照样双方各撞 1 点，定身不解除
+		passive_ev("凝固", holder("set_harder").uid, u.pos)
+		var o0 = s.unit_at(u.pos + dir)
+		if s.blocked(u.pos + dir) or o0 != null: _bump(u, dir, u.pos + dir, o0)
+		return
 	if u.rooted > 0 and u.side != "target":
 		u.rooted = 0; status_ev(u, "unroot")     # 被推动解除定身
 	var left := dist
@@ -889,7 +953,7 @@ func push(u, dir: Vector2i, dist := 1) -> void:
 		var to: Vector2i = u.pos + dir
 		var o = s.unit_at(to)
 		if s.blocked(to) or o != null or u.side == "target":
-			_bump(u, dir, to, o)
+			_bump(u, dir, to, o, moved and left <= 0)
 			break
 		var from: Vector2i = u.pos
 		leave(u, from)
@@ -903,7 +967,7 @@ func push(u, dir: Vector2i, dist := 1) -> void:
 			set_ground(to, "", "吹散")         # 开着的窗：我方推着单位穿过雾、毒雾，把它们吹散
 			relic_ev("r_open_window", to)
 		var gn := s.g(to)
-		var sliding: bool = gprop(gn, "slide") or slides(u)
+		var sliding: bool = (gprop(gn, "slide") and not unit_has_passive(u, "snow_body")) or slides(u)
 		if gprop(gn, "stop") or (left <= 0 and not sliding): break
 		if sliding and left <= 0: ev.append({"t": "slide", "uid": u.uid, "cell": to, "dir": dir})
 		var rows: Array = s.tdef(gn).get("pass", [])
@@ -915,13 +979,22 @@ func push(u, dir: Vector2i, dist := 1) -> void:
 func slides(u) -> bool:
 	return u.chill > 0 or u.frozen > 0
 
-func _bump(u, dir: Vector2i, to: Vector2i, o) -> void:
+func _bump(u, dir: Vector2i, to: Vector2i, o, slid := false) -> void:
 	ev.append({"t": "bump", "uid": u.uid, "dir": dir, "cell": u.pos, "other": o.uid if o else -1})
-	damage(u, prm("bump_dmg"), "撞击")
+	var extra := 0
+	var av = holder("avalanche") if slid else null
+	if av != null:
+		extra += 1      # 雪崩（20 §4.1）：滑行撞停，双方各多 1 点（冰柜雪人自己不受）
+		passive_ev("雪崩", av.uid, u.pos)
+	var self_extra := 0 if unit_has_passive(u, "avalanche") else extra
+	if o == null and s.in_bounds(to) and s.g(to) in ["蜡块", "裂蜡块"] and holder("wax_bump") != null:
+		self_extra += 1     # 加固（20 §4.2）：撞上蜡块多 1 点
+		passive_ev("加固", holder("wax_bump").uid, to)
+	damage(u, prm("bump_dmg") + self_extra, "撞击")
 	if o == null and s.in_bounds(to) and u.alive:
 		var brows: Array = s.tdef(s.g(to)).get("bump", [])     # 撞上火炉：多烧 2 层
 		if brows.size(): run_fx(u, brows, u.pos)
-	if o: damage(o, prm("bump_dmg"), "撞击")
+	if o: damage(o, prm("bump_dmg") + (extra if not unit_has_passive(o, "avalanche") else 0), "撞击")
 	elif s.in_bounds(to) and not s.props.has(to) and s.tdef(s.g(to)).has("bump_to"):
 		set_ground(to, str(s.tdef(s.g(to))["bump_to"]), "撞碎")    # 蜡块耐久 −1
 	# 涟漪：溺水童灵的技能把单位撞上另一个单位，被撞的再沿同一方向推 1 格（只传一次）
@@ -1324,6 +1397,12 @@ func _targeter(u, sk: Dictionary, kind: String) -> Array:
 					for k in [1, 2]:
 						var to: Vector2i = c + d * k
 						if s.in_bounds(to): out.append({"cell": to, "dir": d, "src": c, "dist": k})
+		"ally":
+			# 护蜡：范围内的一个队友（target.cells 含 [0,0] 就能选自己）
+			for p in t.get("cells", []):
+				var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
+				var o = s.unit_at(c)
+				if o and o.alive and o.side == u.side: out.append({"cell": c, "dir": Vector2i.ZERO})
 		var bad: push_error("未知的选点规则：" + str(bad))
 	return out
 
@@ -1387,7 +1466,49 @@ func run_op(u, sk: Dictionary, op: Dictionary, cell: Vector2i, dir: Vector2i, ex
 		"swallow": _swallow(u)
 		"hook": _tentacle(u, sk, cell, str(op.get("el", "水")))
 		"drag_cloud": _drag_cloud(u, extra.get("src", cell), dir, int(extra.get("dist", 1)))
+		"shatter": _shatter(u, sk, cell, dir, extra)
+		"status": _op_status(u, op, cell)
+		"shield": _op_shield(u, op, cell)
 		var bad: push_error("未知的效果积木：" + str(bad))
+
+# ---------------------------------------------------------------- 20 的新怪物
+## 碎冰（冰柜雪人）：目标冻结时打碎冰（这一下不被冰挡掉）+ shatter_bonus；否则就是普通的近战
+func _shatter(u, sk: Dictionary, cell: Vector2i, dir: Vector2i, extra: Dictionary) -> void:
+	var t = s.unit_at(cell)
+	if t == null or not t.alive or t.frozen <= 0:
+		run_op(u, sk, {"op": "attack"}, cell, dir, extra)
+		return
+	ev.append({"t": "area", "cells": [cell], "el": "霜", "center": cell, "skill": sk["name"], "uid": u.uid})
+	t.frozen = 0
+	ev.append({"t": "thaw", "uid": t.uid, "cell": cell, "kind": "碎冰"})
+	status_ev(t, "thaw")
+	passive_ev("碎冰", u.uid, cell)
+	if prm("shatter_bonus") > 2: relic_ev("r_ice_hammer", cell)
+	_shards(t)
+	var dmg := int(Data.hits_of(sk)[0]) + prm("shatter_bonus")
+	ev.append({"t": "hit", "uid": t.uid, "cell": cell, "el": "", "by": u.uid})
+	damage(t, dmg + atk_bonus(u, t, dmg), "物理")
+	_crack(cell)
+
+## status：给选中格的单位上状态（rooted = 定身几轮；凝固再 +1）。蜡对它不触发反应的单位不受定身
+func _op_status(u, op: Dictionary, cell: Vector2i) -> void:
+	var t = s.unit_at(cell)
+	if t == null or not t.alive or t.side == "target": return
+	if op.has("rooted") and not "蜡" in unit_rule(t).get("reaction_immune", []):
+		var n := int(op["rooted"]) + (1 if unit_has_passive(u, "set_harder") else 0)
+		t.rooted = maxi(t.rooted, n)
+		status_ev(t, "rooted")
+
+## shield：选中格的队友 +n 护盾，可以顺带定身（护蜡）
+func _op_shield(u, op: Dictionary, cell: Vector2i) -> void:
+	var t = s.unit_at(cell)
+	if t == null or not t.alive or t.side != u.side: return
+	ev.append({"t": "area", "cells": [cell], "el": "蜡", "center": cell, "skill": "护蜡", "uid": u.uid})
+	t.shield += int(op.get("n", 1))
+	status_ev(t, "shield")
+	if int(op.get("rooted", 0)) > 0 and not "蜡" in unit_rule(t).get("reaction_immune", []):
+		t.rooted = maxi(t.rooted, int(op["rooted"]))
+		status_ev(t, "rooted")
 
 # ---------------------------------------------------------------- 12 第 3.7 节的新技能
 ## ignite_or_place（垂灯）：选中格先按元素 el 结算地面反应（毒雾 / 毒池爆炸、水洼变雾、草点燃）；没有反应的地面直接换成 ground。
@@ -1446,6 +1567,7 @@ func _place_ground(u, sk: Dictionary, op: Dictionary, c: Vector2i, dir: Vector2i
 			explode(x)
 			continue
 		if op.has("only_on") and (s.blocked(x) or not (s.g(x) in op["only_on"])): continue
+		if op.get("free_only", false) and (s.unit_at(x) != null or s.blocked(x)): continue
 		set_ground(x, gname, sk["name"])
 		var t = s.unit_at(x)
 		if t: enter(t, x)

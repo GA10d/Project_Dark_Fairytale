@@ -1658,6 +1658,192 @@ func test_kite_gust() -> void:
 	ok(k.pos == Vector2i(3, 0), "风筝自己不动")
 	ok(Rules.unit_has_prop(k, "flying"), "风筝会飞")
 
+# ---------------------------------------------------------------- 策划案 20：新怪物（冰柜雪人、烛泪）
+func _tough(s: GState, kind: String, side: String, c: Vector2i, hp := 9) -> GState.GUnit:
+	var u := s.add_unit(kind, side, c)
+	u.hp = hp; u.max_hp = hp
+	return u
+
+func _lo(u, ids: Array) -> void:
+	u.loadout = ids
+	Rules._rule_cache.clear()
+
+func test_frost01_snow_and_icicle() -> void:
+	var s := board()
+	var f := s.add_unit("frost01", "hero", Vector2i(3, 6))
+	var e := _tough(s, "crawler", "enemy", Vector2i(3, 3))
+	e.wet = true
+	cast_(s, f, "飘雪", Vector2i(3, 3))
+	ok(e.frozen > 0, "飘雪：潮湿的敌人冻结")
+	var s2 := board()
+	var f2 := s2.add_unit("frost01", "hero", Vector2i(1, 3))
+	var e2 := _tough(s2, "crawler", "enemy", Vector2i(3, 3))
+	s2.props[Vector2i(7, 3)] = "box"
+	cast_(s2, f2, "冰锥", Vector2i(3, 3))
+	ok(e2.pos == Vector2i(6, 3), "冰锥：先冰冷再推，一路滑到障碍前，实际 %s" % e2.pos)
+	ok(e2.hp == 9 - 1 - 1, "冰锥 1 点 + 撞停 1 点，实际 %d" % (9 - e2.hp))
+	var heart0 := s2.heart
+	ok(heart0 == 6 - 1, "冰锥花 1 心力")
+
+func test_frost01_body() -> void:
+	var s := board()
+	var f := _tough(s, "frost01", "hero", Vector2i(3, 3))
+	var w := s.add_unit("water01", "hero", Vector2i(3, 6))
+	f.wet = true
+	var r := Rules.new(s)
+	r.element_unit(f, "霜")
+	ok(f.frozen == 0 and f.chill == 0, "雪身：不会冰冷、冻结")
+	r.damage(f, 1, "火")
+	ok(f.hp == 9 - 2, "雪身：火攻多 1 点，实际 -%d" % (9 - f.hp))
+	s.params["snow_scarf"] = 1
+	r.damage(f, 1, "火")
+	ok(f.hp == 9 - 3, "旧围巾：不再多 1 点")
+	s.ground[Vector2i(4, 3)] = "冰面"; s.ground[Vector2i(5, 3)] = "冰面"
+	r.push(f, Vector2i(1, 0), 1)
+	ok(f.pos == Vector2i(4, 3), "雪身：在冰面上被推不滑，实际 %s" % f.pos)
+
+func test_frost01_shake_freezes_wet_ally() -> void:
+	var s := board()
+	var f := s.add_unit("frost01", "hero", Vector2i(3, 3))
+	var w := _tough(s, "water01", "hero", Vector2i(3, 4))
+	var e := _tough(s, "crawler", "enemy", Vector2i(4, 3))
+	w.wet = true
+	cast_(s, f, "抖雪", f.pos)
+	ok(w.frozen > 0, "抖雪：潮湿的队友被冻住")
+	ok(e.chill > 0, "抖雪：敌人冰冷")
+	Rules.new(s).damage(w, 3, "物理")
+	ok(w.hp == 9, "冻住的队友下一次受伤被冰挡掉")
+
+func test_frost01_shatter_and_shards() -> void:
+	var s := board()
+	var f := s.add_unit("frost01", "hero", Vector2i(3, 4))
+	_lo(f, ["n_frost01_shatter", "n_frost01_shards", "n_frost01_body", "n_frost01_snow"])
+	var e := _tough(s, "crawler", "enemy", Vector2i(3, 3))
+	var e2 := _tough(s, "crawler", "enemy", Vector2i(4, 3))
+	e.frozen = 2
+	cast_(s, f, "碎冰", Vector2i(3, 3))
+	ok(e.frozen == 0 and e.hp == 9 - 3, "碎冰：打碎冻结、1+2 点，实际 -%d" % (9 - e.hp))
+	ok(e2.hp == 9 - 1, "冰棱：相邻敌人受 1 点，实际 -%d" % (9 - e2.hp))
+	f.acted = false
+	cast_(s, f, "碎冰", Vector2i(3, 3))
+	ok(e.hp == 9 - 4, "没冻结时碎冰就是 1 点近战")
+	var s2 := board()
+	var f2 := s2.add_unit("frost01", "hero", Vector2i(0, 0))
+	_lo(f2, ["n_frost01_shards"])
+	var a := _tough(s2, "crawler", "enemy", Vector2i(3, 3))
+	var b := _tough(s2, "crawler", "enemy", Vector2i(3, 4))
+	a.frozen = 1
+	Rules.new(s2).damage(a, 2, "物理")
+	ok(a.hp == 9 and b.hp == 8, "冰棱：冰挡掉一次伤害时也溅射")
+
+func test_frost01_icepath_coldwave() -> void:
+	var s := board()
+	var f := s.add_unit("frost01", "hero", Vector2i(3, 6))
+	s.ground[Vector2i(3, 4)] = "水洼"
+	s.ground[Vector2i(3, 3)] = "高草"
+	cast_(s, f, "冰道", Vector2i(3, 5), Vector2i(0, -1))
+	ok(s.g(Vector2i(3, 5)) == "冰面" and s.g(Vector2i(3, 4)) == "冰面", "冰道：空地、水洼变冰面")
+	ok(s.g(Vector2i(3, 3)) == "高草", "冰道：草不变")
+	var s2 := board()
+	var f2 := s2.add_unit("frost01", "hero", Vector2i(1, 3))
+	var e := _tough(s2, "crawler", "enemy", Vector2i(3, 3))
+	cast_(s2, f2, "寒潮", Vector2i(2, 3), Vector2i(1, 0))
+	ok(e.pos == Vector2i(7, 3), "寒潮：冰冷再推，一路滑到边，实际 %s" % e.pos)
+
+func test_frost01_frostfloor_avalanche() -> void:
+	var s := board()
+	var f := s.add_unit("frost01", "hero", Vector2i(3, 6))
+	_lo(f, ["n_frost01_frostfloor", "n_frost01_snow"])
+	var e := _tough(s, "crawler", "enemy", Vector2i(3, 3))
+	e.wet = true
+	cast_(s, f, "飘雪", Vector2i(3, 3))
+	ok(e.frozen > 0 and s.g(Vector2i(3, 3)) == "冰面", "冰封：冻结的敌人脚下变冰面")
+	var s2 := board()
+	var f2 := s2.add_unit("frost01", "hero", Vector2i(0, 0))
+	_lo(f2, ["n_frost01_avalanche"])
+	var a := _tough(s2, "crawler", "enemy", Vector2i(1, 3))
+	var b := _tough(s2, "crawler", "enemy", Vector2i(5, 3))
+	for x in [2, 3, 4]: s2.ground[Vector2i(x, 3)] = "冰面"
+	Rules.new(s2).push(a, Vector2i(1, 0), 1)
+	ok(a.pos == Vector2i(4, 3) and a.hp == 9 - 2 and b.hp == 9 - 2, "雪崩：滑行撞停双方各 2 点，实际 a-%d b-%d" % [9 - a.hp, 9 - b.hp])
+	var c := _tough(s2, "crawler", "enemy", Vector2i(6, 6))
+	var d := _tough(s2, "crawler", "enemy", Vector2i(7, 6))
+	Rules.new(s2).push(c, Vector2i(1, 0), 1)
+	ok(c.hp == 8 and d.hp == 8, "雪崩：没滑行的撞击照常 1 点")
+
+func test_wax01_drip_wall_wick() -> void:
+	var s := board()
+	var w := s.add_unit("wax01", "hero", Vector2i(3, 6))
+	var e := _tough(s, "crawler", "enemy", Vector2i(3, 4))
+	cast_(s, w, "滴蜡", Vector2i(3, 4))
+	ok(e.rooted > 0 and s.g(Vector2i(3, 4)) == "熔蜡", "滴蜡：定身、熔蜡")
+	w.acted = false
+	cast_(s, w, "点芯", Vector2i(3, 4))
+	ok(e.burn == 2, "点芯：定身的单位 +2 燃烧（燃料），实际 %d" % e.burn)
+	ok(s.g(Vector2i(3, 4)) == "火焰" and int(s.gtime.get(Vector2i(3, 4), 0)) == 4, "点芯：熔蜡烧 4 轮")
+	var s2 := board()
+	var w2 := s2.add_unit("wax01", "hero", Vector2i(3, 6))
+	var x := s2.add_unit("crawler", "enemy", Vector2i(4, 4))
+	cast_(s2, w2, "蜡墙", Vector2i(3, 4))
+	ok(s2.g(Vector2i(2, 4)) == "蜡块" and s2.g(Vector2i(3, 4)) == "蜡块", "蜡墙：横着 3 格变蜡块")
+	ok(s2.g(Vector2i(4, 4)) == "", "蜡墙：有单位的格子不变")
+	s2.params["seal_dmg"] = 0
+	var rs: Dictionary = s2.rs.duplicate(true)
+	rs["skill_mods"] = {"蜡墙": {"widen": 1}}
+	s2.rs = rs
+	w2.acted = false
+	cast_(s2, w2, "蜡墙", Vector2i(3, 2))
+	ok(s2.g(Vector2i(1, 2)) == "蜡块" and s2.g(Vector2i(5, 2)) == "蜡块", "蜡笔：蜡墙 5 格宽")
+
+func test_wax01_body_seal_armor() -> void:
+	var s := board()
+	var w := _tough(s, "wax01", "hero", Vector2i(3, 3))
+	var r := Rules.new(s)
+	r.element_unit(w, "蜡")
+	ok(w.rooted == 0, "蜡身：不会被定身")
+	w.hp = 5
+	r.element_unit(w, "火")
+	ok(w.burn == 0 and w.hp == 6, "蜡身：火攻不燃烧，回 1 血")
+	var e := _tough(s, "crawler", "enemy", Vector2i(3, 2))
+	cast_(s, w, "蜡封", Vector2i(3, 2))
+	ok(e.rooted == 3 and e.hp == 8, "蜡封：1 点、定身 3 轮，实际 %d 轮" % e.rooted)
+	var a := _tough(s, "fire01", "hero", Vector2i(4, 4))
+	w.acted = false
+	cast_(s, w, "护蜡", Vector2i(4, 4))
+	ok(a.shield == 2 and a.rooted == 1, "护蜡：队友 +2 护盾、定身 1 轮")
+	w.acted = false
+	cast_(s, w, "护蜡", w.pos)
+	ok(w.shield == 2 and w.rooted == 0, "护蜡给自己：蜡身不会被定身")
+
+func test_wax01_passives() -> void:
+	var s := board()
+	var w := s.add_unit("wax01", "hero", Vector2i(3, 6))
+	_lo(w, ["n_wax01_drip", "n_wax01_harden", "n_wax01_brace", "n_wax01_eternal"])
+	var e := _tough(s, "crawler", "enemy", Vector2i(3, 4))
+	cast_(s, w, "滴蜡", Vector2i(3, 4))
+	ok(e.rooted == 2, "凝固：定身多 1 轮，实际 %d" % e.rooted)
+	var o := _tough(s, "crawler", "enemy", Vector2i(4, 4))
+	Rules.new(s).push(e, Vector2i(1, 0), 1)
+	ok(e.pos == Vector2i(3, 4) and e.rooted == 2 and e.hp == 8 and o.hp == 8, "凝固：定身的敌人推不动，照样撞")
+	var b := _tough(s, "crawler", "enemy", Vector2i(1, 1))
+	s.ground[Vector2i(2, 1)] = "蜡块"
+	Rules.new(s).push(b, Vector2i(1, 0), 1)
+	ok(b.hp == 9 - 2 and s.g(Vector2i(2, 1)) == "裂蜡块", "加固：撞蜡块多 1 点")
+	s.ground[Vector2i(5, 5)] = "熔蜡"
+	Rules.new(s).element_ground(Vector2i(5, 5), "火")
+	ok(int(s.gtime.get(Vector2i(5, 5), 0)) == 6, "长明：熔蜡点着烧 6 轮，实际 %d" % int(s.gtime.get(Vector2i(5, 5), 0)))
+	Rules.new(s).element_unit(w, "火")
+	ok(w.burn == 0, "长明：不会燃烧")
+
+func test_new_monsters_in_pools() -> void:
+	for k in ["frost01", "wax01"]:
+		var ids := Profile.slot_ids(k)
+		ok(ids.size() == 10, "%s 技能池 10 个，实际 %d" % [k, ids.size()])
+		ok(Profile.starter_ids(k).size() == 4, "%s 起始 4 个" % k)
+		for sid in ids:
+			ok(not Profile.skill_info(k, sid).get("planned", false), "%s 的 %s 在技能配置里" % [k, sid])
+		ok(not Profile.unlock_of(k).is_empty(), "%s 有解锁条件" % k)
+
 func test_grass_kindling() -> void:
 	# 草身（owner 2026-12-17）：草系敌人被点着，脚下也烧起来；烧着死掉原地留火
 	var s := board()

@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 87, "遗物池应为 87 件（MVP 51 + 15 的 10 件 + 17 的 8 件 + 18 的 8 件 + 通用属性 10 件），实际 %d" % ids.size())
-	var want := {"common": 29, "rare": 26, "legendary": 10, "contract": 6, "resonance": 4, "exclusive": 8, "event": 4}
+	ok(ids.size() == 95, "遗物池应为 95 件（MVP 51 + 15 的 10 件 + 17 的 8 件 + 18 的 8 件 + 通用属性 10 件 + 20 的专属 8 件），实际 %d" % ids.size())
+	var want := {"common": 29, "rare": 26, "legendary": 10, "contract": 6, "resonance": 4, "exclusive": 16, "event": 4}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -848,3 +848,54 @@ func test_stat_old_teddy() -> void:
 	var e := s3.add_unit("crawler", "enemy", Vector2i(3, 3))
 	Rules.new(s3).damage(e, 99, "物理")
 	ok(not e.alive, "旧玩偶熊不救敌人")
+
+# ---------------------------------------------------------------- 策划案 20：冰柜雪人、烛泪的专属遗物
+func test_frost01_relics() -> void:
+	var s := rb(["r_ice_tray"])
+	var f := s.add_unit("frost01", "hero", Vector2i(3, 6))
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+	e.wet = true
+	Rules.new(s).cast(f, sk("frost01", "飘雪"), e.pos, Vector2i(0, -1))
+	ok(e.frozen == 3, "冰格：冻结 3 轮，实际 %d" % e.frozen)
+	var s2 := rb(["r_old_scarf"])
+	var f2 := tough(s2, "frost01", "hero", Vector2i(3, 3))
+	Rules.new(s2).damage(f2, 1, "火")
+	ok(f2.hp == 9, "旧围巾：火攻不多 1 点")
+	var s3 := rb(["r_ice_skates"])
+	var f3 := s3.add_unit("frost01", "hero", Vector2i(1, 3))
+	var e3 := tough(s3, "crawler", "enemy", Vector2i(3, 3))
+	e3.wet = false
+	var r3 := Rules.new(s3)
+	var ic: Dictionary = r3.mod_skill(sk("frost01", "冰锥"))
+	ok(int(ic["area"]["cells"][0]["dist"]) == 2, "冰刀鞋：冰锥推 2 格")
+	var s4 := rb(["r_ice_hammer"])
+	var f4 := s4.add_unit("frost01", "hero", Vector2i(3, 4))
+	var e4 := tough(s4, "crawler", "enemy", Vector2i(3, 3))
+	e4.frozen = 1
+	var ev := Rules.new(s4).cast(f4, sk("frost01", "碎冰"), e4.pos, Vector2i(0, -1))
+	ok(e4.hp == 10 - 4 and has_ev(ev, "relic", "id", "r_ice_hammer"), "冰锤：碎冰 4 点，实际 %d" % (10 - e4.hp))
+	ok(not Relics.eligible("r_ice_tray", [], ["fire01", "poison01", "water01"]), "专属：没带冰柜雪人不出现")
+	ok(Relics.eligible("r_ice_tray", [], ["fire01", "frost01", "water01"]), "专属：带了就出现")
+
+func test_wax01_relics() -> void:
+	var s := rb(["r_crayon"])
+	var w := s.add_unit("wax01", "hero", Vector2i(3, 6))
+	Rules.new(s).cast(w, sk("wax01", "蜡墙"), Vector2i(3, 4), Vector2i(0, -1))
+	ok(s.g(Vector2i(1, 4)) == "蜡块" and s.g(Vector2i(5, 4)) == "蜡块", "蜡笔：蜡墙 5 格宽")
+	var s2 := rb(["r_wax_seal"])
+	var w2 := s2.add_unit("wax01", "hero", Vector2i(3, 4))
+	var e2 := tough(s2, "crawler", "enemy", Vector2i(3, 3))
+	e2.rooted = 2
+	Rules.new(s2).cast(w2, sk("wax01", "蜡封"), e2.pos, Vector2i(0, -1))
+	ok(e2.hp == 10 - 2, "火漆印章：打定身的敌人 +1，实际 %d" % (10 - e2.hp))
+	var s3 := rb(["r_birthday_candle"])
+	s3.add_unit("wax01", "hero", Vector2i(0, 0))
+	s3.ground[Vector2i(4, 4)] = "熔蜡"
+	Rules.new(s3).element_ground(Vector2i(4, 4), "火")
+	ok(int(s3.gtime.get(Vector2i(4, 4), 0)) == 6, "生日蜡烛：熔蜡点着烧 6 轮")
+	var s4 := rb(["r_tear_bottle"])
+	var w4 := s4.add_unit("wax01", "hero", Vector2i(3, 3))
+	var e4 := tough(s4, "crawler", "enemy", Vector2i(4, 3))
+	s4.ground[Vector2i(6, 6)] = "熔蜡"
+	Rules.new(s4).damage(w4, 99, "物理")
+	ok(s4.g(Vector2i(6, 6)) == "蜡块" and e4.rooted == 2, "蜡泪瓶：倒下时熔蜡凝固、相邻敌人定身 2 轮")
