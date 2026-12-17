@@ -1,0 +1,98 @@
+{
+ "schema": 1,
+ "id": "ev_rain_road",
+ "title": "下过雨的路",
+ "rooms": [
+  "street"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "刚下过一场雨。路面黑亮黑亮的，每一个水坑里都有一盏路灯。",
+ "options": [
+  {
+   "id": "A",
+   "text": "踩着水坑走",
+   "preview": "+1 安稳度；下一场开局 6 格空地变成水洼",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 6,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "贴着墙根走",
+   "preview": "下一场开局敌人全部潮湿（电打它们翻倍）；−10 金（鞋湿了要换）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "wet",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让霜系怪物把水坑冻上",
+   "preview": "下一场开局所有水洼变成冰面（推出去滑得更远，敌我都是）；开局 4 格空地变成水洼",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 4,
+       "where": "empty"
+      },
+      {
+       "op": "ground_convert",
+       "from": [
+        "水洼"
+       ],
+       "to": "冰面"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "霜"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

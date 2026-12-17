@@ -1,0 +1,133 @@
+{
+ "schema": 2,
+ "id": "street_04",
+ "room": "",
+ "room_type": "street",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "公交站",
+ "sub": "站牌下面挂着几个灰扑扑的茧，好像有什么在等车。",
+ "music_base": 2,
+ "map": [
+  "#S.##.S#",
+  "........",
+  "........",
+  "........",
+  "........",
+  ".#....#.",
+  "........",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "destroy",
+   "need": 2,
+   "rounds": 5,
+   "object": "cocoon"
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "destroy",
+ "rounds": 5,
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "hazards": [
+  {
+   "id": "car",
+   "n": 1,
+   "from": 2,
+   "every": 2,
+   "lanes": [
+    {
+     "row": 3,
+     "side": -1
+    },
+    {
+     "row": 4,
+     "side": 1
+    }
+   ]
+  }
+ ],
+ "objects": [
+  {
+   "kind": "cocoon",
+   "pos": [
+    1,
+    2
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    6,
+    2
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    3,
+    5
+   ]
+  }
+ ]
+}

@@ -2302,11 +2302,698 @@ ROOF_PROPS = {'roof_chimney': roof_chimney, 'roof_antenna': roof_antenna, 'roof_
               'roof_snowdrift': roof_snowdrift, 'roof_nest': roof_nest}
 
 
+# ================================================================== STREET 门外的路（电 / 雾）
+# The night road right outside the child's front gate. The board is the road itself (floor style 11, dark wet
+# asphalt; the game draws the car lanes as marks). Around it: kerbs and sidewalks; across the road (north) the bus
+# stop with its lit ad panel, a utility pole with a humming transformer, low garden walls and dark houses; west and
+# east the road runs on into the fog under a row of street lamps (that is where the cars come from); behind the
+# deploy row (south) the child's own garden fence with the gate left open, the path up to the porch and the lit
+# window. Fog is geometry (stacked translucent veils, and colours that fade with distance), so it shows in the
+# compatibility renderer too; Forward+ adds its volumetric fog on top.
+# Corners: North owns the whole of its kerb line (both far corners), West and East own the road and the south
+# sidewalk beyond the board, South owns only the span behind the board.
+
+FOG = '7E8AA2'
+
+
+def mixhex(a, b, t):
+    ca = [int(a[i:i + 2], 16) for i in (0, 2, 4)]
+    cb = [int(b[i:i + 2], 16) for i in (0, 2, 4)]
+    return ''.join('%02X' % round(x + (y - x) * t) for x, y in zip(ca, cb))
+
+
+def far(name, hexcol, k, emit=0.0, rough=.85, fog=FOG):
+    """the same material seen through k veils of fog (k=0 near): colour drifts toward the fog, glow dims"""
+    if k <= 0:
+        return mat(name, hexcol, emit, rough=rough)
+    t = min(.82, 1 - .8 ** (k * 1.4))
+    return mat('%sF%d' % (name, k), mixhex(hexcol, fog, t), emit * (.82 ** k), rough=rough)
+
+
+def quad(p, a, b, c, d, m):
+    p.rings([[V(*a), V(*b)], [V(*d), V(*c)]], m, closed=False, j=0)
+
+
+def veil(p, x0, x1, y, top, ms):
+    """a curtain of fog across the view: translucent strips, thinner as they rise (ms: densest first)"""
+    n = len(ms)
+    zs = [top * (k / n) ** 1.4 for k in range(n + 1)]
+    for k in range(n):
+        quad(p, (x0, y, zs[k]), (x1, y, zs[k]), (x1, y, zs[k + 1]), (x0, y, zs[k + 1]), ms[k])
+
+
+def mist(p, x0, x1, y0, y1, zs, m):
+    """low-lying mist: horizontal translucent sheets"""
+    for z in zs:
+        quad(p, (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), m)
+
+
+def kerb(p, x0, x1, y, stone, stone2, hh=.16, d=.25):
+    """kerb stones along x, their road face at y (the road is on the -y side)"""
+    x = x0
+    k = 0
+    while x < x1 - .05:
+        L = min(1.0, x1 - x)
+        p.box((x + L / 2, y + d / 2, hh / 2 - .02), (L - .015, d, hh + .04), stone if (k * 5) % 3 else stone2, j=.003)
+        x += L
+        k += 1
+
+
+def paving(p, x0, x1, y0, y1, z, slab, slab2, seam, size=.62, near=13.0):
+    """sidewalk: seam-coloured bed, square slabs on it (only near the board; plain far away)"""
+    p.box(((x0 + x1) / 2, (y0 + y1) / 2, (z - .03) / 2 - .02), (x1 - x0, y1 - y0, z - .03 + .04), seam, j=0)
+    ny = max(1, int((y1 - y0) / size + .5))
+    sy = (y1 - y0) / ny
+    x = x0
+    while x < x1 - .05:
+        L = min(size, x1 - x)
+        if abs(x + L / 2) > near:
+            p.box((x + L / 2, (y0 + y1) / 2, z - .015), (L, y1 - y0, .03), slab, j=0)
+        else:
+            for i in range(ny):
+                tilt = (random.uniform(-.02, .02), random.uniform(-.02, .02), 0) if random.random() < .12 else (0, 0, 0)
+                p.box((x + L / 2, y0 + (i + .5) * sy, z - .015), (L - .025, sy - .025, .03), slab if random.random() < .7 else slab2, rot=tilt, j=0)
+        x += L
+
+
+def street_lamp(p, base, height, arm, iron, glow, cone=None, s=1.0, hood=None, halo=None):
+    """old iron street lamp: fluted foot, tapering post, swan-neck arm reaching `arm` (x, y) and a hooded lantern
+    hanging from its tip; glow = emissive glass, cone = the faint light falling from it"""
+    b = V(*base)
+    z0 = b.z
+    p.lathe([(z0, .15 * s), (z0 + .06 * s, .15 * s), (z0 + .1 * s, .115 * s), (z0 + .38 * s, .095 * s), (z0 + .45 * s, .075 * s),
+             (z0 + .5 * s, .07 * s)], iron, 8, center=(b.x, b.y, 0))
+    top = b + V(0, 0, height)
+    p.loft([b + V(0, 0, .5 * s), b + V(0, 0, height * .6), top], [.06 * s, .048 * s, .04 * s], iron, 6, j=0)
+    p.lathe([(top.z - .2, .055 * s), (top.z - .15, .07 * s), (top.z - .1, .055 * s)], iron, 6, center=(b.x, b.y, 0))
+    a = V(arm[0], arm[1], 0)
+    tip = top + a + V(0, 0, .05)
+    p.loft([top, top + V(0, 0, .22 * s), top + a * .35 + V(0, 0, .36 * s), top + a * .8 + V(0, 0, .28 * s), tip + V(0, 0, .16 * s)],
+           [.035 * s, .033 * s, .03 * s, .028 * s, .025 * s], iron, 5, j=0)
+    p.cone(top + V(0, 0, .2 * s), top + V(0, 0, .42 * s), .03 * s, iron, 5, j=0)       # finial
+    for t in [.2, .5]:                                                              # scroll under the arm
+        q = top + a * t
+        p.torus(q + V(0, 0, .1 * s), .07 * s, .012 * s, iron, 'X' if abs(arm[1]) > abs(arm[0]) else 'Y', 8, 3)
+    hz = tip.z + .1 * s
+    p.lathe([(hz + .04 * s, .02 * s), (hz, .05 * s), (hz - .04 * s, .2 * s), (hz - .08 * s, .23 * s), (hz - .1 * s, .2 * s)],
+            hood or iron, 8, center=(tip.x, tip.y, 0))
+    p.lathe([(hz - .09 * s, .13 * s), (hz - .2 * s, .12 * s), (hz - .3 * s, .085 * s), (hz - .32 * s, .0)], glow, 8,
+            center=(tip.x, tip.y, 0))
+    if cone:
+        p.lathe([(hz - .28 * s, .11 * s), (.03, 1.25 * s * (hz / 4.0))], cone, 12, center=(tip.x, tip.y, 0), cap0=False, cap1=False)
+    if halo:                                                                        # the glow hanging in the wet air
+        for r in [.28, .48, .78]:
+            p.ico((tip.x, tip.y, hz - .2 * s), r * s, halo, 2, j=0)
+    return tip
+
+
+def car(p, c, ang, body, glass, chrome, tire, head, tail, L=3.7, Wd=1.62, lit=False):
+    """an old rounded saloon parked at the kerb (length along x before turning)"""
+    n0 = mark(p)
+    hw = Wd / 2
+    prof = [(-L / 2, .32), (-L / 2 + .05, .72), (-L / 2 + .55, .8), (-.95, .84), (L / 2 - .7, .84), (L / 2 - .12, .74), (L / 2, .5),
+            (L / 2 - .05, .3)]
+    rings = [[V(x, -hw, z) for x, z in prof], [V(x, hw, z) for x, z in prof]]
+    p.rings([rings[0], rings[1]], body, closed=True, cap0=True, cap1=True, j=0)
+    cab = [(-1.05, .83), (.72, .83), (.3, 1.33), (-.8, 1.33)]
+    p.rings([[V(x, -hw + .1, z) for x, z in cab], [V(x, hw - .1, z) for x, z in cab]], glass, closed=True, cap0=True, cap1=True, j=0)
+    p.box((-.25, 0, 1.335), (1.12, Wd - .18, .05), body, j=0)
+    for s in [-1, 1]:
+        p.bar((-.18, s * (hw - .08), .84), (-.2, s * (hw - .1), 1.33), .03, body, 4, j=0)
+        p.bar((.71, s * (hw - .08), .84), (.3, s * (hw - .1), 1.33), .03, body, 4, j=0)
+        p.bar((-1.05, s * (hw - .08), .84), (-.8, s * (hw - .1), 1.33), .03, body, 4, j=0)
+        for wx in [-L / 2 + .72, L / 2 - .72]:
+            p.loft([V(wx, s * hw - s * .2, .3), V(wx, s * hw + s * .02, .3)], [.31, .31], tire, 10, j=0)
+            p.disc((wx, s * hw + s * .025, .3), (0, s, 0), .15, chrome, 8)
+            p.loft([V(wx - .45, s * (hw + .01), .55), V(wx, s * (hw + .03), .66), V(wx + .45, s * (hw + .01), .55)], [(.035, .02)] * 3, body, 4, j=0)
+    for s in [-1, 1]:
+        p.box((L / 2 + .02, s * (hw - .3), .62), (.04, .26, .12), head, j=0)          # headlights (front = +x)
+        p.box((-L / 2 - .01, s * (hw - .2), .62), (.04, .2, .1), tail, j=0)
+    p.box((L / 2 + .02, 0, .36), (.06, Wd - .1, .1), chrome, j=0)                      # bumpers
+    p.box((-L / 2 - .02, 0, .36), (.06, Wd - .1, .1), chrome, j=0)
+    turn(p, n0, Matrix.Rotation(ang, 3, 'Z'), (0, 0, 0))
+    for v in since(p, n0):
+        v.co += V(*c)
+
+
+def manhole(p, x, y, iron, rim, steam=None, glow=None, n=7, lift=0.0, tilt=0.0):
+    p.lathe([(-.02, .4), (.02, .4), (.025, .36)], rim, 14, center=(x, y, 0))
+    if glow:
+        p.disc((x, y, .02), (0, 0, 1), .34, glow, 12)
+    n0 = mark(p)
+    p.lathe([(.02, .33), (.045, .33), (.05, .3)], iron, 14, center=(x, y, 0))
+    for k in range(4):
+        p.box((x, y, .052), (.5 - .1 * abs(k - 1.5), .025, .01), rim, rot=(0, 0, 0), j=0)
+        p.box((x - .19 + k * .127, y, .052), (.025, .52 - .12 * abs(k - 1.5), .01), rim, j=0)
+    if lift or tilt:
+        turn(p, n0, Matrix.Rotation(tilt, 3, 'Y'), (x + .33, y, .02))
+        for v in since(p, n0):
+            v.co.z += lift
+    if steam:
+        for k in range(n):
+            t = k / max(1, n - 1)
+            r = .18 + .55 * t
+            q = V(x - .35 * t * t + .06 * sin(k * 2.3), y + .2 * t, .12 + 1.5 * t)
+            for f in [1.0, .72, .45]:                                   # nested shells: denser at the core, soft at the rim
+                p.ico(q, (r * f, r * .9 * f, r * .5 * f), steam, 2, j=0)
+
+
+def pickets(p, x0, x1, y, m, cap, rail, height=1.0, gap=.15, skip=()):
+    x = x0
+    i = 0
+    while x < x1:
+        if not any(a <= x <= b for a, b in skip):
+            hh = height + .05 * sin(i * 2.7) - (.2 if i % 13 == 5 else 0)
+            n0 = mark(p)
+            p.box((x, y, hh / 2), (.09, .03, hh), m, j=.003)
+            p.cone((x, y, hh), (x, y, hh + .08), .064, cap, 4, j=0)
+            turn(p, n0, Matrix.Rotation(.05 * sin(i * 1.9), 3, 'Y'), (x, y, 0))
+        x += gap
+        i += 1
+    segs = [(x0, x1)]
+    for a, b in skip:
+        segs = [s for seg in segs for s in ((seg[0], min(seg[1], a)), (max(seg[0], b), seg[1])) if s[1] - s[0] > .05]
+    for a, b in segs:
+        for z in [.28, height - .18]:
+            p.box(((a + b) / 2, y + .03, z), (b - a, .03, .07), rail, j=0)
+
+
+def facade(p, x, y, wd, hh, body, body2, roofm, trim, win, dark, rng, door_m=None, k=0):
+    """a dark house front facing the road (-y): clapboard, a gable, a few windows lit"""
+    p.box((x, y + 2.5, hh / 2), (wd, 5.0, hh), body2, j=0)
+    rows = int(hh / .35)
+    if k == 0:
+        for r in range(rows):
+            p.box((x, y - .01 * (r % 2), .175 + r * .35), (wd + .02, .04, .33), body if r % 2 else body2, j=0)
+    gz = hh + wd * .32
+    ring = lambda yy: [V(x - wd / 2 - .25, yy, hh - .1), V(x, yy, gz), V(x + wd / 2 + .25, yy, hh - .1)]
+    p.rings([ring(y - .35), ring(y + 5.2)], roofm, closed=True, cap0=True, cap1=True, j=0)
+    for fl in range(int(hh // 2.4)):
+        for i in range(max(1, int(wd // 1.6))):
+            wx = x - wd / 2 + .9 + i * 1.6
+            if wx > x + wd / 2 - .5:
+                continue
+            zc = 1.3 + fl * 2.5
+            lit = rng.random() < .3
+            p.box((wx, y - .03, zc), (.78, .04, 1.05), trim, j=0)
+            p.box((wx, y - .05, zc), (.66, .03, .93), win if lit else dark, j=0)
+            if k == 0:
+                p.box((wx, y - .07, zc), (.03, .02, .93), trim, j=0)
+                p.box((wx, y - .07, zc + .1), (.66, .02, .03), trim, j=0)
+    if door_m:
+        p.box((x + wd / 2 - .9, y - .03, 1.05), (.95, .05, 2.1), door_m, j=0)
+
+
+def skyline(p, w, side, body, win, glow, rng, n=12, y0=16, y1=26, span=34):
+    """the town far off in the fog: roofs, a church spire, a water tower, a few lit windows, a skyglow"""
+    for k in range(n):
+        x = -span + 2 * span * (k + rng.uniform(.1, .9)) / n
+        y = rng.uniform(y0, y1)
+        wd, hh = rng.uniform(2.2, 4.5), rng.uniform(3.0, 7.5)
+        p.box((x, y, hh / 2), (wd, 2.0, hh), body, rot=(0, 0, rng.uniform(-.1, .1)), j=0)
+        rh = wd * .35
+        p.rings([[V(x - wd / 2 - .1, y - 1.05, hh), V(x, y - 1.05, hh + rh), V(x + wd / 2 + .1, y - 1.05, hh)],
+                 [V(x - wd / 2 - .1, y + 1.05, hh), V(x, y + 1.05, hh + rh), V(x + wd / 2 + .1, y + 1.05, hh)]], body, closed=True,
+                cap0=True, cap1=True, j=0)
+        for i in range(int(wd // .8)):
+            for jz in range(int(hh // 1.4)):
+                if rng.random() < .16:
+                    p.box((x - wd / 2 + .5 + i * .8, y - 1.03, 1.0 + jz * 1.4), (.35, .04, .5), win, j=0)
+    sx = rng.uniform(-8, 8)
+    p.box((sx, y1 + 2, 5), (2.2, 2.2, 10), body, j=0)                                   # church tower and spire
+    p.cone((sx, y1 + 2, 10), (sx, y1 + 2, 15.5), 1.5, body, 4, j=0)
+    p.box((sx, y1 + .88, 7.5), (.6, .04, .9), glow, j=0)
+    wx = sx + rng.choice([-13, 13])                                                     # water tower on stilts
+    for a in range(4):
+        t = a * tau / 4 + .4
+        p.bar((wx + 1.2 * cos(t), y1 + 1.2 * sin(t), 0), (wx + .9 * cos(t), y1 + .9 * sin(t), 8), .08, body, 4, j=0)
+    p.lathe([(8, 1.6), (10, 1.6), (11, .2)], body, 10, center=(wx, y1, 0))
+
+
+def street():
+    w, h = W8, H
+    asphalt = mat('RoadAsphalt', '17191F', rough=.6)
+    spill = mat('GateSpill', 'FFB45A', .6, alpha=.07)
+    paint = mat('RoadPaint', '8E9096', rough=.6)
+    stone = mat('Kerb', '5E6066', rough=.7)
+    stone2 = mat('KerbB', '4E5056', rough=.7)
+    slab = mat('Paving', '33353A', rough=.55)
+    slab2 = mat('PavingB', '2C2E33', rough=.5)
+    seam = mat('PavingSeam', '1C1E23')
+    iron = mat('LampIron', '1C1F25', rough=.45)
+    glow = mat('LampGlow', 'FFDA94', 3.2)
+    cone = mat('LampCone', 'FFDDA0', .4, alpha=.026)
+    halo = mat('LampHalo', 'FFD890', .9, alpha=.045)
+    fog = [mat('FogVeil%d' % k, FOG, .08, alpha=a) for k, a in enumerate([.13, .1, .075, .05, .03, .015])]
+    lowmist = mat('GroundMist', '9AA6BC', .1, alpha=.05)
+    steam = mat('Steam', 'B4BECE', .06, alpha=.022)
+    brick = mat('GardenBrick', '4A2E2A')
+    brick2 = mat('GardenBrickB', '3E2724')
+    cap = mat('WallCap', '55585C')
+    rail = mat('Railing', '15171B', rough=.4)
+    leaf = mat('Hedge', '1A2A20')
+    leaf2 = mat('HedgeB', '22342A')
+    lawn = mat('NightLawn', '1A2420')
+    siding = mat('Siding', '2A303A')
+    siding2 = mat('SidingShadow', '22272F')
+    roofm = mat('Shingle', '1C1D24')
+    trim = mat('HouseTrim', '7C7A72')
+    warm = mat('WarmWindow', 'FFB45A', 1.8)
+    tvblue = mat('TVWindow', '7AA8FF', 1.2)
+    dark = mat('DarkWindow', '0E1118', rough=.2)
+    picket = mat('Picket', '7E796C')
+    picket2 = mat('PicketCap', '66625A')
+    frail = mat('FenceRail', '57544C')
+    gatewood = mat('GateWood', '858072')
+    pole = mat('PoleWood', '2E2620')
+    wire = mat('Wire', '0C0C0E')
+    zinc = mat('Zinc', '5A606A', rough=.4)
+    spark = mat('Spark', 'A8ECFF', 4.0)
+    ad = mat('AdLight', 'C8DCFF', 1.6)
+    adink = mat('AdInk', '20283A', .1)
+    glass = mat('ShelterGlass', '8CA0B8', .05, alpha=.22, rough=.1)
+    red = mat('SignRed', 'A82A2A')
+    white = mat('SignWhite', 'D8D8D0', .15)
+    ink = mat('SignInk', '1A2230')
+    paper = mat('Poster', 'CFC6AE', .1)
+    door_m = mat('FrontDoor', '4A2228')
+    porch = mat('PorchLight', 'FFC46A', 2.6)
+    g = Part('Ground', jit=.002)          # flat things (road, kerbs, sidewalks): never hidden with their wall
+    for side in range(4):
+        p = wall_part(side, 1901)
+        n_g = mark(g)
+        if side == 1:
+            # ---- across the road: kerb, sidewalk, bus stop, a lamp row that runs off into the fog both ways
+            kerb(g, -30, 30, 0, stone, stone2)
+            paving(g, -30, 30, .25, 2.75, .15, slab, slab2, seam)
+            for k, x in enumerate([-24.0, -18.6, -13.2, -7.8, -2.6, 3.4, 8.8, 14.2, 19.6, 25.0]):
+                kk = max(0, int((abs(x) - 5) / 4.5) + 1) if abs(x) > 6 else 0
+                street_lamp(p, (x, .45, .15), 3.7, (0, -.95), far('LampIron', '1C1F25', kk, rough=.45),
+                            far('LampGlow', 'FFDA94', kk, 3.2) if x != 3.4 else mat('LampGlowFlicker', 'D8ECFF', 2.6),
+                            cone if abs(x) < 10 else None, halo=halo if abs(x) < 16 else None)
+            # the bus stop: shelter with a glass back, a lit ad panel at the east end, a bench, the round sign at the kerb
+            bx = -.6
+            p.box((bx, 1.75, .17), (2.9, 1.5, .04), slab2, j=0)
+            for sx in [-1.35, 1.35]:
+                for sy in [1.15, 2.35]:
+                    p.bar((bx + sx, sy, .15), (bx + sx, sy, 2.4), .03, zinc, 4, j=0)
+            p.box((bx, 1.75, 2.45), (2.95, 1.5, .07), zinc, rot=(-.06, 0, 0), j=0)
+            p.box((bx, 1.75, 2.52), (2.9, 1.4, .03), siding2, rot=(-.06, 0, 0), j=0)
+            p.box((bx, 2.35, 1.3), (2.66, .02, 1.75), glass, j=0)
+            p.box((bx, 2.35, .55), (2.7, .04, .04), zinc, j=0)
+            p.box((bx + 1.35, 1.75, 1.3), (.1, 1.2, 1.7), zinc, j=0)                  # ad lightbox, both faces lit
+            for s in [-1, 1]:
+                p.box((bx + 1.35 + s * .055, 1.75, 1.3), (.01, 1.05, 1.5), ad, j=0)
+                p.disc((bx + 1.35 + s * .062, 1.75, 1.6), (s, 0, 0), .26, adink, 14)       # a black moon on the poster
+                p.box((bx + 1.35 + s * .062, 1.75, .85), (.005, .8, .12), adink, j=0)
+            p.box((bx - .2, 2.1, .58), (1.9, .38, .05), mat('BenchWood', '4A3A2E'), j=.003)
+            for sx in [-.9, .5]:
+                p.box((bx - .2 + sx, 2.1, .37), (.05, .3, .4), zinc, j=0)
+            sgx = bx - 1.9
+            p.bar((sgx, .5, .15), (sgx, .5, 2.75), .035, zinc, 6, j=0)
+            p.disc((sgx, .46, 2.5), (0, -1, 0), .27, red, 16)
+            p.disc((sgx, .45, 2.5), (0, -1, 0), .2, white, 16)
+            p.box((sgx, .44, 2.5), (.22, .01, .13), ink, j=0)
+            p.box((sgx, .46, 1.7), (.34, .06, .48), white, j=0)                       # timetable
+            for k in range(5):
+                p.box((sgx, .43, 1.85 - k * .07), (.26, .005, .025), ink, j=0)
+            p.box((sgx + .02, .44, 1.05), (.22, .01, .3), paper, rot=(0, .12, 0), j=0)  # a lost-cat notice
+            # litter bin and a mailbox
+            p.lathe([(.15, .2), (.85, .22), (.9, .2)], zinc, 10, center=(bx + 1.9, 1.0, 0))
+            p.lathe([(.15, .22), (.25, .25), (1.15, .25), (1.32, .2), (1.38, .0)], mat('MailRed', '8E1E22'), 12, center=(-3.8, 1.2, 0))
+            p.box((-3.8, .96, 1.0), (.24, .04, .04), ink, j=0)
+            # utility pole with a transformer: wires sag off to both sides; one insulator spits blue sparks
+            ux = 4.8
+            p.bar((ux, 2.6, .15), (ux + .05, 2.6, 8.0), .12, pole, 7, j=0)
+            p.box((ux + .05, 2.6, 7.5), (2.2, .14, .14), pole, j=0)
+            for sx in [-.9, -.3, .3, .9]:
+                p.lathe([(7.57, .05), (7.75, .045)], mat('Insulator', '8AA0A8', rough=.3), 6, center=(ux + .05 + sx, 2.6, 0))
+            p.lathe([(5.4, .32), (6.5, .32), (6.6, .25)], zinc, 10, center=(ux + .45, 2.75, 0))
+            p.box((ux + .2, 2.7, 5.95), (.3, .2, .5), zinc, j=0)
+            for k in range(6):
+                p.ico((ux + .3 + random.uniform(-.25, .25), 2.45 + random.uniform(-.1, .1), 6.7 + random.uniform(-.1, .2)), .035, spark, 1, j=0)
+            for sx in [-.9, -.3, .3, .9]:
+                for x1 in [-30, 30]:
+                    a = V(ux + .05 + sx, 2.6, 7.78)
+                    b = V(x1, 2.6 + sx * .2, 7.6)
+                    pts = [a.lerp(b, t) + V(0, 0, -.9 * sin(pi * t)) for t in [i / 8 for i in range(9)]]
+                    p.loft(pts, [.012] * 9, wire, 3, j=0)
+            p.box((ux + .05, 2.47, 2.1), (.3, .02, .3), mat('DangerSign', 'C8A82A', .2), rot=(0, pi / 4, 0), j=0)
+            # garden walls with railings and hedges, then the houses across the road (lit windows here and there)
+            rng = random.Random(1907)
+            for a, b in [(-30, -6.5), (-5.3, -1.2), (.2, 3.6), (6.0, 30)]:
+                p.box(((a + b) / 2, 3.0, .3), (b - a, .3, .6), brick if a < 0 else brick2, j=0)
+                p.box(((a + b) / 2, 3.0, .63), (b - a + .04, .36, .06), cap, j=0)
+                x = a + .1
+                while x < b:
+                    p.bar((x, 3.0, .66), (x, 3.0, 1.35), .012, rail, 4, j=0)
+                    p.cone((x, 3.0, 1.35), (x, 3.0, 1.45), .03, rail, 4, j=0)
+                    x += .14
+                p.box(((a + b) / 2, 3.0, 1.25), (b - a, .02, .03), rail, j=0)
+                for k in range(int((b - a) * 1.6)):
+                    r = random.uniform(.35, .55)
+                    p.ico((random.uniform(a + .2, b - .2), 3.5 + random.uniform(0, .3), random.uniform(.6, 1.4)), (r, r * .8, r),
+                          leaf if k % 3 else leaf2, 1, j=.03)
+            for i, (x, wd) in enumerate([(-12.5, 7.0), (-4.6, 6.0), (2.2, 5.6), (9.5, 6.5), (16.5, 6.2), (-19.0, 5.6)]):
+                facade(p, x, 6.5 + rng.uniform(-.4, .6), wd, 5.2, siding, siding2, roofm, trim, warm if i % 3 else tvblue, dark, rng, door_m)
+            veil(p, -30, 30, 5.6, 7.0, fog)
+            veil(p, -34, 34, 11.0, 12.0, fog)
+            skyline(p, w, side, far('FarTown', '1A1F2C', 0), far('FarWindow', 'FFA040', 3, .9), mat('ClockGlow', 'E8D8A0', .8), rng)
+            veil(p, -40, 40, 17.0, 18.0, fog)
+            mist(p, -30, 30, .3, 2.7, [.35], lowmist)
+        elif side in (0, 2):
+            # ---- the road runs on into the fog: asphalt, kerbs, south sidewalk, lamps, a parked car, a manhole steaming
+            # authored as the West wall (wall-local +x is north); the East wall is the same frame mirrored in x
+            sgn = 1
+            n_side = mark(p)
+            rng = random.Random(1911 + side)
+            g.box((0, 18, -.05), (2 * w, 36, .1), asphalt, j=0)
+            for k in range(10):
+                y = 1.2 + k * 3.2
+                g.box((0, y, .004), (.12, 1.4, .01), far('RoadPaint', '8E9096', int(y / 5)), j=0)
+            # south kerb and sidewalk (wall-local x on the south side is -sgn * ...)
+            n0 = mark(g)
+            kerb(g, 0, 36, 0, stone, stone2)
+            paving(g, 0, 36, .25, 2.6, .15, slab, slab2, seam, near=12)
+            turn(g, n0, Matrix.Rotation(pi / 2 * sgn, 3, 'Z'), (0, 0, 0))
+            for v in since(g, n0):
+                v.co += V(-sgn * w, 0, 0)
+            # gardens along the south sidewalk: fences, hedges and the neighbours' houses
+            n0 = mark(p)
+            pickets(p, 0, 22, 2.65, picket, picket2, frail, .95, .15, skip=[(7.0, 8.1), (15.5, 16.4)])
+            for k in range(26):
+                x = random.uniform(0, 22)
+                r = random.uniform(.35, .55)
+                p.ico((x, 3.1 + random.uniform(0, .3), random.uniform(.4, 1.1)), (r, r * .8, r), leaf if k % 3 else leaf2, 1, j=.03)
+            for i, (x, wd) in enumerate([(4.0, 6.0), (11.5, 6.4), (19.0, 6.0)]):
+                facade(p, x, 6.0, wd, 5.0, siding, siding2, roofm, trim, warm if i != 1 else tvblue, dark, rng, door_m, k=int(x / 8))
+            turn(p, n0, Matrix.Rotation(pi / 2 * sgn, 3, 'Z'), (0, 0, 0))
+            for v in since(p, n0):
+                v.co += V(-sgn * w, 0, 0)
+            # lamps on the south sidewalk, alternating with the north row (North wall), fading into the fog
+            for k, y in enumerate([2.6, 8.0, 13.4, 18.8, 24.2, 29.6]):
+                street_lamp(p, (-sgn * (w + .45), y, .15), 3.7, (sgn * .95, 0), far('LampIron', '1C1F25', k, rough=.45),
+                            far('LampGlow', 'FFDA94', k, 3.2), cone if k < 2 else None, halo=halo if k < 3 else None)
+            if side == 0:
+                manhole(g, sgn * 1.2, 2.4, mat('ManholeIron', '2A2C30', rough=.4), mat('ManholeRim', '3A3C40', rough=.5), steam,
+                        mat('UnderGlow', 'FF9A4A', 1.2), 8, lift=.03, tilt=.06)
+                car(p, (-sgn * (w - 1.05), 7.2, 0), pi / 2, mat('CarBody', '3A4A5A', rough=.3), mat('CarGlass', '0E141C', rough=.08),
+                    mat('Chrome', '8A9098', rough=.25), mat('Tyre', '121214'), mat('Headlamp', 'C8C8B8', .2), mat('Taillamp', '6A1A1A', .3))
+            else:
+                car(p, (-sgn * (w - 1.05), 3.4, 0), -pi / 2, mat('CarBodyB', '5A2A2A', rough=.3), mat('CarGlass', '0E141C', rough=.08),
+                    mat('Chrome', '8A9098', rough=.25), mat('Tyre', '121214'), mat('Headlamp', 'C8C8B8', .2), mat('Taillamp', '6A1A1A', .3))
+                car(p, (-sgn * (w - 1.05), 9.6, 0), -pi / 2, far('CarBody', '3A4A5A', 1, rough=.3), mat('CarGlass', '0E141C', rough=.08),
+                    mat('Chrome', '8A9098', rough=.25), mat('Tyre', '121214'), mat('Headlamp', 'C8C8B8', .2), mat('Taillamp', '6A1A1A', .3))
+                manhole(g, sgn * 1.8, 1.6, mat('ManholeIron', '2A2C30', rough=.4), mat('ManholeRim', '3A3C40', rough=.5), steam, None, 6)
+                for q, r in [(V(-.5, 1.2, .2), 1.3), (V(2.6, 2.4, .2), 1.1), (V(-3.0, 3.0, .2), 1.5)]:   # low fog by the board
+                    for f in [1.0, .7, .45]:
+                        g.ico(q, (r * f, r * 1.4 * f, r * .3 * f), steam, 2, j=0)
+            # far off: a pair of headlights coming (the cars come out of the fog), the town
+            p.disc((sgn * 2.0 + .45, 31, .6), (0, -1, 0), .16, mat('FarHeadlight', 'FFF2C8', 2.2), 10)
+            p.disc((sgn * 2.0 - .45, 31, .6), (0, -1, 0), .16, mat('FarHeadlight', 'FFF2C8', 2.2), 10)
+            p.disc((sgn * 2.0, 30.9, .6), (0, -1, 0), (1.6, .6), mat('HeadlightHaze', 'FFF0C8', .6, alpha=.12), 16)
+            skyline(p, w, side, far('FarTown', '1A1F2C', 0), far('FarWindow', 'FFA040', 3, .9), mat('ClockGlow', 'E8D8A0', .8), rng,
+                    10, 30, 40, 26)
+            for k, y in enumerate([3.2, 6.0, 9.5, 13.5, 18.0, 23.5, 29.0]):
+                veil(p, -30, 30, y, 6.0 + k, fog)
+            mist(g, -w - 2.6, w, 0, 30, [.25, .7], lowmist)
+            for k in range(10):                                     # fog rolling low over the road
+                r = random.uniform(.9, 1.7)
+                q = V(random.uniform(-4, 4), random.uniform(1.5, 14), .2)
+                for f in [1.0, .7, .45]:
+                    p.ico(q, (r * f, r * 1.5 * f, r * .3 * f), steam, 2, j=0)
+            if side == 2:
+                for v in since(p, n_side) + since(g, n_g):
+                    v.co.x = -v.co.x
+        else:
+            # ---- behind the deploy row: the child's own front garden, the gate left open, the porch and the lit window
+            kerb(g, -w, w, 0, stone, stone2)
+            paving(g, -w, w, .25, 2.6, .15, slab, slab2, seam)
+            g.box((0, 6.0, .05), (2 * w, 7.0, .1), lawn, j=0)
+            gx, gw = .4, 1.0
+            pickets(p, -w, w, 2.65, picket, picket2, frail, 1.0, .15, skip=[(gx - gw / 2 - .02, gx + gw / 2 + .02)])
+            for s in [-1, 1]:                                                          # gate posts with ball caps
+                p.box((gx + s * (gw / 2 + .06), 2.65, .65), (.12, .12, 1.3), gatewood, j=.003)
+                p.ico((gx + s * (gw / 2 + .06), 2.65, 1.38), .08, gatewood, 1, j=0)
+            n0 = mark(p)                                                               # the gate leaf, swung open into the garden
+            x1 = gx + gw / 2 - .03                                                     # hinged on the right-hand post
+            for i in range(6):
+                t = (i + .5) / 6
+                x = x1 - gw + .06 + t * (gw - .1)
+                hh = .9 + .22 * sin(pi * t)                                            # arched top
+                p.box((x, 2.65, hh / 2 + .06), (.1, .035, hh), gatewood, j=.002)
+                p.cone((x, 2.65, hh + .06), (x, 2.65, hh + .14), .07, picket2, 4, j=0)
+            for z in [.28, .82]:
+                p.box((x1 - gw / 2 + .02, 2.69, z), (gw - .06, .035, .07), frail, j=0)
+            p.bar((x1 - .05, 2.7, .28), (x1 - gw + .12, 2.7, .82), .02, frail, 4, j=0)
+            p.torus((x1 - gw + .12, 2.6, .72), .05, .01, zinc, 'Y', 8, 3)              # latch ring
+            turn(p, n0, Matrix.Rotation(-1.25, 3, 'Z'), (x1, 2.65, 0))
+            # a wooden arch over the gate with ivy on it, the house number hanging under the crown
+            for sx in [-1, 1]:
+                p.box((gx + sx * .78, 2.72, 1.1), (.1, .1, 2.2), gatewood, j=.003)
+            arch = [V(gx + .78 * cos(a), 2.72, 2.15 + .42 * sin(a)) for a in [k * pi / 10 for k in range(11)]]
+            p.loft(arch, [(.05, .06)] * 11, gatewood, 5, j=0)
+            p.loft([q + V(0, .0, -.12) for q in arch], [(.03, .05)] * 11, gatewood, 4, j=0)
+            for k in range(22):
+                a = random.uniform(0, pi)
+                q = V(gx + .8 * cos(a), 2.72 + random.uniform(-.08, .08), 2.15 + .44 * sin(a)) if k % 3 else \
+                    V(gx + random.choice([-.8, .8]), 2.72, random.uniform(.3, 2.1))
+                p.ico(q, random.uniform(.09, .16), leaf if k % 2 else leaf2, 1, j=.02)
+            p.bar((gx, 2.72, 2.5), (gx, 2.72, 2.32), .006, zinc, 3, j=0)
+            p.box((gx, 2.7, 2.22), (.32, .03, .2), mat('NumberPlate', '2A3448'), j=0)
+            p.box((gx, 2.68, 2.22), (.1, .01, .13), mat('NumberGold', 'C8A050', .3), j=0)
+            for a, b in [(-w, gx - gw / 2 - 1.0), (gx + gw / 2 + .6, w)]:              # hedges either side, cut back at the gate
+                for k in range(16):
+                    x = random.uniform(a, b)
+                    r = random.uniform(.35, .55)
+                    p.ico((x, 3.05 + random.uniform(0, .3), random.uniform(.4, 1.1)), (r, r * .8, r), leaf if k % 3 else leaf2, 1, j=.03)
+            quad(g, (gx - .5, 2.62, .165), (gx + .5, 2.62, .165), (gx + 1.6, .3, .165), (gx - 1.5, .3, .165), spill)  # light through the gate
+            quad(g, (gx - .9, .25, .012), (gx + 1.0, .25, .012), (gx + 1.5, -.9, .012), (gx - 1.4, -.9, .012), spill)
+            for k in range(7):                                                         # stepping stones up to the porch
+                g.box((gx + .12 * sin(k * 1.4), 3.0 + k * .62, .11), (.6, .44, .04), slab, rot=(0, 0, .1 * sin(k * 2.1)), j=.004)
+            # the house: two storeys, the front door with its porch light, the lit window downstairs, the child's
+            # dark window upstairs with the curtain blowing out
+            hy = 7.6
+            hs, hs2 = mat('HomeSiding', '1E232C'), mat('HomeSidingB', '191D25')
+            p.box((0, hy + 3, 3.0), (2 * w + 1.2, 6.0, 6.0), hs2, j=0)
+            for r in range(17):
+                p.box((0, hy - .01 * (r % 2), .17 + r * .35), (2 * w + 1.22, .04, .33), hs if r % 2 else hs2, j=0)
+            p.rings([[V(-w - .9, hy - .4, 5.9), V(0, hy - .4, 8.6), V(w + .9, hy - .4, 5.9)],
+                     [V(-w - .9, hy + 6.2, 5.9), V(0, hy + 6.2, 8.6), V(w + .9, hy + 6.2, 5.9)]], roofm, closed=True, cap0=True, cap1=True, j=0)
+            p.box((gx, hy - .04, 1.15), (1.15, .06, 2.3), trim, j=0)
+            p.box((gx, hy - .07, 1.1), (.95, .05, 2.18), door_m, j=0)
+            p.box((gx, hy - .1, 1.7), (.45, .03, .55), warm, j=0)                     # the door's lit glass
+            p.ico((gx + .36, hy - .12, 1.05), .045, zinc, 1, j=0)
+            for k in range(3):
+                p.box((gx, hy - .3 - k * .3, .18 - k * .06), (1.6, .3, .1), stone, j=.003)
+            p.box((gx, hy - .7, 2.62), (2.0, 1.3, .08), roofm, rot=(.12, 0, 0), j=0)    # porch roof on two posts
+            for s in [-1, 1]:
+                p.bar((gx + s * .9, hy - 1.25, .2), (gx + s * .9, hy - 1.25, 2.56), .05, trim, 6, j=0)
+            p.ico((gx - .75, hy - .14, 2.15), .09, porch, 2)
+            p.lathe([(2.0, .06), (2.12, .13), (2.24, .11), (2.3, .0)], zinc, 8, center=(gx - .75, hy - .14, 0))
+            for wx, zc, lit in [(-2.3, 1.45, warm), (2.9, 1.45, dark), (-2.3, 4.25, dark), (2.5, 4.25, warm)]:
+                p.box((wx, hy - .04, zc), (1.4, .06, 1.35), trim, j=0)
+                p.box((wx, hy - .07, zc), (1.22, .04, 1.17), lit, j=0)
+                p.box((wx, hy - .1, zc), (.05, .03, 1.17), trim, j=0)
+                p.box((wx, hy - .1, zc + .1), (1.22, .03, .05), trim, j=0)
+                p.box((wx, hy - .1, zc - .68), (1.5, .14, .07), trim, j=0)
+            p.box((-2.6, hy - .12, 1.4), (.36, .02, .9), mat('Curtain', '6A3A3A'), j=0)
+            p.ico((-2.0, hy - .14, 1.38), (.13, .02, .2), siding2, 1, j=0)             # someone waiting up at the window
+            n0 = mark(p)                                                               # the child's window, open, curtain out
+            p.box((-2.3, hy - .25, 4.3), (.5, .02, 1.0), mat('CurtainWhite', 'B8B4C8', .15), rot=(.5, 0, .2), j=.01)
+            p.box((-2.3, hy - .08, 4.25), (1.22, .04, 1.17), mat('NightLightWin', '8A7AC8', .7), j=0)
+            p.bar((4.6, hy - .1, 0), (4.6, hy - .1, 5.9), .05, zinc, 6, j=0)              # drainpipe
+            # the lamp by the gate, the family mailbox on its post
+            street_lamp(p, (-1.6, .45, .15), 3.7, (0, -.95), iron, glow, cone, halo=halo)
+            p.bar((gx + gw / 2 + .45, 2.45, .15), (gx + gw / 2 + .45, 2.45, 1.0), .04, gatewood, 4, j=0)
+            p.box((gx + gw / 2 + .45, 2.45, 1.12), (.22, .44, .24), mat('MailBlue', '2A3A5A', rough=.4), j=0)
+            p.box((gx + gw / 2 + .58, 2.4, 1.25), (.02, .04, .2), red, rot=(0, -.4, 0), j=0)  # the flag is up
+            for k in range(12):
+                x = random.uniform(-w, w)
+                if abs(x - gx) < .8:
+                    continue
+                for b in range(3):
+                    a = random.uniform(-.5, .5)
+                    p.cone((x + b * .03, random.uniform(3.4, 6.8), .1), (x + b * .03 + a * .15, random.uniform(3.4, 6.8), .4), .025, mat('LongGrass', '2A3A2A'), 3, j=0)
+            mist(p, -w, w, .3, 7.0, [.3, .75], lowmist)
+            veil(p, -w - 1, w + 1, 4.6, 6.0, fog)
+            for k in range(9):                                                         # fog drifting along the fence
+                q = V(random.uniform(-w, w), random.uniform(1.6, 4.2), random.uniform(.15, .45))
+                r = random.uniform(.9, 1.6)
+                for f in [1.0, .7, .45]:
+                    p.ico(q, (r * 1.6 * f, r * f, r * .35 * f), steam, 2, j=0)
+        place_wall(p, side)
+        rot = Matrix.Rotation([pi / 2, 0, -pi / 2, pi][side], 3, 'Z')
+        for v in since(g, n_g):
+            v.co = rot @ (v.co + V(0, w, 0))
+
+
+def str_lamp(p):
+    iron = mat('LampIron', '1C1F25', rough=.45)
+    glow = mat('LampGlow', 'FFDA94', 3.2)
+    cone = mat('LampCone', 'FFDDA0', .4, alpha=.04)
+    conc = mat('Kerb', '5E6066', rough=.7)
+    paper = mat('Poster', 'CFC6AE', .1)
+    ink = mat('SignInk', '1A2230')
+    p.box((0, .05, .05), (.46, .46, .1), conc, j=.004)
+    street_lamp(p, (0, .08, .1), 1.9, (0, -.4), iron, glow, cone, s=.85)
+    p.box((0, -.0, .95), (.2, .01, .26), paper, rot=(0, .06, 0), j=0)                    # a lost-cat notice on the post
+    p.disc((0, -.008, 1.0), (0, -1, 0), .05, ink, 8)
+    for k in range(3):
+        p.box((0, -.008, .9 - k * .035), (.13, .003, .012), ink, j=0)
+    p.ico((.25, -.25, .005), (.3, .22, .004), mat('RoadPuddle', '1E242E', .04, rough=.12), 1, j=0)
+
+
+def str_stop(p):
+    zinc = mat('Zinc', '5A606A', rough=.4)
+    red = mat('SignRed', 'A82A2A')
+    white = mat('SignWhite', 'D8D8D0', .15)
+    ink = mat('SignInk', '1A2230')
+    conc = mat('Kerb', '5E6066', rough=.7)
+    wood = mat('BenchWood', '4A3A2E')
+    p.box((0, 0, .04), (.8, .5, .08), conc, j=.004)
+    p.bar((-.22, .05, .08), (-.22, .05, 2.05), .03, zinc, 6, j=0)
+    p.disc((-.22, .02, 1.85), (0, -1, 0), .26, red, 18)
+    p.disc((-.22, .01, 1.85), (0, -1, 0), .19, white, 18)
+    p.box((-.22, .0, 1.86), (.2, .01, .1), ink, j=0)                                     # the bus glyph
+    for s in [-1, 1]:
+        p.disc((-.22 + s * .06, -.002, 1.8), (0, -1, 0), .025, ink, 6)
+    p.box((-.22, .015, 1.25), (.3, .05, .42), white, j=0)                               # timetable
+    for k in range(5):
+        p.box((-.22, -.012, 1.38 - k * .065), (.22, .004, .022), ink, j=0)
+    p.lathe([(.08, .14), (.62, .16), (.66, .14)], zinc, 10, center=(.2, .1, 0))           # bin on the post
+    p.lathe([(.6, .13), (.64, .0)], mat('BinDark', '121418'), 10, center=(.2, .1, 0))
+    p.box((.2, -.06, .36), (.1, .02, .06), ink, j=0)
+    p.box((.15, -.12, .66), (.07, .1, .06), mat('PaperCup', 'C8C0B0'), rot=(.3, 0, .4), j=0)  # cup left on the rim
+    p.box((0, .28, .44), (.7, .22, .04), wood, j=.003)                                  # a narrow waiting perch
+    for sx in [-.3, .3]:
+        p.box((sx, .28, .25), (.04, .18, .36), zinc, j=0)
+
+
+def str_manhole(p):
+    iron = mat('ManholeIron', '2A2C30', rough=.4)
+    rim = mat('ManholeRim', '3A3C40', rough=.5)
+    steam = mat('Steam', 'B4BECE', .06, alpha=.025)
+    under = mat('UnderGlow', 'FF9A4A', 1.4)
+    red = mat('SignRed', 'A82A2A')
+    white = mat('SignWhite', 'D8D8D0', .15)
+    amber = mat('HazardLamp', 'FFB03A', 3.0)
+    manhole(p, -.05, .05, iron, rim, steam, under, 7, lift=.04, tilt=.1)
+    # a striped work barrier leaning beside it, its little amber lamp on
+    n0 = mark(p)
+    for s in [-1, 1]:
+        p.bar((s * .36, -.08, 0), (s * .33, 0, .78), .022, white, 4, j=0)
+        p.bar((s * .36, .08, 0), (s * .33, 0, .78), .022, white, 4, j=0)
+    for k in range(5):
+        p.box((-.28 + k * .14, -.012, .62), (.14, .02, .13), red if k % 2 else white, rot=(0, .5, 0), j=0)
+    p.box((0, 0, .79), (.74, .04, .04), white, j=0)
+    p.lathe([(.8, .045), (.88, .045), (.9, .0)], amber, 8, center=(.3, 0, 0))
+    turn(p, n0, Matrix.Rotation(.25, 3, 'Z'), (0, 0, 0))
+    for v in since(p, n0):
+        v.co += V(.0, -.36, 0)
+
+
+def str_mailbox(p):
+    red = mat('MailRed', '8E1E22', rough=.45)
+    red2 = mat('MailRedB', '6E1618', rough=.5)
+    ink = mat('SignInk', '1A2230')
+    gold = mat('MailGold', 'B08A40', rough=.35)
+    paper = mat('Envelope', 'D8D0BC', .08)
+    conc = mat('Kerb', '5E6066', rough=.7)
+    p.lathe([(0, .26), (.08, .26), (.1, .22)], conc, 12)
+    p.lathe([(.1, .22), (.2, .24), (.24, .21), (1.0, .21), (1.04, .25), (1.12, .26), (1.18, .22), (1.28, .14), (1.33, .0)], red, 14)
+    p.lathe([(1.12, .262), (1.15, .262)], red2, 14)
+    p.box((0, -.205, .95), (.24, .02, .045), ink, j=0)                                  # the slot
+    p.box((0, -.215, .99), (.28, .02, .02), red2, j=0)
+    p.box((0, -.21, .7), (.18, .01, .12), gold, j=0)                                   # plate
+    p.box((0, -.205, .45), (.14, .02, .14), red2, j=0)                                 # door
+    p.box((.02, -.23, .985), (.16, .05, .012), paper, rot=(.25, 0, .1), j=0)           # a letter stuck in the slot
+    for k, (x, y, a) in enumerate([(.28, -.25, .4), (.33, -.1, 1.3), (-.3, -.22, 2.2)]):
+        p.box((x, y, .004 + k * .004), (.16, .1, .006), paper, rot=(0, 0, a), j=0)     # letters blown off on the wet ground
+    p.disc((-.05, -.28, .002), (0, 0, 1), (.32, .18), mat('RoadPuddle', '1E242E', .04, rough=.12), 12)
+
+
+def traffic_cone(p, c, s, orange, white, base, tip=None):
+    c = V(*c)
+    n0 = mark(p)
+    p.box((0, 0, .02 * s), (.34 * s, .34 * s, .04 * s), base, j=0)
+    p.lathe([(.04 * s, .13 * s), (.62 * s, .03 * s), (.66 * s, .0)], orange, 10)
+    p.lathe([(.22 * s, .1 * s), (.3 * s, .088 * s)], white, 10)
+    p.lathe([(.4 * s, .07 * s), (.47 * s, .058 * s)], white, 10)
+    if tip:
+        turn(p, n0, tip, (0, 0, 0))
+    for v in since(p, n0):
+        v.co += c
+
+
+def str_cones(p):
+    orange = mat('ConeOrange', 'D2561E', .15, rough=.5)
+    white = mat('ConeBand', 'E8E8E0', .35, rough=.3)
+    base = mat('ConeBase', '1A1A1C')
+    traffic_cone(p, (-.2, .15, 0), 1.0, orange, white, base)
+    traffic_cone(p, (.22, .2, 0), .85, orange, white, base)
+    traffic_cone(p, (.08, -.25, .15), .9, orange, white, base, Matrix.Rotation(1.5, 3, 'X') @ Matrix.Rotation(.0, 3, 'Z'))  # knocked over
+    p.bar((-.2, .15, .55), (.22, .2, .47), .02, white, 4, j=0)                          # a striped pole across two of them
+    for k in range(3):
+        t = (k + .5) / 3
+        q = V(-.2, .15, .55).lerp(V(.22, .2, .47), t)
+        p.lathe([(q.z - .025, .024), (q.z + .025, .024)], mat('SignRed', 'A82A2A'), 6, center=(q.x, q.y, 0))
+    p.disc((.0, .0, .002), (0, 0, 1), (.42, .3), mat('RoadPuddle', '1E242E', .04, rough=.12), 12)
+
+
+def str_bike(p):
+    frame_m = mat('BikeRed', 'A02A2E', rough=.35)
+    chrome = mat('Chrome', '8A9098', rough=.25)
+    tyre = mat('Tyre', '121214')
+    seat = mat('BikeSeat', '1E1A1A')
+    basket = mat('Wicker', '8A6A42')
+    iron = mat('LampIron', '1C1F25', rough=.45)
+    streamer = mat('Streamer', '5AA8D8', .2)
+    # a short iron bollard the bike leans on
+    p.lathe([(0, .09), (.7, .07), (.75, .08), (.82, .0)], iron, 8, center=(.3, .28, 0))
+    n0 = mark(p)
+    r = .22
+    rear, front = V(-.32, 0, r), V(.32, 0, r)
+    for c in [rear, front]:
+        p.torus(c, r, .03, tyre, 'Y', 16, 4)
+        p.torus(c, r - .035, .008, chrome, 'Y', 14, 3)
+        for k in range(8):
+            a = k * tau / 8
+            p.bar(c, c + V(cos(a) * (r - .04), 0, sin(a) * (r - .04)), .004, chrome, 3, j=0)
+    crank = V(-.04, 0, .2)
+    seat_t = V(-.14, 0, .56)
+    head = V(.2, 0, .58)
+    for a, b in [(rear, crank), (crank, seat_t), (seat_t, head), (crank, head), (rear, seat_t + V(.02, 0, -.06)), (front, head)]:
+        p.bar(a, b, .018, frame_m, 5, j=0)
+    p.bar(seat_t, seat_t + V(-.02, 0, .1), .012, chrome, 4, j=0)
+    p.ico(seat_t + V(-.03, 0, .12), (.09, .045, .03), seat, 1, j=0)
+    p.bar(head, head + V(-.03, 0, .16), .014, chrome, 4, j=0)
+    hb = head + V(-.05, 0, .17)
+    p.bar(hb + V(0, -.2, 0), hb + V(0, .2, 0), .012, chrome, 4, j=0)
+    for s in [-1, 1]:
+        p.bar(hb + V(0, s * .2, 0), hb + V(0, s * .26, 0), .02, seat, 4, j=0)
+        p.loft([hb + V(0, s * .26, 0), hb + V(-.06, s * .28, -.1), hb + V(-.1, s * .3, -.18)], [.006, .005, .002], streamer, 3, j=0)
+    p.lathe([(hb.z - .24, .09), (hb.z - .06, .12)], basket, 8, center=(hb.x + .16, 0, 0), cap1=False)
+    p.bar(hb + V(.02, 0, -.02), hb + V(.1, 0, -.1), .008, chrome, 3, j=0)                 # basket bracket
+    p.ico(hb + V(.01, .12, .02), .025, chrome, 1, j=0)                                  # bell
+    p.torus(crank, .06, .012, chrome, 'Y', 10, 3)
+    p.bar(crank + V(0, -.05, 0), crank + V(.05, -.07, -.1), .01, seat, 3, j=0)
+    turn(p, n0, Matrix.Rotation(-.22, 3, 'X'), (0, 0, 0))                                # leaning onto the bollard
+    turn(p, n0, Matrix.Rotation(.6, 3, 'Z'), (0, 0, 0))
+    for v in since(p, n0):
+        v.co += V(-.02, .02, 0)
+    p.box((-.32, -.3, .003), (.22, .16, .006), mat('Leaf', '6A4A2A'), rot=(0, 0, .6), j=0)
+
+
+STREET_PROPS = {'str_lamp': str_lamp, 'str_stop': str_stop, 'str_manhole': str_manhole, 'str_mailbox': str_mailbox,
+                'str_cones': str_cones, 'str_bike': str_bike}
+
+
 KITCHEN_PROPS = {'kit_stove': kit_stove, 'kit_fridge': kit_fridge, 'kit_table': kit_table, 'kit_counter': kit_counter,
                  'kit_sacks': kit_sacks, 'kit_pots': kit_pots}
 
 ROOMS = {'kitchen': kitchen, 'attic': attic, 'basement': basement, 'master': master, 'backyard': backyard,
-         'garden': garden, 'treehouse': treehouse, 'roof': roof}
+         'garden': garden, 'treehouse': treehouse, 'roof': roof, 'street': street}
 PROPS = {}
 PROPS.update(KITCHEN_PROPS)
 PROPS.update(ATTIC_PROPS)
@@ -2315,3 +3002,4 @@ PROPS.update(MASTER_PROPS)
 PROPS.update(BACKYARD_PROPS)
 PROPS.update(TREEHOUSE_PROPS)
 PROPS.update(ROOF_PROPS)
+PROPS.update(STREET_PROPS)

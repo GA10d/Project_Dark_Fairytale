@@ -167,7 +167,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 					m.hud.float_text(screen(v.top()), "0", Color(0.7, 0.7, 0.75), 26)
 				else:
 					# 机制 Boss 打不动（19 §1）：说清楚为什么
-					m.hud.float_text(screen(v.top()), {"ward": "有护符", "dark": _lit_word(int(e["uid"])), "ground": "站在草上", "fur": "打不疼"}.get(why, "0"), Color(1.0, 0.85, 0.5), 28)
+					m.hud.float_text(screen(v.top()), {"ward": "有护符", "dark": _lit_word(int(e["uid"])), "lit": "在灯底下", "ground": "站在草上", "fur": "打不疼"}.get(why, "0"), Color(1.0, 0.85, 0.5), 28)
 					Audio.sfx("shield", -6.0, 0.05, 0.4)
 		"summon":
 			# 分裂 / 叫来小怪 / 产卵（19 §3）
@@ -345,6 +345,12 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 				FX.one_shot(m.board, FX.sparks(_hazard_col(e["id"]), 14, 2.0, 0.5, -6.0, 0.05), P(c, 0.3), 1.0)
 			m.refresh_hazards()
 			await wait(0.3)
+		"car":
+			# 来车（22 §4）：车灯一扫而过（一格一格结算，连起来就是车开过去）
+			var cp := P(e["cell"], 0.35)
+			FX.flash_light(m.board, cp, Color(1.0, 0.95, 0.75), 8.0, 2.5, 0.2)
+			FX.one_shot(m.board, FX.sparks(Color(1.0, 0.9, 0.6), 10, 3.0, 0.3, -4.0, 0.05), cp, 0.8)
+			await wait(0.04)
 		"hazard_hit":
 			m.refresh_hazards()
 			var hc := _hazard_col(e["id"])

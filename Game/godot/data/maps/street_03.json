@@ -1,0 +1,113 @@
+{
+ "schema": 2,
+ "id": "street_03",
+ "room": "",
+ "room_type": "street",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "积水的路口",
+ "sub": "路口的下水道堵了，积水一直漫到人行道上。",
+ "music_base": 2,
+ "map": [
+  "#S....S#",
+  "..~..~..",
+  "........",
+  "...~~...",
+  "~..~~..~",
+  "........",
+  "..~..~..",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "terraform",
+   "rounds": 5,
+   "mode": "clear",
+   "ground": [
+    "水洼"
+   ],
+   "label": "把路口的积水扫掉"
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    1
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "terraform",
+ "rounds": 5,
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "hazards": [
+  {
+   "id": "car",
+   "n": 1,
+   "from": 2,
+   "every": 2,
+   "lanes": [
+    {
+     "row": 4,
+     "side": 1
+    },
+    {
+     "col": 3,
+     "side": -1
+    }
+   ]
+  }
+ ]
+}

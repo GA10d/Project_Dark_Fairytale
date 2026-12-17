@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "id": "ev_crosswalk",
+ "title": "斑马线",
+ "rooms": [
+  "street"
+ ],
+ "room_weight": {},
+ "tags": [
+  "story"
+ ],
+ "weight": 3,
+ "appear": [],
+ "ready": true,
+ "text": "路口的红灯一直亮着，好像永远不会变绿了。斑马线一格白一格黑，像钢琴的键。",
+ "options": [
+  {
+   "id": "A",
+   "text": "等绿灯",
+   "preview": "+1 安稳度；本房间首领战：上场的怪物开局护盾 1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "闯过去",
+   "preview": "+30 金；下一场：晚高峰",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "rush_hour",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让毒系怪物在路口留点味道",
+   "preview": "本房间首领战：开局敌人全部中毒 1",
+   "effects": [
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "poison",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "毒"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

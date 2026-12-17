@@ -1,0 +1,104 @@
+{
+ "schema": 2,
+ "id": "boss_light",
+ "room": "",
+ "room_type": "street",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "路口的红绿灯",
+ "sub": "十字路口只剩一盏红绿灯还在闪。绿灯的时候过去，红灯的时候——车来了。",
+ "music_base": 3,
+ "map": [
+  "#S....S#",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "........",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  3
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    5
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    3
+   ]
+  }
+ ],
+ "waves": {},
+ "boss_target_add": -1,
+ "hazards": [
+  {
+   "id": "car",
+   "n": 0,
+   "from": 2,
+   "every": 2,
+   "lanes": [
+    {
+     "row": 2,
+     "side": -1
+    },
+    {
+     "row": 5,
+     "side": 1
+    },
+    {
+     "col": 1,
+     "side": -1
+    },
+    {
+     "col": 6,
+     "side": 1
+    }
+   ]
+  }
+ ]
+}

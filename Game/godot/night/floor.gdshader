@@ -3,7 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform float width = 8.0;
 uniform int night = 0;
 uniform float show_grid = 1.0;   // 安全屋不画格子
-// 新房子（3 厨房、4 阁楼、5 地下室、6 主卧、7 后院、8 花园、9 树屋、10 屋顶）的门缝光：门的位置、往房间里斜的程度、强度
+// 新房子（3 厨房、4 阁楼、5 地下室、6 主卧、7 后院、8 花园、9 树屋、10 屋顶、11 门外的路）的门缝光：门的位置、往房间里斜的程度、强度
 uniform float leak_x = 1.64;
 uniform float leak_slant = .34;
 uniform float leak_amount = 1.;
@@ -51,6 +51,27 @@ float tree(vec2 p){
 }
 
 float fbm(vec2 a){return .5*noise2(a)+.25*noise2(a*2.03+7.1)+.125*noise2(a*4.01+3.3)+.0625*noise2(a*8.07+1.7);}
+// 门外的路（11）：哪里是湿的、哪里是水洼；地面上路灯的倒影（沿着朝镜头的方向拉长的光条，只在湿的地方）
+void street_wet(out float wet,out float pud){
+ wet=smoothstep(.42,.62,fbm(wp*.42+vec2(2.,9.)));
+ pud=smoothstep(.65,.73,fbm(wp*.7+vec2(5.,1.))+.05*noise2(wp*6.));
+}
+vec3 street_glow(){
+ float wet,pud; street_wet(wet,pud);
+ vec2 dir=vec2(.39,.92), side=vec2(.92,-.39);
+ vec3 lamps[5]=vec3[5](vec3(-2.6,-4.72,1.),vec3(3.4,-4.72,.7),vec3(1.6,4.72,.8),vec3(-7.8,4.72,.6),vec3(.75,-6.9,.5));
+ vec3 cols[5]=vec3[5](vec3(.5,.36,.16),vec3(.32,.4,.5),vec3(.5,.36,.16),vec3(.5,.36,.16),vec3(.25,.33,.55));
+ vec3 g=vec3(0.);
+ for(int i=0;i<5;i++){
+  vec2 d=wp-lamps[i].xy;
+  float along=dot(d,dir), lat=dot(d,side);
+  float w=.16+.05*along;
+  float s=exp(-lat*lat/(w*w))*smoothstep(-.4,.4,along)*exp(-max(along,0.)*.42);
+  s*=.55+.45*noise2(vec2(lat*9.,along*2.6)+float(i)*7.);                // 水面的碎波
+  g+=cols[i]*lamps[i].z*s;
+ }
+ return g*(.12*wet+.5*pud)+vec3(.02,.025,.038)*pud;
+}
 // 新房子的地面。返回反照率，rough/spec 写回
 vec3 house(int k,float aa,out float rough,out float spec){
  float n=fbm(wp*1.3), fine=noise2(wp*23.);
@@ -144,6 +165,34 @@ vec3 house(int k,float aa,out float rough,out float spec){
   rough=mix(.5+.2*b,.92,snow); spec=mix(.38,.2,snow);
   return c;
  }
+ if(k==11){ // 门外的路：湿沥青，细碎石子，几块重铺的补丁，裂缝和灌缝的沥青胶，大片湿的地方和水洼（亮、滑）；不画车道线（车道是棋盘上的标记）
+  float wet,pud; street_wet(wet,pud);
+  vec3 c=vec3(.17,.175,.19)*(.84+.26*n+.12*fine);
+  float agg=rnd(floor(wp*80.));
+  c*=1.+.22*step(.9,agg)*(.4+.6*noise2(wp*31.))-.18*step(agg,.08);   // 浅色、深色的石子
+  vec2 pq=(wp+vec2(1.3,.7))/vec2(2.7,1.9);
+  vec2 pf=fract(pq);
+  float inpatch=step(.8,rnd(floor(pq)+11.));
+  float pe=min(min(pf.x,1.-pf.x)*2.7,min(pf.y,1.-pf.y)*1.9);
+  float patch=inpatch*smoothstep(.28,.3,pe);
+  c=mix(c,c*vec3(.86,.87,.9),patch);
+  float pedge=inpatch*stroke(pe-.29,.012,aa*2.);                       // 补丁边上的一圈封缝
+  float crack=(1.-smoothstep(.0,.01,abs(noise2(wp*1.7+3.)-.5)))*smoothstep(.62,.8,noise2(wp*.6+5.));
+  float seal=(1.-smoothstep(.006,.02,abs(noise2(wp*vec2(.8,1.3)+8.)-.5)))*smoothstep(.58,.7,noise2(wp*.45+1.));
+  c=mix(c,vec3(.04,.042,.048),max(max(crack*.85,seal*.9),pedge*.35));
+  c*=1.-.25*wet;
+  c=mix(c,vec3(.1,.108,.125),pud*.6);
+  rough=mix(mix(.74,.45,wet),.32,pud); rough=mix(rough,.18,max(seal,pedge)*.8);
+  spec=mix(.3,.45,wet); spec=mix(spec,.5,pud);
+  // 棋盘南北两边外：水泥排水沟（一块块预制板），积水更多
+  float gut=smoothstep(4.6,4.64,abs(wp.y));
+  float gj=stroke(fract(wp.x*.8)-.5,.008,aa*1.5);
+  vec3 gc=vec3(.17,.172,.18)*(.78+.3*n+.1*fine)*(1.-.6*gj);
+  gc=mix(gc,gc*.45,smoothstep(.3,.6,wet+.3*smoothstep(5.,5.2,abs(wp.y))));
+  c=mix(c,gc,gut);
+  rough=mix(rough,mix(.6,.15,wet),gut); spec=mix(spec,.5,gut);
+  return c;
+ }
  // 9 树屋：短而不齐的粗木板，板缝里是黑的
  vec2 q=wp*vec2(3.3,.55); q.y+=rnd(vec2(floor(q.x),7.))*1.7;
  vec2 e=(.5-abs(fract(q)-.5))/vec2(3.3,.55);
@@ -213,5 +262,6 @@ float lit=mix(.5*surround_dim,board_lift,inside);
   float leak=(1.-smoothstep(.145,.21,abs(lateral)))*(1.-smoothstep(2.83,3.12,path));
   e+=leak_amount*vec3(.43,.14,.034)*(leak*.72+.28*exp(-lateral*lateral*3.))*exp(-path*.38);
  }
+ if(night==11){e+=street_glow()*.6;}
  EMISSION=e;
 }
