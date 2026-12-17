@@ -47,9 +47,13 @@ class GUnit:
 		return int(gates[phase]) if phase < gates.size() else 0
 
 	func clone() -> GUnit:
+		# 逐个赋值（比按名字 set/get 快好几倍：敌人 AI 每个候选都要克隆一次棋盘，25 §3）。加新字段记得加在这里
 		var u := GUnit.new()
-		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock", "phase", "shifting", "cyc", "boost", "dmg_up", "extra_acts", "tin", "bubbled"]:
-			u.set(k, get(k))
+		u.uid = uid; u.kind = kind; u.side = side; u.pos = pos; u.hp = hp; u.max_hp = max_hp; u.move = move
+		u.shield = shield; u.burn = burn; u.poison = poison; u.wet = wet; u.rage = rage; u.moved = moved; u.acted = acted
+		u.alive = alive; u.facing = facing; u.clock_used = clock_used; u.move_cap = move_cap; u.elite = elite; u.boss = boss
+		u.flee = flee; u.chill = chill; u.frozen = frozen; u.rooted = rooted; u.affix = affix; u.clock = clock; u.phase = phase
+		u.shifting = shifting; u.cyc = cyc; u.boost = boost; u.dmg_up = dmg_up; u.extra_acts = extra_acts; u.tin = tin; u.bubbled = bubbled
 		u.gates = gates.duplicate()
 		u.intent = intent.duplicate(true)
 		u.loadout = loadout   # 一局里不变，共享即可
