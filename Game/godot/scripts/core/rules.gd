@@ -808,6 +808,9 @@ func slides(u) -> bool:
 func _bump(u, dir: Vector2i, to: Vector2i, o) -> void:
 	ev.append({"t": "bump", "uid": u.uid, "dir": dir, "cell": u.pos, "other": o.uid if o else -1})
 	damage(u, prm("bump_dmg"), "撞击")
+	if o == null and s.in_bounds(to) and u.alive:
+		var brows: Array = s.tdef(s.g(to)).get("bump", [])     # 撞上火炉：多烧 2 层
+		if brows.size(): run_fx(u, brows, u.pos)
 	if o: damage(o, prm("bump_dmg"), "撞击")
 	elif s.in_bounds(to) and not s.props.has(to) and s.tdef(s.g(to)).has("bump_to"):
 		set_ground(to, str(s.tdef(s.g(to))["bump_to"]), "撞碎")    # 蜡块耐久 −1
@@ -1614,6 +1617,25 @@ func _intent_hit(e, sk: String, c: Vector2i, el: String, with_ground: bool) -> v
 	var gnd := str(Rules.FX.get(sk, {}).get("ground", ""))
 	if gnd != "" and s.g(c) == "": set_ground(c, gnd, sk)
 
+## 火炉（厨房，店主要求）：每个场景回合在旁边一格空位点上灶火（灭不掉，2 轮）。
+## 空位 = 棋盘内、不挡路、没有单位、地面是空地或可燃；按 battle_seed 挑，和存档回放一致
+func _stove_phase(spread: Dictionary) -> void:
+	var stoves: Array = s.ground.keys().filter(func(c): return gscene(s.g(c), "stove"))
+	stoves.sort()
+	for c in stoves:
+		var free := []
+		for d in D4:
+			var n: Vector2i = c + d
+			if not s.in_bounds(n) or s.blocked(n) or s.unit_at(n) != null: continue
+			var g := s.g(n)
+			if g == "" or gprop(g, "flammable"): free.append(n)
+		if free.is_empty(): continue
+		var r := RunSeed.rng(s.battle_seed, "stove/%d,%d/%d" % [c.x, c.y, s.turn_no])
+		var n: Vector2i = free[r.randi_range(0, free.size() - 1)]
+		ev.append({"t": "stove", "cell": c, "to": n})
+		set_ground(n, "灶火", "灶火")
+		spread[n] = "灶火"      # 持续时间从下一轮开始算
+
 ## 场景回合：spread_fire（火焰蔓延和引爆）→ zap（乌云放电）→ 站立效果（stand）→ 持续时间（duration / expire_to）
 func scene_phase() -> Array:
 	actor = null; ev = []; elec_hit = {}
@@ -1626,7 +1648,7 @@ func scene_phase() -> Array:
 		for c in fires:
 			for d in D4:
 				var n: Vector2i = c + d
-				if gprop(s.g(n), "flammable"): to_ignite[n] = s.g(c)
+				if gprop(s.g(n), "flammable"): to_ignite[n] = str(s.tdef(s.g(c)).get("spread_as", s.g(c)))   # 灶火蔓延出去是普通火焰
 				elif gprop(s.g(n), "explosive"): to_explode.append(n)
 		if pass_i > 0 and to_ignite.size(): relic_ev("r_wildfire")
 		for n in to_explode:
@@ -1635,6 +1657,7 @@ func scene_phase() -> Array:
 			if gprop(s.g(n), "flammable"):
 				set_ground(n, to_ignite[n], "蔓延")
 				spread[n] = to_ignite[n]
+	_stove_phase(spread)
 	elec_hit = {}   # 一个场景回合里，每个单位最多被乌云电一次
 	# 避雷针：发条兔站在乌云里时，乌云放电不伤我方
 	if s.rs["filters"].has("cloud_zap_if_elec01"):

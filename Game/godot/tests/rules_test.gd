@@ -1171,3 +1171,45 @@ func test_regen_params() -> void:
 	ok(h.hp == 2, "我方每回合开始回 1 血")
 	r.dot_phase()
 	ok(e.hp == 2, "敌人每个敌方回合开始回 1 血")
+
+# ---------------------------------------------------------------- 厨房：火炉、灶火（店主要求）
+func test_stove_lights_fire() -> void:
+	var s := board()
+	ground_(s, Vector2i(3, 3), "火炉")
+	ok(s.blocked(Vector2i(3, 3)), "火炉挡路")
+	Rules.new(s).scene_phase()
+	var lit := []
+	for d in Rules.D4:
+		if s.g(Vector2i(3, 3) + d) == "灶火": lit.append(d)
+	ok(lit.size() == 1, "每个场景回合在旁边点 1 格灶火，实际 %d" % lit.size())
+	var c: Vector2i = Vector2i(3, 3) + lit[0]
+	ok(int(s.gtime.get(c, 0)) == 2, "灶火持续 2 轮")
+	var s2 := board()
+	ground_(s2, Vector2i(3, 3), "火炉")
+	for d in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]: s2.add_unit("crawler", "enemy", Vector2i(3, 3) + d)
+	Rules.new(s2).scene_phase()
+	ok(s2.g(Vector2i(3, 4)) == "灶火", "只剩一格空位就点那一格")
+
+func test_stove_fire_unquenchable() -> void:
+	var s := board()
+	ground_(s, Vector2i(3, 3), "灶火")
+	var r := Rules.new(s)
+	for el in ["水", "风", "霜"]:
+		r.element_ground(Vector2i(3, 3), el)
+	ok(s.g(Vector2i(3, 3)) == "灶火", "水、风、霜都灭不了灶火")
+	ground_(s, Vector2i(4, 3), "低草")
+	Rules.new(s).scene_phase()
+	ok(s.g(Vector2i(4, 3)) == "火焰", "灶火蔓延出去是普通火焰")
+	var h := s.add_unit("water01", "hero", Vector2i(2, 3))
+	Rules.new(s).walk(h, [Vector2i(3, 3)])
+	ok(h.wet or h.burn > 0, "走进灶火照常吃火")
+
+func test_stove_bump_burns() -> void:
+	var s := board()
+	ground_(s, Vector2i(3, 3), "火炉")
+	var e := s.add_unit("crawler", "enemy", Vector2i(2, 3))
+	e.hp = 9; e.max_hp = 9
+	Rules.new(s).push(e, Vector2i(1, 0), 1)
+	ok(e.pos == Vector2i(2, 3), "推不进火炉")
+	ok(e.burn == 2, "撞上火炉：烧 2 层，实际 %d" % e.burn)
+	ok(e.hp == 9 - Rules.new(s).prm("bump_dmg"), "撞击伤害照常")

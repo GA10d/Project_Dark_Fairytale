@@ -49,6 +49,13 @@
    "enter": [{"apply": "火", "n": 1}],
    "stand": [{"apply": "火", "n": 1}],
    "scene": ["spread_fire"]},
+  "灶火": {"ui": {"icon": "fire", "col": [0.6, 0.8, 1.0]}, "props": ["danger"], "unquenchable": true, "duration": 2, "expire_to": "", "spread_as": "火焰",
+   "enter": [{"apply": "火", "n": 1}],
+   "stand": [{"apply": "火", "n": 1}],
+   "scene": ["spread_fire"]},
+  "火炉": {"ui": {"icon": "fire", "col": [0.35, 0.33, 0.36]}, "props": ["block"],
+   "bump": [{"apply": "火", "n": 2, "event": "stove_burn"}],
+   "scene": ["stove"]},
   "水洼": {"props": ["conductor", "liquid"],
    "enter": [
     {"when": "burning", "set": {"burn": 0}, "react": "灭火"},
