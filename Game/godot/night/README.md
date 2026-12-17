@@ -13,3 +13,7 @@ props.gd 负责把既有障碍格映射为儿童房家具、浴室用具和天�
 模型源在 `Art/source/houses.py`，用 `python build_houses.py [名字]`（bpy）生成到这里。每栋房子的布景写在 `data/scenery.json`：墙的 GLB、`floor.gdshader` 的地面花纹编号（3 厨房、4 阁楼、5 地下室、6 主卧、7 后院、8 花园、9 树屋）、环境光、点光源和闪烁方式（fire、bulb、storm、breath）、北墙门缝光和西窗红光的开关。障碍格的家具池在 `map_legend.json` 的 `props_by_room`。地图可以写 `"scene": "treehouse"` 用另一栋房子的布景（后院的 Boss 在树屋里打）。
 
 自测：`--map=<地图> --house=<房子>` 换布景截图；`tests/prop_shots.tscn -- <房子>` 拍家具排排站；`tests/door_art.tscn` 在每栋房子里对着门重拍选门卡片的门画（`assets/doors/`）。
+
+## 战斗可读性
+
+`data/scenery.json` 的 `readability`（调研见 `文本/research_notes/R19_战斗画面可读性/notes.md`）：棋盘里提亮、棋盘外压暗去饱和、格线和格缝、厨房/浴室的砖一块一格、棋盘上方一盏只照棋盘的柔光、曝光和环境光倍数，以及单位的阵营色边光和脚下圈。`default` 是底，按房子名覆盖；`on: false` 回到旧画面。安全屋和门画不用（BoardView.readable / stage.readable = false）。

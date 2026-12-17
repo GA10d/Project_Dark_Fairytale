@@ -32,6 +32,9 @@ const RIM := {"crow": [Color(0.62, 0.74, 1.0), 0.9, 0.1, 2.4], "shade": [Color(0
 	"oak": [Color(0.78, 0.92, 0.6), 0.8, 0.03, 2.8], "oak2": [Color(0.78, 0.92, 0.6), 0.8, 0.03, 2.8], "oak3": [Color(1.0, 0.78, 0.5), 0.8, 0.03, 2.8],
 	"blackcat": [Color(0.7, 0.8, 1.0), 0.8, 0.03, 2.8], "pigeon": [Color(0.62, 0.74, 1.0), 0.7, 0.06, 2.6], "vane": [Color(0.62, 0.8, 1.0), 0.7, 0.04, 2.8], "vane2": [Color(0.62, 0.8, 1.0), 0.7, 0.04, 2.8]}
 
+## 单位的可读性参数（边光、脚下圈）
+static var STYLE: Dictionary = preload("res://night/stage.gd").READABILITY.get("units", {})
+
 var uid := 0
 var kind := ""
 var side := ""
@@ -77,9 +80,14 @@ func setup(u, camera: Camera3D) -> void:
 	flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	flash_mat.albedo_color = Color(1, 1, 1, 0)
+	# 可读性（data/scenery.json readability.units）：每个单位一圈很淡的阵营色边光，轮廓从地面上分出来；
+	# 太黑的单位（RIM）用自己的月光描边
+	var team_rim: Array = STYLE.get("rim_hero" if side == "hero" else "rim_enemy", [])
 	if RIM.has(kind):
 		var rim: Array = RIM[kind]
 		flash_mat.next_pass = FX.smat("rim", {"col": rim[0], "strength": rim[1], "fill": rim[2], "power": rim[3]})
+	elif team_rim.size() >= 4 and float(team_rim[1]) > 0.0:
+		flash_mat.next_pass = FX.smat("rim", {"col": Color(str(team_rim[0])), "strength": float(team_rim[1]), "fill": float(team_rim[2]), "power": float(team_rim[3])})
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		mi.material_overlay = flash_mat
 	# 敌人：脚下一圈暗红光，我方：元素色
@@ -105,7 +113,10 @@ func setup(u, camera: Camera3D) -> void:
 	var ring := MeshInstance3D.new()
 	var pm := PlaneMesh.new(); pm.size = Vector2(0.95, 0.95)
 	ring.mesh = pm
-	ring.material_override = FX.smat("tile_mark", {"col": ELEM_COL.get(kind, Color.WHITE) * (0.55 if side == "hero" else 0.4), "mode": 1, "strength": 0.51})
+	# 脚下的圈：我方元素色，敌方统一红色（Sunderfolk 式：一眼分敌我），亮度在 readability.units 里调
+	var ring_col: Color = ELEM_COL.get(kind, Color.WHITE) * (0.55 if side == "hero" else 0.4)
+	if side != "hero" and STYLE.has("ring_enemy"): ring_col = Color(str(STYLE["ring_enemy"]))
+	ring.material_override = FX.smat("tile_mark", {"col": ring_col * float(STYLE.get("ring_hero_gain" if side == "hero" else "ring_enemy_gain", 1.0)), "mode": int(STYLE.get("ring_mode", 1)), "strength": float(STYLE.get("ring_strength", 0.51))})
 	ring.position.y = 0.015
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ring)

@@ -44,6 +44,7 @@ func _ready() -> void:
 	for room in rooms:
 		for c in holder.get_children(): c.free()
 		var stage := preload("res://night/stage.gd").new()
+		stage.readable = false
 		holder.add_child(stage)
 		var d: Array = DOORS[room]
 		cam.position = d[0] + d[1]

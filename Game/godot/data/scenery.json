@@ -75,5 +75,37 @@
     {"pos": [-5.6, 2.5, -1.0], "color": "ff6a2a", "range": 2.4, "energy": 1.6, "flicker": "fire"},
     {"pos": [2.05, 0.8, -4.7], "color": "ffb45a", "range": 2.6, "energy": 1.2}
    ]}
+ },
+ "readability": {
+  "_doc": "战斗可读性（stage.gd _readable、unit_view.gd）。default 是所有房子的底，按房子名（nursery、bathroom、kitchen……）写的覆盖其中几项。on=false 关掉回到旧画面。地面：board_lift 棋盘里地面亮度倍数；surround_dim 棋盘外地面再乘（越小越暗，同时去饱和）；pattern_damp 棋盘里地面花纹压淡（0~1，>0 时厨房/浴室的砖改成一块一格）；grid_strength/grid_width/grid_color 格线；gutter 格线两侧压暗的缝；checker 隔格明暗差。stage_light：棋盘上方一盏不投影、不打高光的柔光（energy 0 = 不要；offset_z 往镜头一侧挪；cover 光圈盖住棋盘的比例；softness 边缘柔）。exposure/ambient：曝光、环境光倍数；contrast 画面对比。units：rim_hero/rim_enemy = [边光颜色, 强度, 底亮, 宽窄（越大越细）]；ring_enemy 敌人脚下圈的颜色；ring_*_gain 圈的亮度倍数；ring_strength 圈的不透明度。",
+  "default": {
+   "on": true,
+   "board_lift": 1.35,
+   "surround_dim": 0.6,
+   "pattern_damp": 0.6,
+   "grid_strength": 1.25,
+   "grid_width": 0.012,
+   "grid_color": "5d7898",
+   "gutter": 0.35,
+   "checker": 0.06,
+   "stage_light": {"energy": 0.9, "color": "e6ecff", "height": 7.0, "offset_z": 2.5, "aim_z": 0.4, "cover": 1.05, "softness": 0.7, "specular": 0.0},
+   "exposure": 1.08,
+   "ambient": 1.15
+  },
+  "kitchen": {"board_lift": 1.0},
+  "master": {"board_lift": 1.1},
+  "backyard": {"board_lift": 1.15},
+  "garden": {"board_lift": 1.15},
+  "attic": {"board_lift": 1.0, "stage_light": {"energy": 0.6}},
+  "basement": {"board_lift": 1.05, "stage_light": {"energy": 0.6}},
+  "roof": {"board_lift": 1.0, "stage_light": {"energy": 0.5}},
+  "units": {
+   "rim_hero": ["cfe0ff", 0.35, 0.0, 3.0],
+   "rim_enemy": ["ff8a7a", 0.4, 0.0, 3.0],
+   "ring_enemy": "ff4a3a",
+   "ring_hero_gain": 1.5,
+   "ring_enemy_gain": 0.8,
+   "ring_strength": 0.75
+  }
  }
 }
