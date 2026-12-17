@@ -525,7 +525,7 @@ func test_guest_boss() -> void:
 					var gs: Array = c["enemies"].filter(func(e): return e.get("guest", false))
 					if not check(gs.size() == 1 and str(gs[0]["kind"]) == str(p[1]["kind"]), "%s 的 Boss 图放得下 %s" % [hb["id"], p[1]["id"]]): continue
 					placed += 1
-					check(int(gs[0]["hp"]) == int(p[1].get("hp", 5)) + int(Expedition.DIFF["boss_hp_per_room"]) * ri, "%s 的血量按这个房间的首领成长算" % p[1]["id"])
+					check(int(gs[0]["hp"]) == Expedition.boss_hp(run, p[1]) and gs[0]["elite"] == Expedition.boss_elite(run), "%s 的血量按这个房间的首领成长算" % p[1]["id"])
 					if ri == 3 and (total % 7 == 0 or str(hb["id"]) == "boss_bed"):
 						var bs := BattleSim.new(Expedition.level_of(c, run), ["fire01", "water01", "elec01"])
 						var gu = bs.s.units.filter(func(u): return u.boss and u.kind == str(p[1]["kind"]))
