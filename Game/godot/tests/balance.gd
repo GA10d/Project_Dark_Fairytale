@@ -132,6 +132,7 @@ func _play(L: Dictionary, team: Array, noise: float, skill_use: Dictionary, reac
 				h.moved = true
 				if not h.alive: continue
 			var sk: Dictionary = plan["sk"]
+			if sk.is_empty(): continue      # 只走位
 			# 在真实状态上重新取目标（走完以后可能变了）
 			var t = null
 			for tt in Rules.new(s).targets(h, sk):

@@ -105,16 +105,21 @@ func bot_turn(noise := 0.0, rng: RandomNumberGenerator = null) -> void:
 	for h in hs:
 		if result != "": return
 		if not h.alive or h.acted: continue
-		var plan := Bot.best_plan(s, h, noise, rng)
+		var plan := Bot.best_plan(s, h, noise, rng, _terraform_goal())
 		if plan.is_empty(): continue
 		move(h, plan["path"])
 		if result != "" or not h.alive: continue
 		var sk: Dictionary = plan["sk"]
+		if sk.is_empty(): continue      # 只走位
 		var t = null
 		for tt in Rules.new(s).targets(h, sk):
 			if tt["cell"] == plan["t"]["cell"] and tt["dir"] == plan["t"]["dir"]: t = tt
 		if t == null or not Rules.new(s).skill_usable(h, sk): continue
 		cast(h, sk, t)
+
+func _terraform_goal() -> Dictionary:
+	if L.get("goal", "") != "terraform": return {}
+	return {"mode": L.get("mode", "clear"), "ground": L.get("ground", []), "need": L.get("need", 1), "zone_cells": L.get("zone_cells", [])}
 
 ## 自动打完一整场（最多 max_rounds 轮，超时算输）
 func bot_play(noise := 0.0, rng: RandomNumberGenerator = null, max_rounds := 12) -> String:

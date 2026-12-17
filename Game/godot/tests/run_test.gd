@@ -533,7 +533,7 @@ func test_goals() -> void:
 	var L := Expedition.level_of(c)
 	var bs := BattleSim.new(L, ["fire01", "water01", "elec01"])
 	var cocoons: Array = bs.s.alive_units("target")
-	check(cocoons.size() == 3 and cocoons.all(func(u): return Rules.obj_role(u) == "destroy" and u.hp == 2), "3 个蛛丝茧，各 2 血")
+	check(cocoons.size() == 3 and cocoons.all(func(u): return Rules.obj_role(u) == "destroy" and u.hp == 3), "3 个蛛丝茧，各 3 血")
 	bs.open()
 	var r := Rules.new(bs.s)
 	for e in bs.s.alive_units("enemy"):

@@ -1196,11 +1196,12 @@ func _test_step(step: String, dir: String) -> void:
 					if over or not h.alive or h.acted: continue
 					var plan := _best_plan(h)
 					if plan.is_empty(): continue
-					print("AUTO ", h.kind, " move ", plan["path"].size(), " ", plan["sk"]["name"], " -> ", plan["t"]["cell"], " score ", plan["score"])
+					print("AUTO ", h.kind, " move ", plan["path"].size(), " ", plan["sk"].get("name", "（只走位）"), " -> ", plan["t"].get("cell", h.pos), " score ", plan["score"])
 					if plan["path"].size() > 0:
 						_select(h.uid)
 						await _do_move(h, plan["path"])
 						if over or not h.alive: continue
+					if plan["sk"].is_empty(): continue
 					_select(h.uid)
 					var list := _skills_of(h)
 					var idx := -1
