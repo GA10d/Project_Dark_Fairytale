@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "rev": 597,
+  "rev": 598,
   "units": [
     {
       "id": "u_fire01",
@@ -4691,7 +4691,7 @@
       "side": "敌人",
       "element": "火",
       "hp": 3,
-      "move": 2,
+      "move": 3,
       "role": "厨房 · 贴身喷汽：贴身打它，就得先挨一口蒸汽、站进雾里",
       "source": "策划案 17",
       "note": "",
@@ -4812,7 +4812,7 @@
       "name": "灶台上的老妈子",
       "side": "敌人",
       "element": "火",
-      "hp": 7,
+      "hp": 9,
       "move": 2,
       "role": "厨房 Boss：油泼到哪，三轮后就烧到哪",
       "source": "策划案 17 §6",
@@ -4906,7 +4906,7 @@
           "costAmount": 0,
           "costNote": "",
           "type": "范围",
-          "damage": 1,
+          "damage": 2,
           "tag": "t_y3n5ri",
           "ground": "",
           "target": {
@@ -4926,7 +4926,7 @@
           "example": "",
           "note": "",
           "hits": [
-            1
+            2
           ]
         }
       ]
