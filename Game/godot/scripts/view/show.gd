@@ -785,7 +785,7 @@ func absorb(g: Array) -> void:
 	m.sfx.desat(0.0, 0.1)
 	m.sfx.tint(Color(1, 1, 1, 0), 0.1)
 	m.rig.shake(2.0, 0.7)
-	Engine.time_scale = 0.3
+	Engine.time_scale = 0.3 * Settings.battle_scale()
 	v.reset_pose()
 	v.model.scale = Vector3(1.15, 1.2, 1.15)
 	if cloak: cloak.scale = Vector3(1.3, 1.1, 1.0)
@@ -807,7 +807,7 @@ func absorb(g: Array) -> void:
 		var cp: Vector3 = m.rig.cam.global_position - v.global_position
 		v.model.rotation.y = atan2(cp.x, cp.z), 0.0, 1.0, 1.6)
 	await wait_real(0.5)
-	Engine.time_scale = 1.0
+	Engine.time_scale = 1.0 * Settings.battle_scale()
 	# 火翼立刻扫过周围 8 格：草被点燃，敌人着火（D57）
 	var wi := -1
 	for i in g.size():
@@ -851,13 +851,13 @@ func heavy(g: Array) -> void:
 	v.busy = true
 	v.pose("ArmR", Vector3(-2.8, 0, 0.5), 0.35, Tween.TRANS_BACK)
 	v.pose("Body", Vector3(-0.35, 0, 0), 0.35)
-	Engine.time_scale = 0.45
+	Engine.time_scale = 0.45 * Settings.battle_scale()
 	Audio.sfx("whoosh", 0.0, 0.0, 0.6)
 	# 蓄力长度对齐节拍：落锤（再过 0.08 秒命中）正好在下一拍
 	var hold := Audio.time_to_beat() - 0.08
 	if hold < 0.3: hold += Audio.beat_len
 	await wait_real(hold)
-	Engine.time_scale = 1.0
+	Engine.time_scale = 1.0 * Settings.battle_scale()
 	v.pose("ArmR", Vector3(0.9, 0, 0.2), 0.07, Tween.TRANS_EXPO)
 	v.pose("Body", Vector3(0.45, 0, 0), 0.07, Tween.TRANS_EXPO)
 	v.lunge(tgt, 0.55)
@@ -870,9 +870,9 @@ func heavy(g: Array) -> void:
 	FX.shockwave(m.board, P(c["cell"]), Color(1, 0.9, 0.8), 2.2, 0.35, 0.25)
 	FX.flash_light(m.board, tgt, Color(1, 0.9, 0.8), 14.0, 5.0, 0.3)
 	m.rig.shake(1.8, 0.5)
-	Engine.time_scale = 0.05
+	Engine.time_scale = 0.05 * Settings.battle_scale()
 	await m.sfx.impact_frames(3, 0.04, m.rig.screen_uv(tgt))
-	Engine.time_scale = 1.0
+	Engine.time_scale = 1.0 * Settings.battle_scale()
 	for e in rest_events(g):
 		await one(e, {"skill": "重击", "caster": v})
 	await wait(0.35)

@@ -1,5 +1,5 @@
 extends Node
-## 技能强化和升级的界面截图（自查用，策划案 23）：升级三选一（强化 / 升级 / 属性）、商店的"重修"。
+## 技能强化和升级的界面截图（自查用，策划案 24）：升级三选一（强化 / 升级 / 属性）、商店的"重修"。
 ## 运行：xvfb-run -a -s "-screen 0 1600x900x24" godot --path Game/godot --rendering-driver opengl3 res://tests/skill_up_shots.tscn
 ## 输出到 Game/_shots/skillup_*.png
 

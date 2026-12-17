@@ -327,6 +327,7 @@ func _step_loadout_or_review(i: int) -> void:
 	else: _step_loadout(_editable(flow_team), i)
 
 func _step_team() -> void:
+	TipLayer.tip("sortie")
 	var v := _open_modal()
 	var tmin := int(Profile.cfg("team_min", 4))
 	var tmax := mini(int(Profile.cfg("team_max", 5)), prof.kinds().size())

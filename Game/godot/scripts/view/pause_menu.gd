@@ -15,6 +15,10 @@ var choices := VBoxContainer.new()
 var heading := Label.new()
 var page := ""
 var previous_focus: WeakRef
+var panel: PanelContainer
+var center: CenterContainer
+## 设置 / 帮助这类整页面板（打开时藏起按钮列表）
+var sub_page: Control
 ## 菜单没打开时先问它：有东西可取消（比如正在瞄准的技能）就只取消，不弹菜单
 var cancel_handler: Callable
 
@@ -24,10 +28,10 @@ func _ready() -> void:
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color("090d16d9")
-	var center := CenterContainer.new()
+	center = CenterContainer.new()
 	shade.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var panel := PanelContainer.new()
+	panel = PanelContainer.new()
 	center.add_child(panel)
 	var style := HUD.panel_style(.98, 8, Color("886e4d"))
 	style.content_margin_left = 32
@@ -68,6 +72,10 @@ func _resume() -> void:
 
 func _display(next: String) -> void:
 	page = next
+	if sub_page:
+		sub_page.queue_free()
+		sub_page = null
+	panel.show()
 	for child in choices.get_children():
 		if child != heading:
 			choices.remove_child(child)
@@ -76,6 +84,8 @@ func _display(next: String) -> void:
 		"pause":
 			heading.text = "游戏暂停"
 			_button("继续游戏", _resume)
+			_button("设置", _display.bind("settings"))
+			_button("帮助", _display.bind("help"))
 			if run_mode:
 				# 一局里不能重来、不能跳关（D30、D70：读档 / 重来都不能当撤销用）
 				_button("回家", _display.bind("home"))
@@ -100,6 +110,21 @@ func _display(next: String) -> void:
 				var title := "%s · %s" % [level.title, level.sub]
 				_button(title, level_requested.emit.bind(i))
 			_button("返回", _display.bind("pause"))
+		"settings":
+			panel.hide()
+			var sp := SettingsPanel.new()
+			sp.closed.connect(_display.bind("pause"))
+			center.add_child(sp)
+			sub_page = sp
+			sp.focus_first()
+			return
+		"help":
+			panel.hide()
+			var hp := HelpPanel.new()
+			hp.closed.connect(_display.bind("pause"))
+			center.add_child(hp)
+			sub_page = hp
+			return
 		"restart", "quit":
 			heading.text = "重新开始本关？" if page == "restart" else "退出游戏？"
 			_button("返回", _display.bind("pause"))

@@ -135,6 +135,10 @@ static func battle_start(s: GState) -> Array:
 				if u.wet: continue
 				u.wet = true
 				r.status_ev(u, "wet")
+		if d.has("convert"):
+			# 冻住的水管：场上某些地形全部换成另一种
+			for c in s.ground.keys():
+				if s.g(c) in d["convert"].get("from", []): r.set_ground(c, str(d["convert"].get("to", "")), "遗物")
 		if d.has("ground") and d.has("around"):
 			# 种子袋（20 §4.3）：某只我方怪物周围 8 格的空地长出地形
 			for h in s.alive_units("hero"):

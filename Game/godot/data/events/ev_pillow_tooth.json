@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "id": "ev_pillow_tooth",
+ "title": "枕头下的牙",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [
+  "recruit"
+ ],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "spare_has",
+   "v": "tooth01"
+  }
+ ],
+ "ready": true,
+ "text": "洗手台的漱口杯里躺着一颗小小的乳牙。你们刚凑过去，它就抖了抖，背后撑开一对薄薄的翅膀，飞到你们头顶上转圈。",
+ "options": [
+  {
+   "id": "A",
+   "text": "摊开手心",
+   "preview": "牙仙加入这一局",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "tooth01",
+     "choices": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "用它换一枚硬币",
+   "preview": "+35 金",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 35
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把它放回杯子里",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "【蓝】天蛾人的灯照亮了它",
+   "preview": "队伍里有天蛾人：牙仙加入这一局，+20 金",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "tooth01",
+     "choices": 1
+    },
+    {
+     "op": "gold",
+     "v": 20
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "fire01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

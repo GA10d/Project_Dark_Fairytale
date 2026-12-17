@@ -53,7 +53,7 @@ var xp := {}                   # 怪物 -> 本局累计经验
 var level := {}                # 怪物 -> 本局等级（没有 = 1）
 var lv_stats := {}             # 怪物 -> 升级选的属性 {hp, move, shield}
 var last_downed: Array = []    # 上一场倒下的怪物（请战"憋着一口气"）
-# ---- 技能强化和升级（23，SkillUps）
+# ---- 技能强化和升级（24，SkillUps）
 var loadouts := {}             # 怪物 -> 这一局的占槽技能 id（出发时的配装；空 = 起始 4 个）
 var skill_up := {}             # 怪物 -> {技能名: {boost: 次数, up: true}}
 var lv_hist: Array = []        # 升级选过什么（商店"重修"撤销最近一次）：[{unit, level, ids, pick}]

@@ -855,7 +855,7 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 	if run != null:
 		L["bonds"] = run.bonds.duplicate(true)       # 羁绊、请战（21）：上场的怪物定了以后在 Levels.build_from 里生效
 		L["volunteer"] = Bonds.volunteer(run)
-		# 技能强化和升级（23）：和遗物改技能同一条路（patch_skill）
+		# 技能强化和升级（24）：和遗物改技能同一条路（patch_skill）
 		var ups := SkillUps.ops(run)
 		if ups.size():
 			var ops: Array = L["ops"].duplicate()
@@ -926,6 +926,11 @@ static func battle_done(run: RunState, outcome: Dictionary) -> Dictionary:
 	run.stats["battles"] += 1
 	run.stats["downs"] += int(st.get("hero_downs", 0))
 	run.stats["hand_kills"] += int(st.get("hand_kills", 0))
+	# 一夜回顾（23 §6）：每只怪物亲手击杀了几只
+	var kb: Dictionary = run.stats.get("kills_by", {})
+	var kb_in: Dictionary = outcome.get("kills_by", {})
+	for k in kb_in: kb[k] = int(kb.get(k, 0)) + int(kb_in[k])
+	run.stats["kills_by"] = kb
 	run.stats["env_kills"] += int(st.get("env_kills", 0))
 	run.rooms[run.room_index]["downs"] = int(run.room().get("downs", 0)) + int(st.get("hero_downs", 0))
 	if int(st.get("hero_downs", 0)) > 0:

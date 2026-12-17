@@ -24,6 +24,8 @@ var reach := {}
 var test_mode := ""
 var over := false
 var pause_menu
+var tips: TipLayer             # 新手引导：第一场的引导员 + 提示卡（23 §3、§4）
+var onboarded := false         # 这一场的开场提示已经弹过
 static var next_room := {}
 var house_override := ""   # --house=：用另一栋房子的布景和家具打这张图（美术自测）
 ## 一局（14）里的这一场：由走廊上选的任务卡生成的关卡；空 = 直接试玩（Demo 三关、--map）
@@ -35,6 +37,7 @@ var calm_charged := 0        # 这一场已经扣过安稳度的倒地次数
 var be := false              # 安稳度在这一场里归零了
 
 func _ready() -> void:
+	Settings.enter_battle(true)      # 战斗速度（23 §2）；测试的 fast 步骤会再改
 	_build_world()
 	rig = CamRig.new(); add_child(rig)
 	board = BoardView.new(); add_child(board)
@@ -43,11 +46,12 @@ func _ready() -> void:
 	var timeline = Show.new(self)
 	if timeline is Node: add_child(timeline)
 	show = timeline
+	tips = TipLayer.install(self, Vector2(24, 132))
 	pause_menu = preload("res://scripts/view/pause_menu.gd").new()
 	pause_menu.run_mode = Meta.in_run()
 	pause_menu.room1_cleared = Meta.in_run() and Meta.run["room1_cleared"]
 	add_child(pause_menu)
-	pause_menu.home_requested.connect(func(): Meta.end_run("abandon"))
+	pause_menu.home_requested.connect(func(): Meta.abandon_run())
 	pause_menu.shade.theme = hud.root.theme
 	pause_menu.restart_requested.connect(func(): _change_room(level_i, phase != "select"))
 	pause_menu.level_requested.connect(func(index: int): _change_room(index, false))
@@ -57,7 +61,7 @@ func _ready() -> void:
 		return false
 	hud.skill_pressed.connect(_on_skill)
 	hud.end_turn_pressed.connect(_end_turn)
-	hud.hero_pressed.connect(func(uid): _select(uid))
+	hud.hero_pressed.connect(func(uid): _select(uid); TipLayer.note("select"))
 	hud.heroes_chosen.connect(func(k): hero_kinds = k; _start_level())
 	hud.result_closed.connect(_on_result)
 	var xrun := RunState.current
@@ -122,7 +126,7 @@ func _ready() -> void:
 
 func _change_room(index: int, enter: bool) -> void:
 	next_room = {"level": index, "party": hero_kinds.duplicate(), "enter": enter}
-	Engine.time_scale = 1.
+	Settings.enter_battle(false)
 	Audio.hero_hold.clear()
 	Audio.hero_until.clear()
 	var tree := get_tree()
@@ -215,6 +219,10 @@ func _begin_select() -> void:
 		var xrun := RunState.current
 		extras = {"volunteer": exp_L.get("volunteer", {}), "bonds": xrun.bonds, "levels": xrun.level, "hero_mods": exp_L.get("hero_mods", {})}
 	hud.show_select("%s · %s" % [LL["title"], LL["sub"]], HUD.GOAL_ICON[LL["goal"]], gt, hero_kinds.filter(func(k): return pool.has(k)), pool, los, extras)
+	if not exp_L.is_empty():
+		TipLayer.tip("pick3")
+		if not extras.get("volunteer", {}).is_empty(): TipLayer.tip("volunteer")
+		if RunState.current.bonds.size(): TipLayer.tip("bond")
 
 func _start_level() -> void:
 	L = _level()
@@ -338,7 +346,31 @@ func _player_turn() -> void:
 	if first.size(): _select(first[0].uid)
 	refresh_intents()
 	_refresh_hud()
+	_onboard_turn()
 	if test_mode != "": return
+
+## 新手引导（23 §3、§4）：第一场的引导员；第一次见到敌人意图、附加目标、精英、Boss 的提示卡
+func _onboard_turn() -> void:
+	if not TipLayer.enabled() or s == null: return
+	if not onboarded:
+		onboarded = true
+		var run := RunState.current
+		var first_battle: bool = run != null and run.expedition and run.first_run and run.room_index == 0 and run.node_index == 0
+		if (first_battle or "coach" in test_mode.split(",")) and not Meta.profile.coach_done:
+			tips.start_coach()
+		if not exp_L.is_empty():
+			var card: Dictionary = exp_L.get("card", {})
+			if card.get("boss", false): TipLayer.tip("boss")
+			if s.units.any(func(u): return u.alive and u.side == "enemy" and u.elite and not u.boss): TipLayer.tip("elite")
+			if card.get("bonus", []).size(): TipLayer.tip("bonus")
+	if s.alive_units("enemy").any(func(e): return not e.intent.is_empty()): TipLayer.tip("intent")
+	_onboard_state()
+
+## 场面上第一次出现潮湿、火
+func _onboard_state() -> void:
+	if not TipLayer.enabled() or s == null: return
+	if s.units.any(func(u): return u.alive and u.wet): TipLayer.tip("wet_shock")
+	if s.ground.values().any(func(g): return str(g) == "火焰"): TipLayer.tip("fire")
 
 func _select(uid: int) -> void:
 	if phase != "player": return
@@ -496,7 +528,9 @@ func _preview(t) -> void:
 		if items.size() > 0: _float_icons("preview", p, items)
 		if after.alive and after.pos != orig.pos:
 			_arrow("preview", orig.pos, after.pos, Color(1, 1, 1))
+			if orig.uid != u.uid: TipLayer.tip("push")
 	for e in ev:
+		if e["t"] == "ground" and str(e.get("to", "")) != "": TipLayer.tip("reaction")
 		if e["t"] == "ground":
 			var gi := {"低草": "grass", "高草": "grass", "火焰": "fire", "水洼": "puddle", "毒池": "pool", "雾": "fog", "毒雾": "fog", "乌云": "cloud", "荆棘": "thorns", "": "self"}
 			var gc := {"火焰": Color(1, 0.5, 0.15), "水洼": Color(0.4, 0.7, 1), "毒池": Color(0.6, 0.9, 0.2), "雾": Color(0.85, 0.85, 0.9), "毒雾": Color(0.6, 0.9, 0.3), "乌云": Color(0.6, 0.65, 0.85), "荆棘": Color(0.8, 0.3, 0.4), "高草": Color(0.4, 0.7, 0.2), "": Color(0.6, 0.6, 0.6)}
@@ -590,7 +624,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_SPACE, KEY_ENTER: _end_turn()
-			KEY_TAB: _cycle_hero()
+			KEY_TAB: _cycle_hero(); TipLayer.note("select")
 			_:
 				if e.keycode >= KEY_1 and e.keycode <= KEY_9: _on_skill(e.keycode - KEY_1)
 
@@ -667,6 +701,7 @@ func _click(c: Vector2i) -> void:
 		return
 	var u := s.unit_at(c)
 	if u and u.side == "hero":
+		if u.uid != sel_uid: TipLayer.note("select")
 		_select(u.uid); return
 	var me := s.unit(sel_uid)
 	if me and not me.moved and reach.has(c) and c != me.pos:
@@ -680,6 +715,7 @@ func _do_move(u, path: Array) -> void:
 	r.walk(u, path)
 	u.moved = true
 	_log({"t": "move", "u": u.uid, "path": path})
+	TipLayer.note("move")
 	await show.perform(r.ev)
 	_after_action()
 
@@ -697,6 +733,7 @@ func _do_skill(t: Dictionary) -> void:
 	hud.set_skills([])
 	var ev := Rules.new(s).cast(u, sk, t["cell"], t["dir"], extra)
 	_log({"t": "cast", "u": u.uid, "skill": sk["id"], "cell": t["cell"], "dir": t["dir"], "extra": extra})
+	TipLayer.note("skill")
 	await show.perform(ev)
 	_after_action()
 
@@ -704,6 +741,7 @@ func _after_action() -> void:
 	_sync_all()
 	refresh_intents()
 	refresh_marks()
+	_onboard_state()
 	if await _check_end(): return
 	phase = "player"
 	var u := s.unit(sel_uid)
@@ -857,6 +895,7 @@ func _end_turn() -> void:
 	if phase != "player": return
 	phase = "busy"
 	_log({"t": "end"})
+	TipLayer.note("end_turn")
 	Audio.sfx("ui_confirm")
 	sel_skill = {}
 	for l in ["move", "target", "preview", "hover", "sel", "terrain"]: board.clear_marks(l)
@@ -1019,6 +1058,7 @@ func _charge_downs() -> void:
 	calm_charged += d
 	var run := RunState.current
 	if Expedition.lose_calm(run, d): be = true
+	TipLayer.tip("calm")
 	_hud_relics()
 	hud.pulse_calm(run.calm)
 	Audio.sfx("ui_deny")
@@ -1064,7 +1104,7 @@ func _on_result(action: String) -> void:
 	sfx.tint(Color(1, 1, 1, 0), 0.3)
 	sfx.desat(0.0, 0.3)
 	if action == "corridor":
-		Engine.time_scale = 1.0
+		Settings.enter_battle(false)
 		get_tree().paused = false
 		get_tree().change_scene_to_file(Meta.RUN)
 		return

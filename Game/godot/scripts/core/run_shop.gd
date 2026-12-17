@@ -123,7 +123,7 @@ static func bandage(run: RunState, kind: String) -> bool:
 	return true
 
 ## 卖遗物：约买价的 1/3；契约和事件给的不能卖
-## 重修（14 §5.5、23）：撤销最近一次升级，用同一组三张卡重选。每家店 1 次
+## 重修（14 §5.5、24）：撤销最近一次升级，用同一组三张卡重选。每家店 1 次
 static func respec_price(run: RunState) -> int:
 	return _ceil5((int(cfg().get("respec_price", 30)) + service_add(run)) * mult(run))
 

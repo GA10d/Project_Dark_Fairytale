@@ -103,6 +103,8 @@ var rivals: Array = []
 var hit_turn := {}
 ## 这一场每只我方怪物的亲手击杀数 {kind: n}（经验，14 §5.5）
 var kills_by := {}
+var thread := {}          # 线连（20 §4.8）：队友 uid -> 缝线布偶 uid，这个队友受伤的一半转给布偶
+var mends := {}           # 缝补（20 §4.8）：队友 uid -> 这一场被缝过几次
 
 func clone() -> GState:
 	var s := GState.new()
@@ -119,7 +121,7 @@ func clone() -> GState:
 	s.phase = phase; s.stats = stats.duplicate()
 	s.hazard_rules = hazard_rules; s.hazards = hazards.duplicate(true)
 	s.phase_queue = phase_queue.duplicate()
-	s.rivals = rivals; s.hit_turn = hit_turn.duplicate(true); s.kills_by = kills_by.duplicate()
+	s.rivals = rivals; s.hit_turn = hit_turn.duplicate(true); s.kills_by = kills_by.duplicate(); s.thread = thread.duplicate(); s.mends = mends.duplicate()
 	return s
 
 ## 这一格上落下的灾害（没有返回 {}）

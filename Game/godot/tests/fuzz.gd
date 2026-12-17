@@ -3,7 +3,7 @@ extends Node
 ## 运行：Godot --headless --path Game/godot res://tests/fuzz.tscn -- [局数] [种子] [relics]
 ## 第三个参数写 relics：每局随机带 0~6 件遗物（不管前置条件），不变式必须全过。
 ## 第三个参数写 skills：每只怪物从技能池（12 第 3.7 节，10 个）随机挑 4 个当配装，新被动也一起压。
-## 两个都要就写 relics+skills。第三个参数含 ups：携带的技能随机强化 / 升级（策划案 23）。
+## 两个都要就写 relics+skills。第三个参数含 ups：携带的技能随机强化 / 升级（策划案 24）。
 ## 走的是和游戏一样的 Rules + Flow，不创建任何画面。
 
 static var GROUNDS: Array = [""] + Rules.DB["terrain"].keys()   # 规则表里的所有地形（加新地形不用改这里）
@@ -11,7 +11,7 @@ var relic_mode := false
 var skill_mode := false
 var foes_mode := false       # 敌人模式：开局敌人和增援换成随机种类（所有 enemy_ai.json 里的敌人，15 的新敌人也在里面）
 var hazard_mode := false      # 灾害模式（16 §3）：每局随机 1~2 种灾害（炸弹雨、冰雹……），一半的局爆炸回血 / 每回合回血
-var ups_mode := false         # 强化 / 升级模式（23）：每只怪物携带的技能随机强化 0~2 次、一半升级
+var ups_mode := false         # 强化 / 升级模式（24）：每只怪物携带的技能随机强化 0~2 次、一半升级
 var terrain_mode := false     # 地形模式：开局在空地上随机撒地形批次 A（P4-B），看推动、坠落、推送的不变式
 const BATCH_A := ["冰面", "毒冰", "冰刺", "水流↑", "水流→", "水流↓", "水流←", "熔蜡", "蜡块", "坑洞", "裂地板", "玩具轨道↑", "玩具轨道→", "玩具轨道↓", "玩具轨道←", "泥"]
 var skill_use := {}           # 技能模式：每个技能被带了几次
@@ -254,11 +254,13 @@ func _random_skill(h) -> bool:
 		return _fail("预览和实际结果不一致：%s\n预览：%s\n实际：%s" % [sk["name"], a, b])
 	if pev.size() != ev.size():
 		return _fail("预览和实际的事件数量不同：%s %d vs %d" % [sk["name"], pev.size(), ev.size()])
-	var msk: Dictionary = Rules.new(s).mod_skill(sk)      # 遗物、强化改过的心力（23）
+	var msk: Dictionary = Rules.new(s).mod_skill(sk)      # 遗物、强化改过的心力（24）
 	var cost := int(msk.get("costAmount", 0)) if msk.get("cost") == "心力" else 0
 	if cost > heart_before:
 		return _fail("心力不够也放出来了：%s 需要 %d 只有 %d" % [sk["name"], cost, heart_before])
-	if not h.acted and h.alive:
+	# 枕套（20 §4.7）和"抢着上"（21）会把 acted 还回去：本回合还能再出手一次
+	var again := ev.any(func(x): return (x["t"] == "relic" and x["id"] == "r_pillowcase") or (x["t"] == "passive" and x["name"] == "抢着上"))
+	if not h.acted and h.alive and not again:
 		return _fail("放完技能后 acted 没有置为 true：%s" % sk["name"])
 	return _check("放技能 " + sk["name"])
 
@@ -304,7 +306,8 @@ func _check(where: String) -> bool:
 		if u.rage < 0 or u.rage > int(s.params["rage_turns"]): return _fail("%s：狂怒回合数不合法 %d" % [where, u.rage])
 		if u.burn > 0 and "火" in Rules.unit_rule(u).get("reaction_immune", []): return _fail("%s：%s 免疫燃烧（灯下）却身上有燃烧" % [where, u.kind])
 		if u.side == "target":
-			if u.burn > 0 or u.poison > 0 or u.wet: return _fail("%s：玻璃球吃到了状态（违反 D58）" % where)
+			# 目标物只吃 accept 里的元素（D58）：蛛丝茧、替身布偶（20 §4.8）会被点燃
+			if (u.burn > 0 and not Rules.obj_accepts(u, "火")) or u.poison > 0 or u.wet: return _fail("%s：玻璃球吃到了状态（违反 D58）" % where)
 			if globe_pos.get(u.uid, u.pos) != u.pos: return _fail("%s：玻璃球被移动了" % where)
 		if u.side != "hero" and u.rage > 0: return _fail("%s：非我方单位有狂怒" % where)
 	for u in s.units:
@@ -340,7 +343,8 @@ func _check_intents() -> bool:
 		if s.spawn_points.has(e.pos) and false: pass
 		var cells := r.intent_cells(e)
 		var t = s.unit_at(cells[0]) if cells.size() else null
-		if t and t.side == "target": on_target[t.uid] = on_target.get(t.uid, 0) + 1
+		# 替身布偶本来就是让敌人去打的，不算在守护目标的瞄准上限里
+		if t and t.side == "target" and Rules.OBJ.get(t.kind, {}).get("role", "") != "decoy": on_target[t.uid] = on_target.get(t.uid, 0) + 1
 	for k in on_target:
 		if on_target[k] > 2: return _fail("玻璃球同时被 %d 个敌人瞄准（上限 2）" % on_target[k])
 	return true

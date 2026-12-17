@@ -1,5 +1,5 @@
 extends Node
-## 技能强化和升级（14 §5.5、策划案 23）的回归测试。
+## 技能强化和升级（14 §5.5、策划案 24）的回归测试。
 ## 运行：Godot --headless --path Game/godot res://tests/skill_ups_test.tscn
 
 const HEROES := ["fire01", "poison01", "water01", "elec01"]

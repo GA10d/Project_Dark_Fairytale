@@ -43,12 +43,13 @@ func _ready() -> void:
 	hud = HUD.new()
 	add_child(hud)
 	hud.set_visible_hud(false)
+	TipLayer.install(self, Vector2(36, 150))
 	pause_menu = preload("res://scripts/view/pause_menu.gd").new()
 	pause_menu.run_mode = true
 	pause_menu.room1_cleared = run != null and run.rooms.size() > 0 and run.rooms[0].get("result", "") == "clear"
 	add_child(pause_menu)
 	pause_menu.shade.theme = UIKit.theme()
-	pause_menu.home_requested.connect(func(): Meta.end_run("abandon"))
+	pause_menu.home_requested.connect(func(): Meta.abandon_run())
 	Audio.start_music()
 	Audio.set_intensity(0)
 	if run == null or not run.expedition:
@@ -75,9 +76,11 @@ func refresh() -> void:
 			advanced.emit()
 			return
 		if p.get("kind", "") == "levelup":
+			TipLayer.tip("levelup")
 			_levelup(p)
 			advanced.emit()
 			return
+		TipLayer.tip("relic")
 		hud.show_relic_reward(p["title"], p["sub"], p["ids"], run.relics, run.team)
 		var id: String = await hud.relic_chosen
 		Expedition.take_pending(run, id)
@@ -91,7 +94,18 @@ func refresh() -> void:
 		"event": _event()
 		"shop": _shop()
 		"end": _end()
+	_onboard()
 	advanced.emit()
+
+## 新手提示（23 §4）：第一次选门、选任务卡、进事件、进商店、带伤痕、结成羁绊
+func _onboard() -> void:
+	match run.phase:
+		"doors": TipLayer.tip("doors")
+		"cards": TipLayer.tip("cards")
+		"event": TipLayer.tip("event")
+		"shop": TipLayer.tip("shop")
+	if not run.scars.is_empty(): TipLayer.tip("scar")
+	if run.bonds.size(): TipLayer.tip("bond")
 
 func _top() -> void:
 	UIKit.clear(top)
@@ -695,7 +709,7 @@ func _shop() -> void:
 		var kk: String = k
 		bb.pressed.connect(func(): if RunShop.bandage(run, kk): refresh())
 		sv.add_child(bb)
-	# 重修（23）：撤销最近一次升级，同一组三张卡重选
+	# 重修（24）：撤销最近一次升级，同一组三张卡重选
 	var rw := RunShop.respec_why(run)
 	var rsb := UIKit.button("重修　%d 金" % RunShop.respec_price(run))
 	rsb.disabled = rw != ""
@@ -790,31 +804,46 @@ func _shop_slot(i: int) -> Control:
 	p.tooltip_text = HUD.relic_tip(id)
 	return p
 
-# ================================================================ 结算（14 §1.5）
+# ================================================================ 结算 = 一夜回顾（14 §1.5、23 §6）
 func _end() -> void:
+	if TipLayer.current(): TipLayer.current().close_card()
 	var v := _center_col()
 	var win := run.result == "clear"
 	var end := Expedition.ending(run)
-	var title := {"clear": str(end["title"]), "be": "孩子醒了", "abandon": "回家"}.get(run.result, "结束")
-	var sub := {"clear": str(end["sub"]), "be": "安稳度耗尽。梦碎了，但你们走过的路还在"}.get(run.result, "")
+	var title := {"clear": str(end["title"]), "be": "孩子醒了", "abandon": "提前回家"}.get(run.result, "结束")
+	var sub := {"clear": str(end["sub"]), "be": "安稳度耗尽。梦碎了，但你们走过的路还在", "abandon": "怪物们被叫醒，先回家"}.get(run.result, "")
 	v.add_child(_title(title, sub))
+	v.add_child(_recap_path())
+	var cols := UIKit.hbox(18, BoxContainer.ALIGNMENT_CENTER)
+	v.add_child(cols)
 	var p := UIKit.panel(0.9, Color(0.85, 0.7, 0.45, 0.5) if win else Color(0.8, 0.35, 0.4, 0.5))
-	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	p.custom_minimum_size = Vector2(720, 0)
-	var lv := UIKit.vbox(10)
+	p.custom_minimum_size = Vector2(470, 0)
+	var lv := UIKit.vbox(9)
 	p.add_child(lv)
-	var rooms := []
-	for r in run.rooms:
-		var rd: Dictionary = Expedition.ROOMS.get(r["type"], {})
-		rooms.append("%s%s" % [rd.get("name", r["type"]), "" if r.get("result", "") == "clear" else "（没走完）"])
-	lv.add_child(_stat("door", "走过的房间", " → ".join(rooms) if rooms.size() else "还没进门"))
 	lv.add_child(_stat("claw", "战斗", "%d 场，赢 %d 场" % [run.stats["battles"], run.stats["wins"]]))
-	lv.add_child(_stat("skull", "击杀", "亲手 %d，环境 %d" % [run.stats["hand_kills"], run.stats["env_kills"]]))
-	lv.add_child(_stat("calm", "倒地", "%d 次（安稳度失去 %d、补回 %d）" % [run.stats["downs"], run.stats["calm_lost"], run.stats["calm_gained"]]))
+	lv.add_child(_stat("skull", "击杀", "亲手 %d，借环境 %d" % [run.stats["hand_kills"], run.stats["env_kills"]]))
+	lv.add_child(_stat("calm", "倒下", "%d 次（安稳度失去 %d、补回 %d）" % [run.stats["downs"], run.stats["calm_lost"], run.stats["calm_gained"]]))
 	lv.add_child(_stat("coin", "金币", "一共得到 %d，剩下 %d" % [run.stats["gold_earned"], run.gold]))
-	lv.add_child(_stat("chest", "遗物", "、".join(run.relics.map(func(id): return Relics.def(id).get("name", id))) if run.relics.size() else "没有"))
-	lv.add_child(_stat("moon", "种子", str(run.seed_value)))
-	v.add_child(p)
+	var bosses := run.beaten.map(func(b): return str(Expedition.boss_of(str(b.get("house", "")), str(b.get("boss", ""))).get("name", b.get("boss", ""))))
+	lv.add_child(_stat("crown", "打败的 Boss", "、".join(bosses) if bosses.size() else "没有"))
+	var rl := UIKit.hbox(12)
+	rl.add_child(UIKit.icon("chest", 22, UIKit.BRASS))
+	var rn := UIKit.label("遗物 %d" % run.relics.size(), 18, UIKit.DIM)
+	rn.custom_minimum_size.x = 96
+	rl.add_child(rn)
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 5)
+	chips.add_theme_constant_override("v_separation", 5)
+	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for id in run.relics: chips.add_child(_relic_chip(id))
+	if run.relics.is_empty(): chips.add_child(UIKit.label("没有", 18))
+	rl.add_child(chips)
+	lv.add_child(rl)
+	cols.add_child(p)
+	cols.add_child(_recap_team())
+	var seed_l := UIKit.label("种子 %s" % str(run.seed_value), 14, Color(0.55, 0.6, 0.7, 0.8))
+	seed_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(seed_l)
 	var b := UIKit.button("回安全屋", true)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.custom_minimum_size = Vector2(240, 56)
@@ -823,6 +852,72 @@ func _end() -> void:
 		busy = true
 		Meta.end_run(run.result))
 	v.add_child(b)
+
+## 走过的房子：每栋一张小门画 + 名字 + 结果
+func _recap_path() -> Control:
+	var row := UIKit.hbox(10, BoxContainer.ALIGNMENT_CENTER)
+	if run.rooms.is_empty():
+		row.add_child(UIKit.label("还没推开第一扇门", 18, UIKit.DIM))
+		return row
+	for i in run.rooms.size():
+		var r: Dictionary = run.rooms[i]
+		var rd: Dictionary = Expedition.ROOMS.get(r["type"], {})
+		var c := Color(str(rd.get("color", "c9b28a")))
+		var done: bool = r.get("result", "") == "clear"
+		if i > 0: row.add_child(UIKit.label("→", 22, UIKit.BRASS if done else UIKit.DIM))
+		var col := UIKit.vbox(4)
+		var art := _door_art(str(r["type"]), c)
+		var tr := art.get_child(0) as TextureRect if art.get_child_count() else null
+		if tr: tr.custom_minimum_size = Vector2(150, 82)
+		if not done: art.modulate = Color(0.6, 0.6, 0.66)
+		col.add_child(art)
+		var nm := UIKit.label("%s　%s" % [rd.get("name", r["type"]), "✓" if done else "在这里醒来"], 16, Color("f5e6ca") if done else Color(1, 0.65, 0.55))
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(nm)
+		row.add_child(col)
+	return row
+
+## 每只怪物：等级、亲手击杀、倒下；亲手击杀最多的是"本局最佳"
+func _recap_team() -> Control:
+	var p := UIKit.panel(0.9, Color(1, 1, 1, 0.12))
+	p.custom_minimum_size = Vector2(380, 0)
+	var v := UIKit.vbox(8)
+	p.add_child(v)
+	v.add_child(UIKit.label("这一夜的大家", 18, UIKit.BRASS))
+	var kb: Dictionary = run.stats.get("kills_by", {})
+	var mem: Dictionary = Meta.run.get("members", {}) if Meta.in_run() else {}
+	var best := ""
+	for k in run.team:
+		if int(kb.get(k, 0)) > int(kb.get(best, 0)): best = k
+	for k in run.team:
+		var h := UIKit.hbox(10)
+		h.add_child(UIKit.portrait(k, 44))
+		var info := UIKit.vbox(0)
+		var nm := UIKit.hbox(8)
+		nm.add_child(UIKit.label(SortieCheck.name_of(k), 17, Color("f5e6ca")))
+		if k == best: nm.add_child(UIKit.label("本局最佳", 14, Color("ffd38d")))
+		info.add_child(nm)
+		var m: Dictionary = mem.get(k, {})
+		var line := "Lv %d　·　击杀 %d　·　倒下 %d" % [int(run.level.get(k, 1)), int(kb.get(k, 0)), int(m.get("downs", 0))]
+		if int(m.get("battles", 0)) == 0: line = "这一夜没上场"
+		info.add_child(UIKit.label(line, 15, UIKit.DIM))
+		h.add_child(info)
+		v.add_child(h)
+	return p
+
+func _relic_chip(id: String) -> Control:
+	var d := Relics.def(id)
+	var chip := PanelContainer.new()
+	var sb := HUD.panel_style(0.8, 6, Relics.color(id))
+	sb.set_border_width_all(2)
+	sb.content_margin_left = 3; sb.content_margin_right = 3; sb.content_margin_top = 3; sb.content_margin_bottom = 3
+	chip.add_theme_stylebox_override("panel", sb)
+	var els: Array = d.get("element", [])
+	var col: Color = Relics.ELEM_COL.get(els[0], Color.WHITE) if els.size() else Relics.color(id)
+	chip.add_child(UIKit.icon(str(d.get("icon", "act")), 26, col))
+	chip.tooltip_text = HUD.relic_tip(id)
+	chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	return chip
 
 func _stat(icon: String, name: String, val: String) -> Control:
 	var h := UIKit.hbox(12)
