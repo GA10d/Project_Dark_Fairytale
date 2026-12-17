@@ -1135,6 +1135,19 @@ func _test_step(step: String, dir: String) -> void:
 			s.ground[c] = a[3]
 			if Rules.has_duration(a[3]): s.gtime[c] = Rules.duration_of(a[3])
 			board.set_ground(c, a[3])
+		"foe":
+			# foe:种类:x:y[:elite|boss]  —— 放一只敌人并让它原地宣告（截新敌人用）
+			var c := Vector2i(int(a[2]), int(a[3]))
+			var old := s.unit_at(c)
+			if old and old.side == "enemy":
+				old.alive = false
+				if views.has(old.uid): views[old.uid].queue_free(); views.erase(old.uid)
+			var extra := {}
+			if a.size() > 4: extra[a[4]] = true
+			var u := Flow.place_enemy(s, a[1], c, extra)
+			_spawn_view(u)
+			flow.plan_new()
+			refresh_intents()
 		"zap":
 			# zap:x:y:伤害  —— 直接在这一格放电（截导电演出用）
 			var rr := Rules.new(s)

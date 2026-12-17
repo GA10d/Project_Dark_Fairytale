@@ -353,8 +353,9 @@ static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: St
 	var n := int(DIFF["start_enemies"][ri]) + (1 if big else 0)
 	var slots: Array = m.get("enemy_slots", [])
 	var enemies := []
+	var cap := {}
 	for i in mini(n, slots.size()):
-		enemies.append({"kind": start_pool[r.randi_range(0, start_pool.size() - 1)], "pos": slots[i]["pos"]})
+		enemies.append({"kind": _pick_kind(r, start_pool, cap), "pos": slots[i]["pos"]})
 	if goal == "assassinate" and m.has("runner"):
 		# 逃跑者（14 §3.2.2）：本房间第一种敌人，精英血量，不攻击、往出口跑
 		enemies.append({"kind": pool[0], "pos": m["runner"], "flee": true, "elite": true})
@@ -363,13 +364,13 @@ static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: St
 		var counts: Array = DIFF["sweep_waves"][ri]
 		for w in counts.size():
 			var list := []
-			for j in int(counts[w]): list.append({"kind": pool[r.randi_range(0, pool.size() - 1)]})
+			for j in int(counts[w]): list.append({"kind": _pick_kind(r, pool, cap)})
 			waves[str(w + 1)] = list
 	else:
 		var last := int(DIFF["wave_last_round"][ri]) + int(MODS["nightmare"].get(nm_mod, {}).get("wave_add", 0))
 		for w in range(1, last + 1):
 			var list := []
-			for j in spawn_max + 1: list.append({"kind": pool[r.randi_range(0, pool.size() - 1)]})
+			for j in spawn_max + 1: list.append({"kind": _pick_kind(r, pool, cap)})
 			waves[str(w)] = list
 		var tc := {}
 		var row: Array = DIFF["target_count"][ri]
@@ -402,6 +403,17 @@ static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: St
 		card["extra_spawns"] = m.get("nightmare_spawns", []).slice(0, 1)
 	card["enemies"] = enemies
 	card["waves"] = waves
+
+## 从池子里抽一种敌人；enemy_ai.json 写了 max 的（光环敌人）一场里超过上限就换成池子里第一种没有上限的（15 §4）
+static func _pick_kind(r: RandomNumberGenerator, pool: Array, cap: Dictionary) -> String:
+	var k: String = pool[r.randi_range(0, pool.size() - 1)]
+	var mx := int(EnemyAI.DB.get("units", {}).get(k, {}).get("max", 0))
+	if mx > 0:
+		if int(cap.get(k, 0)) >= mx:
+			for alt in pool:
+				if int(EnemyAI.DB.get("units", {}).get(alt, {}).get("max", 0)) == 0: return alt
+		cap[k] = int(cap.get(k, 0)) + 1
+	return k
 
 ## 开局生成地形（14 §2.4.1）：候选 = 空地，不是部署格、出生点、守护物、开局敌人的位置；危险地形离部署格至少 2 格
 static func _gen_ground(run: RunState, m: Dictionary, mod: Dictionary, key: String, card: Dictionary) -> Dictionary:
@@ -652,14 +664,15 @@ static func boss_card(run: RunState) -> Dictionary:
 	var enemies := [{"kind": b.get("kind", "crawler"), "pos": bp, "boss": true, "hp": hp, "name": b.get("name", "首领"),
 		"elite": ri + 1 >= int(DIFF.get("boss_elite_from_room", 3))}]
 	var slots: Array = m.get("enemy_slots", [])
+	var cap := {}
 	for i in mini(int(DIFF["start_enemies"][ri]) - 1, slots.size()):
-		enemies.append({"kind": pool[r.randi_range(0, pool.size() - 1)], "pos": slots[i]["pos"]})
+		enemies.append({"kind": _pick_kind(r, pool, cap), "pos": slots[i]["pos"]})
 	var waves := {}
 	var tc := {}
 	var row: Array = DIFF["boss_target_count"][ri]
 	for w in range(1, 5):
 		var list := []
-		for j in int(DIFF.get("spawn_max", 2)): list.append({"kind": pool[r.randi_range(0, pool.size() - 1)]})
+		for j in int(DIFF.get("spawn_max", 2)): list.append({"kind": _pick_kind(r, pool, cap)})
 		waves[str(w)] = list
 		tc[str(w)] = int(row[w - 1])
 	var mod := mod_def(run.room().get("mod", ""))

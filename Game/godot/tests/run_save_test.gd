@@ -185,7 +185,8 @@ func test_resume_scene() -> void:
 	check(game.s != null and _fp(game.s) == _fp(sim.s), "战斗场景回放到最后一次操作之后")
 	check(game.phase == "player" or game.over, "回到我方回合（%s）" % game.phase)
 	check(RunState.current.calm == 5 - int(sim.s.stats.get("hero_downs", 0)), "倒地的安稳度回放时重新扣（不多扣）")
-	check(game.battle_log.size() == sim.actions.size(), "继续记日志")
+	# 自动玩家可能在这两回合里就赢了（地图 / 敌人池换过以后），赢了以后的操作不再回放，日志会短一截
+	check(game.battle_log.size() == sim.actions.size() or sim.result != "", "继续记日志（%d / %d）" % [game.battle_log.size(), sim.actions.size()])
 	# 放弃：结算，删存档
 	Meta.end_run("abandon")
 	await tree.scene_changed

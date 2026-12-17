@@ -9,6 +9,7 @@ extends Node
 static var GROUNDS: Array = [""] + Rules.DB["terrain"].keys()   # 规则表里的所有地形（加新地形不用改这里）
 var relic_mode := false
 var skill_mode := false
+var foes_mode := false       # 敌人模式：开局敌人和增援换成随机种类（所有 enemy_ai.json 里的敌人，15 的新敌人也在里面）
 var terrain_mode := false     # 地形模式：开局在空地上随机撒地形批次 A（P4-B），看推动、坠落、推送的不变式
 const BATCH_A := ["冰面", "毒冰", "冰刺", "水流↑", "水流→", "水流↓", "水流←", "熔蜡", "蜡块", "坑洞", "裂地板", "玩具轨道↑", "玩具轨道→", "玩具轨道↓", "玩具轨道←", "泥"]
 var skill_use := {}           # 技能模式：每个技能被带了几次
@@ -30,6 +31,7 @@ func _ready() -> void:
 	relic_mode = args.size() > 2 and "relics" in args[2]
 	skill_mode = args.size() > 2 and "skills" in args[2]
 	terrain_mode = args.size() > 2 and "terrain" in args[2]
+	foes_mode = args.size() > 2 and "foes" in args[2]
 	var t0 := Time.get_ticks_msec()
 	ev_hash.start(HashingContext.HASH_MD5)
 	for gi in games:
@@ -64,6 +66,22 @@ func _ready() -> void:
 	print("FUZZ_RESULT ", "FAIL %d" % fails if fails > 0 else "PASS")
 	get_tree().quit(1 if fails > 0 else 0)
 
+## 敌人模式：关卡的开局敌人、增援全部换成随机种类
+func _random_foes(L0: Dictionary) -> Dictionary:
+	var L := L0.duplicate(true)
+	var kinds: Array = EnemyAI.DB.get("units", {}).keys()
+	kinds.sort()
+	for e in L.get("enemies", []):
+		e[0] = kinds[rng.randi_range(0, kinds.size() - 1)]      # [种类, 位置]
+	var waves: Dictionary = L.get("waves", {})
+	for k in waves:
+		var arr: Array = waves[k]
+		for i in arr.size():
+			var nk: String = kinds[rng.randi_range(0, kinds.size() - 1)]
+			if arr[i] is Dictionary: arr[i]["kind"] = nk
+			else: arr[i] = nk
+	return L
+
 func _shuffle(a: Array) -> void:
 	for i in range(a.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -77,7 +95,8 @@ var cur := ""
 
 func _play(li: int, team: Array, sd: int, rel := []) -> String:
 	var L: Dictionary = Levels.LIST[li]
-	s = Levels.build(li, team, rel, sd)
+	if foes_mode: L = _random_foes(L)
+	s = Levels.build_from(L, team, li, rel, sd)
 	if skill_mode:
 		for h in s.alive_units("hero"):
 			var pool := Profile.slot_ids(h.kind)

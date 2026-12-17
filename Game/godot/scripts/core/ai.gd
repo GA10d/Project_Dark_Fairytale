@@ -81,8 +81,10 @@ static func options(e) -> Array:
 	var out := []
 	if sk == "": return out
 	match intent_shape(sk):
-		"line", "roll":
+		"line", "roll", "hook":
 			for d in Rules.D4: out.append({"skill": sk, "dir": d, "offset": d})
+		"burst":
+			out.append({"skill": sk, "dir": Vector2i.ZERO, "offset": Vector2i.ZERO})
 		_:
 			var cells: Array = skill_data(sk).get("target", {}).get("cells", [])
 			if cells.is_empty(): cells = [[0, -1], [1, 0], [0, 1], [-1, 0]]
@@ -132,35 +134,33 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 		for opt in options(e) + [{}]:
 			var score := 0
 			var victim = null
+			var vids := []     # 范围攻击打中的我方单位（登记已计划伤害用）
 			if not opt.is_empty():
 				e.intent = opt
 				if blind_here and ranged(opt["skill"]): continue
 				if r.intent_path(e).any(func(pc): return s.gprop(s.g(pc), "fall")): continue   # 不滚进坑
 				var hit_cells := r.intent_cells(e)
 				if hit_cells.is_empty() or not s.in_bounds(hit_cells[0]): continue
-				var t = s.unit_at(hit_cells[0])
-				if t == null or t == e: continue
-				if ranged(opt["skill"]) and t.side == "hero" and r.hidden(t): continue   # 高草里隐匿
-				if t.side == "enemy":
-					score += int(w["friendly_fire"])
-				elif t.side == "target" and Rules.obj_role(t) != "guard":
-					continue  # 摧毁目标：敌人不瞄准（误伤照算）
-				elif t.side == "target" and int(planned.get("n%d" % t.uid, 0)) >= int(w["guard_attackers_max"]):
-					continue  # 守护目标每轮最多被 2 个敌人瞄准
+				var burst := intent_shape(opt["skill"]) == "burst"
+				var ts := []
+				if burst:
+					for hc in hit_cells:
+						var u = s.unit_at(hc)
+						if u != null and u != e: ts.append(u)
 				else:
-					var dmg: int = dmg_on(t, opt["skill"])
-					if dmg <= 0: continue   # 打不动（免疫）
-					var before: int = planned.get(t.uid, 0)
-					var remain: int = t.hp + t.shield - before
-					if remain <= 0: score += 0
-					else:
-						score += int(w["hit_again"]) if before > 0 else int(w["hit_new"])
-						if dmg >= remain:
-							if not lethal.is_empty() and not lethal.has(t.uid): continue  # 致死上限
-							score += int(w["lethal"])
-						score += _prefer_bonus(w, t)
-					victim = t
-				if score <= 0: continue
+					var t0 = s.unit_at(hit_cells[0])
+					if t0 == null or t0 == e: continue
+					ts = [t0]
+				var skip := false
+				for t in ts:
+					var sc = _score_hit(w, t, opt["skill"], planned, lethal, r)
+					if sc == null:
+						if burst: continue       # 范围攻击：这一格不算分，别的格照算
+						skip = true; break
+					score += int(sc)
+					if t.side != "enemy" and victim == null: victim = t
+					if burst and t.side != "enemy": vids.append(t.uid)
+				if skip or score <= 0: continue
 			else:
 				score = 0
 			var dist_to_victim := Rules.manhattan(c, victim.pos) if victim else 0
@@ -168,12 +168,30 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 			if best_key.is_empty() or _better(key, best_key):
 				best_key = key
 				best = {"cell": c, "intent": opt, "victim": victim.uid if victim else -1, "path": reach.get(c, [])}
+				if vids.size() > 1: best["victims"] = vids
 	e.pos = home
 	e.intent = home_intent
 	if best.is_empty():
 		best = {"cell": home, "intent": {}, "victim": -1, "path": []}
 	# 记账交给 commit()：宣告真正落定之后再登记一次
 	return best
+
+## 打中 t 值多少分；null = 这个选项不该选（单体攻击）/ 这一格不算（范围攻击）
+static func _score_hit(w: Dictionary, t, skill: String, planned: Dictionary, lethal: Dictionary, r: Rules):
+	if ranged(skill) and t.side == "hero" and r.hidden(t): return null   # 高草里隐匿
+	if t.side == "enemy": return int(w["friendly_fire"])
+	if t.side == "target" and Rules.obj_role(t) != "guard": return null  # 摧毁目标：敌人不瞄准（误伤照算）
+	if t.side == "target" and int(planned.get("n%d" % t.uid, 0)) >= int(w["guard_attackers_max"]): return null  # 守护目标每轮最多被 2 个敌人瞄准
+	var dmg: int = dmg_on(t, skill)
+	if dmg <= 0: return null   # 打不动（免疫）
+	var before: int = planned.get(t.uid, 0)
+	var remain: int = t.hp + t.shield - before
+	if remain <= 0: return 0
+	var score: int = int(w["hit_again"]) if before > 0 else int(w["hit_new"])
+	if dmg >= remain:
+		if not lethal.is_empty() and not lethal.has(t.uid): return null  # 致死上限
+		score += int(w["lethal"])
+	return score + _prefer_bonus(w, t)
 
 static func _better(a: Array, b: Array) -> bool:
 	for i in a.size():
@@ -183,11 +201,12 @@ static func _better(a: Array, b: Array) -> bool:
 
 ## 宣告后登记：已计划伤害、攻击者数量、致死目标
 static func commit(s: GState, planned: Dictionary, lethal: Dictionary, res: Dictionary) -> void:
-	var v: int = res.get("victim", -1)
-	if v < 0 or res["intent"].is_empty(): return
-	var t = s.unit(v)
-	if t == null: return
-	var dmg: int = dmg_on(t, res["intent"]["skill"])
-	planned[v] = int(planned.get(v, 0)) + dmg
-	planned["n%d" % v] = int(planned.get("n%d" % v, 0)) + 1
-	if planned[v] >= t.hp + t.shield: lethal[v] = true
+	if res["intent"].is_empty(): return
+	for v in res.get("victims", [res.get("victim", -1)]):
+		if v < 0: continue
+		var t = s.unit(v)
+		if t == null: continue
+		var dmg: int = dmg_on(t, res["intent"]["skill"])
+		planned[v] = int(planned.get(v, 0)) + dmg
+		planned["n%d" % v] = int(planned.get("n%d" % v, 0)) + 1
+		if planned[v] >= t.hp + t.shield: lethal[v] = true

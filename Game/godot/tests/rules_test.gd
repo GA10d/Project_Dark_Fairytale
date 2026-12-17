@@ -856,3 +856,155 @@ func test_enemy_kind_from_skill_config() -> void:
 	ok(Data.kind_of_id("u_crawler") == "crawler" and Data.kind_of_id("x") == "", "单位 id → 种类名")
 	ok(EnemyAI.intent_shape("吐丝") == "line" and EnemyAI.intent_shape("滚撞") == "roll" and EnemyAI.intent_shape("撕咬") == "cell", "意图形状读 skill_fx")
 	ok(EnemyAI.elem("抛灯") == "火" and EnemyAI.ranged("抛灯") and not EnemyAI.ranged("撕咬"), "元素和远程读技能配置")
+
+# ---------------------------------------------------------------- 15：儿童房、浴室的新敌人和新规则
+func intent_(e, skill: String, d: Vector2i, off := Vector2i(99, 99)) -> void:
+	e.intent = {"skill": skill, "dir": d, "offset": d if off == Vector2i(99, 99) else off}
+
+func test_room_enemies_from_config() -> void:
+	for kind in ["puffball", "windup", "moldbear", "bubbler", "sparker", "soapbug"]:
+		var nm := EnemyAI.skill_of(kind)
+		ok(nm != "", "%s 应该从技能配置里找到普攻" % kind)
+		ok(EnemyAI.is_skill(nm), "%s 的普攻 %s 应该在 skill_fx 里有 intent" % [kind, nm])
+		ok(HUD.UNIT_NAME.has(kind), "%s 应该有中文名" % kind)
+	ok(EnemyAI.elem("播种") == "草" and EnemyAI.elem("上弦拳") == "风", "播种是草攻、上弦拳是风攻")
+	ok(EnemyAI.elem("吹泡") == "水" and EnemyAI.elem("漏电") == "电", "吹泡是水攻、漏电是电攻")
+
+func test_grass_attack_grows() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 1))
+	var e := s.add_unit("puffball", "enemy", Vector2i(3, 4))
+	intent_(e, "播种", Vector2i(0, -1), Vector2i(0, -3))
+	var hp0 := h.hp
+	Rules.new(s).execute_intent(e)
+	ok(hp0 - h.hp == 1, "播种打中单位 1 点")
+	ok(s.g(Vector2i(3, 1)) == "低草", "播种落在空地长低草，实际 %s" % s.g(Vector2i(3, 1)))
+	intent_(e, "播种", Vector2i(0, -1), Vector2i(0, -3))
+	Rules.new(s).execute_intent(e)
+	ok(s.g(Vector2i(3, 1)) == "高草", "再播一次长成高草，实际 %s" % s.g(Vector2i(3, 1)))
+	var r := Rules.new(s)
+	ground_(s, Vector2i(5, 5), "水洼")
+	r.element_ground(Vector2i(5, 5), "草")
+	ok(s.g(Vector2i(5, 5)) == "高草", "草攻 × 水洼 = 高草")
+	ground_(s, Vector2i(6, 6), "火焰")
+	var t0 := int(s.gtime[Vector2i(6, 6)])
+	r.element_ground(Vector2i(6, 6), "草")
+	ok(int(s.gtime[Vector2i(6, 6)]) == t0 + 1, "草攻 × 火焰 = 添柴 +1 轮")
+
+func test_wind_push_and_blow() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 3))
+	var e := s.add_unit("windup", "enemy", Vector2i(3, 4))
+	ground_(s, Vector2i(3, 3), "雾")
+	intent_(e, "上弦拳", Vector2i(0, -1))
+	var hp0 := h.hp
+	Rules.new(s).execute_intent(e)
+	ok(hp0 - h.hp == 1, "上弦拳 1 点")
+	ok(h.pos == Vector2i(3, 2), "风攻把目标往后推 1 格，实际 %s" % h.pos)
+	ok(s.g(Vector2i(3, 3)) == "" and s.g(Vector2i(3, 2)) == "雾", "风攻把雾顺风吹走 1 格")
+	# 推到墙上：撞击
+	var s2 := board()
+	var h2 := s2.add_unit("elec01", "hero", Vector2i(3, 0))
+	var e2 := s2.add_unit("windup", "enemy", Vector2i(3, 1))
+	intent_(e2, "上弦拳", Vector2i(0, -1))
+	Rules.new(s2).execute_intent(e2)
+	ok(h2.hp == h2.max_hp - 1 - Rules.new(s2).prm("bump_dmg"), "推到棋盘边：再受撞击伤害")
+	# 风吹灭火
+	var s3 := board()
+	ground_(s3, Vector2i(2, 2), "火焰")
+	Rules.new(s3).element_ground(Vector2i(2, 2), "风")
+	ok(s3.g(Vector2i(2, 2)) == "", "风攻吹灭火焰")
+
+func test_foam_terrain() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(1, 3))
+	for x in range(2, 6): ground_(s, Vector2i(x, 3), "泡沫")
+	h.burn = 2
+	var r := Rules.new(s)
+	r.push(h, Vector2i(1, 0), 1)
+	ok(h.pos == Vector2i(6, 3), "泡沫会滑：推 1 格滑到泡沫尽头，实际 %s" % h.pos)
+	var s2 := board()
+	var h2 := s2.add_unit("elec01", "hero", Vector2i(1, 1))
+	h2.burn = 2
+	ground_(s2, Vector2i(2, 1), "泡沫")
+	Rules.new(s2).walk(h2, [Vector2i(2, 1)])
+	ok(h2.wet and h2.burn == 0, "走进泡沫：潮湿、灭火")
+	var r2 := Rules.new(s2)
+	r2.element_ground(Vector2i(2, 1), "火")
+	ok(s2.g(Vector2i(2, 1)) == "雾", "火攻 × 泡沫 = 雾")
+	ok(Rules.has_prop("泡沫", "conductor"), "泡沫导电")
+
+func test_soapbug_trail() -> void:
+	var s := board()
+	var e := s.add_unit("soapbug", "enemy", Vector2i(1, 1))
+	Rules.new(s).walk(e, [Vector2i(2, 1), Vector2i(3, 1)])
+	ok(s.g(Vector2i(1, 1)) == "泡沫" and s.g(Vector2i(2, 1)) == "泡沫", "肥皂虫走过的空地留泡沫")
+	ok(s.g(Vector2i(3, 1)) == "", "终点格不留")
+	ground_(s, Vector2i(3, 2), "毒池")
+	Rules.new(s).walk(e, [Vector2i(3, 2), Vector2i(4, 2)])
+	ok(s.g(Vector2i(3, 1)) == "泡沫" and s.g(Vector2i(3, 2)) == "毒池", "不是空地不留（毒池不变）")
+
+func test_sparker_conducts() -> void:
+	var s := board()
+	var a := s.add_unit("elec01", "hero", Vector2i(3, 1))
+	var b := s.add_unit("fire01", "hero", Vector2i(4, 1))
+	var e := s.add_unit("sparker", "enemy", Vector2i(3, 4))
+	a.loadout = ["x"]   # 空配装会带上超导体（发条兔本身导电、免疫电）；给一个无关配装把它关掉
+	a.wet = true; b.wet = true
+	intent_(e, "漏电", Vector2i(0, -1))
+	var ha := a.hp; var hb := b.hp
+	Rules.new(s).execute_intent(e)
+	ok(ha - a.hp == 2, "漏电打潮湿单位 ×2，实际 %d" % (ha - a.hp))
+	ok(hb - b.hp == 2, "电顺着相邻的潮湿单位传过去，实际 %d" % (hb - b.hp))
+
+func test_moldbear_aura() -> void:
+	var s := board()
+	var bear := s.add_unit("moldbear", "enemy", Vector2i(1, 1))
+	var c := s.add_unit("crawler", "enemy", Vector2i(4, 4))
+	var d := s.add_unit("crawler", "enemy", Vector2i(6, 6))
+	ground_(s, Vector2i(4, 4), "高草")
+	c.hp = 1; d.hp = 1; bear.hp = 1
+	ground_(s, Vector2i(1, 1), "低草")
+	Rules.new(s).dot_phase()
+	ok(c.hp == 2, "站在草上的敌人回 1 血")
+	ok(d.hp == 1, "不在草上的不回")
+	ok(bear.hp == 1, "霉熊自己不回")
+	bear.alive = false
+	Rules.new(s).dot_phase()
+	ok(c.hp == 2, "霉熊死了光环就没了")
+
+func test_aura_enemy_capped() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var cap := {}
+	var n := 0
+	for i in 40:
+		if Expedition._pick_kind(r, ["moldbear", "crawler"], cap) == "moldbear": n += 1
+	ok(n == 1, "光环敌人一场最多 1 只，实际 %d" % n)
+
+func test_burst_and_hook_shapes() -> void:
+	# 用测试里临时登记的技能形状：burst 打周围、hook 拉到面前
+	Rules.FX["__burst"] = {"intent": "burst", "push": "away"}
+	Rules.FX["__hook"] = {"intent": "hook"}
+	EnemyAI._data_cache["__burst"] = {"type": "范围", "damage": 2, "hits": [2], "tag": "", "target": {"cells": [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]]}}
+	EnemyAI._data_cache["__hook"] = {"type": "射击", "damage": 1, "hits": [1], "tag": "", "target": {"cells": [[0, -1], [0, -2], [0, -3], [0, -4]]}}
+	EnemyAI._dmg_cache.erase("__burst"); EnemyAI._dmg_cache.erase("__hook")
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	var a := s.add_unit("elec01", "hero", Vector2i(3, 2))
+	var b := s.add_unit("fire01", "hero", Vector2i(4, 4))
+	intent_(e, "__burst", Vector2i.ZERO)
+	ok(Rules.new(s).intent_cells(e).size() == 8, "burst 宣告周围 8 格")
+	var ha := a.hp; var hb := b.hp
+	Rules.new(s).execute_intent(e)
+	ok(ha - a.hp == 2 and hb - b.hp == 2, "burst 同时打中两个人")
+	ok(a.pos == Vector2i(3, 1) and Rules.manhattan(b.pos, e.pos) == 3, "burst 把人推开 1 格，实际 %s %s" % [a.pos, b.pos])
+	var s2 := board()
+	var e2 := s2.add_unit("crawler", "enemy", Vector2i(3, 6))
+	var h := s2.add_unit("elec01", "hero", Vector2i(3, 2))
+	ground_(s2, Vector2i(3, 5), "水洼")
+	intent_(e2, "__hook", Vector2i(0, -1))
+	Rules.new(s2).execute_intent(e2)
+	ok(h.pos == Vector2i(3, 5), "hook 把人拉到面前，实际 %s" % h.pos)
+	ok(h.wet, "拉到的那一格是水洼：照常结算进入（潮湿）")
+	Rules.FX.erase("__burst"); Rules.FX.erase("__hook")

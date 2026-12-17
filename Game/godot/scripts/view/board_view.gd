@@ -107,6 +107,7 @@ func _make_ground(gname: String, c: Vector2i) -> Node3D:
 		"裂地板": return _cracks()
 		"玩具轨道": return _track(dir)
 		"泥": return _liquid(Color(0.08, 0.05, 0.02), Color(0.32, 0.22, 0.12), Color(0, 0, 0))
+		"泡沫": return _foam()
 	return null
 
 static func _mat(col: Color, rough := 0.6, metal := 0.0, alpha := 1.0) -> StandardMaterial3D:
@@ -122,6 +123,25 @@ func _box(size: Vector3, pos: Vector3, mat: Material, rot_y := 0.0) -> MeshInsta
 	mi.mesh = bm; mi.material_override = mat
 	mi.position = pos; mi.rotation.y = rot_y
 	return mi
+
+## 泡沫（15 §3）：一层浅色的肥皂水，上面堆着大大小小、带一点虹彩的泡泡
+func _foam() -> Node3D:
+	var n := _liquid(Color(0.06, 0.09, 0.13), Color(0.32, 0.42, 0.52), Color(0.02, 0.03, 0.05))
+	var tints := [Color(0.78, 0.86, 0.95), Color(0.72, 0.82, 0.92), Color(0.9, 0.78, 0.88), Color(0.76, 0.9, 0.86)]
+	for i in 11:
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		var r := randf_range(0.035, 0.11) if i > 2 else randf_range(0.11, 0.16)
+		sm.radius = r; sm.height = r * 1.7; sm.radial_segments = 12; sm.rings = 6
+		mi.mesh = sm
+		var m := _mat(tints[i % tints.size()], 0.08, 0.0, 0.38)
+		m.metallic_specular = 0.9
+		m.rim_enabled = true; m.rim = 0.8; m.rim_tint = 0.2
+		mi.material_override = m
+		mi.position = Vector3(randf_range(-0.36, 0.36), r * 0.55, randf_range(-0.36, 0.36))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(mi)
+	return n
 
 ## 冰面：贴地的一块半透明冰，边上斜切，表面几道白色划痕
 func _ice() -> Node3D:

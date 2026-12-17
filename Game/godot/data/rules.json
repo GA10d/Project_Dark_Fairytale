@@ -3,6 +3,7 @@
  "_doc": "规则数据层（阶段 A）。字段说明见 文本/策划案/11_规则数据层.md 第 5 节。数值字段可以写整数，也可以写 params 里的键名。阶段 B（P4-B）加了推动属性 slide/stop/fall/block/crack/conveyor 和地形批次 A（冰面、冰刺、水流、熔蜡、蜡块、坑洞、裂地板、玩具轨道、泥），见 11 第 5.8 节。",
  "params": {
   "wet_elec_mult": 2,
+  "wind_push_add": 0,
   "explode_dmg": 2,
   "bump_dmg": 1,
   "thorn_dmg": 1,
@@ -89,11 +90,16 @@
    "enter": [
     {"when": "burning", "set": {"burn": 0}, "react": "灭火"},
     {"set": {"wet": true}, "status": "wet"}
+   ]},
+  "泡沫": {"ui": {"icon": "bubble", "col": [0.88, 0.94, 1.0]}, "props": ["slide", "conductor"], "duration": 3, "expire_to": "",
+   "enter": [
+    {"when": "burning", "set": {"burn": 0}, "react": "灭火", "status": "extinguish"},
+    {"set": {"wet": true}, "status": "wet"}
    ]}
  },
  "ground_reactions": [
   {"el": "火", "ground_prop": "explosive", "special": "explode"},
-  {"el": "火", "ground": ["水洼", "水流", "水流↑", "水流→", "水流↓", "水流←"], "to": "雾", "why": "蒸汽", "react": "蒸汽"},
+  {"el": "火", "ground": ["水洼", "水流", "水流↑", "水流→", "水流↓", "水流←", "泡沫"], "to": "雾", "why": "蒸汽", "react": "蒸汽"},
   {"el": "火", "ground": ["冰面", "冰刺"], "to": "水洼", "why": "融化", "react": "融化"},
   {"el": "火", "ground": "毒冰", "to": "毒池", "why": "融化", "react": "融化"},
   {"el": "火", "ground": "熔蜡", "to": "火焰", "dur": 4, "why": "点燃", "react": "点燃"},
@@ -105,12 +111,12 @@
   {"el": "水", "ground": "熔蜡", "to": "蜡块", "why": "凝固", "react": "凝固"},
   {"el": "水", "ground": "泥", "to": "水洼", "why": "冲开"},
   {"el": "水", "ground": "荆棘", "special": "thorn_spread", "react": "荆棘蔓延", "onto": ["", "低草", "高草"], "to": "荆棘", "why": "蔓延"},
-  {"el": "毒", "ground": ["水洼", "水流", "水流↑", "水流→", "水流↓", "水流←", "泥"], "to": "毒池", "why": "污染", "react": "毒池"},
+  {"el": "毒", "ground": ["水洼", "水流", "水流↑", "水流→", "水流↓", "水流←", "泥", "泡沫"], "to": "毒池", "why": "污染", "react": "毒池"},
   {"el": "毒", "ground": ["高草", "低草"], "to": "荆棘", "why": "污染", "react": "荆棘"},
   {"el": "毒", "ground": ["雾", "乌云"], "to": "毒雾", "why": "污染", "react": "毒雾"},
   {"el": "电", "ground": ["雾", "毒雾"], "to": "乌云", "why": "电离", "react": "乌云"},
   {"el": "毒", "ground": "冰面", "to": "毒冰", "why": "污染", "react": "毒冰"},
-  {"el": "霜", "ground": ["水洼", "水流", "水流↑", "水流→", "水流↓", "水流←", "雾"], "to": "冰面", "why": "结冰", "react": "结冰"},
+  {"el": "霜", "ground": ["水洼", "水流", "水流↑", "水流→", "水流↓", "水流←", "雾", "泡沫"], "to": "冰面", "why": "结冰", "react": "结冰"},
   {"el": "霜", "ground": ["毒池", "毒雾"], "to": "毒冰", "why": "结冰", "react": "结冰"},
   {"el": "霜", "ground": ["低草", "高草", "荆棘"], "to": "冰刺", "why": "结冰", "react": "冰刺"},
   {"el": "霜", "ground": "火焰", "to": "水洼", "why": "熄灭", "react": "浇灭"},
@@ -118,10 +124,15 @@
   {"el": "霜", "ground": "熔蜡", "to": "蜡块", "why": "凝固", "react": "凝固"},
   {"el": "霜", "ground": "泥", "to": "", "why": "冻土"},
   {"el": "蜡", "ground": ["", "低草", "高草", "荆棘", "坑洞"], "to": "熔蜡", "why": "蜡泪"},
-  {"el": "蜡", "ground": ["水洼", "毒池", "泥", "水流", "水流↑", "水流→", "水流↓", "水流←"], "to": "蜡块", "why": "凝固", "react": "凝固"},
+  {"el": "蜡", "ground": ["水洼", "毒池", "泥", "水流", "水流↑", "水流→", "水流↓", "水流←", "泡沫"], "to": "蜡块", "why": "凝固", "react": "凝固"},
   {"el": "蜡", "ground": "裂蜡块", "to": "蜡块", "why": "补蜡"},
   {"el": "蜡", "ground": "裂地板", "to": "", "why": "粘合"},
-  {"el": "蜡", "ground": "火焰", "special": "extend", "n": 2, "react": "添柴"}
+  {"el": "蜡", "ground": "火焰", "special": "extend", "n": 2, "react": "添柴"},
+  {"el": "草", "ground": "", "to": "低草", "why": "播种", "react": "生长"},
+  {"el": "草", "ground": ["低草", "水洼"], "to": "高草", "why": "生长", "react": "生长"},
+  {"el": "草", "ground": "火焰", "special": "extend", "n": 1, "react": "添柴"},
+  {"el": "风", "ground": "火焰", "to": "", "why": "吹灭", "react": "吹灭"},
+  {"el": "风", "ground": ["雾", "毒雾", "乌云"], "special": "blow", "react": "吹散"}
  ],
  "unit_reactions": [
   {"el": "火", "when": "frozen", "set": {"frozen": 0, "wet": true}, "react": "解冻", "status": "thaw"},

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "rev": 594,
+  "rev": 595,
   "units": [
     {
       "id": "u_fire01",
@@ -3826,6 +3826,436 @@
           "effect": "越过障碍落在 1 格，火攻按矩阵结算。AI 只瞄准我方怪物本身所在格。",
           "example": "",
           "note": "",
+          "hits": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u_puffball",
+      "name": "蒲公英",
+      "side": "敌人",
+      "element": "草",
+      "hp": 2,
+      "move": 2,
+      "role": "儿童房 · 抛射种草：你会把它种的草变成燃料，还是让它把你埋进草里？",
+      "source": "策划案 15",
+      "note": "",
+      "skills": [
+        {
+          "id": "s_105",
+          "kind": "普攻",
+          "name": "播种",
+          "cost": "无",
+          "costAmount": 0,
+          "costNote": "",
+          "type": "抛射",
+          "damage": 1,
+          "tag": "t_sej6sx",
+          "ground": "",
+          "target": {
+            "mode": "格子",
+            "cells": [
+              [
+                0,
+                -2
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                -2,
+                0
+              ],
+              [
+                0,
+                -3
+              ],
+              [
+                3,
+                0
+              ],
+              [
+                0,
+                3
+              ],
+              [
+                -3,
+                0
+              ]
+            ]
+          },
+          "area": {
+            "rotate": true,
+            "cells": [
+              {
+                "x": 0,
+                "y": 0
+              }
+            ]
+          },
+          "effect": "越过障碍落在 1 格，草攻：空地长低草，低草长成高草，水洼变高草。",
+          "example": "",
+          "note": "",
+          "hits": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u_windup",
+      "name": "发条兵",
+      "side": "敌人",
+      "element": "风",
+      "hp": 3,
+      "move": 3,
+      "role": "儿童房 · 近战带推：你背后是什么？",
+      "source": "策划案 15",
+      "note": "",
+      "skills": [
+        {
+          "id": "s_106",
+          "kind": "普攻",
+          "name": "上弦拳",
+          "cost": "无",
+          "costAmount": 0,
+          "costNote": "",
+          "type": "近战",
+          "damage": 1,
+          "tag": "t_y1cy91",
+          "ground": "",
+          "target": {
+            "mode": "格子",
+            "cells": [
+              [
+                0,
+                -1
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                -1,
+                0
+              ]
+            ]
+          },
+          "area": {
+            "rotate": true,
+            "cells": [
+              {
+                "x": 0,
+                "y": 0
+              }
+            ]
+          },
+          "effect": "打相邻 1 格，风攻：把目标往后推 1 格；吹灭火焰，把雾、毒雾、乌云吹走 1 格。",
+          "example": "",
+          "note": "",
+          "hits": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u_moldbear",
+      "name": "霉熊",
+      "side": "敌人",
+      "element": "草",
+      "hp": 3,
+      "move": 2,
+      "role": "儿童房 · 光环：先烧草，还是先杀熊？",
+      "source": "策划案 15",
+      "note": "",
+      "skills": [
+        {
+          "id": "s_107",
+          "kind": "普攻",
+          "name": "拍",
+          "cost": "无",
+          "costAmount": 0,
+          "costNote": "",
+          "type": "近战",
+          "damage": 1,
+          "tag": "",
+          "ground": "",
+          "target": {
+            "mode": "格子",
+            "cells": [
+              [
+                0,
+                -1
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                -1,
+                0
+              ]
+            ]
+          },
+          "area": {
+            "rotate": true,
+            "cells": [
+              {
+                "x": 0,
+                "y": 0
+              }
+            ]
+          },
+          "effect": "打相邻 1 格。",
+          "example": "",
+          "note": "被动「霉菌」写在 units.json 的 aura：站在草上的其他敌人每个敌方回合开始回 1 血。",
+          "hits": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u_bubbler",
+      "name": "泡泡",
+      "side": "敌人",
+      "element": "水",
+      "hp": 2,
+      "move": 2,
+      "role": "浴室 · 抛射打湿：湿了以后，你还敢站在电旁边吗？",
+      "source": "策划案 15",
+      "note": "",
+      "skills": [
+        {
+          "id": "s_108",
+          "kind": "普攻",
+          "name": "吹泡",
+          "cost": "无",
+          "costAmount": 0,
+          "costNote": "",
+          "type": "抛射",
+          "damage": 1,
+          "tag": "t_59ro7w",
+          "ground": "",
+          "target": {
+            "mode": "格子",
+            "cells": [
+              [
+                0,
+                -2
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                -2,
+                0
+              ],
+              [
+                0,
+                -3
+              ],
+              [
+                3,
+                0
+              ],
+              [
+                0,
+                3
+              ],
+              [
+                -3,
+                0
+              ]
+            ]
+          },
+          "area": {
+            "rotate": true,
+            "cells": [
+              {
+                "x": 0,
+                "y": 0
+              }
+            ]
+          },
+          "effect": "越过障碍落在 1 格，水攻：打湿单位、浇灭燃烧和火焰。",
+          "example": "",
+          "note": "",
+          "hits": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u_sparker",
+      "name": "火花虫",
+      "side": "敌人",
+      "element": "电",
+      "hp": 2,
+      "move": 3,
+      "role": "浴室 · 直线放电：你和水连在一起吗？",
+      "source": "策划案 15",
+      "note": "",
+      "skills": [
+        {
+          "id": "s_109",
+          "kind": "普攻",
+          "name": "漏电",
+          "cost": "无",
+          "costAmount": 0,
+          "costNote": "",
+          "type": "射击",
+          "damage": 1,
+          "tag": "t_n233p7",
+          "ground": "",
+          "target": {
+            "mode": "格子",
+            "cells": [
+              [
+                0,
+                -1
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                -1,
+                0
+              ],
+              [
+                0,
+                -2
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                -2,
+                0
+              ],
+              [
+                0,
+                -3
+              ],
+              [
+                3,
+                0
+              ],
+              [
+                0,
+                3
+              ],
+              [
+                -3,
+                0
+              ]
+            ]
+          },
+          "area": {
+            "rotate": true,
+            "cells": [
+              {
+                "x": 0,
+                "y": 0
+              }
+            ]
+          },
+          "effect": "沿直线打中第一个单位或障碍，射程 3，电攻：顺着导体传（潮湿 ×2）。",
+          "example": "",
+          "note": "",
+          "hits": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u_soapbug",
+      "name": "肥皂虫",
+      "side": "敌人",
+      "element": "水",
+      "hp": 3,
+      "move": 2,
+      "role": "浴室 · 留泡沫：推一下，它（或你）会滑到哪？",
+      "source": "策划案 15",
+      "note": "",
+      "skills": [
+        {
+          "id": "s_110",
+          "kind": "普攻",
+          "name": "黏",
+          "cost": "无",
+          "costAmount": 0,
+          "costNote": "",
+          "type": "近战",
+          "damage": 1,
+          "tag": "",
+          "ground": "",
+          "target": {
+            "mode": "格子",
+            "cells": [
+              [
+                0,
+                -1
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                -1,
+                0
+              ]
+            ]
+          },
+          "area": {
+            "rotate": true,
+            "cells": [
+              {
+                "x": 0,
+                "y": 0
+              }
+            ]
+          },
+          "effect": "打相邻 1 格。",
+          "example": "",
+          "note": "被动「泡沫痕」写在 units.json 的 trail：离开的空地变成泡沫。",
           "hits": [
             1
           ]
