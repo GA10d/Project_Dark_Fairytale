@@ -1,0 +1,103 @@
+{
+ "schema": 1,
+ "id": "ev_fairy_lights",
+ "title": "缠成一团的灯串",
+ "rooms": [
+  "attic"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "一团圣诞灯串缠成死结，塞在纸箱里还在一闪一闪。纸箱上写着：明年再挂。",
+ "options": [
+  {
+   "id": "A",
+   "text": "耐心解开",
+   "preview": "−1 安稳度；从 3 件普通的电类遗物里选 1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "relic",
+     "tier": "common",
+     "tags": [
+      "电",
+      "导电"
+     ],
+     "choices": 3
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "挂到房梁上",
+   "preview": "+2 安稳度（像过节）；下一场开局多 1 只灯串",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "lights",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让发条兔接上充电",
+   "preview": "下一场开局心力 +2；开局敌人全部潮湿",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 2
+      },
+      {
+       "op": "enemy_status",
+       "status": "wet",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "剪断",
+   "preview": "+10 金",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 10
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

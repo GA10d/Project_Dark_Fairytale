@@ -1,0 +1,112 @@
+{
+ "schema": 1,
+ "id": "ev_humidifier",
+ "title": "半夜的加湿器",
+ "rooms": [
+  "master"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "加湿器开了一整晚，白雾漫过床脚，漫过地毯，漫到门口。雾里有一股薰衣草味，闻着让人想躺下。",
+ "options": [
+  {
+   "id": "A",
+   "text": "让它接着喷",
+   "preview": "下一场开局 8 格空地变成雾；开局心力 +1（睡得很好）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 8,
+       "where": "empty"
+      },
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "关掉它",
+   "preview": "下一场开局只多 2 格雾",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 2,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "往水箱里倒香水",
+   "preview": "−1 安稳度；下一场开局敌人一侧 5 格空地变成毒雾",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "毒雾",
+       "n": 5,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让纸风车把雾吹过去",
+   "preview": "下一场开局敌人一侧 6 格空地变成雾（雾里的敌人看不清，远程攻击会落空）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 6,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "wind01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

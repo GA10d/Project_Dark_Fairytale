@@ -1,0 +1,82 @@
+{
+ "schema": 1,
+ "id": "ev_dust_sheet",
+ "title": "白布底下",
+ "rooms": [
+  "attic"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "旧家具都盖着白布。其中一块白布在慢慢起伏，像底下有什么在呼吸。",
+ "options": [
+  {
+   "id": "A",
+   "text": "掀开",
+   "preview": "获得 1 件稀有遗物；下一场开局多 1 只精英本房间的敌人",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start",
+       "elite": true
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "不去碰它",
+   "preview": "下一场开局 3 格空地变成雾（扬起来的灰）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 3,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让泡泡把灰粘走",
+   "preview": "+2 安稳度；+15 金",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "gold",
+     "v": 15
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "bubble01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

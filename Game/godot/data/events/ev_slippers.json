@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "id": "ev_slippers",
+ "title": "床边的拖鞋",
+ "rooms": [
+  "master"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "床边一双毛绒拖鞋，一只朝着门，一只朝着床。你们每次回头，朝门的那只都离门更近一点。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把它们摆正",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "扔出窗外",
+   "preview": "+15 金；下一场开局多 1 只毛绒拖鞋（它们会走回来）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "slipper",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "穿上一只走路",
+   "preview": "选 1 只怪物，它下一场开局护盾 2",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "pick",
+       "status": "shield",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "D",
+   "text": "让牙仙翻翻鞋里",
+   "preview": "+30 金（鞋里藏着一整排乳牙）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "tooth01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

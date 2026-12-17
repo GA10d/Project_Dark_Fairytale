@@ -1,0 +1,112 @@
+{
+ "schema": 2,
+ "id": "att_07",
+ "room": "",
+ "room_type": "attic",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "屋顶又漏了",
+ "sub": "雨从瓦缝里漏下来，满地水洼：收音机一响，全都带电。",
+ "music_base": 1,
+ "map": [
+  "##S..S##",
+  "#~~..~~#",
+  ".~....~.",
+  "..#..#..",
+  ".c....c.",
+  "........",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "terraform",
+   "rounds": 5,
+   "mode": "clear",
+   "ground": [
+    "水洼"
+   ],
+   "label": "把漏下来的雨水弄干"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    3,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "terraform",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    4,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    2
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

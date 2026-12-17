@@ -1,0 +1,77 @@
+{
+ "schema": 2,
+ "id": "boss_hatstand",
+ "room": "",
+ "room_type": "master",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "玄关的衣帽架",
+ "sub": "衣帽架站在雾里时打不动：把它推出雾，或者把雾吹散、点着、冻住。它走过的地方会留下雾。",
+ "music_base": 2,
+ "map": [
+  "#S....S#",
+  ".%%..%%.",
+  ".%%%%%%.",
+  "S.%..%.S",
+  "..%..%..",
+  "........",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  2
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    0,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    2
+   ]
+  }
+ ],
+ "waves": {}
+}

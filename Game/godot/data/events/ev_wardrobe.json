@@ -1,0 +1,77 @@
+{
+ "schema": 1,
+ "id": "ev_wardrobe",
+ "title": "衣柜门缝",
+ "rooms": [
+  "master"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "衣柜门开着一条缝，里面挂满了大人的大衣，最里面有一双眼睛眨了一下，又眨了一下。",
+ "options": [
+  {
+   "id": "A",
+   "text": "关上衣柜",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "钻进去翻口袋",
+   "preview": "+40 金；下一场开局多 1 只精英本房间的敌人",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 40
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start",
+       "elite": true
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让缝线布偶进去打招呼",
+   "preview": "获得 1 件稀有的守护类遗物（里面那位很孤单，送了它礼物）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "守护",
+      "护盾",
+      "减伤"
+     ],
+     "choices": 3
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "doll01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}
