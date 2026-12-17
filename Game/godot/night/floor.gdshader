@@ -3,7 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform float width = 8.0;
 uniform int night = 0;
 uniform float show_grid = 1.0;   // 安全屋不画格子
-// 新房子（3 厨房、4 阁楼、5 地下室、6 主卧、7 后院、8 花园、9 树屋、10 屋顶）的门缝光：门的位置、往房间里斜的程度、强度
+// 新房子（3 厨房、4 阁楼、5 地下室、6 主卧、7 后院、8 花园、9 树屋、10 屋顶、11 客厅）的门缝光：门的位置、往房间里斜的程度、强度
 uniform float leak_x = 1.64;
 uniform float leak_slant = .34;
 uniform float leak_amount = 1.;
@@ -132,6 +132,49 @@ vec3 house(int k,float aa,out float rough,out float spec){
   vec3 sc=vec3(.74,.79,.87)*(.92+.1*fine);
   c=mix(c,sc,snow);
   rough=mix(.5+.2*b,.92,snow); spec=mix(.38,.2,snow);
+  return c;
+ }
+ if(k==11){ // 客厅：人字纹拼花木地板，中间铺一张旧波斯地毯（深蓝底、锈红边、中间一个菱形大花），两头有流苏
+  vec2 q=wp*2.; vec2 id=floor(q); vec2 f=fract(q);
+  float alt=mod(id.x+id.y,2.);
+  float u=alt>.5?f.y:f.x;
+  float pf=fract(u*3.), pl=floor(u*3.);
+  float pseam=1.-smoothstep(.0,.05,min(pf,1.-pf));
+  float cseam=1.-smoothstep(.0,.02,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
+  float b=rnd(id*3.+pl);
+  float grain=noise2(alt>.5?wp*vec2(3.,46.):wp*vec2(46.,3.));
+  vec3 c=vec3(.2,.12,.07)*(.68+.36*b+.18*grain);
+  c*=1.-.55*max(pseam*.7,cseam);
+  rough=.42+.2*grain; spec=.38;
+  vec2 rs=vec2(width*.5-.72,width*.5-1.02);
+  vec2 r=abs(wp)-rs;
+  float d=-max(r.x,r.y);                                  // 地毯里离边多远
+  float rug=smoothstep(-.012,.012,d);
+  vec2 lz=vec2(wp.x+wp.y,wp.x-wp.y)*.7071*3.2;
+  vec2 lg=abs(fract(lz)-.5);
+  float lattice=stroke(min(lg.x,lg.y),.035,aa*3.);
+  float dot_=1.-smoothstep(.06,.1,length(fract(lz)-.5));
+  vec3 rc=vec3(.045,.06,.12)*(.85+.25*fine+.2*n);
+  rc=mix(rc,vec3(.08,.1,.19),lattice*.7);
+  rc=mix(rc,vec3(.25,.12,.08),dot_*.5);
+  float md=abs(wp.x)*.75+abs(wp.y);                       // 中间的大菱形花
+  float med=1.-smoothstep(1.15,1.2,md);
+  rc=mix(rc,mix(vec3(.2,.07,.06),vec3(.06,.08,.15),.5+.5*sin(md*18.)),med*.85);
+  rc=mix(rc,vec3(.42,.3,.14),stroke(md-1.18,.02,aa)+stroke(md-.35,.03,aa));
+  float band=smoothstep(.12,.14,d)*(1.-smoothstep(.46,.48,d));
+  vec2 bm=abs(fract(wp*2.5)-.5);
+  vec3 bc=vec3(.24,.075,.05)*(.85+.3*fine);
+  bc=mix(bc,vec3(.38,.27,.12),stroke(min(bm.x,bm.y)-.2,.04,aa*3.));
+  rc=mix(rc,bc,band);
+  rc=mix(rc,vec3(.38,.27,.12),clamp(stroke(d-.1,.012,aa)+stroke(d-.5,.012,aa),0.,1.));
+  float wear=smoothstep(.55,.78,fbm(wp*.7+6.));          // 磨薄的地方发灰
+  rc=mix(rc,vec3(.13,.13,.15),wear*.45);
+  float fr=(1.-smoothstep(.0,.01,abs(wp.y)-rs.y-.13))*step(rs.y,abs(wp.y))*step(abs(wp.x),rs.x-.02);
+  float fstr=stroke(fract(wp.x*22.)-.5,.18,aa*20.);
+  vec3 fc=vec3(.36,.33,.27)*(.7+.3*fine);
+  c=mix(c,rc,rug);
+  c=mix(c,fc,fr*fstr);
+  rough=mix(rough,.96,max(rug,fr*fstr)); spec=mix(spec,.08,rug);
   return c;
  }
  // 9 树屋：短而不齐的粗木板，板缝里是黑的

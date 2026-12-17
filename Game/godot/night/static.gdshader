@@ -1,9 +1,10 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
-// 雪花屏：电视（tv / crt）的屏幕。uv 取自屏幕部件的本地坐标（模型里屏幕是 x-y 平面、朝 +Z），
+// 雪花屏：电视（tv / crt 单位、客厅墙边那台）的屏幕。uv 取自屏幕部件的本地坐标（模型里屏幕是 x-y 平面、朝 +Z），
 // 不需要贴图坐标。噪点按帧跳、横向扫描线、一条慢慢往上滚的亮带、边角发暗；eyes > 0 时雪花里浮出两只苍白的眼睛。
 
 uniform vec2 size = vec2(0.38, 0.3);       // 屏幕宽高（米）
+uniform vec2 center = vec2(0.0);           // 屏幕中心在网格本地坐标里的位置（墙上的电视用；单位的屏幕部件原点就在中心）
 uniform vec3 tint : source_color = vec3(0.66, 0.82, 1.0);
 uniform float energy = 2.2;
 uniform float eyes = 0.0;                  // 0 = 没有眼睛，1 = 清清楚楚
@@ -12,7 +13,7 @@ uniform float flicker = 1.0;               // 0 = 屏幕关着（暗）
 varying vec2 suv;
 
 void vertex() {
-	suv = VERTEX.xy / size + 0.5;
+	suv = (VERTEX.xy - center) / size + 0.5;
 }
 
 float hash(vec2 p) {
