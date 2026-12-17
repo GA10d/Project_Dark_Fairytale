@@ -56,15 +56,22 @@
      "ending": {"sub": "黑猫跳下屋檐，再也没回来。孩子坐在烟囱边上，看着天一点一点亮起来"}}]},
   {"id": "attic", "name": "阁楼", "element": "电", "element2": "风", "color": "ffe066", "icon": "zap", "mvp": true,
    "line": "放着不要的东西，和不说的事",
-   "enemies": ["roller", "spitter", "crawler", "lamplighter"],
+   "enemies": ["crawler", "fan", "spitter", "lights", "radio", "roller", "lamplighter"],
    "mods": ["dry", "static", "draft", "echo", "seep"],
-   "elite_affixes": ["charged"],
+   "elite_affixes": ["charged", "dusty", "feathered"],
    "bosses": [
     {"id": "boss_trunk", "name": "旧行李箱", "kind": "trunk", "hp": 2, "map": "boss_attic", "type": "stat"},
     {"id": "boss_rat", "name": "阁楼鼠王", "kind": "ratking", "hp": 2, "map": "boss_rat", "type": "mechanic", "flee": true},
     {"id": "boss_spider", "name": "结网的蛛后", "kind": "spiderqueen", "hp": 2, "map": "boss_spider", "type": "mechanic"}]},
-  {"id": "master", "name": "主卧", "element": "雾", "element2": "梦", "color": "b8a6ff", "icon": "fog", "mvp": false,
-   "line": "深处。孩子很少进去", "enemies": ["crawler", "spitter", "roller", "lamplighter"], "mods": [], "bosses": []}
+  {"id": "master", "name": "主卧", "element": "毒", "element2": "雾", "color": "b8a6ff", "icon": "fog", "mvp": true,
+   "line": "深处。孩子很少进去。大人的香水味，和关不上的衣柜门",
+   "enemies": ["crawler", "perfume", "spitter", "sheep", "slipper", "roller", "lamplighter"],
+   "mods": ["lullaby", "seep", "echo", "damp", "stingy"],
+   "elite_affixes": ["steamy", "perfumed", "dusty"],
+   "bosses": [
+    {"id": "boss_sleeper", "name": "被子里的大人", "kind": "sleeper", "hp": 2, "map": "boss_master", "type": "stat"},
+    {"id": "boss_mirror", "name": "镜子里的妈妈", "kind": "mirror", "hp": 1, "map": "boss_mirror", "type": "mechanic", "partners": ["mirror2"]},
+    {"id": "boss_hatstand", "name": "衣帽架", "kind": "hatstand", "hp": 2, "map": "boss_hatstand", "type": "mechanic"}]}
  ],
  "intro_late": ["lamplighter"],
  "legacy_room": {"儿童房": "nursery", "浴室": "bathroom", "梦的中心": "master"}

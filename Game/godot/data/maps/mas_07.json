@@ -1,0 +1,131 @@
+{
+ "schema": 2,
+ "id": "mas_07",
+ "room": "",
+ "room_type": "master",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "床头柜的抽屉",
+ "sub": "抽屉里塞满了不让碰的东西。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  "...##...",
+  ".%....%.",
+  "..n..n..",
+  ".#....#.",
+  "........",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "destroy",
+   "need": 2,
+   "rounds": 5,
+   "object": "cocoon"
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "destroy",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    3
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "objects": [
+  {
+   "kind": "cocoon",
+   "pos": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    7,
+    1
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    3,
+    2
+   ]
+  }
+ ]
+}

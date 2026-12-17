@@ -166,9 +166,15 @@ func test_rules() -> void:
 	Rules.new(bs.s).damage(h, 2, "测试")
 	check(int(bs.s.stats.get("hero_dmg", 0)) == 1, "我方掉血不算护盾挡掉的")
 	# 精英、首领
-	var bc := RunState.start(3)
-	Expedition.begin(bc, HEROES)
-	Expedition.choose_door(bc, 0)
+	# 找一个单只、没有阶段 / 逃跑 / 防护机制的首领（打倒就赢）
+	var bc: RunState
+	for sd in range(3, 200):
+		bc = RunState.start(sd)
+		Expedition.begin(bc, HEROES)
+		Expedition.choose_door(bc, 0)
+		var bd := Expedition.boss_def(bc)
+		var ku := str(bd.get("kind", ""))
+		if bd.get("partners", []).is_empty() and not bd.get("flee", false) and not EnemyAI.DB.get("units", {}).get(ku, {}).has("phase") and not Rules.UDB.get(ku, {}).has("warded_by") and not Rules.UDB.get(ku, {}).has("immune_on") and not Rules.UDB.get(ku, {}).has("hurt_only") and Rules.UDB.get(ku, {}).get("on_death", {}).is_empty(): break
 	bc.node_index = Expedition.layout_nodes(bc).find("boss")
 	Expedition.enter_node(bc)
 	var BL := Expedition.level_of(bc.card)

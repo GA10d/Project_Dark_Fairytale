@@ -52,7 +52,12 @@
   "vane2": {"trait": {"icons": ["blizzard", "pit"], "text": "暴风雪：每 2 轮全场顺风推 1 格，会走了。风也会把它的小怪推下屋檐"}},
   "snowking": {"lit_only": true, "lit_word": "冻得太硬", "reaction_immune": ["霜"], "on_death": {"split": {"kind": "snowball", "n": 2}}, "trait": {"icons": ["fire", "snowball"], "text": "冻得太硬打不动：它燃烧着、周围 8 格有火或燃烧的单位、或者天蛾人（提着灯）贴着它时才受伤。倒下碎成 2 个雪球（也要打完）"}},
   "snowball": {"reaction_immune": ["霜"], "on_death": {"ground": "积雪"}},
-  "blackcat": {"hurt_only": ["坠落", "撞击", "爆炸"], "trait": {"icons": ["cat", "pit"], "text": "打不疼它：只有撞上东西（1 点）、被推下屋檐（3 点，再爬回来）、被炸到才受伤。它自己不会往坑里走；每 3 轮炸毛，把身边的人掀开"}}
+  "blackcat": {"hurt_only": ["坠落", "撞击", "爆炸"], "trait": {"icons": ["cat", "pit"], "text": "打不疼它：只有撞上东西（1 点）、被推下屋檐（3 点，再爬回来）、被炸到才受伤。它自己不会往坑里走；每 3 轮炸毛，把身边的人掀开"}},
+  "radio": {"on_death": {"ground": "乌云"}, "trait": {"icons": ["cloud"], "text": "倒下时原地留一团乌云（会放电）：别在它旁边站水里"}},
+  "sheep": {"kindling": {"ground": "火焰", "on_death": true}},
+  "mirror": {"twin": "mirror2", "trait": {"icons": ["heart"], "text": "两面镜子一对：一面先碎，这一轮结束时会被另一面照回来（一半血）。同一轮里把两面都打碎"}},
+  "mirror2": {"twin": "mirror", "trait": {"icons": ["heart"], "text": "两面镜子一对：一面先碎，这一轮结束时会被另一面照回来（一半血）。同一轮里把两面都打碎"}},
+  "hatstand": {"immune_on": ["雾", "毒雾"], "trail": ["雾"], "trait": {"icons": ["fog", "shield"], "text": "站在雾、毒雾里时不受伤：把它推出雾，或者把雾吹走、点着、冻住。离开的空地变雾"}}
  },
  "affixes": {
   "_doc": "精英词缀（15 §6）：精英生成时按房间的 elite_affixes 抽一个，字段和单位规则属性一样（合并进 Rules.unit_rule）。name / text / icon 给界面用。on_death = 死后在原地放的地形；props 里的 always_wet = 每个敌方回合开始重新变潮湿。",
@@ -65,6 +70,8 @@
   "steamy":  {"name": "冒汽", "text": "离开的空地变雾", "icon": "steam", "trail": ["雾"]},
   "thorny":  {"name": "带刺", "text": "离开的空地长荆棘", "icon": "thorns", "trail": ["荆棘"]},
   "frosty": {"name": "结霜", "text": "不受霜伤害，离开的空地结冰", "icon": "ice", "immune": ["霜"], "reaction_immune": ["霜"], "trail": ["冰面"]},
-  "feathered": {"name": "长羽毛", "text": "会飞：不掉坑，推下屋檐也掉不下去", "icon": "feather", "props": ["flying"]}
+  "feathered": {"name": "长羽毛", "text": "会飞：不掉坑，推下屋檐也掉不下去", "icon": "feather", "props": ["flying"]},
+  "dusty": {"name": "积灰", "text": "倒下时扬起一团雾（挡住远程）", "icon": "fog", "on_death": {"ground": "雾"}},
+  "perfumed": {"name": "香喷喷", "text": "倒下时原地变毒雾", "icon": "gas", "on_death": {"ground": "毒雾"}}
  }
 }
