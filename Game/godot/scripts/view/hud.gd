@@ -508,6 +508,7 @@ const TERRAIN := {
 
 func _terrain_card(ground: String, turns: int) -> void:
 	var d: Dictionary = TERRAIN.get(ground, {})
+	if d.is_empty(): d = auto_terrain(ground)
 	if d.is_empty(): return
 	var col: Color = d["col"]
 	var head := HBoxContainer.new()
@@ -532,6 +533,46 @@ func _terrain_card(ground: String, turns: int) -> void:
 		cap.custom_minimum_size.x = 220
 		line.add_child(cap)
 		info_box.add_child(line)
+
+const EL_ICON := {"火": ["fire", C_FIRE], "水": ["wet", C_WATER], "毒": ["poison", C_POISON], "电": ["zap", C_ELEC]}
+
+## 地形卡自动生成（P4-B）：TERRAIN 里没写的地形，按规则表的 ui / 属性 / 效果行 / 地面反应拼出来。加新地形只填数据
+static func auto_terrain(ground: String) -> Dictionary:
+	var td: Dictionary = Rules.terrain(ground)
+	if td.is_empty(): return {}
+	var ui: Dictionary = td.get("ui", {})
+	var c = ui.get("col", [0.85, 0.85, 0.9])
+	var col := Color(c[0], c[1], c[2])
+	var rows := []
+	var pr: Array = td.get("props", [])
+	var mv := ["move", Color(0.8, 0.85, 1)]
+	if "slide" in pr: rows.append([[["slide", col]], "易滑：被推上来会一直滑，直到离开这种地面或撞上东西"])
+	if "stop" in pr: rows.append([[["stop", col]], "停步：被推、滑进来会停在这一格"])
+	if "fall" in pr: rows.append([[["pit", col], "→", ["skull", C_BAD]], "坠落：掉进去就离开战斗（精英、首领受 %d 伤并退回）；不会自己走进去" % Rules.param("fall_big_dmg")])
+	if "block" in pr: rows.append([[["wax", col], ["move", C_BAD], ["shot", C_BAD], "✕"], "阻挡：挡住移动和射击；被撞一次就碎一层"])
+	if "crack" in pr: rows.append([[["crack", col], "→", ["pit", Color(0.55, 0.5, 0.65)]], "被推上来、受到带伤害的攻击、旁边爆炸：塌成坑洞"])
+	if "conveyor" in pr:
+		var dv = td.get("conveyor", [0, 1])
+		var arrow: String = {Vector2i(0, -1): "↑", Vector2i(1, 0): "→", Vector2i(0, 1): "↓", Vector2i(-1, 0): "←"}.get(Vector2i(int(dv[0]), int(dv[1])), "")
+		rows.append([[[ui.get("icon", "flow"), col], arrow], "推送：回合结束时把上面的单位往箭头方向推 1 格（不接力）"])
+	if "conductor" in pr: rows.append([[["zap", C_ELEC], "⇄"], "导电"])
+	for row in td.get("enter", []):
+		if row.has("damage"): rows.append([[mv, ["hp", C_BAD], "-%d" % Rules.param(str(row["damage"])) if row["damage"] is String else "-%d" % int(row["damage"])], "进入时受伤"])
+		elif row.get("set", {}).get("wet", false): rows.append([[mv, ["wet", C_WATER]], "进入：变潮湿，扑灭身上的燃烧"])
+		elif row.has("ground_to"): rows.append([[mv, ["burn", C_FIRE], "→", ["puddle", C_WATER]], "燃烧的单位停在这里：熄灭，这一格化成 %s" % row["ground_to"]])
+	if td.get("expire_to", "") != "":
+		var to: String = td["expire_to"]
+		var ti: Dictionary = Rules.terrain(to).get("ui", {})
+		rows.append([[["hourglass", Color(0.8, 0.8, 0.9)], "→", [ti.get("icon", "self"), col]], "回合结束变成%s" % to])
+	for gr in Rules.DB.get("ground_reactions", []):
+		var g = gr.get("ground", null)
+		if g == null or not ((ground in g) if g is Array else g == ground): continue
+		if not EL_ICON.has(gr["el"]): continue
+		var to2: String = str(gr.get("to", ""))
+		var ti2: Dictionary = Rules.terrain(to2).get("ui", {})
+		var icon2: String = ti2.get("icon", {"火焰": "fire", "水洼": "puddle", "毒池": "pool", "雾": "fog", "": "self"}.get(to2, "self"))
+		rows.append([[EL_ICON[gr["el"]], "→", [icon2, col]], "%s攻：变成%s" % [gr["el"], to2 if to2 != "" else "空地"]])
+	return {"icon": ui.get("icon", "self"), "col": col, "rows": rows}
 
 func _row(items: Array, caption: String) -> void:
 	var line := VBoxContainer.new()

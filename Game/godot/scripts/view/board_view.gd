@@ -93,7 +93,145 @@ func _make_ground(gname: String, c: Vector2i) -> Node3D:
 		"毒雾": return _fog(Color(0.58, 0.69, 0.15, 0.34), Color(0.4, 0.8, 0.2))
 		"乌云": return _cloud()
 		"荆棘": return _thorns()
+	# 地形批次 A（P4-B）：白模。方向变体（水流→、玩具轨道↑……）按本体画，箭头读规则表的 conveyor
+	var dv = Rules.terrain(gname).get("conveyor", [0, 1])
+	var dir := Vector2i(int(dv[0]), int(dv[1]))
+	match Rules.base_name(gname):
+		"冰面": return _ice()
+		"冰刺": return _spikes()
+		"水流": return _flow(dir)
+		"熔蜡": return _liquid(Color(0.35, 0.28, 0.18), Color(0.95, 0.85, 0.62), Color(0.25, 0.15, 0.02))
+		"蜡块": return _wax_block(1.0)
+		"裂蜡块": return _wax_block(0.6)
+		"坑洞": return _pit()
+		"裂地板": return _cracks()
+		"玩具轨道": return _track(dir)
+		"泥": return _liquid(Color(0.08, 0.05, 0.02), Color(0.32, 0.22, 0.12), Color(0, 0, 0))
 	return null
+
+static func _mat(col: Color, rough := 0.6, metal := 0.0, alpha := 1.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(col.r, col.g, col.b, alpha)
+	m.roughness = rough; m.metallic = metal
+	if alpha < 1.0: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
+
+func _box(size: Vector3, pos: Vector3, mat: Material, rot_y := 0.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = size
+	mi.mesh = bm; mi.material_override = mat
+	mi.position = pos; mi.rotation.y = rot_y
+	return mi
+
+## 冰面：贴地的一块半透明冰，边上斜切，表面几道白色划痕
+func _ice() -> Node3D:
+	var n := Node3D.new()
+	n.add_child(_box(Vector3(0.96, 0.04, 0.96), Vector3(0, 0.02, 0), _mat(Color(0.72, 0.88, 1.0), 0.05, 0.1, 0.72)))
+	var scratch := _mat(Color(0.95, 0.98, 1.0), 0.3)
+	for i in 3:
+		n.add_child(_box(Vector3(randf_range(0.2, 0.45), 0.005, 0.015), Vector3(randf_range(-0.25, 0.25), 0.043, randf_range(-0.3, 0.3)), scratch, randf_range(-0.6, 0.6)))
+	return n
+
+## 冰刺：一簇尖锥
+func _spikes() -> Node3D:
+	var n := _ice()
+	var m := _mat(Color(0.8, 0.92, 1.0), 0.1, 0.05, 0.85)
+	for i in 7:
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.0; cm.bottom_radius = randf_range(0.05, 0.09); cm.height = randf_range(0.25, 0.5)
+		cm.radial_segments = 6
+		mi.mesh = cm; mi.material_override = m
+		mi.position = Vector3(randf_range(-0.32, 0.32), cm.height * 0.5, randf_range(-0.32, 0.32))
+		mi.rotation = Vector3(randf_range(-0.25, 0.25), 0, randf_range(-0.25, 0.25))
+		n.add_child(mi)
+	return n
+
+## 水流：水面 + 三道顺流移动的白色箭头
+func _flow(dir: Vector2i) -> Node3D:
+	var n := _liquid(Color(0.02, 0.06, 0.1), Color(0.12, 0.32, 0.45), Color(0, 0, 0))
+	n.add_child(_chevrons(dir, FX.glow_mat(Color(0.75, 0.9, 1.0, 0.7), 1.3), 0.03))
+	return n
+
+func _chevrons(dir: Vector2i, mat: Material, y: float) -> Node3D:
+	var root := Node3D.new()
+	root.rotation.y = atan2(-float(dir.x), -float(dir.y))
+	for i in 3:
+		var ch := Node3D.new()
+		ch.add_child(_box(Vector3(0.22, 0.01, 0.04), Vector3(-0.08, y, 0.06), mat, -0.7))
+		ch.add_child(_box(Vector3(0.22, 0.01, 0.04), Vector3(0.08, y, 0.06), mat, 0.7))
+		ch.position.z = 0.3 - i * 0.3
+		root.add_child(ch)
+		var tw := ch.create_tween().set_loops()
+		tw.tween_property(ch, "position:z", ch.position.z - 0.3, 1.2)
+		tw.tween_property(ch, "position:z", ch.position.z, 0.0)
+	return root
+
+## 蜡块：奶油色的方块，顶上有流下来的蜡泪和一根烛芯；h < 1 = 被撞裂过，矮一截、颜色暗
+func _wax_block(h: float) -> Node3D:
+	var n := Node3D.new()
+	var col := Color(0.96, 0.88, 0.68) if h >= 1.0 else Color(0.82, 0.72, 0.52)
+	var m := _mat(col, 0.35)
+	m.subsurf_scatter_enabled = true
+	m.subsurf_scatter_strength = 0.6
+	var hh := 0.62 * h
+	n.add_child(_box(Vector3(0.82, hh, 0.82), Vector3(0, hh * 0.5, 0), m))
+	for i in 4:
+		var drip := MeshInstance3D.new()
+		var cm := CapsuleMesh.new(); cm.radius = 0.05; cm.height = randf_range(0.18, 0.32)
+		drip.mesh = cm; drip.material_override = m
+		var side: Vector2i = Rules.D4[i]
+		drip.position = Vector3(side.x * 0.41 + randf_range(-0.2, 0.2) * absf(side.y), hh - cm.height * 0.4, side.y * 0.41 + randf_range(-0.2, 0.2) * absf(side.x))
+		n.add_child(drip)
+	if h >= 1.0:
+		n.add_child(_box(Vector3(0.03, 0.12, 0.03), Vector3(0, hh + 0.06, 0), _mat(Color(0.1, 0.08, 0.06))))
+	else:
+		var crack := _mat(Color(0.25, 0.18, 0.1))
+		n.add_child(_box(Vector3(0.5, 0.02, 0.025), Vector3(0, hh + 0.005, 0), crack, 0.5))
+	return n
+
+## 坑洞：地板上一个黑洞，边上一圈碎木
+func _pit() -> Node3D:
+	var n := Node3D.new()
+	var dark := StandardMaterial3D.new()
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.albedo_color = Color(0.01, 0.01, 0.02)
+	n.add_child(_box(Vector3(0.86, 0.006, 0.86), Vector3(0, 0.006, 0), dark))
+	var wood := _mat(Color(0.35, 0.24, 0.15), 0.9)
+	for i in 8:
+		var a := i * TAU / 8.0
+		n.add_child(_box(Vector3(randf_range(0.12, 0.25), 0.03, 0.05), Vector3(cos(a) * 0.43, 0.02, sin(a) * 0.43), wood, -a + randf_range(-0.4, 0.4)))
+	return n
+
+## 裂地板：地板上几道深色裂缝
+func _cracks() -> Node3D:
+	var n := Node3D.new()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.03, 0.02, 0.02)
+	# 底下垫一块翘起来的浅色木板，深色地板上才看得出裂缝
+	n.add_child(_box(Vector3(0.9, 0.012, 0.9), Vector3(0, 0.006, 0), _mat(Color(0.42, 0.3, 0.22), 0.9)))
+	var p := Vector3(-0.4, 0.014, randf_range(-0.2, 0.2))
+	for i in 5:
+		var q := p + Vector3(0.18, 0, randf_range(-0.16, 0.16))
+		var mid := (p + q) * 0.5
+		n.add_child(_box(Vector3(p.distance_to(q), 0.004, 0.05), mid, m, -atan2(q.z - p.z, q.x - p.x)))
+		if i == 2: n.add_child(_box(Vector3(0.25, 0.004, 0.02), mid + Vector3(0, 0, 0.12), m, 1.2))
+		p = q
+	return n
+
+## 玩具轨道：两根铁轨 + 枕木，上面有往前走的箭头
+func _track(dir: Vector2i) -> Node3D:
+	var n := Node3D.new()
+	var root := Node3D.new()
+	root.rotation.y = atan2(-float(dir.x), -float(dir.y))
+	n.add_child(root)
+	var wood := _mat(Color(0.55, 0.32, 0.2), 0.8)
+	var rail := _mat(Color(0.75, 0.75, 0.8), 0.3, 0.8)
+	for i in 4: root.add_child(_box(Vector3(0.6, 0.03, 0.08), Vector3(0, 0.015, -0.375 + i * 0.25), wood))
+	for x in [-0.2, 0.2]: root.add_child(_box(Vector3(0.04, 0.05, 1.0), Vector3(x, 0.045, 0), rail))
+	n.add_child(_chevrons(dir, FX.glow_mat(Color(1.0, 0.7, 0.4, 0.8), 1.2), 0.08))
+	return n
 
 func _grass(count: int, height: float, root: Color, tip: Color) -> Node3D:
 	var n := Node3D.new()

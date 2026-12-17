@@ -196,6 +196,20 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			Audio.sfx("whoosh", -6.0)
 			await v.slide(P(e["to"]), 0.2)
 			m.board.rustle(e["to"]); m.board.ripple(e["to"])
+		"fall":
+			# 坠落：往下沉进坑里（死亡事件紧跟着播；精英退回上一格时后面有 push）
+			var v := view(e["uid"])
+			Audio.sfx("whoosh", -3.0)
+			m.rig.shake(0.4, 0.2)
+			await v.slide(P(e["cell"], -1.4), 0.35)
+		"slide":
+			var v := view(e["uid"])
+			if v: FX.one_shot(m.board, FX.sparks(Color(0.8, 0.95, 1.0), 10, 1.5, 0.3, -4.0), P(e["cell"], 0.1), 0.8)
+		"conveyor":
+			pass   # 后面紧跟 push / bump，箭头动画在地形模型上
+		"spike":
+			FX.one_shot(m.board, FX.sparks(Color(0.8, 0.95, 1.0), 14, 2.0, 0.35, -6.0), P(e["cell"], 0.3), 0.8)
+			Audio.sfx("push_collide", -8.0)
 		"bump":
 			var v := view(e["uid"])
 			var d: Vector2i = e["dir"]

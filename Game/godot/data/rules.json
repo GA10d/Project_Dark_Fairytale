@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "规则数据层（阶段 A）。字段说明见 文本/策划案/11_规则数据层.md 第 5 节。数值字段可以写整数，也可以写 params 里的键名。",
+ "_doc": "规则数据层（阶段 A）。字段说明见 文本/策划案/11_规则数据层.md 第 5 节。数值字段可以写整数，也可以写 params 里的键名。阶段 B（P4-B）加了推动属性 slide/stop/fall/block/crack/conveyor 和地形批次 A（冰面、冰刺、水流、熔蜡、蜡块、坑洞、裂地板、玩具轨道、泥），见 11 第 5.8 节。",
  "params": {
   "wet_elec_mult": 2,
   "explode_dmg": 2,
@@ -33,7 +33,8 @@
   "absorb_adjacent": 0,
   "goal_rounds_delta": 0,
   "opening_no_attack": 0,
-  "hide_intent_dmg_turn1": 0, "pull_max": 1
+  "hide_intent_dmg_turn1": 0, "pull_max": 8,
+  "fall_big_dmg": 3, "spike_dmg": 1, "slide_max": 16
  },
  "explode": {"to": ""},
  "terrain": {
@@ -58,16 +59,50 @@
    "enter": [{"when": "burning", "special": "explode", "else": [{"apply": "毒", "n": 1}]}],
    "stand": [{"apply": "毒", "n": 1}]},
   "乌云": {"props": ["conductor", "danger", "cloud"], "duration": 2, "expire_to": "雾",
-   "scene": ["zap"]}
+   "scene": ["zap"]},
+  "冰面": {"ui": {"icon": "ice", "col": [0.7, 0.88, 1.0]}, "props": ["slide", "fragile"],
+   "enter": [{"when": "burning", "set": {"burn": 0}, "react": "灭火", "status": "extinguish", "ground_to": "水洼"}]},
+  "冰刺": {"ui": {"icon": "spike", "col": [0.75, 0.9, 1.0]}, "props": ["stop", "fragile", "danger"],
+   "enter": [{"event": "spike", "damage": "spike_dmg", "kind": "冰刺"}]},
+  "水流": {"ui": {"icon": "flow", "col": [0.4, 0.7, 1.0]}, "props": ["conveyor", "conductor", "liquid"], "conveyor": [0, 1],
+   "enter": [
+    {"when": "burning", "set": {"burn": 0}, "react": "灭火"},
+    {"set": {"wet": true}, "status": "wet"}
+   ]},
+  "水流↑": {"like": "水流", "conveyor": [0, -1]},
+  "水流→": {"like": "水流", "conveyor": [1, 0]},
+  "水流↓": {"like": "水流", "conveyor": [0, 1]},
+  "水流←": {"like": "水流", "conveyor": [-1, 0]},
+  "熔蜡": {"ui": {"icon": "wax", "col": [1.0, 0.9, 0.7]}, "props": ["liquid", "flammable"], "duration": 1, "expire_to": "蜡块"},
+  "蜡块": {"ui": {"icon": "wax", "col": [0.95, 0.85, 0.6]}, "props": ["block", "fragile"], "bump_to": "裂蜡块", "occupied_to": "熔蜡"},
+  "裂蜡块": {"ui": {"icon": "wax", "col": [0.8, 0.7, 0.5]}, "props": ["block", "fragile"], "bump_to": "", "occupied_to": "熔蜡"},
+  "坑洞": {"ui": {"icon": "pit", "col": [0.55, 0.5, 0.65]}, "props": ["fall"]},
+  "裂地板": {"ui": {"icon": "crack", "col": [0.8, 0.65, 0.5]}, "props": ["crack"], "crack_to": "坑洞"},
+  "玩具轨道": {"ui": {"icon": "track", "col": [0.95, 0.6, 0.4]}, "props": ["conveyor"], "conveyor": [0, 1]},
+  "玩具轨道↑": {"like": "玩具轨道", "conveyor": [0, -1]},
+  "玩具轨道→": {"like": "玩具轨道", "conveyor": [1, 0]},
+  "玩具轨道↓": {"like": "玩具轨道", "conveyor": [0, 1]},
+  "玩具轨道←": {"like": "玩具轨道", "conveyor": [-1, 0]},
+  "泥": {"ui": {"icon": "mud", "col": [0.6, 0.45, 0.3]}, "props": ["stop", "conductor"],
+   "enter": [
+    {"when": "burning", "set": {"burn": 0}, "react": "灭火"},
+    {"set": {"wet": true}, "status": "wet"}
+   ]}
  },
  "ground_reactions": [
   {"el": "火", "ground_prop": "explosive", "special": "explode"},
-  {"el": "火", "ground": "水洼", "to": "雾", "why": "蒸汽", "react": "蒸汽"},
+  {"el": "火", "ground": ["水洼", "水流", "水流↑", "水流→", "水流↓", "水流←"], "to": "雾", "why": "蒸汽", "react": "蒸汽"},
+  {"el": "火", "ground": ["冰面", "冰刺"], "to": "水洼", "why": "融化", "react": "融化"},
+  {"el": "火", "ground": "熔蜡", "to": "火焰", "dur": 4, "why": "点燃", "react": "点燃"},
+  {"el": "火", "ground": ["蜡块", "裂蜡块"], "to": "熔蜡", "why": "融化", "react": "融化"},
+  {"el": "火", "ground": "泥", "to": "", "why": "烤干"},
   {"el": "火", "ground_prop": "flammable", "to": "火焰", "why": "点燃", "react": "点燃"},
   {"el": "水", "ground": "火焰", "to": "", "why": "浇灭", "react": "浇灭"},
   {"el": "水", "ground": "低草", "to": "高草", "why": "生长", "react": "生长"},
+  {"el": "水", "ground": "熔蜡", "to": "蜡块", "why": "凝固", "react": "凝固"},
+  {"el": "水", "ground": "泥", "to": "水洼", "why": "冲开"},
   {"el": "水", "ground": "荆棘", "special": "thorn_spread", "react": "荆棘蔓延", "onto": ["", "低草", "高草"], "to": "荆棘", "why": "蔓延"},
-  {"el": "毒", "ground": "水洼", "to": "毒池", "why": "污染", "react": "毒池"},
+  {"el": "毒", "ground": ["水洼", "水流", "水流↑", "水流→", "水流↓", "水流←", "泥"], "to": "毒池", "why": "污染", "react": "毒池"},
   {"el": "毒", "ground": ["高草", "低草"], "to": "荆棘", "why": "污染", "react": "荆棘"},
   {"el": "毒", "ground": ["雾", "乌云"], "to": "毒雾", "why": "污染", "react": "毒雾"},
   {"el": "电", "ground": ["雾", "毒雾"], "to": "乌云", "why": "电离", "react": "乌云"}

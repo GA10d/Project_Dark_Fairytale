@@ -454,9 +454,8 @@ func test_tentacle_pull() -> void:
 	var e := s.add_unit("crawler", "enemy", Vector2i(3, 2))
 	cast_(s, w, "触须", Vector2i(3, 2))
 	ok(e.wet, "触须先打湿")
-	ok(e.pos == Vector2i(3, 3), "P4-B 之前最多拉 pull_max=1 格，实际 %s" % e.pos)
+	ok(e.pos == Vector2i(3, 5), "P4-B 后一直拉到和水01 相邻，实际 %s" % e.pos)
 	var s2 := board()
-	s2.params["pull_max"] = 9
 	var w2 := s2.add_unit("water01", "hero", Vector2i(3, 6))
 	var e2 := s2.add_unit("crawler", "enemy", Vector2i(3, 2))
 	cast_(s2, w2, "触须", Vector2i(3, 2))
@@ -551,3 +550,125 @@ func test_grounding_spares_allies() -> void:
 		ok(e.hp < e.max_hp, "敌人照常挨电")
 		if on: ok(w.hp == w.max_hp, "接地：网里的队友不挨电")
 		else: ok(w.hp < w.max_hp, "没带接地时队友挨电")
+
+# ---------------------------------------------------------------- P4-B：推动逐格结算（D66）+ 地形批次 A
+func _push(s: GState, u, dir: Vector2i, dist := 1) -> Array:
+	var r := Rules.new(s)
+	r.push(u, dir, dist)
+	return r.ev
+
+func test_push_slides_on_ice() -> void:
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(1, 3))
+	for x in [2, 3, 4]: s.ground[Vector2i(x, 3)] = "冰面"
+	_push(s, e, Vector2i(1, 0))
+	ok(e.pos == Vector2i(5, 3), "推 1 格上冰面：一直滑到离开冰面，实际 %s" % e.pos)
+	var s2 := board()
+	var e2 := s2.add_unit("crawler", "enemy", Vector2i(1, 3))
+	for x in [2, 3, 4]: s2.ground[Vector2i(x, 3)] = "冰面"
+	s2.props[Vector2i(4, 3)] = "box"
+	var hp0 := e2.hp
+	_push(s2, e2, Vector2i(1, 0))
+	ok(e2.pos == Vector2i(3, 3) and e2.hp == hp0 - 1, "滑到障碍前撞停，受 1 伤；实际 %s hp-%d" % [e2.pos, hp0 - e2.hp])
+
+func test_push_stops_on_mud_and_spikes() -> void:
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(1, 3))
+	s.ground[Vector2i(2, 3)] = "泥"
+	_push(s, e, Vector2i(1, 0), 3)
+	ok(e.pos == Vector2i(2, 3) and e.wet, "泥：推 3 格也停在泥上，并且变潮湿；实际 %s wet=%s" % [e.pos, e.wet])
+	var s2 := board()
+	var e2 := s2.add_unit("crawler", "enemy", Vector2i(1, 3))
+	s2.ground[Vector2i(2, 3)] = "冰刺"
+	var hp0 := e2.hp
+	_push(s2, e2, Vector2i(1, 0), 3)
+	ok(e2.pos == Vector2i(2, 3) and e2.hp == hp0 - 1, "冰刺：停步并受 1 伤")
+
+func test_push_into_pit() -> void:
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(1, 3))
+	s.ground[Vector2i(2, 3)] = "坑洞"
+	var ev := _push(s, e, Vector2i(1, 0))
+	ok(not e.alive and ev.any(func(x): return x["t"] == "fall"), "推进坑洞：掉出战斗")
+	var s2 := board()
+	var b := s2.add_unit("crawler", "enemy", Vector2i(1, 3))
+	b.elite = true
+	b.hp = 6; b.max_hp = 6
+	s2.ground[Vector2i(2, 3)] = "坑洞"
+	var hp0 := b.hp
+	_push(s2, b, Vector2i(1, 0))
+	ok(b.alive and b.pos == Vector2i(1, 3) and b.hp == hp0 - 3, "精英掉坑：受 3 伤退回原格；实际 %s hp-%d" % [b.pos, hp0 - b.hp])
+	var r := Rules.new(s2)
+	var w := s2.add_unit("crawler", "enemy", Vector2i(3, 5))
+	s2.ground[Vector2i(3, 4)] = "坑洞"
+	ok(not r.reachable(w).has(Vector2i(3, 4)), "不会自己走进坑洞")
+
+func test_crack_floor_collapses() -> void:
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(1, 3))
+	s.ground[Vector2i(2, 3)] = "裂地板"
+	_push(s, e, Vector2i(1, 0))
+	ok(not e.alive and s.g(Vector2i(2, 3)) == "坑洞", "推上裂地板：塌成坑洞并坠落")
+	var s2 := board()
+	var e2 := s2.add_unit("crawler", "enemy", Vector2i(3, 3))
+	s2.ground[Vector2i(3, 3)] = "裂地板"
+	var w := s2.add_unit("water01", "hero", Vector2i(3, 6))
+	cast_(s2, w, "水弹", Vector2i(3, 3))
+	ok(s2.g(Vector2i(3, 3)) == "坑洞" and not e2.alive, "带伤害的攻击打塌裂地板，站在上面的掉下去")
+	var e3 := s2.add_unit("crawler", "enemy", Vector2i(5, 5))
+	s2.ground[Vector2i(5, 5)] = "裂地板"
+	ok(Rules.new(s2).reachable(e3).size() > 0 and e3.alive, "走在裂地板上不会塌")
+
+func test_wax_block_blocks_and_breaks() -> void:
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(1, 3))
+	s.ground[Vector2i(2, 3)] = "蜡块"
+	ok(s.blocked(Vector2i(2, 3)), "蜡块阻挡")
+	_push(s, e, Vector2i(1, 0))
+	ok(e.pos == Vector2i(1, 3) and s.g(Vector2i(2, 3)) == "裂蜡块", "撞蜡块：停下，蜡块耐久 −1")
+	_push(s, e, Vector2i(1, 0))
+	ok(s.g(Vector2i(2, 3)) == "", "再撞一次碎掉")
+	var s2 := board()
+	s2.ground[Vector2i(3, 3)] = "蜡块"
+	var r := Rules.new(s2)
+	r.element_ground(Vector2i(3, 3), "火")
+	ok(s2.g(Vector2i(3, 3)) == "熔蜡", "火攻融化蜡块")
+	r.element_ground(Vector2i(3, 3), "火")
+	ok(s2.g(Vector2i(3, 3)) == "火焰" and int(s2.gtime[Vector2i(3, 3)]) == 4, "点燃熔蜡：长燃 4 轮")
+	s2.ground[Vector2i(4, 4)] = "熔蜡"; s2.gtime[Vector2i(4, 4)] = 1
+	Rules.new(s2).scene_phase()
+	ok(s2.g(Vector2i(4, 4)) == "蜡块", "熔蜡在场景回合结束时凝固成蜡块")
+
+func test_conveyor_moves_once() -> void:
+	var s := board()
+	var a := s.add_unit("crawler", "enemy", Vector2i(3, 2))
+	s.ground[Vector2i(3, 2)] = "玩具轨道↓"
+	s.ground[Vector2i(3, 3)] = "玩具轨道↓"
+	Rules.new(s).scene_phase()
+	ok(a.pos == Vector2i(3, 3), "推送：一回合只走 1 格、不接力，实际 %s" % a.pos)
+	var s2 := board()
+	var b := s2.add_unit("crawler", "enemy", Vector2i(3, 3))
+	s2.ground[Vector2i(3, 3)] = "水流→"
+	s2.ground[Vector2i(4, 3)] = "坑洞"
+	Rules.new(s2).scene_phase()
+	ok(not b.alive, "水流把单位冲进坑洞")
+
+func test_ice_insulates_and_melts() -> void:
+	var s := board()
+	s.ground[Vector2i(2, 3)] = "水洼"; s.ground[Vector2i(3, 3)] = "冰面"; s.ground[Vector2i(4, 3)] = "水洼"
+	var r := Rules.new(s)
+	ok(r.conductor_net(Vector2i(2, 3)).size() == 1, "冰面不导电，切断导电网")
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 2))
+	e.burn = 2
+	s.props[Vector2i(3, 4)] = "box"     # 滑不出去：停在冰面上
+	_push(s, e, Vector2i(0, 1))
+	ok(e.burn == 0 and s.g(Vector2i(3, 3)) == "水洼", "燃烧的单位推上冰面：熄灭，冰面化成水洼")
+
+func test_multi_cell_pass_only_final_enter() -> void:
+	# D66：途经格只结算伤害，相遇反应只在终点格
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(1, 3))
+	e.burn = 1
+	s.ground[Vector2i(2, 3)] = "毒雾"; s.gtime[Vector2i(2, 3)] = 3
+	_push(s, e, Vector2i(1, 0), 2)
+	ok(e.pos == Vector2i(3, 3) and s.g(Vector2i(2, 3)) == "毒雾", "燃烧的单位滑过毒雾不引爆（只有终点格结算相遇）")

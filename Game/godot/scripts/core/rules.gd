@@ -69,7 +69,27 @@ static func _ints(v):
 	return v
 
 static func _load_db() -> Dictionary:
-	return _load_json(RULES_PATH)
+	var db := _load_json(RULES_PATH)
+	db["terrain"] = _resolve_like(db.get("terrain", {}))
+	return db
+
+## 地形继承：{"like": "水流", "conveyor": [1, 0]} = 复制水流的定义，再盖上自己写的字段（方向变体用）
+static func _resolve_like(terrain: Dictionary) -> Dictionary:
+	var out := {}
+	for gname in terrain:
+		var d: Dictionary = terrain[gname]
+		if d.has("like"):
+			var base: Dictionary = terrain.get(d["like"], {}).duplicate(true)
+			for k in d:
+				if k != "like": base[k] = d[k]
+			base["base"] = d["like"]
+			d = base
+		out[gname] = d
+	return out
+
+## 地形的显示名 / 种类名：方向变体（水流→）归到本体（水流）
+static func base_name(gname: String) -> String:
+	return str(terrain(gname).get("base", gname))
 
 static func _index_props(terrain: Dictionary) -> Dictionary:
 	var out := {}
@@ -278,17 +298,21 @@ func _skirt_rows(u, gname: String, rows: Array) -> Array:
 		out.append(r)
 	return out
 
-func set_ground(c: Vector2i, gname: String, why := "") -> void:
-	if s.blocked(c): return
+## dur > 0：这次生成的持续时间（熔蜡被点燃 = 长燃 4 轮），不写用地形默认值
+func set_ground(c: Vector2i, gname: String, why := "", dur := 0) -> void:
+	if s.solid(c): return
 	var old := s.g(c)
+	# 阻挡地形（蜡块）不会长在单位身上：有人站着时改成 occupied_to（熔蜡凝固不了，保持熔蜡）
+	if gname != "" and s.gprop(gname, "block") and s.unit_at(c) != null:
+		gname = str(s.tdef(gname).get("occupied_to", old))
 	if old == gname:
-		if s.has_dur(gname): s.gtime[c] = s.dur(gname)
+		if s.has_dur(gname): s.gtime[c] = dur if dur > 0 else s.dur(gname)
 		return
 	if gname == "":
 		s.ground.erase(c); s.gtime.erase(c)
 	else:
 		s.ground[c] = gname
-		if s.has_dur(gname): s.gtime[c] = s.dur(gname)
+		if s.has_dur(gname) or dur > 0: s.gtime[c] = dur if dur > 0 else s.dur(gname)
 		else: s.gtime.erase(c)
 	ev.append({"t": "ground", "cell": c, "from": old, "to": gname, "why": why})
 
@@ -386,6 +410,7 @@ func _fx_apply(u, row: Dictionary, c: Vector2i, n: int) -> void:
 	if row.has("react"): react(row["react"], c)
 	if row.has("status"): status_ev(u, row["status"])
 	if row.has("apply"): unit_react(u, row["apply"], num(row.get("n", 1)))
+	if row.has("ground_to"): set_ground(c, row["ground_to"], row.get("why", row.get("react", "")))
 	match row.get("special", ""):
 		"": pass
 		"explode": explode(c)
@@ -457,7 +482,7 @@ func element_ground(c: Vector2i, el: String) -> void:
 		if row.has("relic"): relic_ev(row["relic"], c)
 		match row.get("special", ""):
 			"":
-				set_ground(c, row["to"], row.get("why", ""))
+				set_ground(c, row["to"], row.get("why", ""), int(row.get("dur", 0)))
 				if row.has("react"): react(row["react"], c)
 			"explode": explode(c)
 			"thorn_spread":
@@ -501,6 +526,8 @@ func explode(c: Vector2i) -> void:
 		ev.append({"t": "explode", "cell": x})
 		# 冲浪穿过别人时同一格可能站着两个单位，都要炸到
 		for u in s.units_at(x): damage(u, prm("explode_dmg"), "爆炸")
+	for x in cells:
+		for d in D4: _crack(x + d)     # 爆炸震塌相邻的裂地板
 	if prm("explode_push") > 0: _shockwave(c, cells)
 
 ## 冲击波：爆心四周、以及爆炸范围里（爆心以外）的单位，推离爆心。从远到近推。
@@ -614,29 +641,88 @@ func enter(u, c: Vector2i) -> void:
 	var rows: Array = _skirt_rows(u, s.g(c), s.tdef(s.g(c)).get("enter", []))
 	if rows.size() and not _exempt(u, s.g(c)): run_fx(u, rows, c)
 
+## 推动逐格结算（D66，R5 §4.3）。每推一格依次检查：
+##   1 撞击：目标格阻挡 / 有单位 → 双方各受 bump_dmg，阻挡地形按 bump_to 碎裂，推动结束
+##   2 进入：离开原格（leave），挪进目标格
+##   3 坠落：坑洞（fall）→ 掉出战斗（精英 / 首领受 fall_big_dmg 并退回上一格）；裂地板（crack）先塌成坑洞
+##   4 途经伤害：还要继续走时，只结算地形的 pass 效果行
+##   5 停步：stop（泥、冰刺）→ 结束
+##   6 滑行：slide（冰面）或单位自己会滑（slides()）→ 不消耗格数继续推
+## 走完以后只在终点格结算一次完整的 enter（相遇反应）。
 func push(u, dir: Vector2i, dist := 1) -> void:
 	if u == null or not u.alive or dir == Vector2i.ZERO: return
-	for i in dist:
+	var left := dist
+	var moved := false
+	var guard := 0
+	while guard < prm("slide_max") + dist:
+		guard += 1
 		var to: Vector2i = u.pos + dir
 		var o = s.unit_at(to)
 		if s.blocked(to) or o != null or u.side == "target":
-			ev.append({"t": "bump", "uid": u.uid, "dir": dir, "cell": u.pos, "other": o.uid if o else -1})
-			damage(u, prm("bump_dmg"), "撞击")
-			if o: damage(o, prm("bump_dmg"), "撞击")
-			# 涟漪：溺水童灵的技能把单位撞上另一个单位，被撞的再沿同一方向推 1 格（只传一次）
-			if o and o.alive and o.side != "target" and skill_push and not rippling and actor != null and unit_has_passive(actor, "ripple"):
-				rippling = true
-				passive_ev("涟漪", actor.uid, o.pos)
-				push(o, dir, 1)
-				rippling = false
-			return
+			_bump(u, dir, to, o)
+			break
 		var from: Vector2i = u.pos
 		leave(u, from)
 		if not u.alive: return
 		u.pos = to
 		ev.append({"t": "push", "uid": u.uid, "from": from, "to": to, "dir": dir})
-		enter(u, to)
+		moved = true
+		left -= 1
+		if _land_check(u, from): return
+		var gn := s.g(to)
+		var sliding: bool = gprop(gn, "slide") or slides(u)
+		if gprop(gn, "stop") or (left <= 0 and not sliding): break
+		if sliding and left <= 0: ev.append({"t": "slide", "uid": u.uid, "cell": to, "dir": dir})
+		var rows: Array = s.tdef(gn).get("pass", [])
+		if rows.size() and not _exempt(u, gn): run_fx(u, rows, to)
 		if not u.alive: return
+	if moved and u.alive: enter(u, u.pos)
+
+## 单位自己被推时会不会滑（冰冷 / 冻结在 P4-B 的霜里加）
+func slides(_u) -> bool:
+	return false
+
+func _bump(u, dir: Vector2i, to: Vector2i, o) -> void:
+	ev.append({"t": "bump", "uid": u.uid, "dir": dir, "cell": u.pos, "other": o.uid if o else -1})
+	damage(u, prm("bump_dmg"), "撞击")
+	if o: damage(o, prm("bump_dmg"), "撞击")
+	elif s.in_bounds(to) and not s.props.has(to) and s.tdef(s.g(to)).has("bump_to"):
+		set_ground(to, str(s.tdef(s.g(to))["bump_to"]), "撞碎")    # 蜡块耐久 −1
+	# 涟漪：溺水童灵的技能把单位撞上另一个单位，被撞的再沿同一方向推 1 格（只传一次）
+	if o and o.alive and o.side != "target" and skill_push and not rippling and actor != null and unit_has_passive(actor, "ripple"):
+		rippling = true
+		passive_ev("涟漪", actor.uid, o.pos)
+		push(o, dir, 1)
+		rippling = false
+
+## 单位被挪进一格后（推、滑、滚、冲浪路过）：裂地板塌陷、坑洞坠落。返回 true = 掉下去了 / 退回了，移动到此为止
+func _land_check(u, from: Vector2i) -> bool:
+	var c: Vector2i = u.pos
+	if gprop(s.g(c), "crack"): _crack(c)
+	if gprop(s.g(c), "fall") and not unit_has_prop(u, "flying"):
+		_fall(u, from)
+		return true
+	return false
+
+## 裂地板塌成坑洞（受伤害、爆炸、有单位被推上来）；上面站着的单位跟着掉下去
+func _crack(c: Vector2i) -> void:
+	if not gprop(s.g(c), "crack"): return
+	set_ground(c, str(s.tdef(s.g(c)).get("crack_to", "坑洞")), "塌陷")
+	for u in s.units_at(c):
+		if gprop(s.g(c), "fall") and not unit_has_prop(u, "flying"): _fall(u, c)
+
+## 坠落：普通单位掉出战斗（ITB 的深渊）；精英 / 首领 / 守护目标受 fall_big_dmg，退回上一格
+func _fall(u, from: Vector2i) -> void:
+	if not u.alive: return
+	ev.append({"t": "fall", "uid": u.uid, "cell": u.pos})
+	if u.elite or u.boss or u.side == "target":
+		var back: Vector2i = from if s.is_free(from) or from == u.pos else u.pos
+		if back != u.pos:
+			ev.append({"t": "push", "uid": u.uid, "from": u.pos, "to": back, "dir": back - u.pos})
+			u.pos = back
+		damage(u, prm("fall_big_dmg"), "坠落")
+		return
+	kill(u)
 
 func walk(u, path: Array) -> void:
 	if path.is_empty(): return
@@ -661,6 +747,7 @@ func reachable(u) -> Dictionary:
 			for d in D4:
 				var n: Vector2i = c + d
 				if parent.has(n) or s.blocked(n): continue
+				if gprop(s.g(n), "fall") and not unit_has_prop(u, "flying"): continue   # 不会自己走进坑
 				var o = s.unit_at(n)
 				if o and o.side != u.side and not (u.side == "hero" and o.side == "target"): continue
 				if o and o.side == "target" and u.side != "hero": continue
@@ -919,6 +1006,7 @@ func _area_attack(u, sk: Dictionary, cells: Array, center: Vector2i, push_from :
 			if t and dmg > 0:
 				ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": el, "by": u.uid})
 				damage(t, dmg, el if el != "" else "物理")
+			if dmg > 0 and i == 0: _crack(c)     # 裂地板：带伤害的攻击打塌
 			if el != "":
 				if t and t.alive: element_unit(t, el)
 				if i == 0: element_ground(c, el)
@@ -997,7 +1085,7 @@ func _surf(u, sk: Dictionary, dir: Vector2i) -> void:
 		if a["mv"] != Vector2i.ZERO:
 			final_cell = a
 			break
-		if s.blocked(c): break
+		if s.blocked(c) or (gprop(s.g(c), "fall") and not unit_has_prop(u, "flying")): break
 		path.append(a)
 		if s.unit_at(c) == null: last_free = c
 	var start: Vector2i = u.pos
@@ -1271,7 +1359,9 @@ func execute_intent(e) -> Array:
 			leave(e, from)
 			for i in path.size():
 				var c: Vector2i = path[i]
+				var prev_c: Vector2i = path[i - 1] if i > 0 else from
 				e.pos = c
+				if _land_check(e, prev_c): break
 				enter(e, c)
 				if not e.alive: break
 				if i < path.size() - 1:
@@ -1330,6 +1420,7 @@ func scene_phase() -> Array:
 		if not u.alive: continue
 		var rows: Array = _skirt_rows(u, s.g(u.pos), s.tdef(s.g(u.pos)).get("stand", []))
 		if rows.size() and not _exempt(u, s.g(u.pos)): run_fx(u, rows, u.pos)
+	conveyor_phase()
 	for c in s.gtime.keys():
 		if not s.ground.has(c): continue
 		if spread.has(c) and s.g(c) == spread[c]: continue   # 本轮刚蔓延过来的火：持续时间从下一轮开始算
@@ -1337,6 +1428,18 @@ func scene_phase() -> Array:
 		if s.gtime[c] <= 0:
 			set_ground(c, str(s.tdef(s.g(c)).get("expire_to", "")), "消散")
 	return ev
+
+## 推送地形（水流、玩具轨道）：把上面的单位按箭头推 1 格。先记下谁站在推送格上，同一回合不接力（R5 §A.8②）
+func conveyor_phase() -> void:
+	var movers := []
+	for u in s.units:
+		if not u.alive or u.side == "target" or not gprop(s.g(u.pos), "conveyor"): continue
+		var d = s.tdef(s.g(u.pos)).get("conveyor", [0, 1])
+		movers.append([u, Vector2i(int(d[0]), int(d[1]))])
+	for m in movers:
+		if m[0].alive:
+			ev.append({"t": "conveyor", "uid": m[0].uid, "cell": m[0].pos, "dir": m[1]})
+			push(m[0], m[1], 1)
 
 ## 本轮场景回合会变成危险地形的格子（AI 避开）
 func danger_cells() -> Dictionary:
