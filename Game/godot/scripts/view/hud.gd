@@ -7,6 +7,7 @@ signal end_turn_pressed
 signal hero_pressed(uid: int)
 signal heroes_chosen(kinds: Array)
 signal result_closed(action: String)   # next / retry / clear / be
+signal relic_chosen(id: String)       # 遗物 / 契约三选一；跳过时 id = ""
 
 const SKILL_ICON := {
 	"火蛾": "moth", "扑火": "sweep", "吸火": "chrysalis", "爆燃": "flare", "重击": "fist", "恐惧": "fear",
@@ -38,6 +39,10 @@ var banner: Control
 var overlay: Control
 var heart_value := 0
 var heart_panel: PanelContainer
+var relic_bar: HBoxContainer
+var relic_slots := {}    # 遗物 id -> 图标格
+var gold_label: Label
+var last_offer: Array = []    # 最近一次三选一的选项（自测用）
 
 func _layout() -> void:
 	if not is_inside_tree(): return
@@ -64,6 +69,7 @@ func _ready() -> void:
 	root.theme = th
 	add_child(root)
 	_build_top()
+	_build_relic_bar()
 	_build_bottom()
 	_build_tip()
 	_build_info()
@@ -170,6 +176,61 @@ func set_heart_rules(params: Dictionary) -> void:
 		heart_box.add_child(g)
 		heart_gems.append(g)
 	set_heart(mini(heart_value, cap))
+
+# ---------------------------------------------------------------- 遗物栏（左上角，标题下面）
+func _build_relic_bar() -> void:
+	relic_bar = HBoxContainer.new()
+	relic_bar.position = Vector2(24, 76)
+	relic_bar.add_theme_constant_override("separation", 6)
+	root.add_child(relic_bar)
+
+## 一件遗物的小图标：边框是稀有度颜色，图标是元素颜色
+func _relic_chip(id: String, size := 40) -> PanelContainer:
+	var d := Relics.def(id)
+	var chip := PanelContainer.new()
+	var sb := panel_style(0.8, 8, Relics.color(id))
+	sb.set_border_width_all(2)
+	sb.content_margin_left = 4; sb.content_margin_right = 4; sb.content_margin_top = 4; sb.content_margin_bottom = 4
+	chip.add_theme_stylebox_override("panel", sb)
+	var els: Array = d.get("element", [])
+	var col: Color = Relics.ELEM_COL.get(els[0], Color.WHITE) if els.size() else Relics.color(id)
+	chip.add_child(_icon(str(d.get("icon", "act")), size - 8, col))
+	chip.tooltip_text = relic_tip(id)
+	chip.pivot_offset = Vector2(size, size) * 0.5
+	return chip
+
+static func relic_tip(id: String) -> String:
+	var d := Relics.def(id)
+	var tags := "  ".join(d.get("element", []))
+	var line2 := "%s%s%s" % [Relics.RARITY_NAME.get(d["rarity"], ""), ("  ·  " + tags) if tags != "" else "", "  ·  敌我通用" if d.get("both_sides", false) else ""]
+	var tail := ("\n（%s）" % d["note"]) if d.has("note") else ""
+	return "%s\n%s\n%s%s" % [d["name"], line2, d["text"], tail]
+
+func set_relics(ids: Array, gold := 0) -> void:
+	for c in relic_bar.get_children(): c.queue_free()
+	relic_slots = {}
+	for id in ids:
+		var chip := _relic_chip(id)
+		relic_bar.add_child(chip)
+		relic_slots[id] = chip
+	gold_label = _label("%d 金" % gold, 18, Color(1.0, 0.82, 0.35))
+	gold_label.tooltip_text = "这一局的金钱"
+	gold_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	var gp := PanelContainer.new()
+	gp.add_theme_stylebox_override("panel", panel_style())
+	gp.add_child(gold_label)
+	gp.visible = gold > 0
+	relic_bar.add_child(gp)
+
+## 遗物生效时，对应的图标放大、发亮一下
+func flash_relic(id: String) -> void:
+	var chip: Control = relic_slots.get(id)
+	if chip == null or not is_instance_valid(chip): return
+	var tw := chip.create_tween()
+	chip.scale = Vector2(1.35, 1.35)
+	chip.modulate = Color(1.8, 1.7, 1.4)
+	tw.tween_property(chip, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK)
+	tw.parallel().tween_property(chip, "modulate", Color.WHITE, 0.6)
 
 func set_level(title: String, goal: String, rounds: int) -> void:
 	title_label.text = title
@@ -793,6 +854,118 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 	gor.add_child(go)
 	v.add_child(gor)
 	refresh.call()
+
+## 遗物 / 契约三选一（可以跳过）。选完发 relic_chosen(id)，跳过发 relic_chosen("")
+func show_relic_reward(title: String, sub: String, ids: Array, owned: Array, party: Array) -> void:
+	last_offer = ids.duplicate()
+	var o := _overlay_base(0.9)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_CENTER)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 24)
+	v.position = Vector2(-560, -300)
+	v.custom_minimum_size = Vector2(1120, 600)
+	o.add_child(v)
+	var head := _label(title, 42, Color("faedda"))
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(head)
+	var hint := _label(sub, 19, Color("b2becc"))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hint)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	v.add_child(row)
+	# 和已有遗物、队伍元素重合的，卡角标"共鸣"
+	var mine := Relics.party_elems(party)
+	for oid in owned:
+		for el in Relics.elems(oid):
+			if not mine.has(el): mine.append(el)
+	for id in ids:
+		row.add_child(_relic_card(id, Relics.elems(id).any(func(el): return mine.has(el))))
+	var skip := Button.new()
+	skip.text = "跳过"
+	skip.add_theme_font_size_override("font_size", 20)
+	skip.custom_minimum_size = Vector2(160, 56)
+	skip.add_theme_stylebox_override("normal", _round_style(Color(0.1, 0.09, 0.12, 0.9), Color("475367"), 28))
+	skip.add_theme_stylebox_override("hover", _round_style(Color(0.16, 0.14, 0.2, 1), Color.WHITE, 28))
+	skip.pressed.connect(func():
+		Audio.sfx("ui_click", -4.0)
+		clear_overlay()
+		relic_chosen.emit(""))
+	var sr := HBoxContainer.new()
+	sr.alignment = BoxContainer.ALIGNMENT_CENTER
+	sr.add_child(skip)
+	v.add_child(sr)
+
+func _relic_card(id: String, synergy: bool) -> Button:
+	var d := Relics.def(id)
+	var rc := Relics.color(id)
+	var els: Array = d.get("element", [])
+	var ec: Color = Relics.ELEM_COL.get(els[0], rc) if els.size() else rc
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(300, 350)
+	b.add_theme_stylebox_override("normal", _round_style(Color(0.06, 0.055, 0.08, 0.96), rc.darkened(0.25), 22))
+	b.add_theme_stylebox_override("hover", _round_style(Color(0.11, 0.1, 0.14, 0.98), rc, 22))
+	b.add_theme_stylebox_override("pressed", _round_style(Color(0.12, 0.1, 0.14, 1), Color.WHITE, 22))
+	var cv := VBoxContainer.new()
+	cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cv.offset_left = 18; cv.offset_right = -18; cv.offset_top = 22; cv.offset_bottom = -18
+	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cv.add_theme_constant_override("separation", 10)
+	b.add_child(cv)
+	# 图标：外圈是稀有度颜色的光环
+	var ring := PanelContainer.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rsb := _round_style(Color(ec.r, ec.g, ec.b, 0.12), rc, 48)
+	rsb.set_border_width_all(3)
+	ring.add_theme_stylebox_override("panel", rsb)
+	ring.custom_minimum_size = Vector2(96, 96)
+	ring.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var ic := _icon(str(d.get("icon", "act")), 60, ec)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ring.add_child(ic)
+	cv.add_child(ring)
+	var nl := _label(d["name"], 26, Color("f5e6ca"))
+	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cv.add_child(nl)
+	var meta := HBoxContainer.new()
+	meta.alignment = BoxContainer.ALIGNMENT_CENTER
+	meta.add_theme_constant_override("separation", 8)
+	meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meta.add_child(_label(Relics.RARITY_NAME.get(d["rarity"], ""), 16, rc))
+	for el in els: meta.add_child(_label(el, 16, Relics.ELEM_COL.get(el, Color.WHITE)))
+	cv.add_child(meta)
+	var tx := Label.new()
+	tx.text = d["text"]
+	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tx.custom_minimum_size = Vector2(264, 0)
+	tx.add_theme_font_size_override("font_size", 18)
+	tx.add_theme_color_override("font_color", Color(0.88, 0.86, 0.92))
+	tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cv.add_child(tx)
+	var kw: Array = d.get("keywords", [])
+	if kw.size():
+		var kl := _label("  ·  ".join(kw), 14, Color(0.62, 0.6, 0.7))
+		kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cv.add_child(kl)
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.add_theme_constant_override("separation", 10)
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foot.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	if d.get("both_sides", false): foot.add_child(_label("敌我通用", 15, Color(1, 0.6, 0.5)))
+	if synergy: foot.add_child(_label("共鸣", 15, Color(0.5, 1.0, 0.8)))
+	if d.has("note"): foot.add_child(_label("（%s）" % d["note"], 13, Color(0.6, 0.6, 0.68)))
+	cv.add_child(foot)
+	b.tooltip_text = relic_tip(id)
+	b.pressed.connect(func():
+		Audio.sfx("ui_confirm")
+		clear_overlay()
+		relic_chosen.emit(id))
+	return b
 
 ## in_run：从安全屋出发的一局。打通最后一夜 = 通关回家；失败时可以再试，也可以回家（结算）
 func show_result(win: bool, last_level: bool, in_run := false) -> void:

@@ -22,8 +22,20 @@
   "poison_tick_dmg": 1,
   "poison_spread": 1,
   "spawn_block_dmg": 1,
-  "guard_hp": 5
+  "guard_hp": 5,
+  "rage_turns": 2,
+  "marks_max": 2,
+  "fire_spread_times": 1,
+  "hero_burn_bonus": 0,
+  "explode_push": 0,
+  "poison_elec_bonus": 0,
+  "enemy_hp_bonus": 0,
+  "absorb_adjacent": 0,
+  "goal_rounds_delta": 0,
+  "opening_no_attack": 0,
+  "hide_intent_dmg_turn1": 0
  },
+ "explode": {"to": ""},
  "terrain": {
   "低草": {"props": ["flammable"]},
   "高草": {"props": ["flammable", "hide"]},

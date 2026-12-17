@@ -32,6 +32,7 @@ func start_run(team: Array, loadouts: Dictionary) -> void:
 	for k in team: profile.set_loadout(k, loadouts[k])
 	last_settle = {}
 	profile.save()
+	RunState.start(randi())     # 这一局的遗物、金钱、抽取种子（13）
 
 ## 战斗里用的配装（含附属技能）；不在一局里时返回空 = 全部技能（开发用的直接试玩）
 func battle_loadout(kind: String) -> Array:
@@ -57,6 +58,7 @@ func end_run(result: String) -> void:
 		last_settle = {"result": result, "room1_cleared": run["room1_cleared"], "members": profile.settle(run, result)}
 		profile.save()
 	run = {}
+	RunState.current = null
 	go_home()
 
 func go_home() -> void:

@@ -52,6 +52,14 @@ var spawn_points: Array = []
 var pending_spawns: Array = [] # [{cell, kind}]
 var next_uid := 1
 var params: Dictionary = Rules.new_params()   # 这一局的规则参数（data/rules.json 的副本；遗物可以在一局里改）
+## 这一场的规则表（地形、反应、阵营过滤、技能修改、触发器）。默认直接引用 Rules.BASE_RS；
+## 带遗物时由 Relics.apply 换成改过的副本。开战后只读，所以 clone() 共用同一份。
+var rs: Dictionary = Rules.BASE_RS
+var relics: Array = []         # 这一场生效的遗物 id（按获得顺序）
+var battle_seed := 0                # 这一场的种子（遗物触发器选格子、选敌人用）
+var bounty_uid := -1           # 碎镜子：被标记的敌人
+var bounty_gold := 0
+var gold := 0                  # 这一场里遗物带来的金钱（战后并入一局的金钱）
 
 func clone() -> GState:
 	var s := GState.new()
@@ -63,7 +71,28 @@ func clone() -> GState:
 	s.marks = marks.duplicate(); s.spawn_points = spawn_points.duplicate()
 	s.pending_spawns = pending_spawns.duplicate(true); s.next_uid = next_uid
 	s.params = params.duplicate(true)
+	s.rs = rs; s.relics = relics; s.battle_seed = battle_seed
+	s.bounty_uid = bounty_uid; s.bounty_gold = bounty_gold; s.gold = gold
 	return s
+
+## 地形定义（这一场的规则表）
+func tdef(gname: String) -> Dictionary:
+	return rs["terrain"].get(gname, {})
+
+func gprop(gname: String, prop: String) -> bool:
+	var tp: Dictionary = rs["tprops"]
+	return tp.has(gname) and tp[gname].has(prop)
+
+func has_dur(gname: String) -> bool:
+	return tdef(gname).has("duration")
+
+func dur(gname: String) -> int:
+	return int(tdef(gname).get("duration", 0))
+
+## 阵营过滤：某条规则对这些阵营不生效（遗物：橡胶鞋、防火睡衣、避雷针）
+func filtered(rule: String, side: String) -> bool:
+	var f: Dictionary = rs["filters"]
+	return f.has(rule) and side in f[rule]
 
 func in_bounds(c: Vector2i) -> bool:
 	return c.x >= 0 and c.y >= 0 and c.x < w and c.y < h
@@ -105,6 +134,8 @@ func add_unit(kind: String, side: String, pos: Vector2i) -> GUnit:
 	u.uid = next_uid; next_uid += 1
 	u.kind = kind; u.side = side; u.pos = pos
 	u.hp = int(d.get("hp", 3)); u.max_hp = u.hp
+	if side == "enemy" and int(params.get("enemy_hp_bonus", 0)) > 0:
+		u.hp += int(params["enemy_hp_bonus"]); u.max_hp = u.hp      # 契约"长大了"
 	u.move = int(d.get("move", 3))
 	u.facing = Vector2i(0, -1) if side == "hero" else Vector2i(0, 1)
 	units.append(u)

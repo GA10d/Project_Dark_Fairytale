@@ -14,6 +14,26 @@ func _init(state: GState, level: Dictionary) -> void:
 	s = state
 	L = level
 
+# ---------------------------------------------------------------- 开战
+## 遗物的开战触发器（雨夜、漏气的瓶子、碎镜子）。放好单位以后、敌人第一次宣告之前调用。
+func battle_start() -> Array:
+	return Relics.battle_start(s)
+
+## 开场宣告之后：断线木偶让第 1 回合的敌人只移动、不攻击（清掉开场宣告）
+func after_opening() -> Array:
+	if int(s.params.get("opening_no_attack", 0)) <= 0: return []
+	var r := Rules.new(s)
+	var any := false
+	for e in s.alive_units("enemy"):
+		if not e.intent.is_empty():
+			e.intent = {}; any = true
+	if any: r.relic_ev("r_broken_puppet")
+	return r.ev
+
+## 生存 / 守护关要撑的回合数（旧怀表 −1，至少 1）
+func rounds() -> int:
+	return maxi(1, int(L.get("rounds", 0)) + int(s.params.get("goal_rounds_delta", 0)))
+
 # ---------------------------------------------------------------- 敌人宣告
 ## 新一轮宣告前清空登记
 func begin_plan() -> void:
@@ -31,6 +51,11 @@ func enemies_in_order() -> Array:
 func plan_one(e, can_move: bool) -> Array:
 	if not e.alive: return []
 	e.intent = {}
+	if can_move and s.gprop(s.g(e.pos), "snare"):
+		can_move = false      # 缠足：站在荆棘上的敌人不能移动，只能原地宣告
+		var rr := Rules.new(s); rr.relic_ev("r_bound_feet", e.pos)
+		_declare(e, EnemyAI.plan(s, e, planned, lethal, claimed, false))
+		return rr.ev
 	var res := EnemyAI.plan(s, e, planned, lethal, claimed, can_move)
 	var ev := []
 	if can_move and res["path"].size() > 0:
@@ -44,6 +69,8 @@ func plan_one(e, can_move: bool) -> Array:
 
 func _declare(e, res: Dictionary) -> void:
 	e.intent = res["intent"]
+	if s.turn_no == 0 and not e.intent.is_empty() and int(s.params.get("hide_intent_dmg_turn1", 0)) > 0:
+		e.intent["masked"] = true     # 夜惊：第 1 回合的意图不显示伤害
 	EnemyAI.commit(s, planned, lethal, res)
 	if not e.intent.is_empty():
 		if e.intent["dir"] != Vector2i.ZERO: e.facing = e.intent["dir"]
@@ -130,4 +157,4 @@ func result() -> String:
 
 ## 一轮（敌方 + 场景回合）结束后：生存 / 守护关撑满回合就赢
 func rounds_done() -> bool:
-	return L.get("goal") in ["survive", "guard"] and s.turn_no >= int(L.get("rounds", 99))
+	return L.get("goal") in ["survive", "guard"] and s.turn_no >= rounds()

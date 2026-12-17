@@ -14,6 +14,22 @@ const UNITS_PATH := "res://data/units.json"
 static var DB: Dictionary = _load_db()
 static var TPROPS: Dictionary = _index_props(DB.get("terrain", {}))   # 地形名 -> {prop: true}
 static var UDB: Dictionary = _load_json(UNITS_PATH).get("units", {})
+## 默认规则表（没有遗物时每场都直接引用这一份；遗物改的是 Relics.apply 复制出来的副本）
+static var BASE_RS: Dictionary = make_rs(DB)
+
+## 规则表：GState.rs 的形状。terrain / 反应两张表来自 rules.json，其余是遗物用的扩展点（默认都是空）。
+static func make_rs(db: Dictionary) -> Dictionary:
+	return {
+		"terrain": db.get("terrain", {}),
+		"tprops": _index_props(db.get("terrain", {})),
+		"ground_reactions": db.get("ground_reactions", []),
+		"unit_reactions": db.get("unit_reactions", []),
+		"explode": db.get("explode", {"to": ""}),   # 爆炸后格子变成什么
+		"status_props": {},                         # 状态 -> {属性: true}，例如 poison -> conductor（金属味）
+		"filters": {},                              # 规则名 -> 不受影响的阵营
+		"skill_mods": {},                           # 技能名 -> {push_dist / extend / conductor_bonus: n}
+		"triggers": [],                             # [{on, do, relic}]
+	}
 
 static func _load_json(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -127,6 +143,46 @@ func num(v) -> int:
 	if v is String: return prm(v)
 	return int(v)
 
+## 这一场的地形属性 / 场景效果（遗物可以改，所以规则代码里一律走这里，不走静态的 has_prop）
+func gprop(gname: String, prop: String) -> bool:
+	return s.gprop(gname, prop)
+
+func gscene(gname: String, special: String) -> bool:
+	return special in s.tdef(gname).get("scene", [])
+
+## 遗物生效的提示事件（HUD 上对应的遗物图标闪一下）
+func relic_ev(id: String, cell := Vector2i(-99, -99)) -> void:
+	if id == "" or not (id in s.relics): return
+	ev.append({"t": "relic", "id": id, "cell": cell})
+
+## 遗物修改过的技能（涟漪、大浪、跳闸）。改过的副本带 _mod 标记，重复调用不会叠加。
+func mod_skill(sk: Dictionary) -> Dictionary:
+	if sk.is_empty() or sk.has("_mod"): return sk
+	var mods: Dictionary = s.rs["skill_mods"].get(sk.get("name", ""), {})
+	if mods.is_empty(): return sk
+	var out := sk.duplicate(true)
+	out["_mod"] = mods
+	var cells: Array = out.get("area", {}).get("cells", [])
+	if mods.has("push_dist"):
+		for c in cells:
+			if str(c.get("move", "")) != "": c["dist"] = int(c.get("dist", 1)) + int(mods["push_dist"])
+	if mods.has("extend") and cells.size() >= 2:
+		# 冲锋类：普通格沿直线往前多 n 格，末尾的推动格跟着往外挪
+		var plain := cells.filter(func(c): return str(c.get("move", "")) == "")
+		var last: Dictionary = plain[-1]
+		var step := Vector2i(int(last["x"]), int(last["y"])) - (Vector2i(int(plain[-2]["x"]), int(plain[-2]["y"])) if plain.size() > 1 else Vector2i.ZERO)
+		var n := int(mods["extend"])
+		var add := []
+		for i in n:
+			var p := Vector2i(int(last["x"]), int(last["y"])) + step * (i + 1)
+			add.append({"x": p.x, "y": p.y})
+		for c in cells:
+			if str(c.get("move", "")) != "":
+				c["x"] = int(c["x"]) + step.x * n; c["y"] = int(c["y"]) + step.y * n
+		var idx := cells.find(last) + 1
+		for i in add.size(): cells.insert(idx + i, add[i])
+	return out
+
 # ---------------------------------------------------------------- 几何
 static func rot(v: Vector2i, d: Vector2i) -> Vector2i:
 	if d == Vector2i(1, 0): return Vector2i(-v.y, v.x)
@@ -168,22 +224,22 @@ static func move_vec(m: String, cx: int, cy: int, diag: bool) -> Vector2i:
 
 # ---------------------------------------------------------------- 地面与状态
 func hidden(u) -> bool:
-	return has_prop(s.g(u.pos), "hide")
+	return gprop(s.g(u.pos), "hide")
 
 func blind(u) -> bool:
-	return has_prop(s.g(u.pos), "blind")
+	return gprop(s.g(u.pos), "blind")
 
 func set_ground(c: Vector2i, gname: String, why := "") -> void:
 	if s.blocked(c): return
 	var old := s.g(c)
 	if old == gname:
-		if has_duration(gname): s.gtime[c] = duration_of(gname)
+		if s.has_dur(gname): s.gtime[c] = s.dur(gname)
 		return
 	if gname == "":
 		s.ground.erase(c); s.gtime.erase(c)
 	else:
 		s.ground[c] = gname
-		if has_duration(gname): s.gtime[c] = duration_of(gname)
+		if s.has_dur(gname): s.gtime[c] = s.dur(gname)
 		else: s.gtime.erase(c)
 	ev.append({"t": "ground", "cell": c, "from": old, "to": gname, "why": why})
 
@@ -226,6 +282,12 @@ func kill(u) -> void:
 	if not u.alive: return
 	u.alive = false; u.hp = 0
 	ev.append({"t": "death", "uid": u.uid, "kind": u.kind, "side": u.side, "cell": u.pos})
+	if u.uid == s.bounty_uid and s.bounty_gold > 0:
+		# 碎镜子：击杀被标记的敌人得金钱
+		s.gold += s.bounty_gold
+		ev.append({"t": "gold", "value": s.bounty_gold, "cell": u.pos})
+		relic_ev("r_broken_mirror", u.pos)
+		s.bounty_uid = -1
 
 # ---------------------------------------------------------------- 效果行（单位反应、地形进入/离开/站立共用）
 ## 条件：when = burning / wet / dry；passive = 单位被动名
@@ -234,11 +296,13 @@ func _fx_match(u, row: Dictionary) -> bool:
 		"burning": if u.burn <= 0: return false
 		"wet": if not u.wet: return false
 		"dry": if u.wet: return false
+		"poisoned": if u.poison <= 0: return false
 	if row.has("passive") and not unit_has_passive(u, row["passive"]): return false
 	return true
 
 ## 执行一行效果。顺序固定：event → set → add → damage → react → status → apply → special
 func _fx_apply(u, row: Dictionary, c: Vector2i, n: int) -> void:
+	if row.has("relic"): relic_ev(row["relic"], c)
 	if row.has("event"): ev.append({"t": row["event"], "uid": u.uid, "cell": c})
 	var st: Dictionary = row.get("set", {})
 	for k in st: u.set(k, st[k])
@@ -251,6 +315,7 @@ func _fx_apply(u, row: Dictionary, c: Vector2i, n: int) -> void:
 		"": pass
 		"explode": explode(c)
 		"add_poison": add_poison(u, n)
+		"poison_burst": if u.alive: poison_burst(u)
 		var sp: push_error("未知的效果 special：" + str(sp))
 
 ## 地形效果：逐行执行（不是只取第一条）；条件不满足时执行 else
@@ -260,13 +325,14 @@ func run_fx(u, rows: Array, c: Vector2i) -> void:
 		elif row.has("else"): run_fx(u, row["else"], c)
 
 ## 单位反应：元素 el 打到单位，按 unit_reactions 的顺序取第一条匹配的。n < 0 时用表里的 n
+## 带 pass: true 的行执行完继续往下找（遗物加的"附带效果"行，例如磷火）
 func unit_react(u, el: String, n := -1) -> void:
 	if u.side == "target": return   # D58：守护目标不吃状态
 	if el in unit_rule(u).get("reaction_immune", []): return
-	for row in DB["unit_reactions"]:
+	for row in s.rs["unit_reactions"]:
 		if row["el"] != el or not _fx_match(u, row): continue
 		_fx_apply(u, row, u.pos, n if n >= 0 else num(row.get("n", 1)))
-		return
+		if not row.get("pass", false) or not u.alive: return
 
 # ---------------------------------------------------------------- 元素
 func add_burn(u, n: int) -> void:
@@ -293,28 +359,44 @@ func poison_burst(u, depth := 0) -> void:
 
 func element_unit(u, el: String) -> void:
 	if u == null or not u.alive or u.side == "target": return
-	unit_react(u, el)
+	var n := -1
+	if el == "火" and actor != null and actor.side == "hero" and prm("hero_burn_bonus") > 0:
+		n = 1 + prm("hero_burn_bonus")     # 火柴盒：我方火攻多叠燃烧
+	unit_react(u, el, n)
 
 ## 地面反应：按 ground_reactions 的顺序取第一条匹配的
 func element_ground(c: Vector2i, el: String) -> void:
 	var gn := s.g(c)
-	for row in DB["ground_reactions"]:
+	for row in s.rs["ground_reactions"]:
 		if row["el"] != el: continue
 		if row.has("ground"):
 			var g = row["ground"]
 			if not ((gn in g) if g is Array else (gn == g)): continue
-		if row.has("ground_prop") and not has_prop(gn, row["ground_prop"]): continue
+		if row.has("ground_prop") and not gprop(gn, row["ground_prop"]): continue
+		if row.has("relic"): relic_ev(row["relic"], c)
 		match row.get("special", ""):
 			"":
 				set_ground(c, row["to"], row.get("why", ""))
 				if row.has("react"): react(row["react"], c)
 			"explode": explode(c)
 			"thorn_spread":
+				# 一圈一圈往外蔓延（rings 默认 1；遗物"蔓生"改成 2）
 				if row.has("react"): react(row["react"], c)
-				for d in D4:
-					var n: Vector2i = c + d
-					if not s.blocked(n) and s.g(n) in row["onto"]:
-						set_ground(n, row["to"], row.get("why", ""))
+				var front := [c]
+				for ring in int(row.get("rings", 1)):
+					var nxt := []
+					for f in front:
+						for d in D4:
+							var n: Vector2i = f + d
+							if not s.blocked(n) and s.g(n) in row["onto"]:
+								set_ground(n, row["to"], row.get("why", ""))
+								nxt.append(n)
+					front = nxt
+			"zap":
+				# 雷雨：乌云被水打中，立刻对这一格放一次电
+				if row.has("react"): react(row["react"], c)
+				ev.append({"t": "lightning", "cell": c})
+				elec_at(c, prm("cloud_zap_dmg"))
 			var sp: push_error("未知的地面反应 special：" + str(sp))
 		return
 
@@ -328,19 +410,40 @@ func explode(c: Vector2i) -> void:
 		cells.append(x)
 		for d in D4:
 			var n: Vector2i = x + d
-			if not seen.has(n) and has_prop(s.g(n), "explosive"):
+			if not seen.has(n) and gprop(s.g(n), "explosive"):
 				seen[n] = true; todo.append(n)
+	var after: String = s.rs["explode"].get("to", "")
+	if after != "": relic_ev("r_scorched", c)
 	for x in cells:
-		set_ground(x, "", "爆炸")
+		set_ground(x, after, "爆炸")
 		ev.append({"t": "explode", "cell": x})
 		# 冲浪穿过别人时同一格可能站着两个单位，都要炸到
 		for u in s.units_at(x): damage(u, prm("explode_dmg"), "爆炸")
+	if prm("explode_push") > 0: _shockwave(c, cells)
+
+## 冲击波：爆心四周、以及爆炸范围里（爆心以外）的单位，推离爆心。从远到近推。
+func _shockwave(c: Vector2i, cells: Array) -> void:
+	var hit := {}
+	var who := []
+	for x in cells + D4.map(func(d): return c + d):
+		if x == c or hit.has(x): continue
+		hit[x] = true
+		var u = s.unit_at(x)
+		if u and u.alive and u.side != "target": who.append(u)
+	if who.is_empty(): return
+	relic_ev("r_shockwave", c)
+	who.sort_custom(func(a, b): return manhattan(a.pos, c) > manhattan(b.pos, c))
+	for u in who:
+		if u.alive: push(u, dominant(u.pos - c), prm("explode_push"))
 
 # ---------------------------------------------------------------- 导电
 func is_conductor(c: Vector2i) -> bool:
-	if has_prop(s.g(c), "conductor"): return true
+	if gprop(s.g(c), "conductor"): return true
 	var u = s.unit_at(c)
-	return u != null and (u.wet or unit_has_prop(u, "conductor"))
+	if u == null: return false
+	if u.wet or unit_has_prop(u, "conductor"): return true
+	# 金属味：中毒的单位也导电
+	return u.poison > 0 and s.rs["status_props"].get("poison", {}).has("conductor")
 
 func links(c: Vector2i) -> Array:
 	var out := []
@@ -371,31 +474,53 @@ func conductor_net(c: Vector2i) -> Array:
 		i += 1
 	return net
 
+var spare_side := ""   # 避雷针：这一次放电不伤这个阵营
+
 func elec_at(c: Vector2i, dmg: int) -> void:
 	var net := conductor_net(c) if is_conductor(c) else [c]
 	if net.size() > 1:
 		react("导电", c)
+		if s.rs["status_props"].get("poison", {}).has("conductor") and net.any(func(x): var o = s.unit_at(x); return o != null and o.poison > 0 and not o.wet):
+			relic_ev("r_metallic", c)
 	ev.append({"t": "zap", "cells": net, "origin": c})
 	for x in net:
 		var u = s.unit_at(x)
 		if u and u.alive and not elec_hit.has(u.uid):
 			elec_hit[u.uid] = true
+			if dmg > 0 and u.side == spare_side:
+				ev.append({"t": "immune", "uid": u.uid, "kind": "电"})
+				relic_ev("r_lightning_rod", x)
+				continue
+			if dmg > 0 and u.wet and s.filtered("wet_elec", u.side):
+				ev.append({"t": "immune", "uid": u.uid, "kind": "电"})
+				relic_ev("r_rubber_boots", x)
+				continue
 			var d := dmg * (prm("wet_elec_mult") if u.wet else 1)
 			if u.wet and dmg > 0: react("潮湿翻倍", x)
+			if u.poison > 0 and dmg > 0 and prm("poison_elec_bonus") > 0:
+				d += prm("poison_elec_bonus")      # 神经毒
+				relic_ev("r_neurotoxin", x)
 			damage(u, d, "电")
 	element_ground(c, "电")
 
 # ---------------------------------------------------------------- 移动 / 推动
 ## 离开一格：地形的 leave 效果（荆棘扣血）
 func leave(u, c: Vector2i) -> void:
-	var rows: Array = terrain(s.g(c)).get("leave", [])
-	if rows.size(): run_fx(u, rows, c)
+	var rows: Array = s.tdef(s.g(c)).get("leave", [])
+	if rows.size() and not _exempt(u, s.g(c)): run_fx(u, rows, c)
+
+## 阵营过滤 "terrain:地形名"：这种地形的进入 / 离开 / 站立效果对这个阵营不生效（防火睡衣）
+func _exempt(u, gname: String) -> bool:
+	if s.filtered("terrain:" + gname, u.side):
+		relic_ev("r_fireproof_pjs" if gname == "火焰" else "", u.pos)
+		return true
+	return false
 
 ## 走进一格：地形的 enter 效果
 func enter(u, c: Vector2i) -> void:
 	if not u.alive or u.side == "target": return   # D58：守护目标不吃地形带来的状态
-	var rows: Array = terrain(s.g(c)).get("enter", [])
-	if rows.size(): run_fx(u, rows, c)
+	var rows: Array = s.tdef(s.g(c)).get("enter", [])
+	if rows.size() and not _exempt(u, s.g(c)): run_fx(u, rows, c)
 
 func push(u, dir: Vector2i, dist := 1) -> void:
 	if u == null or not u.alive or dir == Vector2i.ZERO: return
@@ -458,6 +583,7 @@ func reachable(u) -> Dictionary:
 # ---------------------------------------------------------------- 技能：选点
 func skill_usable(u, sk: Dictionary) -> bool:
 	if sk.is_empty() or sk.get("kind") == "被动": return false
+	sk = mod_skill(sk)
 	if u.kind == "fire01":
 		if sk["name"] == "扑火" and u.rage <= 0: return false
 		if sk["name"] == "火蛾" and u.rage > 0: return false
@@ -467,6 +593,7 @@ func skill_usable(u, sk: Dictionary) -> bool:
 
 ## 返回可点的格子：[{cell, dir, info}]
 func targets(u, sk: Dictionary) -> Array:
+	sk = mod_skill(sk)
 	var out := []
 	var t: Dictionary = sk.get("target", {})
 	var mode: String = t.get("mode", "格子")
@@ -531,6 +658,7 @@ func impact(u, sk: Dictionary, cell: Vector2i) -> Vector2i:
 
 ## 范围格（含逐格效果）：[{cell, hits, el, ground, mv}]
 func area(u, sk: Dictionary, cell: Vector2i, dir: Vector2i) -> Array:
+	sk = mod_skill(sk)
 	var mode: String = sk.get("target", {}).get("mode", "格子")
 	var a: Dictionary = sk.get("area", {})
 	var origin := cell
@@ -557,6 +685,7 @@ func area(u, sk: Dictionary, cell: Vector2i, dir: Vector2i) -> Array:
 
 # ---------------------------------------------------------------- 技能：结算
 func cast(u, sk: Dictionary, cell: Vector2i, dir: Vector2i, extra := {}) -> Array:
+	sk = mod_skill(sk)
 	actor = u
 	ev = []
 	elec_hit = {}
@@ -586,7 +715,7 @@ func cast(u, sk: Dictionary, cell: Vector2i, dir: Vector2i, extra := {}) -> Arra
 			var uniq := []
 			for c in cells:
 				if c != null and not uniq.has(c): uniq.append(c)
-			s.marks = uniq.slice(0, 2)
+			s.marks = uniq.slice(0, prm("marks_max"))
 			ev.append({"t": "marks", "cells": s.marks})
 		"众口同声":
 			for e in s.alive_units("enemy"):
@@ -634,6 +763,10 @@ func _area_attack(u, sk: Dictionary, cells: Array, center: Vector2i, push_from :
 		for i in hits.size():
 			var dmg := int(hits[i])
 			if el == "电":
+				var cb := int(sk.get("_mod", {}).get("conductor_bonus", 0))
+				if cb > 0 and dmg > 0 and is_conductor(c):
+					dmg += cb                        # 跳闸：触电打中导体伤害 +1
+					relic_ev("r_tripped", c)
 				elec_at(c, dmg)
 				continue
 			var t = s.unit_at(c)
@@ -668,6 +801,12 @@ func _absorb(u, cell: Vector2i, victim := -1) -> void:
 			if best == null or e.burn > best.burn: best = e
 	if best == null: return
 	var x: int = best.burn
+	# 扑灯蛾：被吸敌人相邻的敌人，身上的燃烧也一起吸走（各自受伤，全部算进护盾）
+	var also := []
+	if prm("absorb_adjacent") > 0:
+		for d in D4:
+			var o = s.unit_at(best.pos + d)
+			if o and o.side == "enemy" and o.burn > 0 and o != best: also.append(o)
 	var from: Vector2i = u.pos
 	ev.append({"t": "absorb_start", "uid": u.uid, "victim": best.uid, "stacks": x, "from": from, "to": cell})
 	leave(u, from)
@@ -678,8 +817,15 @@ func _absorb(u, cell: Vector2i, victim := -1) -> void:
 	best.burn = 0
 	status_ev(best, "absorbed")
 	damage(best, x, "吸火")
+	if also.size(): relic_ev("r_moth_to_flame", cell)
+	for o in also:
+		var ox: int = o.burn
+		o.burn = 0
+		status_ev(o, "absorbed")
+		damage(o, ox, "吸火")
+		x += ox
 	u.shield += x
-	u.rage = 2
+	u.rage = prm("rage_turns")
 	status_ev(u, "shield")
 	ev.append({"t": "transform", "uid": u.uid, "stacks": x})
 	fire_wings(u)
@@ -852,42 +998,52 @@ func execute_intent(e) -> Array:
 ## 场景回合：spread_fire（火焰蔓延和引爆）→ zap（乌云放电）→ 站立效果（stand）→ 持续时间（duration / expire_to）
 func scene_phase() -> Array:
 	actor = null; ev = []; elec_hit = {}
-	var fires := s.ground.keys().filter(func(c): return has_scene(s.g(c), "spread_fire"))
-	var to_ignite := {}   # 格子 -> 蔓延成的地形（就是火源本身的地形）
-	var to_explode := []
-	for c in fires:
-		for d in D4:
-			var n: Vector2i = c + d
-			if has_prop(s.g(n), "flammable"): to_ignite[n] = s.g(c)
-			elif has_prop(s.g(n), "explosive"): to_explode.append(n)
-	for n in to_explode:
-		if has_prop(s.g(n), "explosive"): explode(n)
-	for n in to_ignite.keys():
-		if has_prop(s.g(n), "flammable"): set_ground(n, to_ignite[n], "蔓延")
+	var spread := {}      # 本轮蔓延出来的格子 -> 地形（持续时间从下一轮开始算）
+	for pass_i in prm("fire_spread_times"):    # 燎原：蔓延 2 次
+		var fires := s.ground.keys().filter(func(c): return gscene(s.g(c), "spread_fire"))
+		var to_ignite := {}   # 格子 -> 蔓延成的地形（就是火源本身的地形）
+		var to_explode := []
+		for c in fires:
+			for d in D4:
+				var n: Vector2i = c + d
+				if gprop(s.g(n), "flammable"): to_ignite[n] = s.g(c)
+				elif gprop(s.g(n), "explosive"): to_explode.append(n)
+		if pass_i > 0 and to_ignite.size(): relic_ev("r_wildfire")
+		for n in to_explode:
+			if gprop(s.g(n), "explosive"): explode(n)
+		for n in to_ignite.keys():
+			if gprop(s.g(n), "flammable"):
+				set_ground(n, to_ignite[n], "蔓延")
+				spread[n] = to_ignite[n]
 	elec_hit = {}   # 一个场景回合里，每个单位最多被乌云电一次
-	for c in s.ground.keys().filter(func(c): return has_scene(s.g(c), "zap")):
+	# 避雷针：发条兔站在乌云里时，乌云放电不伤我方
+	if s.rs["filters"].has("cloud_zap_if_elec01"):
+		for u in s.alive_units("hero"):
+			if u.kind == "elec01" and gscene(s.g(u.pos), "zap"): spare_side = "hero"
+	for c in s.ground.keys().filter(func(c): return gscene(s.g(c), "zap")):
 		ev.append({"t": "lightning", "cell": c})
 		elec_at(c, prm("cloud_zap_dmg"))
+	spare_side = ""
 	for u in s.units:
 		if not u.alive: continue
-		var rows: Array = terrain(s.g(u.pos)).get("stand", [])
-		if rows.size(): run_fx(u, rows, u.pos)
+		var rows: Array = s.tdef(s.g(u.pos)).get("stand", [])
+		if rows.size() and not _exempt(u, s.g(u.pos)): run_fx(u, rows, u.pos)
 	for c in s.gtime.keys():
 		if not s.ground.has(c): continue
-		if to_ignite.has(c) and s.g(c) == to_ignite[c]: continue   # 本轮刚蔓延过来的火：持续时间从下一轮开始算
+		if spread.has(c) and s.g(c) == spread[c]: continue   # 本轮刚蔓延过来的火：持续时间从下一轮开始算
 		s.gtime[c] -= 1
 		if s.gtime[c] <= 0:
-			set_ground(c, str(terrain(s.g(c)).get("expire_to", "")), "消散")
+			set_ground(c, str(s.tdef(s.g(c)).get("expire_to", "")), "消散")
 	return ev
 
 ## 本轮场景回合会变成危险地形的格子（AI 避开）
 func danger_cells() -> Dictionary:
 	var out := {}
 	for c in s.ground.keys():
-		if has_prop(s.g(c), "danger"): out[c] = true
-		if has_scene(s.g(c), "spread_fire"):
+		if gprop(s.g(c), "danger"): out[c] = true
+		if gscene(s.g(c), "spread_fire"):
 			for d in D4:
-				if has_prop(s.g(c + d), "flammable"): out[c + d] = true
+				if gprop(s.g(c + d), "flammable"): out[c + d] = true
 	return out
 
 func start_player_turn() -> Array:

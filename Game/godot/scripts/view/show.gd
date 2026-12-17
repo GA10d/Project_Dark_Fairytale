@@ -255,6 +255,15 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 				Audio.hero_hold_layer("fire01", false)
 		"spawn":
 			pass
+		"relic":
+			# 遗物生效：HUD 上对应的图标闪一下（"为什么这里爆炸了"能找到原因）
+			m.hud.flash_relic(e["id"])
+		"gold":
+			m.hud.float_text(screen(P(e["cell"], 1.2)), "+%d 金" % e["value"], Color(1.0, 0.82, 0.35), 30)
+			Audio.sfx("ui_confirm", -8.0)
+		"steam":
+			var v := view(e["uid"])
+			if v: FX.one_shot(m.board, FX.smoke(10, Vector3(0.25, 0.05, 0.25), Color(0.9, 0.92, 1.0, 0.5), 0.8, 0.9), P(e["cell"], 0.3), 2.0)
 
 # ---------------------------------------------------------------- 弹道与范围
 func projectile(a: Vector2i, b: Vector2i, nm: String, caster: UnitView) -> void:

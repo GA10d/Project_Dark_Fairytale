@@ -60,6 +60,13 @@ func run() -> void:
 	if not check(Meta.run["room1_cleared"], "打赢第 1 个房间记下来"): return
 	game.hud.clear_overlay()
 	game._on_result("next")
+	# 打赢房间先弹遗物三选一（13 §3.1）：选第一件带走
+	if not check(game.hud.last_offer.size() > 0, "打赢房间后弹出遗物三选一"): return
+	var picked: String = game.hud.last_offer[0]
+	game.hud.clear_overlay()
+	game.hud.relic_chosen.emit(picked)
+	await tree.process_frame
+	if not check(RunState.current.relics == [picked], "拿到的遗物记进这一局"): return
 	if not check(game.level_i == 1 and game.phase == "select", "下一夜"): return
 	game._on_result("be")
 	await tree.scene_changed
@@ -67,6 +74,7 @@ func run() -> void:
 	await tree.create_timer(0.3).timeout
 	var p: Profile = Meta.profile
 	if not check(not Meta.in_run(), "回家后这一局结束"): return
+	if not check(RunState.current == null, "回家后遗物清空"): return
 	if not check(p.member("fire01")["sorties"] == 1 and p.member("poison01")["sorties"] == 0, "上场的算出征，没上场的不算"): return
 	if not check(p.member("fire01")["pending_unlocks"] == 1, "火01 待领取 1 次解锁"): return
 	if not check(home.dawn and home.ui.is_modal(), "破晓 + 结算面板"): return

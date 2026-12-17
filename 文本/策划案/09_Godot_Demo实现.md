@@ -141,7 +141,10 @@
 | `scripts/view/show.gd` | 把事件列表编排成演出 |
 | `scripts/view/*.gd` | 棋盘、单位、镜头、HUD、特效、屏幕效果 |
 | `scripts/main.gd` | 输入、预览、意图显示、把 flow 的结果演出来、音乐强度 |
+| `scripts/core/relics.gd` | 遗物：把遗物的 op 应用到一场战斗、开战触发器、抽取算法（13） |
+| `scripts/core/run.gd` | 一局的状态：种子、遗物、金钱、抽取记录 |
 | `tests/rules_test.gd` | 规则回归测试：每条规则一个小棋盘 |
+| `tests/relic_test.gd` | 遗物回归测试：每件遗物对比带 / 不带的结算差异，外加抽取算法 |
 | `tests/fuzz.gd` | 规则压力测试：随机打很多局，逐步检查状态 |
 | `scripts/view/pause_menu.gd` | Esc 暂停菜单；`tests/pause_menu_test.gd` 是它的端到端测试 |
 
@@ -161,6 +164,10 @@ Godot_v4.8-stable_win64_console.exe --path Game/godot -- --test=关卡序号,步
 | `later:秒:名字` | 若干秒后截图 |
 | `fast:3` | 三倍速 |
 | `ground:x:y:火焰` | 直接放一块地形 |
+| `win` | 直接判赢，弹出战后奖励 |
+| `pick:序号` / `pick:skip` | 在遗物 / 契约三选一里选第几件，或跳过 |
+
+启动参数：`--relics=r_ember,r_wick` 带着这些遗物开局，`--seed=123` 固定这一局的种子。
 
 ### 规则验证（不开画面）
 
@@ -169,7 +176,11 @@ Godot_v4.8-stable_win64_console.exe --path Game/godot -- --test=关卡序号,步
 ```
 Godot_v4.8-stable_win64_console.exe --headless --path Game/godot res://tests/rules_test.tscn
 Godot_v4.8-stable_win64_console.exe --headless --path Game/godot res://tests/fuzz.tscn -- 3000 1
+Godot_v4.8-stable_win64_console.exe --headless --path Game/godot res://tests/relic_test.tscn
+Godot_v4.8-stable_win64_console.exe --headless --path Game/godot res://tests/fuzz.tscn -- 1000 7 relics
 ```
+
+压力测试最后会打印**事件指纹**（全部事件的 MD5）：纯重构前后指纹相同，就说明结果逐字节没变。带 `relics` 时每局随机带 0~6 件遗物。
 
 **回归测试**（`rules_test`）给每条修过的规则摆一个小棋盘，断言结算结果，目前 30 条全过。
 

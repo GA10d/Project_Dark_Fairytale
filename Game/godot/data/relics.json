@@ -1,0 +1,1430 @@
+{
+ "schema": 1,
+ "_doc": "遗物数据。字段和 op 说明见 文本/策划案/13_遗物系统.md 第 4 节。",
+ "prices": {
+  "common": 55,
+  "rare": 85,
+  "legendary": 130,
+  "exclusive": 80,
+  "resonance": 100,
+  "contract": 0,
+  "event": 0
+ },
+ "relics": [
+  {
+   "id": "r_ember",
+   "name": "余烬",
+   "rarity": "common",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "火焰",
+    "持续"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "fire",
+   "text": "火焰持续 3 轮（原来 2 轮）。",
+   "ops": [
+    {
+     "op": "set_rule",
+     "path": "terrain.火焰.duration",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "r_matchbox",
+   "name": "火柴盒",
+   "rarity": "common",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "燃烧"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "burn",
+   "text": "我方的火攻叠燃烧时多叠 1 层。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_burn_bonus",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_raincloud",
+   "name": "积雨",
+   "rarity": "common",
+   "element": [
+    "电"
+   ],
+   "keywords": [
+    "乌云",
+    "持续"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "cloud",
+   "text": "乌云持续 3 轮（原来 2 轮）。",
+   "ops": [
+    {
+     "op": "set_rule",
+     "path": "terrain.乌云.duration",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "r_wet_finger",
+   "name": "湿手指",
+   "rarity": "common",
+   "element": [
+    "水",
+    "电"
+   ],
+   "keywords": [
+    "潮湿",
+    "导电"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "wet",
+   "text": "潮湿单位受电攻伤害 ×3（原来 ×2）。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "wet_elec_mult",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "r_bitter_almond",
+   "name": "苦杏仁",
+   "rarity": "common",
+   "element": [
+    "毒"
+   ],
+   "keywords": [
+    "中毒",
+    "毒爆"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "poison",
+   "text": "毒爆阈值降到 4 层（原来 5 层）。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "poison_burst_at",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "r_black_potion",
+   "name": "黑药水",
+   "rarity": "common",
+   "element": [
+    "毒"
+   ],
+   "keywords": [
+    "毒爆"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "skull",
+   "text": "毒爆伤害 4（原来 3）。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "poison_burst_dmg",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "r_powder_jar",
+   "name": "火药罐",
+   "rarity": "common",
+   "element": [
+    "火",
+    "毒"
+   ],
+   "keywords": [
+    "爆炸"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "flare",
+   "text": "爆炸伤害 3（原来 2）。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "explode_dmg",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "r_hard_skull",
+   "name": "硬脑壳",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "推动",
+    "撞击"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "fist",
+   "text": "撞击伤害 2（原来 1）。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "bump_dmg",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "r_spiky_socks",
+   "name": "带刺的袜子",
+   "rarity": "common",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "荆棘"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "thorns",
+   "text": "离开荆棘受 2 点伤害（原来 1 点）。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "thorn_dmg",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "r_thick_fog",
+   "name": "浓雾",
+   "rarity": "common",
+   "element": [
+    "雾"
+   ],
+   "keywords": [
+    "雾",
+    "持续"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "fog",
+   "text": "雾和毒雾持续 5 轮（原来 3 轮）。",
+   "ops": [
+    {
+     "op": "set_rule",
+     "path": "terrain.雾.duration",
+     "value": 5
+    },
+    {
+     "op": "set_rule",
+     "path": "terrain.毒雾.duration",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "r_thump",
+   "name": "怦怦跳",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "心力"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "heart",
+   "text": "心力上限 7（原来 6）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "heart_cap",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_echo",
+   "name": "回声",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "心力",
+    "反应"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "whisper",
+   "text": "每回合靠反应回的心力上限 4（原来 3）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "heart_gain_per_turn",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_breakfast",
+   "name": "早饭",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "心力"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "moon",
+   "text": "每场第 1 回合心力 3（原来 2）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "heart_start",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_thick_blanket",
+   "name": "厚毛毯",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "守护"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "globe",
+   "text": "守护目标血量 7（原来 5）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "guard_hp",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "r_wick",
+   "name": "灯芯",
+   "rarity": "rare",
+   "element": [
+    "火",
+    "电"
+   ],
+   "keywords": [
+    "电攻",
+    "可燃",
+    "点燃"
+   ],
+   "role": "fill",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "lantern",
+   "text": "电攻打中可燃地形会点燃，变成火焰。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "row": {
+      "el": "电",
+      "ground_prop": "flammable",
+      "to": "火焰",
+      "why": "点燃",
+      "react": "点燃"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r_poison_rain",
+   "name": "毒雨",
+   "rarity": "rare",
+   "element": [
+    "水",
+    "毒"
+   ],
+   "keywords": [
+    "水攻",
+    "毒雾",
+    "毒池"
+   ],
+   "role": "fill",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "pool",
+   "text": "水攻打中毒雾，毒雾凝结落地，变成毒池。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "row": {
+      "el": "水",
+      "ground": "毒雾",
+      "to": "毒池",
+      "why": "凝结",
+      "react": "毒雨"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r_spring_grass",
+   "name": "春草",
+   "rarity": "rare",
+   "element": [
+    "火",
+    "草"
+   ],
+   "keywords": [
+    "火焰",
+    "低草"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "grass",
+   "text": "火焰燃尽后变成低草，不再变成空地。",
+   "ops": [
+    {
+     "op": "set_rule",
+     "path": "terrain.火焰.expire_to",
+     "value": "低草"
+    }
+   ]
+  },
+  {
+   "id": "r_contagion",
+   "name": "传染",
+   "rarity": "rare",
+   "element": [
+    "毒"
+   ],
+   "keywords": [
+    "毒爆",
+    "中毒"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "mouth",
+   "text": "毒爆后层数归 0，相邻单位各叠 2 层中毒（原来回到 1 层、相邻叠 1 层）。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "poison_burst_reset",
+     "value": 0
+    },
+    {
+     "op": "set_param",
+     "key": "poison_burst_spread",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "r_fuse",
+   "name": "引信",
+   "rarity": "rare",
+   "element": [
+    "火",
+    "毒"
+   ],
+   "keywords": [
+    "燃烧",
+    "毒池",
+    "爆炸"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "flare",
+   "text": "燃烧的单位走进毒池也会爆炸（原来只有毒雾会）。",
+   "ops": [
+    {
+     "op": "set_rule",
+     "path": "terrain.毒池.enter",
+     "value": [
+      {
+       "when": "burning",
+       "special": "explode",
+       "else": [
+        {
+         "apply": "毒",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "r_scorched",
+   "name": "焦土",
+   "rarity": "rare",
+   "element": [
+    "火",
+    "毒"
+   ],
+   "keywords": [
+    "爆炸",
+    "火焰"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "fire",
+   "text": "爆炸后格子变成火焰，不再变成空地。",
+   "ops": [
+    {
+     "op": "set_rule",
+     "path": "explode.to",
+     "value": "火焰"
+    }
+   ]
+  },
+  {
+   "id": "r_shockwave",
+   "name": "冲击波",
+   "rarity": "rare",
+   "element": [
+    "火",
+    "毒"
+   ],
+   "keywords": [
+    "爆炸",
+    "推动"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "wave",
+   "text": "爆炸把爆心四周的单位推离爆心 1 格（撞到东西照常受撞击伤害）。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "explode_push",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_dew",
+   "name": "凝露",
+   "rarity": "rare",
+   "element": [
+    "水",
+    "雾"
+   ],
+   "keywords": [
+    "水攻",
+    "雾",
+    "水洼"
+   ],
+   "role": "fill",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "puddle",
+   "text": "水攻打中雾，雾凝成水洼。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "row": {
+      "el": "水",
+      "ground": "雾",
+      "to": "水洼",
+      "why": "凝露",
+      "react": "凝露"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r_overgrowth",
+   "name": "蔓生",
+   "rarity": "rare",
+   "element": [
+    "水",
+    "草"
+   ],
+   "keywords": [
+    "荆棘",
+    "蔓延"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "thorns",
+   "text": "水攻打中荆棘时，荆棘向四周蔓延 2 圈（原来 1 圈）。",
+   "ops": [
+    {
+     "op": "patch_reaction",
+     "table": "ground_reactions",
+     "match": {
+      "special": "thorn_spread"
+     },
+     "set": {
+      "rings": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": "r_scald",
+   "name": "烫水",
+   "rarity": "rare",
+   "element": [
+    "火",
+    "水"
+   ],
+   "keywords": [
+    "潮湿",
+    "蒸发"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "wet",
+   "text": "火攻打中潮湿单位：除了蒸发潮湿，还受 1 点蒸汽烫伤。",
+   "ops": [
+    {
+     "op": "patch_reaction",
+     "table": "unit_reactions",
+     "match": {
+      "el": "火",
+      "when": "wet"
+     },
+     "set": {
+      "damage": 1,
+      "kind": "蒸汽"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r_metallic",
+   "name": "金属味",
+   "rarity": "legendary",
+   "element": [
+    "毒",
+    "电"
+   ],
+   "keywords": [
+    "中毒",
+    "导电"
+   ],
+   "role": "keystone",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "zap",
+   "text": "中毒的单位算导体，电会从它们身上传过去。",
+   "ops": [
+    {
+     "op": "add_prop",
+     "target": "status:poison",
+     "prop": "conductor"
+    }
+   ]
+  },
+  {
+   "id": "r_wildfire",
+   "name": "燎原",
+   "rarity": "legendary",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "火焰",
+    "蔓延"
+   ],
+   "role": "keystone",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "burn",
+   "text": "场景回合里，火焰蔓延 2 次（刚蔓延出去的火本回合再蔓延一次）。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "fire_spread_times",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "r_rubber_boots",
+   "name": "橡胶鞋",
+   "rarity": "legendary",
+   "element": [
+    "水",
+    "电"
+   ],
+   "keywords": [
+    "潮湿",
+    "导电"
+   ],
+   "role": "keystone",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "shield",
+   "text": "我方潮湿单位不受导电伤害，电照样从它们身上经过。",
+   "ops": [
+    {
+     "op": "faction_filter",
+     "rule": "wet_elec",
+     "sides": [
+      "hero"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "r_fireproof_pjs",
+   "name": "防火睡衣",
+   "rarity": "legendary",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "火焰",
+    "燃烧"
+   ],
+   "role": "keystone",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "self",
+   "text": "我方单位站在火焰上、走进火焰都不会叠燃烧。",
+   "ops": [
+    {
+     "op": "faction_filter",
+     "rule": "terrain:火焰",
+     "sides": [
+      "hero"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "r_bound_feet",
+   "name": "缠足",
+   "rarity": "legendary",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "荆棘",
+    "控制"
+   ],
+   "role": "keystone",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "web",
+   "text": "站在荆棘上的敌人不能移动；攻击照常，但只能从原地打。",
+   "ops": [
+    {
+     "op": "add_prop",
+     "target": "terrain:荆棘",
+     "prop": "snare"
+    }
+   ]
+  },
+  {
+   "id": "r_rainy_night",
+   "name": "雨夜",
+   "rarity": "contract",
+   "element": [],
+   "keywords": [
+    "心力",
+    "潮湿",
+    "代价"
+   ],
+   "role": "economy",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "storm",
+   "text": "每回合心力 +1。代价：每场开始时，所有敌人潮湿。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "heart_per_turn",
+     "value": 1
+    },
+    {
+     "op": "add_trigger",
+     "on": "battle_start",
+     "do": {
+      "status": "wet",
+      "side": "enemy"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r_insomnia",
+   "name": "失眠",
+   "rarity": "contract",
+   "element": [],
+   "keywords": [
+    "心力",
+    "安稳度",
+    "代价"
+   ],
+   "role": "economy",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "eye",
+   "text": "每回合心力 +1。代价：安稳度上限 −1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "heart_per_turn",
+     "value": 1
+    },
+    {
+     "op": "run_param",
+     "key": "calm_cap",
+     "value": -1
+    }
+   ],
+   "note": "安稳度在 S7 经济系统接入后生效"
+  },
+  {
+   "id": "r_empty_pocket",
+   "name": "空口袋",
+   "rarity": "contract",
+   "element": [],
+   "keywords": [
+    "心力",
+    "奖励",
+    "代价"
+   ],
+   "role": "economy",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "act",
+   "text": "每回合心力 +1。代价：每次遗物奖励少 1 个选项。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "heart_per_turn",
+     "value": 1
+    },
+    {
+     "op": "run_param",
+     "key": "offer_slots",
+     "value": -1
+    }
+   ]
+  },
+  {
+   "id": "r_leaky_bottle",
+   "name": "漏气的瓶子",
+   "rarity": "contract",
+   "element": [],
+   "keywords": [
+    "心力",
+    "毒雾",
+    "代价"
+   ],
+   "role": "economy",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "gas",
+   "text": "每回合心力 +1。代价：每场开始时，3 格空地冒出毒雾（位置由种子决定，开战前就看得到）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "heart_per_turn",
+     "value": 1
+    },
+    {
+     "op": "add_trigger",
+     "on": "battle_start",
+     "do": {
+      "ground": "毒雾",
+      "count": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": "r_grown_up",
+   "name": "长大了",
+   "rarity": "contract",
+   "element": [],
+   "keywords": [
+    "心力",
+    "代价"
+   ],
+   "role": "economy",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "claw",
+   "text": "每回合心力 +1。代价：敌人血量 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "heart_per_turn",
+     "value": 1
+    },
+    {
+     "op": "add_param",
+     "key": "enemy_hp_bonus",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_night_terror",
+   "name": "夜惊",
+   "rarity": "contract",
+   "element": [],
+   "keywords": [
+    "心力",
+    "意图",
+    "代价"
+   ],
+   "role": "economy",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "fear",
+   "text": "每回合心力 +1。代价：每场第 1 回合，敌人意图只显示范围、不显示伤害。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "heart_per_turn",
+     "value": 1
+    },
+    {
+     "op": "set_param",
+     "key": "hide_intent_dmg_turn1",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_phosphor",
+   "name": "磷火",
+   "rarity": "resonance",
+   "element": [
+    "火",
+    "毒"
+   ],
+   "keywords": [
+    "中毒",
+    "毒爆",
+    "火攻"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {
+    "elements": [
+     "火",
+     "毒"
+    ]
+   },
+   "excludes": [],
+   "icon": "flare",
+   "text": "火攻打中中毒的单位：立刻毒爆一次（不用叠满）。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "unit_reactions",
+     "at": 0,
+     "row": {
+      "el": "火",
+      "when": "poisoned",
+      "special": "poison_burst",
+      "pass": true,
+      "relic": "r_phosphor"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r_thunder_rain",
+   "name": "雷雨",
+   "rarity": "resonance",
+   "element": [
+    "水",
+    "电"
+   ],
+   "keywords": [
+    "水攻",
+    "乌云",
+    "导电"
+   ],
+   "role": "fill",
+   "both_sides": true,
+   "requires": {
+    "elements": [
+     "水",
+     "电"
+    ]
+   },
+   "excludes": [],
+   "icon": "thunder",
+   "text": "水攻打中乌云：乌云立刻对这一格放一次电（1 点，会导电）。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "row": {
+      "el": "水",
+      "ground": "乌云",
+      "special": "zap",
+      "react": "雷雨",
+      "relic": "r_thunder_rain"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r_steamer",
+   "name": "蒸笼",
+   "rarity": "resonance",
+   "element": [
+    "火",
+    "水"
+   ],
+   "keywords": [
+    "雾",
+    "蒸汽"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {
+    "elements": [
+     "火",
+     "水"
+    ]
+   },
+   "excludes": [],
+   "icon": "fog",
+   "text": "雾会烫人：场景回合里，站在雾里的单位受 1 点蒸汽伤害。",
+   "ops": [
+    {
+     "op": "set_rule",
+     "path": "terrain.雾.stand",
+     "value": [
+      {
+       "damage": 1,
+       "kind": "蒸汽",
+       "event": "steam"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "r_neurotoxin",
+   "name": "神经毒",
+   "rarity": "resonance",
+   "element": [
+    "毒",
+    "电"
+   ],
+   "keywords": [
+    "中毒",
+    "电攻"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {
+    "elements": [
+     "毒",
+     "电"
+    ]
+   },
+   "excludes": [],
+   "icon": "discharge",
+   "text": "中毒的单位受电攻伤害 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "poison_elec_bonus",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_lampshade",
+   "name": "灯罩",
+   "rarity": "exclusive",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "狂怒"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "fire01"
+   },
+   "excludes": [],
+   "icon": "rage",
+   "text": "天蛾人的狂怒多持续 1 回合。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "rage_turns",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_moth_to_flame",
+   "name": "扑灯蛾",
+   "rarity": "exclusive",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "吸火",
+    "燃烧"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "fire01"
+   },
+   "excludes": [],
+   "icon": "moth",
+   "text": "吸火时，被吸敌人相邻敌人身上的燃烧也一起吸走（各自受伤，全部算进护盾）。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "absorb_adjacent",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_three_mouths",
+   "name": "三张嘴",
+   "rarity": "exclusive",
+   "element": [
+    "毒"
+   ],
+   "keywords": [
+    "众口"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "poison01"
+   },
+   "excludes": [],
+   "icon": "mouth",
+   "text": "众口可以标记 3 格（原来 2 格）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "marks_max",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_bitter_medicine",
+   "name": "苦药",
+   "rarity": "exclusive",
+   "element": [
+    "毒"
+   ],
+   "keywords": [
+    "毒爆",
+    "回复"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "poison01"
+   },
+   "excludes": [],
+   "icon": "heart",
+   "text": "噤声婆毒爆时回 2 点血（原来 1 点）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "poison_burst_heal",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_ripple",
+   "name": "涟漪",
+   "rarity": "exclusive",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "水弹",
+    "推动"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "water01"
+   },
+   "excludes": [],
+   "icon": "bullet",
+   "text": "水弹把单位推 2 格（原来 1 格）。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "水弹",
+     "mod": "push_dist",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_big_wave",
+   "name": "大浪",
+   "rarity": "exclusive",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "冲浪"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "water01"
+   },
+   "excludes": [],
+   "icon": "surf",
+   "text": "冲浪冲 5 格（原来 4 格）。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "冲浪",
+     "mod": "extend",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_tripped",
+   "name": "跳闸",
+   "rarity": "exclusive",
+   "element": [
+    "电"
+   ],
+   "keywords": [
+    "触电",
+    "导体"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "elec01"
+   },
+   "excludes": [],
+   "icon": "zap",
+   "text": "触电打中导体时伤害 +1。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "触电",
+     "mod": "conductor_bonus",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_lightning_rod",
+   "name": "避雷针",
+   "rarity": "exclusive",
+   "element": [
+    "电"
+   ],
+   "keywords": [
+    "乌云"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "elec01"
+   },
+   "excludes": [],
+   "icon": "storm",
+   "text": "发条兔站在乌云里时，乌云放电不伤我方单位。",
+   "ops": [
+    {
+     "op": "faction_filter",
+     "rule": "cloud_zap_if_elec01",
+     "sides": [
+      "hero"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "r_old_watch",
+   "name": "旧怀表",
+   "rarity": "event",
+   "element": [],
+   "keywords": [
+    "生存",
+    "守护"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "hourglass",
+   "text": "“撑过 N 回合”和“守护 N 回合”的目标回合数 −1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "goal_rounds_delta",
+     "value": -1
+    }
+   ]
+  },
+  {
+   "id": "r_broken_puppet",
+   "name": "断线木偶",
+   "rarity": "event",
+   "element": [],
+   "keywords": [
+    "意图"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "dir",
+   "text": "每场第 1 回合，敌人只移动、不攻击。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "opening_no_attack",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_tooth_coin",
+   "name": "牙仙硬币",
+   "rarity": "event",
+   "element": [],
+   "keywords": [
+    "金钱"
+   ],
+   "role": "economy",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "moon",
+   "text": "每完成一个附加目标 +5 金。",
+   "ops": [
+    {
+     "op": "run_param",
+     "key": "bonus_goal_gold",
+     "value": 5
+    }
+   ],
+   "note": "附加目标在 S4 任务卡接入后生效"
+  },
+  {
+   "id": "r_broken_mirror",
+   "name": "碎镜子",
+   "rarity": "event",
+   "element": [],
+   "keywords": [
+    "金钱",
+    "击杀"
+   ],
+   "role": "economy",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "eye",
+   "text": "每场开战时标记一个敌人（种子决定）；击杀它 +10 金。",
+   "ops": [
+    {
+     "op": "add_trigger",
+     "on": "battle_start",
+     "do": {
+      "bounty": 10
+     }
+    }
+   ]
+  }
+ ]
+}
