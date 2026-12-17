@@ -1,0 +1,114 @@
+{
+ "schema": 1,
+ "id": "ev_soup",
+ "title": "一直在炖的汤",
+ "rooms": [
+  "kitchen"
+ ],
+ "room_weight": {},
+ "tags": [
+  "heal"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "锅里的汤炖了很多年，越炖越少，越炖越香。汤勺上刻着“给饿了的孩子”。你们不是孩子，但你们确实饿了。",
+ "options": [
+  {
+   "id": "A",
+   "text": "每人一碗",
+   "preview": "+2 安稳度；下一场：敌人每个敌方回合开始回 1 血（剩下的被它们舔干净了）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "enemy_regen",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "加点东西再喝",
+   "preview": "下一场：我方每回合开始回 1 血；开局多 1 只点灯者（它来尝咸淡）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "hero_regen",
+       "add": 1
+      },
+      {
+       "op": "enemy_add",
+       "kind": "lamplighter",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让噤声婆尝咸淡",
+   "preview": "−15 金；所有伤痕愈合；下一场开局敌人全部中毒 1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    },
+    {
+     "op": "heal_scars"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "poison",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "poison01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "倒掉",
+   "preview": "+20 金（把锅卖了）；−1 安稳度",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

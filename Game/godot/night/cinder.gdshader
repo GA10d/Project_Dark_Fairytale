@@ -1,6 +1,10 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float offset=0.;
+// 火的三段颜色（默认是普通火焰；灶火换成蓝白）
+uniform vec3 tip=vec3(.99,.055,.004);
+uniform vec3 body=vec3(1.68,.32,.006);
+uniform vec3 core=vec3(1.4,1.05,.164);
 varying float u;
 void vertex(){
  u=clamp(VERTEX.y,0.,1.);
@@ -11,6 +15,6 @@ void vertex(){
 }
 void fragment(){
  float heat=clamp(.86-u+.08*sin(offset+TIME*6.)+.12*NORMAL.x,0.,1.);
- ALBEDO=mix(vec3(.99,.055,.004),vec3(1.68,.32,.006),smoothstep(.08,.47,heat));
- ALBEDO+=vec3(1.4,1.05,.164)*smoothstep(.47,.72,heat);
+ ALBEDO=mix(tip,body,smoothstep(.08,.47,heat));
+ ALBEDO+=core*smoothstep(.47,.72,heat);
 }

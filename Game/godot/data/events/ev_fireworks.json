@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "id": "ev_fireworks",
+ "title": "过期的生日烟花",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {
+  "kitchen": 2
+ },
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "储物柜最里面有一盒烟花，盒子上印着“生日快乐”和“请在成人陪同下燃放”。孩子一直没等到那个成人，烟花也就一直等着。盒底压着一张字条，是孩子的字：“被炸到的人会长得更高。”",
+ "options": [
+  {
+   "id": "A",
+   "text": "在屋里放",
+   "preview": "−10 金（火柴钱）；下一场：爆炸不再伤人，改成回血（敌我都回）；烟花每轮落下 4 处（炸开时回 2 血、燃烧 +1）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "explode_heal",
+       "add": 1
+      },
+      {
+       "op": "hazard",
+       "id": "fireworks",
+       "n": 4,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拆开，只要火药",
+   "preview": "选 1 只怪物，它得到 1 道伤痕（炸到了手）；获得 1 件稀有的爆炸类遗物",
+   "effects": [
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "爆炸"
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "让天蛾人当引线",
+   "preview": "+20 金（剩下的卖掉了）；下一场：爆炸伤害 +1，而且带冲击波（推开 1 格）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "explode_dmg",
+       "add": 1
+      },
+      {
+       "op": "param",
+       "key": "explode_push",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "fire01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "留到明年",
+   "preview": "−10 金（明年也要买蛋糕）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

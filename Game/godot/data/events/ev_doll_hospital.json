@@ -1,0 +1,117 @@
+{
+ "schema": 1,
+ "id": "ev_doll_hospital",
+ "title": "布偶医院",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "heal"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "床头柜被改成了手术台，针线盒就是器械盘。缝补过的布偶排着队，每一只都少了一点什么，每一只又都多了一点别人的什么。",
+ "options": [
+  {
+   "id": "A",
+   "text": "缝好伤口",
+   "preview": "所有伤痕愈合；选 1 只怪物，它下一场不能上场（麻药还没过）",
+   "effects": [
+    {
+     "op": "heal_scars"
+    },
+    {
+     "op": "bench",
+     "target": "pick",
+     "until": "next_battle"
+    }
+   ],
+   "requires": [
+    {
+     "k": "scar_any"
+    },
+    {
+     "k": "fieldable",
+     "v": 4,
+     "op": ">="
+    }
+   ],
+   "blue": true,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "拿点棉花",
+   "preview": "−20 金；下一场：我方每回合开始回 1 血",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -20,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "hero_regen",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "换一块新布",
+   "preview": "−40 金；所有伤痕愈合；+1 安稳度",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -40
+    },
+    {
+     "op": "heal_scars"
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "scar_any"
+    },
+    {
+     "k": "gold",
+     "v": 40,
+     "op": ">="
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "捐一只眼睛",
+   "preview": "选 1 只怪物，它得到 1 道伤痕；+45 金",
+   "effects": [
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    },
+    {
+     "op": "gold",
+     "v": 45
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  }
+ ]
+}

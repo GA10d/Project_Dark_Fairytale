@@ -20,6 +20,11 @@ static var AFFIX: Dictionary = _load_json(UNITS_PATH).get("affixes", {})
 static var BASE_RS: Dictionary = make_rs(DB)
 ## 目标物（14 §3.2.4）：玻璃球、蛛丝茧……
 static var OBJ: Dictionary = _load_json("res://data/objects.json")
+## 事件、房间给一场战斗加的全场规则（16 §2、§3）：params 的说明文字、灾害定义
+static var MODS: Dictionary = _load_json("res://data/battle_mods.json")
+
+static func hazard_def(id: String) -> Dictionary:
+	return MODS.get("hazards", {}).get(id, {})
 
 ## 目标物的作用：guard（守护）/ destroy（摧毁）/ ""（不是目标物）
 ## 技能效果积木（P2，data/skill_fx.json）：按技能名查。没写的技能 = 默认选点 + [{op: attack}]
@@ -525,6 +530,9 @@ func element_unit(u, el: String) -> void:
 
 ## 地面反应：按 ground_reactions 的顺序取第一条匹配的
 func element_ground(c: Vector2i, el: String) -> void:
+	if s.hazards.size():
+		var hz := s.hazard_at(c)
+		if hz.size() and hazard_def(hz["id"]).get("detonate", []).has(el): resolve_hazard(hz)    # 火攻引爆炸弹
 	var gn := s.g(c)
 	# 余水：溺水童灵的水攻浇灭的火焰、打中的雾都变成水洼
 	if el == "水" and actor != null and unit_has_passive(actor, "leftover") and gn in ["火焰", "雾"]:
@@ -597,10 +605,25 @@ func explode(c: Vector2i) -> void:
 		set_ground(x, after, "爆炸")
 		ev.append({"t": "explode", "cell": x})
 		# 冲浪穿过别人时同一格可能站着两个单位，都要炸到
-		for u in s.units_at(x): damage(u, prm("explode_dmg"), "爆炸")
+		for u in s.units_at(x):
+			if prm("explode_heal") > 0: _explode_heal(u)
+			else: damage(u, prm("explode_dmg"), "爆炸")
 	for x in cells:
 		for d in D4: _crack(x + d)     # 爆炸震塌相邻的裂地板
 	if prm("explode_push") > 0: _shockwave(c, cells)
+	if s.hazards.size():
+		# 连环炸：爆炸范围里、旁边落着的炸弹跟着提前爆（16 §3）
+		for x in cells:
+			for d in [Vector2i.ZERO] + D4:
+				var hz := s.hazard_at(x + d)
+				if hz.size() and bool(hazard_def(hz["id"]).get("chain", false)): resolve_hazard(hz)
+
+## 爆炸回血（事件规则 explode_heal，16 §2）：爆炸不伤人，回 explode_dmg 点血；定身照样被炸开
+func _explode_heal(u) -> void:
+	if not u.alive or u.side == "target": return
+	if u.rooted > 0:
+		u.rooted = 0; status_ev(u, "unroot")
+	heal(u, prm("explode_dmg"))
 
 ## 冲击波：爆心四周、以及爆炸范围里（爆心以外）的单位，推离爆心。从远到近推。
 func _shockwave(c: Vector2i, cells: Array) -> void:
@@ -1429,6 +1452,8 @@ func aura_phase() -> void:
 	for u in s.units:
 		if u.alive and not u.wet and unit_has_prop(u, "always_wet"):
 			u.wet = true; status_ev(u, "wet")
+	if prm("enemy_regen") > 0:
+		for u in s.alive_units("enemy"): heal(u, prm("enemy_regen"))     # 事件规则：敌人每轮回血（16 §2）
 	for a in s.units.duplicate():
 		if not a.alive: continue
 		var au: Dictionary = unit_rule(a).get("aura", {})
@@ -1657,6 +1682,8 @@ func conveyor_phase() -> void:
 ## 本轮场景回合会变成危险地形的格子（AI 避开）
 func danger_cells() -> Dictionary:
 	var out := {}
+	for hz in s.hazards:
+		if not hazard_def(hz["id"]).get("resolve", []).all(func(o): return o.get("do", "") == "heal"): out[hz["cell"]] = true
 	for c in s.ground.keys():
 		if gprop(s.g(c), "danger"): out[c] = true
 		if gscene(s.g(c), "spread_fire"):
@@ -1674,6 +1701,8 @@ func start_player_turn() -> Array:
 	for u in s.units:
 		u.moved = false; u.acted = false
 		u.clock_used = false; u.move_cap = -1
+	if prm("hero_regen") > 0 and s.turn_no > 1:
+		for u in s.alive_units("hero"): heal(u, prm("hero_regen"))     # 事件规则：我方每回合回血（16 §2）
 	# 火翼：狂怒形态下，每个我方回合开始时再烧一次
 	for u in s.alive_units("hero"):
 		if u.rage > 0:     # 狂怒只有吸火给（天蛾人）
@@ -1695,6 +1724,72 @@ func fire_wings(u) -> void:
 		if t and t.side == "enemy": element_unit(t, "火")
 		elif t and t.side == "hero" and unit_has_passive(u, "scales"): _scale_ally(u, t)
 		element_ground(c, "火")
+
+# ---------------------------------------------------------------- 灾害（16 §3，陷阵之志的环境效果）
+## 场景回合一开始：落着的灾害按落下的顺序结算
+func hazard_phase() -> Array:
+	actor = null; ev = []; elec_hit = {}
+	s.phase = "scene"
+	for hz in s.hazards.duplicate():
+		if s.hazards.has(hz): resolve_hazard(hz)
+	return ev
+
+## 结算一格灾害（到时间了、被火攻引爆、被旁边的爆炸带着）。先从列表里拿掉，连环炸不会重复
+func resolve_hazard(hz: Dictionary) -> void:
+	var i := s.hazards.find(hz)
+	if i < 0: return
+	s.hazards.remove_at(i)
+	var c: Vector2i = hz["cell"]
+	var d := hazard_def(str(hz["id"]))
+	ev.append({"t": "hazard_hit", "cell": c, "id": hz["id"]})
+	for o in d.get("resolve", []):
+		var u = s.unit_at(c)
+		match str(o.get("do", "")):
+			"explode": explode(c)
+			"hit":
+				var el: String = o.get("el", "")
+				if u and u.side != "target" and int(o.get("dmg", 0)) > 0: damage(u, int(o["dmg"]), el)
+				u = s.unit_at(c)
+				if u: element_unit(u, el)
+				element_ground(c, el)
+			"zap":
+				ev.append({"t": "lightning", "cell": c})
+				elec_at(c, int(o.get("dmg", 1)))
+			"damage":
+				if u and u.side != "target": damage(u, int(o.get("dmg", 1)), str(o.get("kind", "砸")))
+			"heal":
+				if u and u.side != "target": heal(u, int(o.get("n", 1)))
+			"status":
+				if u and u.side != "target" and str(o.get("add", "")) == "burn": add_burn(u, int(o.get("n", 1)))
+			"ground":
+				if not s.blocked(c) and s.g(c) in o.get("only_on", [""]):
+					set_ground(c, str(o["to"]), str(d.get("name", "")))
+					if u: enter(u, c)
+			var x: push_error("未知的灾害结算：" + str(x))
+
+## 落下下一轮的灾害（开战时落第 1 轮的，每个场景回合末落下一轮的）。格子由战斗种子 + 轮数 + 灾害 id 决定，读档重放不变
+func drop_hazards(round_no: int) -> Array:
+	ev = []
+	for rule in s.hazard_rules:
+		var from := int(rule.get("from", 1))
+		if round_no < from or (round_no - from) % maxi(1, int(rule.get("every", 1))) != 0: continue
+		var id: String = rule["id"]
+		var d := hazard_def(id)
+		if d.is_empty(): continue
+		var cand := []
+		for y in s.h:
+			for x in s.w:
+				var c := Vector2i(x, y)
+				if s.blocked(c) or gprop(s.g(c), "fall") or c in s.spawn_points or s.hazard_at(c).size(): continue
+				if d.get("on", "open") == "floor" and (s.g(c) != "" or s.unit_at(c) != null): continue
+				cand.append(c)
+		var r := RunSeed.rng(s.battle_seed, "hazard/%s/%d" % [id, round_no])
+		RunSeed.shuffle(r, cand)
+		var cells := cand.slice(0, int(rule.get("n", 1)))
+		if cells.is_empty(): continue
+		for c in cells: s.hazards.append({"cell": c, "id": id})
+		ev.append({"t": "hazard", "cells": cells, "id": id})
+	return ev
 
 func end_enemy_round() -> void:
 	# Boss 时钟（15 §7）：每轮末倒数 1，最少到 1（到 1 的那次宣告就是大招，放完由 Flow.execute 重置）

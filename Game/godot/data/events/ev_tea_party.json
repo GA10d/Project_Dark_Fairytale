@@ -1,0 +1,115 @@
+{
+ "schema": 1,
+ "id": "ev_tea_party",
+ "title": "布偶茶话会",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {
+  "nursery": 2
+ },
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "小桌上摆着四只空杯子和一只满的。布偶们坐得笔直，在等最后一位客人。最后一位客人的椅子上，压着一张你们的照片。",
+ "options": [
+  {
+   "id": "A",
+   "text": "入座",
+   "preview": "−1 安稳度（茶是凉的，还是咸的）；从 3 件稀有遗物里选 1（心力、安稳度类）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "心力",
+      "安稳度"
+     ],
+     "choices": 3
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "喝那杯满的",
+   "preview": "+1 安稳度；选 1 只怪物，它下一场开局中毒 2",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "pick",
+       "status": "poison",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "让噤声婆往壶里加点料",
+   "preview": "−15 金；获得 1 件稀有的毒类遗物；下一场开局敌人全部中毒 1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "毒"
+     ]
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "poison",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "毒"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "把照片拿走",
+   "preview": "−10 金（布偶们要你们赔杯子）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

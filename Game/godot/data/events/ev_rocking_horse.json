@@ -1,0 +1,118 @@
+{
+ "schema": 1,
+ "id": "ev_rocking_horse",
+ "title": "摇摇马",
+ "rooms": [
+  "nursery"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "摇摇马自己在摇，越摇越快。木头眼睛里映着一片你们没见过的草原。骑上去的孩子会被带到哪里？没人知道，因为骑上去的孩子都没有回来说。",
+ "options": [
+  {
+   "id": "A",
+   "text": "骑上去",
+   "preview": "从 3 件稀有遗物里选 1（推动类）；选 1 只怪物，它下一场不能上场（还在摇）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "推动"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "bench",
+     "target": "pick",
+     "until": "next_battle"
+    }
+   ],
+   "requires": [
+    {
+     "k": "fieldable",
+     "v": 4,
+     "op": ">="
+    }
+   ],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "按住它",
+   "preview": "选 1 只怪物，它得到 1 道伤痕；+40 金（马肚子里掉出来的）",
+   "effects": [
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    },
+    {
+     "op": "gold",
+     "v": 40
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "给它上发条",
+   "preview": "−20 金；下一场：上场的怪物开局护盾 1，开局心力 +1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -20,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      },
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "让它摇",
+   "preview": "下一场开局多 1 只滚动者（摇下来的）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "roller",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

@@ -1070,3 +1070,104 @@ func test_bosses_hit() -> void:
 	var b := Flow.place_enemy(s2, "bedbeast", Vector2i(5, 5), {"boss": true})
 	Rules.new(s2).element_unit(b, "火")
 	ok(b.burn == 0, "床底的大家伙：厚被子不叠燃烧，实际 %d" % b.burn)
+
+# ---------------------------------------------------------------- 灾害、爆炸回血、每回合回血（16 §2、§3）
+func _hz_board() -> GState:
+	var s := board()
+	s.battle_seed = 12345
+	return s
+
+func test_hazard_drop_deterministic() -> void:
+	var s := _hz_board()
+	s.hazard_rules = [{"id": "bombs", "n": 5, "from": 1, "every": 1}]
+	var ev := Rules.new(s).drop_hazards(1)
+	ok(s.hazards.size() == 5 and ev.size() == 1 and ev[0]["t"] == "hazard", "炸弹雨落下 5 处")
+	var s2 := _hz_board()
+	s2.hazard_rules = s.hazard_rules
+	Rules.new(s2).drop_hazards(1)
+	ok(str(s2.hazards) == str(s.hazards), "同一个种子、同一轮落在同样的格子")
+	var s3 := _hz_board()
+	s3.hazard_rules = [{"id": "bombs", "n": 3, "from": 2, "every": 2}]
+	ok(Rules.new(s3).drop_hazards(1).is_empty() and s3.hazards.is_empty(), "第 2 轮起：第 1 轮不落")
+	Rules.new(s3).drop_hazards(2)
+	ok(s3.hazards.size() == 3, "第 2 轮落")
+	Rules.new(s3).drop_hazards(3)
+	ok(s3.hazards.size() == 3, "每 2 轮：第 3 轮不落")
+
+func test_bomb_explodes_and_chains() -> void:
+	var s := _hz_board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(2, 2))
+	var hp0 := e.hp
+	s.hazards = [{"cell": Vector2i(2, 2), "id": "bombs"}, {"cell": Vector2i(3, 2), "id": "bombs"}, {"cell": Vector2i(6, 6), "id": "bombs"}]
+	var r := Rules.new(s)
+	r.resolve_hazard(s.hazards[1])
+	ok(s.hazards.size() == 1 and s.hazards[0]["cell"] == Vector2i(6, 6), "旁边的炸弹被连环引爆，远处的还在")
+	ok(e.hp == hp0 - int(s.params["explode_dmg"]) or not e.alive, "站在炸弹上的敌人被炸")
+
+func test_fire_detonates_bomb() -> void:
+	var s := _hz_board()
+	s.hazards = [{"cell": Vector2i(4, 4), "id": "bombs"}]
+	var r := Rules.new(s)
+	r.element_ground(Vector2i(4, 4), "火")
+	ok(s.hazards.is_empty() and r.ev.any(func(x): return x["t"] == "explode"), "火攻提前引爆炸弹")
+	s.hazards = [{"cell": Vector2i(4, 4), "id": "bombs"}]
+	Rules.new(s).element_ground(Vector2i(4, 4), "水")
+	ok(s.hazards.size() == 1, "水攻不引爆")
+
+func test_explode_heal() -> void:
+	var s := _hz_board()
+	s.params["explode_heal"] = 1
+	var h := s.add_unit("water01", "hero", Vector2i(3, 3))
+	h.hp = 1
+	var e := s.add_unit("crawler", "enemy", Vector2i(5, 5))
+	e.hp = 1
+	s.ground[Vector2i(3, 3)] = "毒池"
+	s.ground[Vector2i(5, 5)] = "毒池"
+	var r := Rules.new(s)
+	r.explode(Vector2i(3, 3))
+	ok(h.alive and h.hp == mini(h.max_hp, 1 + int(s.params["explode_dmg"])), "爆炸回血：我方回血")
+	r.explode(Vector2i(5, 5))
+	ok(e.alive and e.hp > 1, "爆炸回血：敌人也回血")
+	ok(not r.ev.any(func(x): return x["t"] == "damage"), "爆炸回血：没有伤害事件")
+
+func test_hazard_hits() -> void:
+	var s := _hz_board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(1, 1))
+	s.hazards = [{"cell": Vector2i(1, 1), "id": "hail"}, {"cell": Vector2i(5, 1), "id": "drips"}, {"cell": Vector2i(6, 1), "id": "seeds"}, {"cell": Vector2i(1, 6), "id": "blocks"}, {"cell": Vector2i(2, 6), "id": "wax"}]
+	var hp0 := e.hp
+	Rules.new(s).hazard_phase()
+	ok(s.hazards.is_empty(), "灾害都结算掉了")
+	ok(not e.alive or (e.hp == hp0 - 1 and e.chill > 0), "冰雹：1 点伤害 + 冰冷")
+	ok(s.g(Vector2i(5, 1)) == "水洼", "漏水：空地变水洼")
+	ok(s.g(Vector2i(6, 1)) == "低草", "蒲公英：空地长低草")
+	ok(s.g(Vector2i(1, 6)) == "裂地板", "积木塌落：空地砸成裂地板")
+	ok(s.g(Vector2i(2, 6)) == "熔蜡", "蜡泪：空地变熔蜡")
+
+func test_hazard_flow_and_danger() -> void:
+	var s := _hz_board()
+	s.hazard_rules = [{"id": "lightning", "n": 4, "from": 1, "every": 1}]
+	var L := {"goal": "survive", "rounds": 3}
+	var fl := Flow.new(s, L)
+	fl.battle_start()
+	ok(s.hazards.size() == 4, "开战就落下第 1 轮的灾害")
+	var dc := Rules.new(s).danger_cells()
+	ok(s.hazards.all(func(hz): return dc.has(hz["cell"])), "落着灾害的格子算危险（敌人避开）")
+	var first := s.hazards.duplicate(true)
+	s.turn_no = 1
+	fl.scene_round()
+	ok(s.hazards.size() == 4 and str(s.hazards) != str(first), "场景回合：先结算，再落下一轮")
+
+func test_regen_params() -> void:
+	var s := _hz_board()
+	s.params["hero_regen"] = 1
+	s.params["enemy_regen"] = 1
+	var h := s.add_unit("water01", "hero", Vector2i(3, 3))
+	var e := s.add_unit("crawler", "enemy", Vector2i(5, 5))
+	h.hp = 1; e.hp = 1
+	var r := Rules.new(s)
+	r.start_player_turn()
+	ok(h.hp == 1, "第 1 回合不回血")
+	r.start_player_turn()
+	ok(h.hp == 2, "我方每回合开始回 1 血")
+	r.dot_phase()
+	ok(e.hp == 2, "敌人每个敌方回合开始回 1 血")

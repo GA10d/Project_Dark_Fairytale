@@ -1,0 +1,126 @@
+{
+ "schema": 1,
+ "id": "ev_campfire",
+ "title": "地毯上的篝火",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "heal"
+ ],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "room_index",
+   "v": 1,
+   "op": ">="
+  }
+ ],
+ "ready": true,
+ "text": "有人在地毯正中生了一堆篝火，用的是作业本和蜡笔。火很暖，烟很香，地毯居然没有烧着。怪物们围坐下来，谁也没说话，像一群刚放学的孩子。",
+ "options": [
+  {
+   "id": "A",
+   "text": "歇一会儿",
+   "preview": "+2 安稳度；下一场：敌人每个敌方回合开始回 1 血（它们也歇了一会儿）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "enemy_regen",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "往火里添作业本",
+   "preview": "−1 安稳度；下一场：我方每回合开始回 1 血；开局心力 +1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "hero_regen",
+       "add": 1
+      },
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让天蛾人守夜",
+   "preview": "所有伤痕愈合；天蛾人下一场开局血量 −1（一夜没睡）",
+   "effects": [
+    {
+     "op": "heal_scars"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_hp",
+       "target": "fire01",
+       "v": -1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "fire01"
+    },
+    {
+     "k": "scar_any"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "踩灭它",
+   "preview": "下一场：火星每 2 轮落下 2 处（没踩干净）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "embers",
+       "n": 2,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

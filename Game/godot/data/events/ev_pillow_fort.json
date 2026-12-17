@@ -1,0 +1,121 @@
+{
+ "schema": 1,
+ "id": "ev_pillow_fort",
+ "title": "枕头堡垒",
+ "rooms": [
+  "nursery"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "床上搭起了一座枕头堡垒，门口挂着牌子：“大人不许进。”里面很暖和，暖和得让人不想出去打仗。",
+ "options": [
+  {
+   "id": "A",
+   "text": "躲进去睡一觉",
+   "preview": "+1 安稳度；下一场开局多 1 只本房间的敌人（睡过头了）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把枕头当盾",
+   "preview": "−1 安稳度（堡垒塌了，有人哭了）；下一场：上场的怪物开局护盾 2",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "枕头大战",
+   "preview": "从 3 件稀有遗物里选 1（推动、撞击类）；下一场：撞击伤害 +1",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "推动",
+      "撞击"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "bump_dmg",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "calm",
+     "v": 3,
+     "op": ">="
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "拆掉堡垒",
+   "preview": "+20 金（枕头套里的硬币）；下一场：敌人一侧 3 格空地变成高草",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "高草",
+       "n": 3,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

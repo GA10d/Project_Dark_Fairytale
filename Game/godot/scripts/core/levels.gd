@@ -70,7 +70,8 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 	var lg: Dictionary = legend
 	var ground: Dictionary = lg.get("ground", {})
 	var s := GState.new()
-	s.room_type = str(L.get("room_type", ""))
+	# 场景：地图可以用 scene 指定另一套布景（例如后院的 Boss 在树屋里打），否则跟房子种类走
+	s.room_type = str(L.get("scene", "")) if str(L.get("scene", "")) != "" else str(L.get("room_type", ""))
 	# 障碍格放什么家具：按房子种类挑（map_legend 的 props_by_room），没有就用儿童房的
 	var props: Array = lg.get("props_by_room", {}).get(s.room_type, lg.get("props", ["prop_wardrobe"]))
 	s.battle_seed = battle_seed
@@ -133,6 +134,9 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 			for st in ["shield", "burn", "poison", "chill", "frozen", "rooted"]:
 				if d.has(st): u.set(st, int(u.get(st)) + int(d[st]))
 			if int(d.get("wet", 0)) > 0: u.wet = true
+	# 事件给的灾害（16 §3）：{id, n, from, every}
+	for hz in L.get("hazards", []):
+		if not Rules.hazard_def(str(hz.get("id", ""))).is_empty(): s.hazard_rules.append(hz)
 	var es: Dictionary = L.get("enemy_status", {})
 	if es.size():
 		for u in s.alive_units("enemy"):

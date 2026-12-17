@@ -1,0 +1,99 @@
+{
+ "schema": 1,
+ "id": "ev_growth_chart",
+ "title": "门框上的身高线",
+ "rooms": [
+  "nursery"
+ ],
+ "room_weight": {},
+ "tags": [
+  "heal"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "门框上刻着一道道身高线，旁边写着日期。线到某一年就停了。再往上很高的地方，有一道新刻痕，高得不像孩子。日期是今天。",
+ "options": [
+  {
+   "id": "A",
+   "text": "量一量你们",
+   "preview": "+2 安稳度；下一场：敌人血量 +1（它们也长高了）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "enemy_hp_bonus",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把今天那道刮掉",
+   "preview": "−15 金；下一场：生存、守护要撑的回合 −1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "goal_rounds_delta",
+       "add": -1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把伤痕也刻上去",
+   "preview": "所有伤痕愈合；−1 安稳度",
+   "effects": [
+    {
+     "op": "heal_scars"
+    },
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [
+    {
+     "k": "scar_any"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "别看",
+   "preview": "−10 金（心里记着就够了）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

@@ -3,6 +3,11 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform float width = 8.0;
 uniform int night = 0;
 uniform float show_grid = 1.0;   // 安全屋不画格子
+// 新房子（3 厨房、4 阁楼、5 地下室、6 主卧、7 后院、8 花园、9 树屋）的门缝光：门的位置、往房间里斜的程度、强度
+uniform float leak_x = 1.64;
+uniform float leak_slant = .34;
+uniform float leak_amount = 1.;
+uniform float moon = 1.;         // 西窗投在地上的红光（室外没有窗框）
 varying vec2 wp;
 void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;}
 float rnd(vec2 a){
@@ -35,6 +40,89 @@ float tree(vec2 p){
  }
  return m;
 }
+
+float fbm(vec2 a){return .5*noise2(a)+.25*noise2(a*2.03+7.1)+.125*noise2(a*4.01+3.3)+.0625*noise2(a*8.07+1.7);}
+// 新房子的地面。返回反照率，rough/spec 写回
+vec3 house(int k,float aa,out float rough,out float spec){
+ float n=fbm(wp*1.3), fine=noise2(wp*23.);
+ if(k==3){ // 厨房：黑白格油毡，磨旧、有油渍
+  vec2 q=wp*2.;
+  float chk=mod(floor(q.x)+floor(q.y),2.);
+  vec2 e=(.5-abs(fract(q)-.5))/2.;
+  float seam=stroke(min(e.x,e.y),.0015,aa);
+  vec3 c=mix(vec3(.03,.029,.03),vec3(.22,.2,.165),chk);
+  c*=.82+.3*n; c=mix(c,c*vec3(.75,.6,.42),smoothstep(.55,.8,fbm(wp*.6+9.)));
+  rough=.32+.3*fine; spec=.45;
+  return c*(1.-seam*.5);
+ }
+ if(k==4){ // 阁楼：宽木板，积灰，钉子
+  vec2 q=wp*vec2(2.6,.32); q.y+=rnd(vec2(floor(q.x),3.));
+  vec2 e=(.5-abs(fract(q)-.5))/vec2(2.6,.32);
+  float seam=stroke(min(e.x,e.y),.002,aa);
+  float b=rnd(floor(q));
+  float grain=noise2(wp*vec2(40.,1.4)+.3*noise2(wp*3.));
+  vec3 c=vec3(.27,.2,.145)*(.7+.4*b+.2*grain);
+  float dust=smoothstep(.45,.75,fbm(wp*.8+2.));
+  c=mix(c,vec3(.38,.35,.31),dust*.5);
+  vec2 nl=abs(fract(q*vec2(1.,3.))-vec2(.5,.08));
+  float nail=1.-smoothstep(.0,.03,length(nl/vec2(2.6,.96)));
+  rough=.78+.18*dust; spec=.2;
+  return c*(1.-seam*.6)+vec3(.08)*nail;
+ }
+ if(k==5){ // 地下室：水泥板，裂缝，水渍，霜
+  vec2 q=wp*.5;
+  vec2 e=(.5-abs(fract(q)-.5))*2.;
+  float seam=stroke(min(e.x,e.y),.004,aa);
+  float crack=stroke(noise2(wp*1.7)-.5,.006,aa*2.)*step(.55,noise2(wp*.4+5.));
+  vec3 c=vec3(.21,.215,.22)*(.7+.45*n+.08*fine);
+  float wet=smoothstep(.55,.72,fbm(wp*.45+1.));
+  c=mix(c,vec3(.05,.065,.075),wet*.7);
+  float frost=smoothstep(.62,.8,fbm(wp*.9+13.));
+  c=mix(c,vec3(.42,.5,.56),frost*.5);
+  rough=mix(.85,.25,max(wet,frost*.6)); spec=.3+wet*.3;
+  return c*(1.-seam*.55)*(1.-crack*.6);
+ }
+ if(k==6){ // 主卧：深紫地毯，菱形暗纹，边上一圈金线
+  float d=max(abs(wp.x),abs(wp.y));
+  vec2 r=vec2(wp.x+wp.y,wp.x-wp.y)*.7071*1.5;
+  vec2 g=abs(fract(r)-.5);
+  float lattice=stroke(min(g.x,g.y),.03,aa*1.5);
+  float rose=1.-smoothstep(.1,.13,length(fract(r)-.5));
+  vec3 c=vec3(.2,.085,.17)*(.85+.25*fine+.15*n);
+  c=mix(c,vec3(.3,.13,.22),lattice*.6+rose*.5);
+  float bord=stroke(d-(width*.5-.35),.05,aa)+stroke(d-(width*.5-.18),.02,aa);
+  c=mix(c,vec3(.5,.34,.15),clamp(bord,0.,1.));
+  rough=.95; spec=.1;
+  return c;
+ }
+ if(k==7||k==8){ // 后院：草皮和泥地；花园：翻过的土垄和砖砌小路
+  float blade=noise2(wp*vec2(60.,8.))*noise2(wp*vec2(9.,55.));
+  vec3 grass=mix(vec3(.05,.085,.04),vec3(.11,.17,.07),n)*(.75+.6*blade);
+  vec3 dirt=vec3(.1,.075,.055)*(.8+.4*fine);
+  float bare=smoothstep(.5,.66,fbm(wp*.5+4.));
+  vec3 c=mix(grass,dirt,bare);
+  if(k==8){
+   float row=.5+.5*sin(wp.y*6.28*1.6);
+   c=mix(dirt*(.7+.5*row),grass,smoothstep(.55,.75,n)*.6);
+   vec2 bq=wp*vec2(4.,8.); bq.x+=.5*mod(floor(bq.y),2.);
+   vec2 be=(.5-abs(fract(bq)-.5))/vec2(4.,8.);
+   float path=smoothstep(width*.5+.02,width*.5+.06,max(abs(wp.x),abs(wp.y)));
+   vec3 brick=vec3(.2,.08,.06)*(.75+.45*rnd(floor(bq)))*(1.-.6*stroke(min(be.x,be.y),.003,aa));
+   c=mix(c,brick,path);
+  }
+  rough=.95; spec=.1;
+  return c;
+ }
+ // 9 树屋：短而不齐的粗木板，板缝里是黑的
+ vec2 q=wp*vec2(3.3,.55); q.y+=rnd(vec2(floor(q.x),7.))*1.7;
+ vec2 e=(.5-abs(fract(q)-.5))/vec2(3.3,.55);
+ float gap=1.-smoothstep(.006,.022,min(e.x,e.y));
+ float b=rnd(floor(q));
+ float grain=noise2(wp*vec2(30.,2.)+.5*noise2(wp*4.));
+ vec3 c=mix(vec3(.2,.13,.08),vec3(.14,.1,.075),b)*(.7+.3*grain+.1*n);
+ rough=.85; spec=.18;
+ return c*(1.-gap*.85);
+}
 void fragment(){
  float h=width*.5;
  vec2 p=wp+h;
@@ -66,6 +154,11 @@ void fragment(){
 ALBEDO=wood*(1.-joint*.46)*(.5+.5*inside)*.35;
  ROUGHNESS=night==1?.32+grain*.24:.69+board*.19;
  SPECULAR=night==1?.37:.27;
+ if(night>=3){
+  float r,sp;
+  ALBEDO=house(night,aa,r,sp)*(.5+.5*inside)*.8;
+  ROUGHNESS=r; SPECULAR=sp;
+ }
 vec3 ink=vec3(.036,.091,.142);
  vec3 e=ink*(grid*inside*.42+stroke(sd,.011,aa)*.86)*show_grid;
  // West sash. Coordinates in the window plane; projected to the floor along the moon direction.
@@ -76,13 +169,13 @@ vec3 ink=vec3(.036,.091,.142);
  float sh=0.;
  if(cut>.0){sh=tree(uv);}
  vec3 reflected=vec3(.267,.013,.022)*(1.-smoothstep(-.33,1.56,p.x));
- e+=reflected*cut*frame*(1.-sh*.46)*(.46+grain*.11);
+ e+=moon*reflected*cut*frame*(1.-sh*.46)*(.46+grain*.11);
  e+=reflected*.14*exp(-.32*dot(uv-vec2(0.,1.3),uv-vec2(0.,1.3)));
  if(night!=2){
   float path=p.y+1.18;
-  float lateral=wp.x-1.64+.34*path;
+  float lateral=wp.x-leak_x+leak_slant*path;
   float leak=(1.-smoothstep(.145,.21,abs(lateral)))*(1.-smoothstep(2.83,3.12,path));
-  e+=vec3(.43,.14,.034)*(leak*.72+.28*exp(-lateral*lateral*3.))*exp(-path*.38);
+  e+=leak_amount*vec3(.43,.14,.034)*(leak*.72+.28*exp(-lateral*lateral*3.))*exp(-path*.38);
  }
  EMISSION=e;
 }

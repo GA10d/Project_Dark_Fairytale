@@ -509,6 +509,10 @@ static func apply_mods(run: RunState, card: Dictionary, m: Dictionary, mods: Arr
 				card["hero_mods"] = hm
 			"param":
 				card["ops"].append(["event", {"op": "add_param", "key": md["key"], "value": int(md.get("add", 0))}])
+			"hazard":
+				var hz: Array = card.get("hazards", [])
+				hz.append({"id": str(md["id"]), "n": int(md.get("n", 1)), "from": int(md.get("from", 1)), "every": int(md.get("every", 1))})
+				card["hazards"] = hz
 			"no_bonus":
 				card["bonus"] = []
 			"bonus_mult":
@@ -721,7 +725,7 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 		rows.append(row)
 	var L := {"id": card["map"], "title": card["title"], "sub": ROOMS.get(card["room_type"], {}).get("name", ""), "map": rows,
 		"goal": goal["type"], "rounds": int(goal.get("rounds", 0)), "music_base": int(m.get("music_base", 1)) + (1 if card.get("nightmare", false) else 0),
-		"spawn_max": int(card.get("spawn_max", 2)), "ops": card.get("ops", []), "props": m.get("props", {}), "card": card, "room_type": str(card.get("room_type", ""))}
+		"spawn_max": int(card.get("spawn_max", 2)), "ops": card.get("ops", []), "props": m.get("props", {}), "card": card, "room_type": str(card.get("room_type", "")), "scene": str(m.get("scene", ""))}
 	match goal["type"]:
 		"sweep": L["motto"] = "PURGE"; L["motto_sub"] = "消灭所有敌人"
 		"survive": L["motto"] = "SURVIVE"; L["motto_sub"] = "撑过 %d 回合" % L["rounds"]
@@ -767,6 +771,7 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 		sg[Vector2i(int(p[0]), int(p[1]))] = card["start_ground"][k]
 	L["start_ground"] = sg
 	if card.has("enemy_status"): L["enemy_status"] = card["enemy_status"].duplicate()
+	if card.has("hazards"): L["hazards"] = card["hazards"].duplicate(true)
 	L["hero_mods"] = hero_mods(card, run)
 	return L
 

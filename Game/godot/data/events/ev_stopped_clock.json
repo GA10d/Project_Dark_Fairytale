@@ -1,0 +1,113 @@
+{
+ "schema": 1,
+ "id": "ev_stopped_clock",
+ "title": "停摆的老座钟",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "座钟停在 3 点 17 分。孩子说过，3 点 17 分是“大人回家的时间”。钟摆后面贴着一张便利贴：“别修我。”",
+ "options": [
+  {
+   "id": "A",
+   "text": "把指针往回拨",
+   "preview": "−1 安稳度；下一场：生存、守护要撑的回合 −1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "goal_rounds_delta",
+       "add": -1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "上发条",
+   "preview": "下一场：开局心力 +2；敌人每个敌方回合开始回 1 血",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 2
+      },
+      {
+       "op": "param",
+       "key": "enemy_regen",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把心力喂给它",
+   "preview": "−20 金；从 3 件稀有的心力类遗物里选 1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -20
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "心力"
+     ],
+     "choices": 3
+    }
+   ],
+   "requires": [
+    {
+     "k": "relic_tag",
+     "v": "心力",
+     "n": 1
+    },
+    {
+     "k": "gold",
+     "v": 20,
+     "op": ">="
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "撕掉便利贴",
+   "preview": "本房间首领战：首领血量 +1（它被吵醒了）",
+   "effects": [
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "boss_boost",
+       "hp": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

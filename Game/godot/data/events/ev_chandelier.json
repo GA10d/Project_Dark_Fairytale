@@ -1,0 +1,128 @@
+{
+ "schema": 1,
+ "id": "ev_chandelier",
+ "title": "蜡烛吊灯",
+ "rooms": [
+  "attic"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "阁楼正中挂着一盏蜡烛吊灯，二十根蜡烛同时燃着，蜡油像雨一样往下滴。没有人点过它们。它们烧了很久，一点都没有变短。",
+ "options": [
+  {
+   "id": "A",
+   "text": "吹灭",
+   "preview": "+1 安稳度；下一场：蜡泪每 2 轮落下 3 处（空地变熔蜡，单位定身）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "wax",
+       "n": 3,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把吊灯剪下来",
+   "preview": "+35 金；下一场：蜡泪每轮落下 4 处",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 35
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "wax",
+       "n": 4,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让天蛾人吸走火",
+   "preview": "从 3 件稀有遗物里选 1（火、吸火类）；下一场：蜡泪每轮落下 2 处",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "火",
+      "吸火"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "wax",
+       "n": 2,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "fire01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "站在灯下许愿",
+   "preview": "+1 安稳度；选 1 只怪物，它下一场开局定身 1（愿望太重了）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "pick",
+       "status": "rooted",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  }
+ ]
+}

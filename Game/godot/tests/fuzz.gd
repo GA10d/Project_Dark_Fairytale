@@ -10,6 +10,7 @@ static var GROUNDS: Array = [""] + Rules.DB["terrain"].keys()   # 规则表里�
 var relic_mode := false
 var skill_mode := false
 var foes_mode := false       # 敌人模式：开局敌人和增援换成随机种类（所有 enemy_ai.json 里的敌人，15 的新敌人也在里面）
+var hazard_mode := false      # 灾害模式（16 §3）：每局随机 1~2 种灾害（炸弹雨、冰雹……），一半的局爆炸回血 / 每回合回血
 var terrain_mode := false     # 地形模式：开局在空地上随机撒地形批次 A（P4-B），看推动、坠落、推送的不变式
 const BATCH_A := ["冰面", "毒冰", "冰刺", "水流↑", "水流→", "水流↓", "水流←", "熔蜡", "蜡块", "坑洞", "裂地板", "玩具轨道↑", "玩具轨道→", "玩具轨道↓", "玩具轨道←", "泥"]
 var skill_use := {}           # 技能模式：每个技能被带了几次
@@ -32,6 +33,7 @@ func _ready() -> void:
 	skill_mode = args.size() > 2 and "skills" in args[2]
 	terrain_mode = args.size() > 2 and "terrain" in args[2]
 	foes_mode = args.size() > 2 and "foes" in args[2]
+	hazard_mode = args.size() > 2 and "hazards" in args[2]
 	var t0 := Time.get_ticks_msec()
 	ev_hash.start(HashingContext.HASH_MD5)
 	for gi in games:
@@ -71,7 +73,7 @@ func _random_foes(L0: Dictionary) -> Dictionary:
 	var L := L0.duplicate(true)
 	var kinds: Array = EnemyAI.DB.get("units", {}).keys()
 	kinds.sort()
-	var afx: Array = Rules.AFFIX.keys()
+	var afx: Array = Rules.AFFIX.keys().filter(func(k): return not str(k).begins_with("_"))   # 跳过 _doc
 	afx.sort()
 	var es := []
 	for e in L.get("enemies", []):
@@ -120,11 +122,19 @@ func _play(li: int, team: Array, sd: int, rel := []) -> String:
 			var gname: String = BATCH_A[rng.randi_range(0, BATCH_A.size() - 1)]
 			s.ground[c] = gname
 			if s.has_dur(gname): s.gtime[c] = s.dur(gname)
+	if hazard_mode:
+		var ids: Array = Rules.MODS["hazards"].keys()
+		ids.sort()
+		for k in rng.randi_range(1, 2):
+			s.hazard_rules.append({"id": ids[rng.randi_range(0, ids.size() - 1)], "n": rng.randi_range(2, 7), "from": rng.randi_range(1, 2), "every": rng.randi_range(1, 2)})
+		for key in ["explode_heal", "hero_regen", "enemy_regen"]:
+			if rng.randf() < 0.3: s.params[key] = 1
 	flow = Flow.new(s, L)
 	step_log = []
 	globe_pos = {}
 	for g in s.alive_units("target"): globe_pos[g.uid] = g.pos
 	cur = "L%d seed %d team %s relics %s" % [li + 1, sd, "+".join(team), ",".join(rel)]
+	if hazard_mode: cur += " hazards %s" % str(s.hazard_rules)
 	if skill_mode: cur += " loadouts %s" % str(s.alive_units("hero").map(func(h): return h.loadout))
 	# 开局：遗物开战触发器，敌人原地宣告，排第一波增援
 	_ev("开战", flow.battle_start())
@@ -294,6 +304,13 @@ func _check(where: String) -> bool:
 	for m in s.marks:
 		if not s.in_bounds(m): return _fail("%s：众口标记在界外 %s" % [where, m])
 	if s.marks.size() > int(s.params["marks_max"]): return _fail("%s：众口标记超过上限 %d 个" % [where, s.marks.size()])
+	var hz_seen := {}
+	for hz in s.hazards:
+		var hc: Vector2i = hz["cell"]
+		if hz_seen.has(hc): return _fail("%s：同一格落了两个灾害 %s" % [where, hc])
+		hz_seen[hc] = true
+		if not s.in_bounds(hc) or s.props.has(hc): return _fail("%s：灾害落在界外或障碍上 %s" % [where, hc])
+		if Rules.hazard_def(str(hz["id"])).is_empty(): return _fail("%s：未知灾害 %s" % [where, hz["id"]])
 	if s.bounty_uid >= 0 and (s.unit(s.bounty_uid) == null or s.unit(s.bounty_uid).side != "enemy"): return _fail("%s：碎镜子标记的不是敌人" % where)
 	return true
 

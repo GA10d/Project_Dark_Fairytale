@@ -1,0 +1,113 @@
+{
+ "schema": 1,
+ "id": "ev_bats",
+ "title": "房梁上的蝙蝠",
+ "rooms": [
+  "attic"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "房梁上倒挂着一排蝙蝠——你们以为是蝙蝠。走近一看，是一排倒挂着的旧雨伞，每一把伞上都有一双眼睛。",
+ "options": [
+  {
+   "id": "A",
+   "text": "撑开一把",
+   "preview": "获得 1 件稀有遗物（推动、风攻类）；下一场开局多 1 只本房间的敌人",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "推动",
+      "风攻"
+     ]
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拍手吓走它们",
+   "preview": "−1 安稳度（被吓到的是你们）；下一场：开局心力 +1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "开灯",
+   "preview": "−10 金；下一场：敌人一侧 3 格空地变成乌云",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "乌云",
+       "n": 3,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "悄悄退出去",
+   "preview": "下一场没有附加目标",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "no_bonus"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

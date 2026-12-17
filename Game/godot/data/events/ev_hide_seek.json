@@ -1,0 +1,112 @@
+{
+ "schema": 1,
+ "id": "ev_hide_seek",
+ "title": "捉迷藏",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {
+  "nursery": 2
+ },
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "“一、二、三……”有人在衣柜里数数，数得很慢，像在等你们藏好。数到一百他就会出来找。孩子以前玩这个总是赢——因为从来没人来找他。",
+ "options": [
+  {
+   "id": "A",
+   "text": "藏好",
+   "preview": "下一场：部署区附近 5 格空地变成高草；没有附加目标",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "高草",
+       "n": 5,
+       "where": "near_deploy"
+      },
+      {
+       "op": "no_bonus"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "去找他",
+   "preview": "+1 安稳度；下一场开局多 1 只精英（你们找到的不是他）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start",
+       "elite": true
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让噤声婆替他数",
+   "preview": "−15 金；获得 1 件普通遗物；下一场开局敌人全部中毒 1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    },
+    {
+     "op": "relic",
+     "tier": "common"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "poison",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "poison01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "不玩了",
+   "preview": "−15 金（衣柜里传来很失望的叹气）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

@@ -55,6 +55,22 @@ func go() -> void:
 	cor.event_report = {}
 	cor.refresh()
 	await shot("e4_cards_mods")
+	# 新事件：带插画、炸弹雨、遗物三选一
+	run.phase = "event"
+	run.event = "ev_air_raid"
+	run.mods_next = []
+	cor.refresh()
+	await shot("e5_air_raid")
+	cor._choose_event("A", "")
+	await shot("e6_air_raid_result")
+	cor.event_report = {}
+	cor.refresh()
+	await shot("e7_cards_bombs")
+	run.phase = "event"
+	run.event = "ev_fireworks"
+	run.mods_next = []
+	cor.refresh()
+	await shot("e8_fireworks")
 	# 第三场：噩梦
 	run.node_index = nodes.find("battle_nm")
 	Expedition.enter_node(run)

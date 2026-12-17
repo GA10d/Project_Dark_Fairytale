@@ -36,7 +36,8 @@
   "opening_no_attack": 0,
   "hide_intent_dmg_turn1": 0, "pull_max": 8,
   "fall_big_dmg": 3, "spike_dmg": 1, "slide_max": 16,
-  "grass_armor": 0, "wind_anchor": 0, "push_clears_gas": 0, "fuse": 0, "elec_guard": 0
+  "grass_armor": 0, "wind_anchor": 0, "push_clears_gas": 0, "fuse": 0, "elec_guard": 0,
+  "explode_heal": 0, "hero_regen": 0, "enemy_regen": 0
  },
  "explode": {"to": ""},
  "terrain": {

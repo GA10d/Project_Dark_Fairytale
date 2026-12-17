@@ -78,6 +78,10 @@ var phase := ""
 ## 附加目标和结算用的计数（14 §6.2 counters）：hand_kills、env_kills、burning_kills、hero_downs、
 ## hero_dmg（扣掉护盾以后的掉血）、explosions、blocks（堵住出生的次数）。只计数，不影响结算。
 var stats := {}
+## 灾害（16 §3，data/battle_mods.json 的 hazards）：这一场生效的灾害规则 [{id, n, from, every}]（开战后只读，克隆时共用），
+## 和已经落下、等下一轮场景回合结算的格子 [{cell, id}]（提前一轮显示，陷阵之志的环境效果）
+var hazard_rules: Array = []
+var hazards: Array = []
 
 func clone() -> GState:
 	var s := GState.new()
@@ -92,7 +96,14 @@ func clone() -> GState:
 	s.rs = rs; s.relics = relics; s.battle_seed = battle_seed
 	s.bounty_uid = bounty_uid; s.bounty_gold = bounty_gold; s.gold = gold
 	s.phase = phase; s.stats = stats.duplicate()
+	s.hazard_rules = hazard_rules; s.hazards = hazards.duplicate(true)
 	return s
+
+## 这一格上落下的灾害（没有返回 {}）
+func hazard_at(c: Vector2i) -> Dictionary:
+	for hz in hazards:
+		if hz["cell"] == c: return hz
+	return {}
 
 func bump(key: String, n := 1) -> void:
 	stats[key] = int(stats.get(key, 0)) + n

@@ -1,0 +1,127 @@
+{
+ "schema": 1,
+ "id": "ev_gingerbread",
+ "title": "烤箱里的姜饼人",
+ "rooms": [
+  "kitchen"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "烤箱的玻璃门上贴着一张小脸，是姜饼人，他在里面敲门：“让我出去，我已经熟了，再烤就焦了。”计时器上还剩 99 分钟。",
+ "options": [
+  {
+   "id": "A",
+   "text": "开门放他出来",
+   "preview": "获得 1 件普通遗物（他把糖纽扣送给你们）；下一场：火星每轮落下 3 处",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "embers",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "吃掉他",
+   "preview": "+1 安稳度；选 1 只怪物，它下一场开局燃烧 1（太烫了）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "pick",
+       "status": "burn",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "让天蛾人进去陪他",
+   "preview": "从 3 件稀有的火类遗物里选 1；天蛾人下一场开局血量 −1",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "火",
+      "火焰"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_hp",
+       "target": "fire01",
+       "v": -1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "fire01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "把计时器拨到 0",
+   "preview": "−10 金；下一场：火星每 2 轮落下 2 处",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "embers",
+       "n": 2,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}
