@@ -1,0 +1,92 @@
+{
+ "schema": 1,
+ "id": "ev_full_tub",
+ "title": "放满的浴缸",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "浴缸里的水放满了，还冒着热气，水面上漂着一只小黄鸭。水底很深，深得不像浴缸。",
+ "options": [
+  {
+   "id": "A",
+   "text": "泡一泡",
+   "preview": "伤痕全部治好；下一场上场的怪物开局潮湿",
+   "effects": [
+    {
+     "op": "heal_scars"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "wet",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拔掉塞子",
+   "preview": "+10 金（塞子上缠着硬币）；下一场敌人一侧 3 格空地变成水洼",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 10
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 3,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让溺水童灵进去",
+   "preview": "+1 安稳度；水属性怪物下一场开局护盾 2",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "$elem:水",
+       "status": "shield",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "水"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

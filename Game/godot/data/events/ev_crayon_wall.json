@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "id": "ev_crayon_wall",
+ "title": "蜡笔墙",
+ "rooms": [
+  "nursery"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "床头的墙上画满了蜡笔画：太阳、房子、一家人。最边上有一块空白，旁边放着一支还没用完的黑蜡笔。",
+ "options": [
+  {
+   "id": "A",
+   "text": "画一扇门",
+   "preview": "获得 1 件普通遗物；−1 安稳度（墙上多了一扇打不开的门）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common"
+    },
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "画一个朋友",
+   "preview": "下一场上场的怪物开局护盾 1",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "擦掉",
+   "preview": "+20 金；下一场所有低草、高草消失（画上去的草被擦掉了）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "低草",
+        "高草"
+       ],
+       "to": ""
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让天蛾人烧掉那张全家福",
+   "preview": "获得 1 件稀有的火类遗物；−1 安稳度",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "火"
+     ]
+    },
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "fire01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

@@ -1,0 +1,99 @@
+{
+ "schema": 2,
+ "id": "bath_04",
+ "room": "",
+ "room_type": "bathroom",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "打翻的沐浴露",
+ "sub": "",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  ".~bb..~.",
+  "..b..bb.",
+  ".#..~.#.",
+  "..bb..b.",
+  ".~..bb~.",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    0,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    7,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

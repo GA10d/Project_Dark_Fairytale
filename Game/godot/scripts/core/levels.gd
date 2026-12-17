@@ -52,6 +52,10 @@ static func load_map(id: String) -> Dictionary:
 		var raw_t: Dictionary = m["target_count"]
 		for k in raw_t: tc[int(k)] = int(raw_t[k])
 		L["target_count"] = tc
+	var obs := []     # 模板里的目标物是 {kind, pos}；build_from 要 [种类, 格子]
+	for o in m.get("objects", []):
+		obs.append([str(o["kind"]), Vector2i(int(o["pos"][0]), int(o["pos"][1]))] if o is Dictionary else o)
+	L["objects"] = obs
 	return L
 
 static func rewards_of(L: Dictionary) -> Array:

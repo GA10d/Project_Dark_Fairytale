@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "id": "ev_blackout",
+ "title": "停电",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "啪的一声，整栋房子都黑了。冰箱不响了，钟也不走了。黑暗里，有东西在慢慢挪动家具。",
+ "options": [
+  {
+   "id": "A",
+   "text": "摸黑走",
+   "preview": "+15 金（地上捡的）；下一场开局 4 格空地变成雾",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 4,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "点蜡烛",
+   "preview": "−10 金；+1 安稳度",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 10
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让发条兔当灯",
+   "preview": "下一场开局心力 +1",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

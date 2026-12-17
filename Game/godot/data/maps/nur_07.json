@@ -1,0 +1,100 @@
+{
+ "schema": 2,
+ "id": "nur_07",
+ "room": "",
+ "room_type": "nursery",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "被窝帐篷",
+ "sub": "",
+ "music_base": 2,
+ "map": [
+  "#S.##.S#",
+  "..,..,..",
+  ".\"%..%\".",
+  "..%G.%..",
+  ".\"....\".",
+  "S.#..#.S",
+  "#.,..,.#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "guard",
+   "rounds": 5
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "guard",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

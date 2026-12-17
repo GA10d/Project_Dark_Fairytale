@@ -1,0 +1,101 @@
+{
+ "schema": 1,
+ "id": "ev_humid",
+ "title": "回南天",
+ "rooms": [
+  "nursery",
+  "garden"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "墙壁在出汗，地毯摸上去是软的。一夜之间，地板缝里长出了一层绿茸茸的东西。",
+ "options": [
+  {
+   "id": "A",
+   "text": "开窗通风",
+   "preview": "−1 安稳度（风很冷）；下一场所有低草、高草消失",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "低草",
+        "高草"
+       ],
+       "to": ""
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "由它长",
+   "preview": "+15 金；下一场开局 6 格空地变成低草",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "低草",
+       "n": 6,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "烧掉霉斑",
+   "preview": "获得 1 件普通的火类遗物；下一场敌人一侧 4 格空地变成低草（好烧）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common",
+     "tags": [
+      "火"
+     ]
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "低草",
+       "n": 4,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

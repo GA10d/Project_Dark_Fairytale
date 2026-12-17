@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "id": "ev_counting_sheep",
+ "title": "数羊",
+ "rooms": [
+  "nursery"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "有个声音在黑暗里数羊：“九十七、九十八……”每数一只，床边就多一团棉花。它停下来问你们：要不要接着数？",
+ "options": [
+  {
+   "id": "A",
+   "text": "接着数下去",
+   "preview": "+1 安稳度；−15 金（数到一百才停，棉花把钱包塞满了，掏不出来）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "gold",
+     "v": -15
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 15
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "数到一半睡着了",
+   "preview": "下一场开局心力 +2",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把羊卖掉",
+   "preview": "+30 金；−1 安稳度",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    },
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让发条兔替它数",
+   "preview": "发条兔数得又快又准：+1 安稳度，+15 金",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "gold",
+     "v": 15
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

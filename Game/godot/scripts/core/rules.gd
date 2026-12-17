@@ -372,6 +372,12 @@ func damage(u, amount: int, kind: String) -> void:
 	if u.rooted > 0 and kind == "爆炸":
 		u.rooted = 0; status_ev(u, "unroot")
 	var a := amount
+	if u.side == "hero" and prm("grass_armor") > 0 and s.g(u.pos) == "高草" and not kind in ["燃烧", "中毒"]:
+		a = maxi(0, a - prm("grass_armor"))     # 压花：站在高草里受伤 −1（燃烧、中毒不算）
+		relic_ev("r_pressed_flower", u.pos)
+		if a <= 0:
+			ev.append({"t": "immune", "uid": u.uid, "kind": kind})
+			return
 	var absorbed := mini(u.shield, a)
 	u.shield -= absorbed; a -= absorbed
 	if kind == "燃烧" and a > 0:
@@ -457,6 +463,10 @@ func _fx_apply(u, row: Dictionary, c: Vector2i, n: int) -> void:
 		"explode": explode(c)
 		"add_poison": add_poison(u, n)
 		"poison_burst": if u.alive: poison_burst(u)
+		"zap":
+			# 在这一格放一次电（浴霸：泡沫上的单位每个场景回合挨电，顺导体传）
+			ev.append({"t": "lightning", "cell": c})
+			elec_at(c, n)
 		"freeze":
 			# 冻结：n 轮；宣告的攻击取消（R5 §3.1）
 			u.frozen = maxi(u.frozen, n)
@@ -658,6 +668,9 @@ func elec_at(c: Vector2i, dmg: int) -> void:
 			relic_ev("r_metallic", c)
 	ev.append({"t": "zap", "cells": net, "origin": c})
 	# 接地：带接地的单位自己是导体、在这张网里时，网里的我方单位不挨电
+	# 保险丝：每场第一次导电（网 > 1 格），我方单位不挨电
+	var fuse: bool = net.size() > 1 and prm("fuse") > 0
+	if fuse: s.params["fuse"] = 0
 	var ground_by = null
 	for x in net:
 		var p = s.unit_at(x)
@@ -674,6 +687,10 @@ func elec_at(c: Vector2i, dmg: int) -> void:
 				ev.append({"t": "immune", "uid": u.uid, "kind": "电"})
 				relic_ev("r_lightning_rod", x)
 				continue
+			if dmg > 0 and fuse and u.side == "hero":
+				ev.append({"t": "immune", "uid": u.uid, "kind": "电"})
+				relic_ev("r_fuse_wire", x)
+				continue
 			if dmg > 0 and u.wet and s.filtered("wet_elec", u.side):
 				ev.append({"t": "immune", "uid": u.uid, "kind": "电"})
 				relic_ev("r_rubber_boots", x)
@@ -683,6 +700,12 @@ func elec_at(c: Vector2i, dmg: int) -> void:
 			if u.poison > 0 and dmg > 0 and prm("poison_elec_bonus") > 0:
 				d += prm("poison_elec_bonus")      # 神经毒
 				relic_ev("r_neurotoxin", x)
+			if actor != null and actor.side == "enemy" and u.side == "hero" and prm("elec_guard") > 0 and d > 0:
+				d = maxi(0, d - prm("elec_guard"))     # 漏电保护：敌人放的电对我方 −1
+				relic_ev("r_rcd", x)
+				if d <= 0:
+					ev.append({"t": "immune", "uid": u.uid, "kind": "电"})
+					continue
 			damage(u, d, "电")
 	element_ground(c, "电")
 
@@ -703,7 +726,7 @@ func _trail(u, c: Vector2i) -> void:
 ## 阵营过滤 "terrain:地形名"：这种地形的进入 / 离开 / 站立效果对这个阵营不生效（防火睡衣）
 func _exempt(u, gname: String) -> bool:
 	if s.filtered("terrain:" + gname, u.side):
-		relic_ev("r_fireproof_pjs" if gname == "火焰" else "", u.pos)
+		relic_ev({"火焰": "r_fireproof_pjs", "水洼": "r_shower_cap"}.get(gname, ""), u.pos)
 		return true
 	return false
 
@@ -743,6 +766,9 @@ func push(u, dir: Vector2i, dist := 1) -> void:
 		moved = true
 		left -= 1
 		if _land_check(u, from): return
+		if actor != null and actor.side == "hero" and prm("push_clears_gas") > 0 and s.g(to) in ["雾", "毒雾"]:
+			set_ground(to, "", "吹散")         # 开着的窗：我方推着单位穿过雾、毒雾，把它们吹散
+			relic_ev("r_open_window", to)
 		var gn := s.g(to)
 		var sliding: bool = gprop(gn, "slide") or slides(u)
 		if gprop(gn, "stop") or (left <= 0 and not sliding): break
@@ -1541,6 +1567,9 @@ func _intent_push(e, sk: String, t, d: Vector2i) -> void:
 	if mode == "" or t == null or not t.alive or t.side == "target": return
 	var dir: Vector2i = d if mode == "forward" else dominant(t.pos - e.pos)
 	if dir == Vector2i.ZERO: return
+	if EnemyAI.elem(sk) == "风" and t.side == "hero" and prm("wind_anchor") > 0:
+		relic_ev("r_pinwheel", t.pos)       # 纸风车：敌人的风攻推不动我方
+		return
 	push(t, dir, int(Rules.FX.get(sk, {}).get("push_dist", 1)) + (prm("wind_push_add") if EnemyAI.elem(sk) == "风" else 0))
 
 ## 敌人攻击打中一格：伤害（类型 = 元素，没有元素 = 物理），再上元素；with_ground = 也对地面结算元素

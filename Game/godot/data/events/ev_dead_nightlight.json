@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "id": "ev_dead_nightlight",
+ "title": "夜灯没电了",
+ "rooms": [
+  "nursery"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "插在墙上的小夜灯一闪一闪，然后灭了。黑暗从床底下慢慢漫出来，地板上的玩具影子都长了一截。",
+ "options": [
+  {
+   "id": "A",
+   "text": "换电池",
+   "preview": "−20 金；+1 安稳度",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -20
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 20
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "让发条兔充电",
+   "preview": "获得 1 件普通的电类遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common",
+     "tags": [
+      "电"
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "C",
+   "text": "摸黑走",
+   "preview": "+15 金（地上捡的）；下一场开局 4 格空地变成雾",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 4,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

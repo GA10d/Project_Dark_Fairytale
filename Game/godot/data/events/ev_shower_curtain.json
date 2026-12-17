@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "id": "ev_shower_curtain",
+ "title": "浴帘后面",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "浴帘拉着，后面有个影子一动不动。水龙头没关，水一直在流。",
+ "options": [
+  {
+   "id": "A",
+   "text": "拉开",
+   "preview": "获得 1 件稀有遗物；下一场开局多 1 只本房间的精英敌人",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "elite": true,
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "不拉",
+   "preview": "−1 安稳度（它一直在那里）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "隔着浴帘放电",
+   "preview": "+30 金；下一场开局敌人全部潮湿 1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "wet",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

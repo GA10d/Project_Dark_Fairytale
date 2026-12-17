@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "id": "ev_ceiling_leak",
+ "title": "天花板漏水",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "天花板上鼓起一块，水正一滴一滴往下掉，落点越来越密。顺着水渍看过去，有一根电线也泡在里面。",
+ "options": [
+  {
+   "id": "A",
+   "text": "不管它",
+   "preview": "下一场敌人一侧 5 格空地变成水洼",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 5,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拿盆接住",
+   "preview": "+10 金（盆底有硬币）；下一场部署区附近 2 格空地变成水洼",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 10
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 2,
+       "where": "near_deploy"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "顺着电线找下去",
+   "preview": "获得 1 件普通的电类遗物；下一场敌人一侧 2 格空地变成乌云",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common",
+     "tags": [
+      "电"
+     ]
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "乌云",
+       "n": 2,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}
