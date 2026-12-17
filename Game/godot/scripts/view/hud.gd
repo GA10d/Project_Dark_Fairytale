@@ -587,6 +587,10 @@ const UNIT_NAME := {"crawler": "爬行者", "spitter": "吐丝者", "roller": "�
 	"bedbeast": "床底的大家伙", "drainer": "排水口里的东西",
 	"oilcan": "油壶", "kettle": "水壶", "bellows": "风箱", "cook": "灶台上的老妈子",
 	"vine": "藤蔓", "flytrap": "捕蝇草", "sunflower": "向日葵", "oak": "老橡树", "oak2": "老橡树·拔根", "oak3": "老橡树·最后一片叶子"}
+## 单位的中文名：表里没有就读技能配置的 name，再退回目标物的 name（19 的新 Boss 都走配置）
+static func unit_name(k: String) -> String:
+	return str(UNIT_NAME.get(k, HERO_NAME.get(k, Data.unit_def(k).get("name", Rules.OBJ.get(k, {}).get("name", k)))))
+
 ## Boss 的被动（15 §7）：图标 + 一句话
 const BOSS_TRAIT := {"bedbeast": [["burn"], "厚被子：不会燃烧（火伤害照吃）"],
 	"drainer": [["wet", "pool"], "一直潮湿、不受水伤害；电伤害翻倍"],
@@ -614,7 +618,7 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 		elif unit.side == "target": col = Color(0.7, 0.9, 1.0)
 		var t_icon := "chrysalis" if unit.kind == "cocoon" else "globe"
 		row.add_child(_icon(HERO_ICON.get(unit.kind, t_icon if unit.side == "target" else (intent_icon if intent_icon != "" else "skull")), 26, col))
-		row.add_child(_label(UNIT_NAME.get(unit.kind, HERO_NAME.get(unit.kind, unit.kind)), 20, col.lightened(0.2)))
+		row.add_child(_label(unit_name(unit.kind), 20, col.lightened(0.2)))
 		info_box.add_child(row)
 		var pips := HBoxContainer.new()
 		pips.add_theme_constant_override("separation", 2)
@@ -660,6 +664,17 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 			var items := []
 			for ic in bt[0]: items.append([ic, Color(1.0, 0.8, 0.35)])
 			_row(items, bt[1])
+		var trt: Dictionary = Rules.unit_rule(unit).get("trait", {})
+		if unit.side == "enemy" and not trt.is_empty():
+			# 机制 Boss 的「怎么打它」（19 §1）+ 现在的状态
+			var items := []
+			for ic in trt.get("icons", []): items.append([ic, Color(1.0, 0.8, 0.35)])
+			var tx := str(trt.get("text", ""))
+			if extra.has("guard_now"): tx += "。" + str(extra["guard_now"])
+			_row(items, tx)
+		var cyd: Dictionary = EnemyAI.cycle_of(unit.kind)
+		if unit.side == "enemy" and not cyd.is_empty() and unit.cyc > 0:
+			_row([["hourglass", Color(0.7, 0.85, 1.0)], str(unit.cyc)], "再过 %d 轮换成「%s」" % [unit.cyc, Data.unit_def(str(cyd.get("to", ""))).get("name", "")])
 		if unit.side == "enemy" and unit.clock > 0:
 			var ck: Dictionary = EnemyAI.clock_of(unit.kind)
 			var big := str(ck.get("skill", ""))

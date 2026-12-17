@@ -105,8 +105,26 @@ static func offer_doors(run: RunState) -> void:
 		var t: String = types[i]
 		var mods: Array = ROOMS[t].get("mods", []).filter(func(m): return MODS["room"].get(m, {}).get("ready", false))
 		var mod: String = mods[r.randi_range(0, mods.size() - 1)] if mods.size() else ""
-		run.door_offer.append({"type": t, "mod": mod, "bias": biases[i % biases.size()], "boss": ROOMS[t].get("boss", {}).get("id", "")})
+		run.door_offer.append({"type": t, "mod": mod, "bias": biases[i % biases.size()], "boss": pick_boss(run, t, ri)})
 	run.phase = "doors"
+
+## 这扇门后面是哪个 Boss（19 §1，D86）：选门时就抽好，门上写名字。键 boss/<房间序号>/<房子>，不动别的随机
+static func pick_boss(run: RunState, t: String, ri: int) -> String:
+	var pool: Array = ROOMS.get(t, {}).get("bosses", []).filter(func(b): return int(b.get("from_room", 1)) <= ri + 1)
+	if pool.is_empty(): return ""
+	var r := RunSeed.rng(run.seed_value, "boss/%d/%s" % [ri, t])
+	return str(pool[r.randi_range(0, pool.size() - 1)]["id"])
+
+## 一个房子的 Boss 定义：按 id 找，找不到用池子里第一个（旧存档、测试）
+static func boss_of(t: String, id: String) -> Dictionary:
+	var pool: Array = ROOMS.get(t, {}).get("bosses", [])
+	for b in pool:
+		if str(b.get("id", "")) == id: return b
+	return pool[0] if pool.size() else {}
+
+## 这一局当前房间的 Boss
+static func boss_def(run: RunState) -> Dictionary:
+	return boss_of(str(run.room().get("type", "")), str(run.room().get("boss", "")))
 
 static func choose_door(run: RunState, i: int) -> void:
 	var d: Dictionary = run.door_offer[i].duplicate(true)
@@ -675,7 +693,7 @@ static func _mod_enemy_add(run: RunState, card: Dictionary, m: Dictionary, md: D
 static func boss_card(run: RunState) -> Dictionary:
 	var ri := run.room_index
 	var rd := room_def(run)
-	var b: Dictionary = rd.get("boss", {})
+	var b: Dictionary = boss_def(run)
 	var tid: String = b.get("map", "")
 	if not TEMPLATES.has(tid):
 		for id in TEMPLATES:
@@ -685,8 +703,14 @@ static func boss_card(run: RunState) -> Dictionary:
 	var pool: Array = rd.get("enemies", ["crawler"]).slice(0, int(DIFF["enemy_pool_size"][ri]))
 	var bp: Array = m.get("boss_pos", [3, 1])
 	var hp := int(b.get("hp", 5)) + int(DIFF.get("boss_hp_per_room", 1)) * ri
-	var enemies := [{"kind": b.get("kind", "crawler"), "pos": bp, "boss": true, "hp": hp, "name": b.get("name", "首领"),
-		"elite": ri + 1 >= int(DIFF.get("boss_elite_from_room", 3))}]
+	var elite := ri + 1 >= int(DIFF.get("boss_elite_from_room", 3))
+	var enemies := [{"kind": b.get("kind", "crawler"), "pos": bp, "boss": true, "hp": hp, "name": b.get("name", "首领"), "elite": elite}]
+	if b.get("flee", false): enemies[0]["flee"] = true      # Boss 本身是逃跑者（阁楼鼠王，19 §2）
+	var partners: Array = b.get("partners", [])
+	for i in partners.size():      # 同时上场的另一只 Boss（盐罐和胡椒罐，19 §2）：放在地图的 boss_pos2
+		var p2: Array = m.get("boss_pos%d" % (i + 2), [bp[0] + 2 * (i + 1), bp[1]])
+		enemies.append({"kind": str(partners[i]), "pos": p2, "boss": true, "hp": hp, "elite": elite})
+	for a in m.get("boss_adds", []): enemies.append({"kind": str(a["kind"]), "pos": a["pos"]})   # Boss 图自带的小怪（稻草人的乌鸦）
 	var slots: Array = m.get("enemy_slots", [])
 	var cap := {}
 	for i in mini(int(DIFF["boss_start_adds"][ri]), slots.size()):
@@ -700,7 +724,7 @@ static func boss_card(run: RunState) -> Dictionary:
 		waves[str(w)] = list
 		tc[str(w)] = maxi(1, int(row[w - 1]) + int(m.get("boss_target_add", 0)))   # 多阶段 Boss 换阶段自己带援兵，地图可以少补一只（18 §11）
 	var mod := mod_def(run.room().get("mod", ""))
-	var card := {"slot": 0, "map": tid, "title": b.get("name", m.get("title", "")), "goal": {"type": "boss"}, "nightmare": false, "boss": true,
+	var card := {"slot": 0, "map": tid, "title": b.get("name", m.get("title", "")), "goal": {"type": "boss"}, "nightmare": false, "boss": true, "boss_id": str(b.get("id", "")),
 		"room_type": run.room()["type"], "mods_applied": [], "ops": [], "bonus": [], "enemies": enemies, "waves": waves, "target_count": tc,
 		"spawn_max": int(DIFF.get("spawn_max", 2)) + int(mod.get("spawn_max_add", 0)),
 		"base_gold": int(ECON.get("gold_boss", 45)) if ri + 1 < rooms_per_run() else 0, "relic": ri + 1 < rooms_per_run()}
@@ -738,6 +762,14 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 		"boss": L["motto"] = "NIGHTMARE"; L["motto_sub"] = "击败%s" % card["title"]
 		"destroy": L["motto"] = "BREAK"; L["motto_sub"] = "摧毁 %d 个%s" % [int(goal.get("need", 1)), Rules.OBJ.get(str(goal.get("object", "cocoon")), {}).get("name", "目标物")]
 		"assassinate": L["motto"] = "HUNT"; L["motto_sub"] = "别让它逃出去"
+	if goal["type"] == "boss":
+		# Boss 图上的目标物（蛛后的卵囊，19 §2）和出口（鼠王）
+		var bobjs := []
+		for o in m.get("objects", []): bobjs.append([str(o["kind"]), Vector2i(int(o["pos"][0]), int(o["pos"][1]))])
+		L["objects"] = bobjs
+		var bex := []
+		for p in m.get("zones", {}).get("exit", []): bex.append(Vector2i(int(p[0]), int(p[1])))
+		L["exit_cells"] = bex
 	if goal["type"] == "destroy":
 		L["need"] = int(goal.get("need", 1))
 		var objs := []

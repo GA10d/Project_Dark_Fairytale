@@ -1,0 +1,126 @@
+{
+ "schema": 2,
+ "id": "boss_scarecrow",
+ "room": "",
+ "room_type": "backyard",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "玉米地",
+ "sub": "乌鸦还在，稻草人就打不动。打到一半它会烧起来，走过的地方都是火，满地的草都是燃料。",
+ "music_base": 3,
+ "map": [
+  "#S.,,.S#",
+  ".,....,.",
+  "..,..,..",
+  "S.,..,.S",
+  ".,.,,.,.",
+  "...,,...",
+  "#.,..,.#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {},
+ "boss_adds": [
+  {
+   "kind": "crow",
+   "pos": [
+    2,
+    1
+   ]
+  },
+  {
+   "kind": "crow",
+   "pos": [
+    5,
+    1
+   ]
+  }
+ ],
+ "boss_target_add": -1,
+ "phases": {
+  "scarecrow2": {
+   "ground": {
+    "低草": [
+     [
+      1,
+      2
+     ],
+     [
+      6,
+      2
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      7,
+      4
+     ],
+     [
+      2,
+      6
+     ],
+     [
+      5,
+      6
+     ]
+    ]
+   }
+  }
+ }
+}

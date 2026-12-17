@@ -1,0 +1,77 @@
+{
+ "schema": 2,
+ "id": "boss_kite",
+ "room": "",
+ "room_type": "nursery",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "开着的窗",
+ "sub": "风筝会飞。每 3 轮刮一次大风，场上所有东西顺风推 2 格：别背对着墙和裂开的地板。",
+ "music_base": 2,
+ "map": [
+  "#S....S#",
+  "..x..x..",
+  ".#....#.",
+  "S......S",
+  ".x....x.",
+  "........",
+  "#.x..x.#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {}
+}

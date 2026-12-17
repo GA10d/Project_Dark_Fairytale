@@ -1,0 +1,81 @@
+{
+ "schema": 2,
+ "id": "boss_shakers",
+ "room": "",
+ "room_type": "kitchen",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "调料架",
+ "sub": "盐罐和胡椒罐一对：一只先倒下，这一轮结束时会被另一只救起来。在同一轮里把两只都打倒。",
+ "music_base": 2,
+ "map": [
+  "##S..S##",
+  "#.k..k.#",
+  "........",
+  "S.g..g.S",
+  "..,..,..",
+  ".#....#.",
+  "........",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  2,
+  2
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    2,
+    2
+   ]
+  }
+ ],
+ "waves": {},
+ "boss_pos2": [
+  5,
+  2
+ ]
+}

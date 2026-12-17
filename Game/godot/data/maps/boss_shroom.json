@@ -1,0 +1,98 @@
+{
+ "schema": 2,
+ "id": "boss_shroom",
+ "room": "",
+ "room_type": "backyard",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "仙女环",
+ "sub": "站在草上的蘑菇王打不动：先烧掉、冻掉它脚下的草，或者把它推到空地上。打到一半，孢子会飘满院子。",
+ "music_base": 3,
+ "map": [
+  "#S\"..,S#",
+  ".,,,,,,.",
+  ".,,..,,.",
+  "S,....,S",
+  ".,,..,,.",
+  "..,,,,..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  2
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    2
+   ]
+  }
+ ],
+ "waves": {},
+ "boss_target_add": -1,
+ "phases": {
+  "shroom2": {
+   "spawn": [
+    {
+     "kind": "puffball",
+     "pos": [
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "puffball",
+     "pos": [
+      6,
+      1
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -28,6 +28,17 @@ func screen(p: Vector3) -> Vector2:
 func skill_type(kind: String, nm: String) -> String:
 	return Data.skill(kind, nm).get("type", "")
 
+## 换掉一个单位的模型（被救起来、换形态）：旧的删掉，按现在的种类重新生成
+func _respawn(uid: int, col: Color) -> void:
+	var old := view(uid)
+	if old:
+		old.queue_free(); m.views.erase(uid)
+	var u = m.s.unit(uid)
+	if u and u.alive:
+		var nv = m._spawn_view(u)
+		FX.shockwave(m.board, nv.global_position, col, 1.8)
+		FX.one_shot(m.board, FX.sparks(col, 26, 2.5, 0.7, -5.0), nv.global_position, 1.4)
+
 # ---------------------------------------------------------------- 入口
 func perform(events: Array) -> void:
 	var i := 0
@@ -144,7 +155,55 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			await wait(0.08)
 		"immune":
 			var v := view(e["uid"])
-			if v: m.hud.float_text(screen(v.top()), "0", Color(0.7, 0.7, 0.75), 26)
+			if v:
+				var why := str(e.get("why", ""))
+				if why == "":
+					m.hud.float_text(screen(v.top()), "0", Color(0.7, 0.7, 0.75), 26)
+				else:
+					# 机制 Boss 打不动（19 §1）：说清楚为什么
+					m.hud.float_text(screen(v.top()), {"ward": "有护符", "dark": "太暗了", "ground": "站在草上"}.get(why, "0"), Color(1.0, 0.85, 0.5), 28)
+					Audio.sfx("shield", -6.0, 0.05, 0.4)
+		"summon":
+			# 分裂 / 叫来小怪 / 产卵（19 §3）
+			var u = m.s.unit(int(e["uid"]))
+			if u and u.alive and view(u.uid) == null:
+				var nv = m._spawn_view(u)
+				FX.one_shot(m.board, FX.sparks(Color(0.85, 0.9, 1.0), 22, 2.2, 0.6, -5.0), nv.global_position, 1.2)
+				Audio.sfx("spawn")
+				await wait(0.15)
+		"revive":
+			# 盐罐和胡椒罐：倒下的那只被救起来（19 §2）
+			_respawn(int(e["uid"]), Color(1.0, 0.95, 0.8))
+			var rv := view(int(e["uid"]))
+			if rv: m.hud.float_text(screen(rv.top()), "再撒一把！", Color(1.0, 0.85, 0.5), 30)
+			Audio.sfx("heal")
+			await wait(0.35)
+		"cycle":
+			# 冷热水龙头换形态（19 §2）
+			_respawn(int(e["uid"]), Color(1.0, 0.55, 0.3) if str(e["to"]).ends_with("hot") else Color(0.5, 0.8, 1.0))
+			var cv := view(int(e["uid"]))
+			if cv: m.hud.float_text(screen(cv.top()), str(e.get("name", "")), Color(1.0, 0.85, 0.5), 30)
+			Audio.sfx("whoosh")
+			await wait(0.4)
+		"defuse", "cool":
+			# 高压锅泄压（19 §2）
+			var dv := view(int(e["uid"]))
+			if dv: m.hud.float_text(screen(dv.top()), "泄压！" if e["t"] == "defuse" else "降温 +1", Color(0.5, 0.85, 1.0), 30 if e["t"] == "defuse" else 24)
+			FX.one_shot(m.board, FX.smoke(14, Vector3(0.2, 0.3, 0.2), Color(0.9, 0.95, 1.0, 0.6), 1.0, 1.2), P(e["cell"], 0.8), 1.6)
+			Audio.sfx("whoosh", -4.0)
+			await wait(0.2)
+		"self_cast":
+			var sv := view(int(e["uid"]))
+			if sv: m.hud.float_text(screen(sv.top()), str(e["skill"]), Color(1.0, 0.8, 0.45), 30)
+			m.rig.shake(0.5, 0.3)
+			await wait(0.35)
+		"gust":
+			m.rig.shake(0.8, 0.5)
+			Audio.sfx("whoosh")
+			m.hud.show_banner("大风", "sweep", Color(0.75, 0.95, 1.0), "", 0.8)
+			await wait(0.3)
+		"douse":
+			FX.one_shot(m.board, FX.smoke(10, Vector3(0.3, 0.1, 0.3), Color(0.12, 0.1, 0.16, 0.8), 1.0, 1.0), P(e["cell"]), 1.5)
 		"heal":
 			var v := view(e["uid"])
 			if v:

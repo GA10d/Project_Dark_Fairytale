@@ -165,7 +165,7 @@ func _track() -> void:
 				if t == "boss" and ni >= run.node_index: nc = Color(1.0, 0.6, 0.45)
 				var ic := UIKit.icon({"battle": "claw", "battle_nm": "nightmare", "boss": "crown", "event": "event", "shop": "shop"}.get(t, "act"), 40 if ni == run.node_index else 28, nc)
 				ic.mouse_filter = Control.MOUSE_FILTER_STOP
-				ic.tooltip_text = {"battle": "战斗：两张任务卡选一张", "battle_nm": "战斗：两张卡里有一张噩梦卡（更难，必掉遗物）", "boss": "首领：%s" % Expedition.ROOMS.get(run.room().get("type", ""), {}).get("boss", {}).get("name", ""), "event": "事件", "shop": "商店"}.get(t, t)
+				ic.tooltip_text = {"battle": "战斗：两张任务卡选一张", "battle_nm": "战斗：两张卡里有一张噩梦卡（更难，必掉遗物）", "boss": "首领：%s" % Expedition.boss_def(run).get("name", ""), "event": "事件", "shop": "商店"}.get(t, t)
 				track.add_child(ic)
 				if ni < nodes.size() - 1: track.add_child(_line(30, ni < run.node_index))
 			track.add_child(_gap(16))
@@ -254,6 +254,14 @@ func _door_card(d: Dictionary, i: int) -> Control:
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cv.add_child(line)
 	cv.add_child(_sep())
+	var bd := Expedition.boss_of(d["type"], str(d.get("boss", "")))
+	if not bd.is_empty():
+		# 门后的 Boss（19 §1）：选门时就定了，写在门上（尖塔把 Boss 挂在地图顶上）
+		var bh2 := UIKit.hbox(8)
+		bh2.add_child(UIKit.icon("crown", 22, Color(1.0, 0.6, 0.45)))
+		bh2.add_child(UIKit.label("首领：%s" % bd.get("name", ""), 19, Color(1.0, 0.7, 0.55)))
+		if str(bd.get("type", "")) == "mechanic": bh2.add_child(UIKit.label("（机制）", 16, UIKit.DIM))
+		cv.add_child(bh2)
 	var md := Expedition.mod_def(d["mod"])
 	if not md.is_empty():
 		cv.add_child(UIKit.label("修正：%s" % md["name"], 19, Color(0.82, 0.76, 1.0)))
@@ -335,7 +343,7 @@ static func mission_card(c: Dictionary) -> Control:
 		counts[key] = counts.get(key, 0) + 1
 	for key in counts:
 		var kind: String = key.trim_suffix("!").trim_suffix("*").trim_suffix("~")
-		var nmk: String = HUD.UNIT_NAME.get(kind, kind)
+		var nmk: String = HUD.unit_name(kind)
 		var t := "%s×%d" % [nmk, counts[key]]
 		if key.ends_with("!"): t = "首领 %s" % nmk
 		elif key.ends_with("~"): t = "逃跑的%s" % nmk

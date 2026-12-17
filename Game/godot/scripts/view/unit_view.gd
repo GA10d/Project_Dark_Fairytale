@@ -16,7 +16,10 @@ const ELEM_COL := {
 const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85, "cocoon": 0.95,
 	"puffball": 0.95, "windup": 1.05, "moldbear": 0.9, "bubbler": 1.0, "sparker": 0.5, "soapbug": 0.6, "bedbeast": 0.6, "drainer": 0.75,
 	"oilcan": 0.6, "kettle": 0.55, "bellows": 0.68, "cook": 1.45,
-	"vine": 0.62, "flytrap": 0.78, "sunflower": 1.15, "oak": 2.0, "oak2": 2.05, "oak3": 2.05}
+	"vine": 0.62, "flytrap": 0.78, "sunflower": 1.15, "oak": 2.0, "oak2": 2.05, "oak3": 2.05,
+	"shade": 1.65, "kite": 1.35, "bigbubble": 0.88, "midbubble": 0.62, "faucet_cold": 0.82, "faucet_hot": 0.82, "salt": 0.6, "pepper": 0.68,
+	"cooker": 0.7, "trunk": 0.7, "ratking": 0.48, "spiderqueen": 0.75, "eggsac": 0.9, "crow": 0.5,
+	"scarecrow": 1.77, "scarecrow2": 1.8, "shroom": 1.06, "shroom2": 1.2}
 
 var uid := 0
 var kind := ""

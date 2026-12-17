@@ -2,10 +2,12 @@ extends Node
 ## 房间平衡报告（15 §11）：按一局里真实生成的任务卡打——房间敌人池、精英词缀、目标、Boss 都和游戏一样。
 ## 每个房子 × 第几个房间（层）× 每张模板 × 每个目标，各打 n 局（阵容轮换），统计胜率、我方倒地、回合。
 ##
-## 运行：Godot --headless --path Game/godot res://tests/room_balance.tscn -- [每组局数=3] [房子=nursery,bathroom] [层=1,2] [输出路径|-] [legacy]
+## 运行：Godot --headless --path Game/godot res://tests/room_balance.tscn -- [每组局数=3] [房子=nursery,bathroom] [层=1,2] [输出路径|-] [legacy|bosses]
+## bosses = 只打 Boss 卡（房子的整个 Boss 池）
 ## 默认输出：文本/PM案/平衡报告_房间.md。legacy = 用旧的自动玩家打分（对比用）。
 
 const HEROES := ["fire01", "poison01", "water01", "elec01"]
+var only_boss := false
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -14,6 +16,7 @@ func _ready() -> void:
 	var tiers: Array = Array(args[2].split(",")).map(func(x): return int(x)) if args.size() > 2 else [1, 2]
 	var out_path: String = args[3] if args.size() > 3 and args[3] != "-" else ProjectSettings.globalize_path("res://").path_join("../../文本/PM案/平衡报告_房间.md")
 	Bot.legacy = args.size() > 4 and args[4] == "legacy"
+	only_boss = args.size() > 4 and args[4] == "bosses"     # 只打 Boss 卡（每个房子的整个 Boss 池，19 §5）
 	var t0 := Time.get_ticks_msec()
 	var lines := ["# 房间平衡报告（自动生成）", "",
 		"> `tests/room_balance.gd`，%s。按一局里真实生成的任务卡打（房间敌人池、精英、目标、Boss）。每组 %d 局，阵容轮换，自动玩家%s。不要手改，重跑覆盖。" % [Time.get_datetime_string_from_system(false, true), n, "（旧打分）" if Bot.legacy else "（只看一步 + 躲攻击）"],
@@ -53,14 +56,16 @@ func _cards(house: String, tier: int) -> Array:
 	ids.sort()
 	for tid in ids:
 		var m: Dictionary = Expedition.TEMPLATES[tid]
-		if m.get("kind", "battle") != "battle" or m.get("room_type", "") != house: continue
+		if only_boss or m.get("kind", "battle") != "battle" or m.get("room_type", "") != house: continue
 		var tr: Array = m.get("tiers", [1, 4])
 		if tier < int(tr[0]) or tier > int(tr[1]): continue
 		for g in m.get("goals", []):
 			var run := _run(house, tier, hash([tid, g["type"]]))
 			out.append({"card": Expedition.build_card(run, tid, g, 0, false), "run": run, "goal": g["type"]})
-	var br := _run(house, tier, 77)
-	out.append({"card": Expedition.boss_card(br), "run": br, "goal": "boss"})
+	for b in Expedition.ROOMS.get(house, {}).get("bosses", []):    # Boss 池里每一个（19）
+		var br := _run(house, tier, 77)
+		br.rooms[-1]["boss"] = str(b["id"])
+		out.append({"card": Expedition.boss_card(br), "run": br, "goal": "boss"})
 	return out
 
 func _run(house: String, tier: int, sd: int) -> RunState:

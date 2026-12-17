@@ -316,7 +316,7 @@ static func mod_text(m: Dictionary) -> String:
 	match m["op"]:
 		"enemy_add":
 			var kind: String = m.get("kind", "crawler")
-			var nm: String = "一只本房间的敌人" if kind == "$room" else HUD.UNIT_NAME.get(kind, kind)
+			var nm: String = "一只本房间的敌人" if kind == "$room" else HUD.unit_name(kind)
 			return "%s多 1 只%s%s" % ["开局" if m.get("when", "start") == "start" else "第 1 波增援", "精英" if m.get("elite", false) else "", nm]
 		"enemy_status":
 			return "开局敌人全部%s %d" % [STATUS_NAME.get(m["status"], m["status"]), int(m.get("n", 1))]
