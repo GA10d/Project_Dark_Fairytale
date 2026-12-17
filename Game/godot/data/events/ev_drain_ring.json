@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "id": "ev_drain_ring",
+ "title": "掉进下水道的戒指",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "洗手池的下水口卡着一枚戒指，在黑水里一闪一闪。再往下，有什么东西把它往里拽了一下。",
+ "options": [
+  {
+   "id": "A",
+   "text": "伸手进去",
+   "preview": "选 1 只怪物得到 1 道伤痕；获得 1 件稀有遗物",
+   "effects": [
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    },
+    {
+     "op": "relic",
+     "tier": "rare"
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "用触须钩",
+   "preview": "溺水童灵够得着：获得 1 件普通遗物，+15 金",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common"
+    },
+    {
+     "op": "gold",
+     "v": 15
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "water01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "C",
+   "text": "叫水管工",
+   "preview": "−25 金；获得 1 件稀有的水类遗物",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -25
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "水"
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 25
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "算了",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

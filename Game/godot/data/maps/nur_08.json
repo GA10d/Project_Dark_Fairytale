@@ -1,0 +1,119 @@
+{
+ "schema": 2,
+ "id": "nur_08",
+ "room": "",
+ "room_type": "nursery",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "少了几块的拼图",
+ "sub": "",
+ "music_base": 1,
+ "map": [
+  "##S..S##",
+  "#..xx..#",
+  ".o....o.",
+  "..x..x..",
+  ".,.oo.,.",
+  "..x..x..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "assassinate",
+   "rounds": 4
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "assassinate",
+ "rounds": 4,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "runner": [
+  7,
+  3
+ ],
+ "zones": {
+  "exit": [
+   [
+    0,
+    2
+   ],
+   [
+    0,
+    3
+   ],
+   [
+    0,
+    4
+   ]
+  ]
+ }
+}

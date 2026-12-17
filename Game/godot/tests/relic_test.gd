@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 51, "MVP 遗物池应为 51 件，实际 %d" % ids.size())
-	var want := {"common": 14, "rare": 10, "legendary": 5, "contract": 6, "resonance": 4, "exclusive": 8, "event": 4}
+	ok(ids.size() == 61, "遗物池应为 61 件（MVP 51 + 15 的 10 件），实际 %d" % ids.size())
+	var want := {"common": 18, "rare": 15, "legendary": 6, "contract": 6, "resonance": 4, "exclusive": 8, "event": 4}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -518,3 +518,100 @@ func test_contract_offer() -> void:
 	var run := RunState.new(); run.seed_value = 3
 	var o := Relics.offer_contracts(run)
 	ok(o.size() == 3 and o.all(func(id): return Relics.def(id)["rarity"] == "contract"), "Boss：契约三选一")
+
+# ---------------------------------------------------------------- 15 §10：儿童房、浴室的 10 件
+func test_room_haystack() -> void:
+	for pair in [[[], 2], [["r_haystack"], 3]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(3, 3)] = "高草"
+		Rules.new(s).element_ground(Vector2i(3, 3), "火")
+		ok(s.g(Vector2i(3, 3)) == "火焰" and int(s.gtime[Vector2i(3, 3)]) == pair[1], "干草堆 %s：草烧成的火持续 %d，实际 %s" % [pair[0], pair[1], s.gtime.get(Vector2i(3, 3))])
+
+func test_room_pressed_flower() -> void:
+	var s := rb(["r_pressed_flower"])
+	var h := tough(s, "water01", "hero", Vector2i(3, 3))
+	var h2 := tough(s, "fire01", "hero", Vector2i(5, 5))
+	var e := tough(s, "crawler", "enemy", Vector2i(1, 1))
+	s.ground[Vector2i(3, 3)] = "高草"; s.ground[Vector2i(1, 1)] = "高草"
+	var r := Rules.new(s)
+	r.damage(h, 2, "物理"); r.damage(h2, 2, "物理"); r.damage(e, 2, "物理")
+	ok(h.hp == 9 and h2.hp == 8 and e.hp == 8, "压花：只有站在高草里的我方 −1（%d %d %d）" % [h.hp, h2.hp, e.hp])
+	r.damage(h, 1, "物理")
+	ok(h.hp == 9, "压花：1 点伤害被完全挡掉")
+	r.damage(h, 1, "中毒")
+	ok(h.hp == 8, "压花：中毒不算")
+
+func test_room_weedkiller() -> void:
+	for pair in [[[], "荆棘"], [["r_weedkiller"], "毒池"]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(3, 3)] = "低草"
+		Rules.new(s).element_ground(Vector2i(3, 3), "毒")
+		ok(s.g(Vector2i(3, 3)) == pair[1], "除草剂 %s：毒打草应变 %s，实际 %s" % [pair[0], pair[1], s.g(Vector2i(3, 3))])
+
+func test_room_pinwheel() -> void:
+	for pair in [[[], Vector2i(3, 2)], [["r_pinwheel"], Vector2i(3, 3)]]:
+		var s := rb(pair[0])
+		var h := tough(s, "elec01", "hero", Vector2i(3, 3))
+		var e := s.add_unit("windup", "enemy", Vector2i(3, 4))
+		e.intent = {"skill": "上弦拳", "dir": Vector2i(0, -1), "offset": Vector2i(0, -1)}
+		Rules.new(s).execute_intent(e)
+		ok(h.pos == pair[1] and h.hp == 9, "纸风车 %s：被风攻打中后在 %s，实际 %s" % [pair[0], pair[1], h.pos])
+
+func test_room_open_window() -> void:
+	for pair in [[[], "雾"], [["r_open_window"], ""]]:
+		var s := rb(pair[0])
+		var h := s.add_unit("elec01", "hero", Vector2i(1, 1))
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+		s.ground[Vector2i(4, 3)] = "雾"; s.gtime[Vector2i(4, 3)] = 3
+		var r := Rules.new(s); r.actor = h
+		r.push(e, Vector2i(1, 0), 2)
+		ok(e.pos == Vector2i(5, 3) and s.g(Vector2i(4, 3)) == pair[1], "开着的窗 %s：推过去的雾应为「%s」，实际「%s」" % [pair[0], pair[1], s.g(Vector2i(4, 3))])
+
+func test_room_shower_cap() -> void:
+	var s := rb(["r_shower_cap"])
+	var h := tough(s, "fire01", "hero", Vector2i(3, 3))
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 5))
+	s.ground[Vector2i(4, 3)] = "水洼"; s.ground[Vector2i(4, 5)] = "水洼"
+	var r := Rules.new(s)
+	r.walk(h, [Vector2i(4, 3)]); r.walk(e, [Vector2i(4, 5)])
+	ok(not h.wet and e.wet, "浴帽：我方进水洼不潮湿，敌人照常")
+
+func test_room_soap() -> void:
+	for pair in [[[], "水洼", 0], [["r_soap"], "泡沫", 5]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(3, 3)] = "水洼"
+		Rules.new(s).element_ground(Vector2i(3, 3), "水")
+		ok(s.g(Vector2i(3, 3)) == pair[1], "肥皂 %s：水打水洼应为 %s，实际 %s" % [pair[0], pair[1], s.g(Vector2i(3, 3))])
+		if pair[2] > 0: ok(int(s.gtime.get(Vector2i(3, 3), 0)) == pair[2], "肥皂：泡沫持续 5 轮")
+
+func test_room_fuse_wire() -> void:
+	var s := rb(["r_fuse_wire"])
+	var h := tough(s, "fire01", "hero", Vector2i(3, 3)); h.wet = true
+	var e := tough(s, "crawler", "enemy", Vector2i(4, 3)); e.wet = true
+	Rules.new(s).elec_at(e.pos, 1)
+	ok(h.hp == 10 and e.hp == 8, "保险丝：第一次导电我方不受伤（%d），敌人照常（%d）" % [h.hp, e.hp])
+	Rules.new(s).elec_at(e.pos, 1)
+	ok(h.hp == 8, "保险丝只管第一次（%d）" % h.hp)
+
+func test_room_rcd() -> void:
+	for pair in [[[], 9], [["r_rcd"], 10]]:
+		var s := rb(pair[0])
+		var h := tough(s, "fire01", "hero", Vector2i(3, 3))
+		var e := s.add_unit("sparker", "enemy", Vector2i(3, 4))
+		var r := Rules.new(s); r.actor = e
+		r.elec_at(h.pos, 1)
+		ok(h.hp == pair[1], "漏电保护 %s：敌人的电打我方剩 %d，实际 %d" % [pair[0], pair[1], h.hp])
+	var s2 := rb(["r_rcd"])
+	var e2 := tough(s2, "crawler", "enemy", Vector2i(3, 3))
+	var h2 := s2.add_unit("elec01", "hero", Vector2i(1, 1))
+	var r2 := Rules.new(s2); r2.actor = h2
+	r2.elec_at(e2.pos, 1)
+	ok(e2.hp == 9, "漏电保护不减我方打敌人")
+
+func test_room_bath_heater() -> void:
+	for pair in [[[], 10], [["r_bath_heater"], 8]]:
+		var s := rb(pair[0])
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 3)); e.wet = true
+		s.ground[Vector2i(3, 3)] = "泡沫"; s.gtime[Vector2i(3, 3)] = 3
+		Rules.new(s).scene_phase()
+		ok(e.hp == pair[1], "浴霸 %s：站在泡沫上的潮湿敌人剩 %d，实际 %d" % [pair[0], pair[1], e.hp])

@@ -1,0 +1,135 @@
+{
+ "schema": 1,
+ "id": "ev_rainstorm",
+ "title": "窗外暴雨",
+ "rooms": [
+  "nursery",
+  "attic",
+  "garden"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "窗外下起了暴雨，雨水从窗缝里一股一股地灌进来。地板已经湿了一大片，远处还在打雷。",
+ "options": [
+  {
+   "id": "A",
+   "text": "开着窗听雨",
+   "preview": "+1 安稳度；下一场开局 7 格空地变成水洼，敌人一侧 2 格变成乌云",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 7,
+       "where": "empty"
+      },
+      {
+       "op": "ground_add",
+       "ground": "乌云",
+       "n": 2,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "关窗",
+   "preview": "−15 金（窗户卡住了，得找东西撬）；下一场开局只多 2 格水洼",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 2,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 15
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "接雨水",
+   "preview": "水属性怪物下一场开局护盾 2；下一场开局 5 格空地变成水洼",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "$elem:水",
+       "status": "shield",
+       "n": 2
+      },
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 5,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "水"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "出去捡被冲来的东西",
+   "preview": "+25 金；下一场开局 8 格空地变成水洼",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 8,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

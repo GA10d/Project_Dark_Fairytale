@@ -1041,7 +1041,7 @@ func _run_test() -> void:
 		await _shot(dir, "select")
 		get_tree().quit(); return
 	var head := parts[0].split("@")
-	var lv := int(head[0]) if head[0].is_valid_int() else 0
+	var lv := int(head[0]) if head[0].is_valid_int() else level_i     # --map= 配 --test=map,... 截那张图
 	level_i = lv
 	hero_kinds = ["fire01", "poison01", "water01"] if lv != 1 else ["fire01", "water01", "elec01"]
 	if head.size() > 1: hero_kinds = Array(head[1].split("+"))

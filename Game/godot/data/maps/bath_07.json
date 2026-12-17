@@ -1,0 +1,120 @@
+{
+ "schema": 2,
+ "id": "bath_07",
+ "room": "",
+ "room_type": "bathroom",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "满出来的洗衣机",
+ "sub": "",
+ "music_base": 2,
+ "map": [
+  "##S..S##",
+  "#.b..b.#",
+  ".⇨⇨⇨⇨⇨..",
+  "..#bb#..",
+  "..⇦⇦⇦⇦⇦.",
+  ".b....b.",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "assassinate",
+   "rounds": 4
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    5
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "assassinate",
+ "rounds": 4,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "runner": [
+  0,
+  3
+ ],
+ "zones": {
+  "exit": [
+   [
+    7,
+    2
+   ],
+   [
+    7,
+    3
+   ],
+   [
+    7,
+    4
+   ]
+  ]
+ }
+}

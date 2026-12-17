@@ -1425,6 +1425,315 @@
      }
     }
    ]
+  },
+  {
+   "id": "r_haystack",
+   "name": "干草堆",
+   "rarity": "common",
+   "element": [
+    "草",
+    "火"
+   ],
+   "keywords": [
+    "低草",
+    "高草",
+    "点燃",
+    "火焰"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "grass",
+   "text": "低草、高草被点燃后，火焰持续 3 轮（原来 2 轮）。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "at": 0,
+     "row": {
+      "el": "火",
+      "ground": [
+       "低草",
+       "高草"
+      ],
+      "to": "火焰",
+      "dur": 3,
+      "why": "点燃",
+      "react": "点燃"
+     }
+    }
+   ],
+   "source": "策划案 15 §10"
+  },
+  {
+   "id": "r_pressed_flower",
+   "name": "压花",
+   "rarity": "rare",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "高草",
+    "减伤"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "grass",
+   "text": "我方单位站在高草里时，受到的伤害 −1（燃烧、中毒不算）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "grass_armor",
+     "value": 1
+    }
+   ],
+   "source": "策划案 15 §10"
+  },
+  {
+   "id": "r_weedkiller",
+   "name": "除草剂",
+   "rarity": "rare",
+   "element": [
+    "毒",
+    "草"
+   ],
+   "keywords": [
+    "毒攻",
+    "低草",
+    "高草",
+    "毒池"
+   ],
+   "role": "fill",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "pool",
+   "text": "毒攻打中低草、高草，变成毒池（原来变荆棘）。",
+   "ops": [
+    {
+     "op": "patch_reaction",
+     "table": "ground_reactions",
+     "match": {
+      "el": "毒",
+      "react": "荆棘"
+     },
+     "set": {
+      "to": "毒池",
+      "why": "除草",
+      "react": "毒池"
+     }
+    }
+   ],
+   "source": "策划案 15 §10"
+  },
+  {
+   "id": "r_pinwheel",
+   "name": "纸风车",
+   "rarity": "common",
+   "element": [
+    "风"
+   ],
+   "keywords": [
+    "风攻",
+    "推动"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "windup",
+   "text": "敌人的风攻打中我方单位时，不会把它推开（伤害照吃）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "wind_anchor",
+     "value": 1
+    }
+   ],
+   "source": "策划案 15 §10"
+  },
+  {
+   "id": "r_open_window",
+   "name": "开着的窗",
+   "rarity": "rare",
+   "element": [
+    "风",
+    "雾"
+   ],
+   "keywords": [
+    "推动",
+    "雾",
+    "毒雾"
+   ],
+   "role": "fill",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "fog",
+   "text": "我方推动单位穿过雾、毒雾时，把经过的雾吹散。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "push_clears_gas",
+     "value": 1
+    }
+   ],
+   "source": "策划案 15 §10"
+  },
+  {
+   "id": "r_shower_cap",
+   "name": "浴帽",
+   "rarity": "common",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "水洼",
+    "潮湿"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "wet",
+   "text": "我方单位走进、站在水洼里不会变潮湿（燃烧也不会被扑灭）。",
+   "ops": [
+    {
+     "op": "faction_filter",
+     "rule": "terrain:水洼",
+     "sides": [
+      "hero"
+     ]
+    }
+   ],
+   "source": "策划案 15 §10"
+  },
+  {
+   "id": "r_soap",
+   "name": "肥皂",
+   "rarity": "rare",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "水攻",
+    "水洼",
+    "泡沫"
+   ],
+   "role": "fill",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "bubble",
+   "text": "水攻打中水洼会起泡，变成泡沫；泡沫持续 5 轮（原来 3 轮）。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "at": 0,
+     "row": {
+      "el": "水",
+      "ground": "水洼",
+      "to": "泡沫",
+      "why": "起泡",
+      "react": "起泡"
+     }
+    },
+    {
+     "op": "set_rule",
+     "path": "terrain.泡沫.duration",
+     "value": 5
+    }
+   ],
+   "source": "策划案 15 §10"
+  },
+  {
+   "id": "r_fuse_wire",
+   "name": "保险丝",
+   "rarity": "common",
+   "element": [
+    "电"
+   ],
+   "keywords": [
+    "导电"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "zap",
+   "text": "每场第一次导电时，我方单位不受这次电的伤害。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "fuse",
+     "value": 1
+    }
+   ],
+   "source": "策划案 15 §10"
+  },
+  {
+   "id": "r_rcd",
+   "name": "漏电保护",
+   "rarity": "rare",
+   "element": [
+    "电"
+   ],
+   "keywords": [
+    "电攻",
+    "减伤"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "shield",
+   "text": "敌人放的电对我方单位的伤害 −1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "elec_guard",
+     "value": 1
+    }
+   ],
+   "source": "策划案 15 §10"
+  },
+  {
+   "id": "r_bath_heater",
+   "name": "浴霸",
+   "rarity": "legendary",
+   "element": [
+    "水",
+    "电"
+   ],
+   "keywords": [
+    "泡沫",
+    "导电",
+    "场景回合"
+   ],
+   "role": "keystone",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "discharge",
+   "text": "场景回合里，站在泡沫上的单位放一次电（1 点，顺导体传，潮湿 ×2）。",
+   "ops": [
+    {
+     "op": "set_rule",
+     "path": "terrain.泡沫.stand",
+     "value": [
+      {
+       "special": "zap",
+       "n": 1,
+       "relic": "r_bath_heater"
+      }
+     ]
+    }
+   ],
+   "source": "策划案 15 §10"
   }
  ]
 }
