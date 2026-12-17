@@ -416,6 +416,11 @@ func damage(u, amount: int, kind: String) -> void:
 	if u.shifting or immune(u, kind):     # 换阶段中（18 §6）：这次行动剩下的伤害都免疫
 		ev.append({"t": "immune", "uid": u.uid, "kind": kind})
 		return
+	var ho: Array = unit_rule(u).get("hurt_only", [])
+	if ho.size() and not kind in ho:
+		# 屋顶上的黑猫（22 §3）：打不疼它，只有撞上东西、掉下屋檐才受伤
+		ev.append({"t": "immune", "uid": u.uid, "kind": kind, "why": "fur", "cell": u.pos})
+		return
 	var why := guard_why(u)
 	if why != "":
 		# 机制 Boss（19 §3）：有护符 / 太暗了 / 站在草上 —— 这一下打不动
@@ -1061,6 +1066,9 @@ func _bump(u, dir: Vector2i, to: Vector2i, o, slid := false) -> void:
 	if o == null and s.in_bounds(to) and u.alive:
 		var brows: Array = s.tdef(s.g(to)).get("bump", [])     # 撞上火炉：多烧 2 层
 		if brows.size(): run_fx(u, brows, u.pos)
+	if u.alive and u.side == "enemy" and u.chill > 0 and prm("chill_bump") > 0:
+		relic_ev("r_chilblain", u.pos)       # 冻疮：冰冷的敌人撞上东西多受伤
+		damage(u, prm("chill_bump"), "撞击")
 	if o: damage(o, prm("bump_dmg") + (extra if not unit_has_passive(o, "avalanche") else 0), "撞击")
 	elif s.in_bounds(to) and not s.props.has(to) and s.tdef(s.g(to)).has("bump_to"):
 		set_ground(to, str(s.tdef(s.g(to))["bump_to"]), "撞碎")    # 蜡块耐久 −1
@@ -2201,6 +2209,13 @@ func aura_phase() -> void:
 	for u in s.units:
 		if u.alive and not u.wet and unit_has_prop(u, "always_wet"):
 			u.wet = true; status_ev(u, "wet")
+	if prm("foe_chill") > 0:
+		# 北风（22 §3）：每个敌方回合开始所有敌人冰冷（撑过场景回合，我方回合里推它们会一路滑）
+		var chilled := false
+		for u in s.alive_units("enemy"):
+			if u.frozen > 0 or u.chill >= prm("foe_chill") + 1: continue
+			u.chill = prm("foe_chill") + 1; status_ev(u, "chill"); chilled = true
+		if chilled: relic_ev("r_north_wind")
 	if prm("grass_regen") > 0:
 		# 树屋的钥匙：站在高草里的我方单位回血
 		for u in s.alive_units("hero"):
@@ -2600,6 +2615,9 @@ func conveyor_phase() -> void:
 	var movers := []
 	for u in s.units:
 		if not u.alive or u.side == "target" or not gprop(s.g(u.pos), "conveyor"): continue
+		if u.side == "hero" and prm("slope_guard") > 0 and Rules.base_name(s.g(u.pos)) == "瓦坡":
+			relic_ev("r_snow_boots", u.pos)      # 雪地靴：我方站在瓦坡上不会被带着往下滑
+			continue
 		var d = s.tdef(s.g(u.pos)).get("conveyor", [0, 1])
 		movers.append([u, Vector2i(int(d[0]), int(d[1]))])
 	var fast = holder("track_speed")

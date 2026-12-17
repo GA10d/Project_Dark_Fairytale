@@ -1,6 +1,6 @@
 {
  "schema": 2,
- "_doc": "游戏侧的单位规则属性（技能、血量、移动仍读技能配置）。顶层字段是单位天生就有的；skills 下按被动技能 id 分组，只有带上这个被动时才生效（D67：被动可以卸下）。单位的 loadout 为空 = 全部被动都生效（敌人、测试、旧存档）。immune：不受这些伤害类型；reaction_immune：这些元素对它不触发单位反应（不叠状态）；props：conductor = 本身导电，marks_anchor = 众口标记和它相连，lightning_rod = 遗物避雷针认它，flying = 不会掉坑；passives：被动名，代码里有对应处理。on_death：死后原地放的地形 {ground}；aura：光环 {name, heal, on}，敌方回合开始时站在 on 地形上的其他同阵营单位回 heal 血；{name, stoke, on}：场上所有 on 地形持续时间 +stoke（风箱，17 §4）；{name, grow: {从: 到}}：场上所有「从」地形变成「到」（向日葵的光合，18 §3）；trail：[地形名]，离开的空地变成这种地形（15 §5）。机制 Boss（19 §3）：warded_by = 这些种类（敌人或目标物）还有活着的时免疫；lit_only = 只有被照亮（自己燃烧 / 周围 8 格有火、燃烧的单位、带 lantern 的单位）时才受伤；immune_on = 站在这些地形上时免疫；on_death.split = {kind, n} 死后分裂（继承首领标记）；twin = 倒下后轮末被这种单位救起来（一半血）；cool = 被这些元素打中时钟 +1，已宣告大招则哑火；props.lantern = 提着灯（照亮影子）；trait = 信息卡上「怎么打它」那一行 {icons, text}。草身 kindling = {ground, on_death}：被点着（燃烧层数变多）时脚下的空地 / 可燃地形也烧成 ground（默认火焰），on_death = 烧着死掉也在原地留火（草系敌人，owner 2026-12-17）。opt_in: true = 只有配装里明确带上时才生效（loadout 为空时不生效），给 12 第 3.7 节那些改规则的新被动用，免得敌人、压力测试和旧存档被它们改掉。",
+ "_doc": "游戏侧的单位规则属性（技能、血量、移动仍读技能配置）。顶层字段是单位天生就有的；skills 下按被动技能 id 分组，只有带上这个被动时才生效（D67：被动可以卸下）。单位的 loadout 为空 = 全部被动都生效（敌人、测试、旧存档）。immune：不受这些伤害类型；reaction_immune：这些元素对它不触发单位反应（不叠状态）；props：conductor = 本身导电，marks_anchor = 众口标记和它相连，lightning_rod = 遗物避雷针认它，flying = 不会掉坑；passives：被动名，代码里有对应处理。on_death：死后原地放的地形 {ground}；aura：光环 {name, heal, on}，敌方回合开始时站在 on 地形上的其他同阵营单位回 heal 血；{name, stoke, on}：场上所有 on 地形持续时间 +stoke（风箱，17 §4）；{name, grow: {从: 到}}：场上所有「从」地形变成「到」（向日葵的光合，18 §3）；trail：[地形名]，离开的空地变成这种地形（15 §5）。机制 Boss（19 §3）：warded_by = 这些种类（敌人或目标物）还有活着的时免疫；lit_only = 只有被照亮（lit_word = 打不动时的说法，默认「太暗了」）（自己燃烧 / 周围 8 格有火、燃烧的单位、带 lantern 的单位）时才受伤；immune_on = 站在这些地形上时免疫；on_death.split = {kind, n} 死后分裂（继承首领标记）；twin = 倒下后轮末被这种单位救起来（一半血）；cool = 被这些元素打中时钟 +1，已宣告大招则哑火；props.lantern = 提着灯（照亮影子）；trait = 信息卡上「怎么打它」那一行 {icons, text}。草身 kindling = {ground, on_death}：被点着（燃烧层数变多）时脚下的空地 / 可燃地形也烧成 ground（默认火焰），on_death = 烧着死掉也在原地留火（草系敌人，owner 2026-12-17）。opt_in: true = 只有配装里明确带上时才生效（loadout 为空时不生效），给 12 第 3.7 节那些改规则的新被动用，免得敌人、压力测试和旧存档被它们改掉。",
  "units": {
   "fire01": {"props": ["lantern"], "skills": {"s_100": {"immune": ["火", "爆炸"], "reaction_immune": ["火"]}, "n_fire01_passlamp": {"opt_in": true, "passives": ["pass_lamp"]}, "n_fire01_scales": {"opt_in": true, "passives": ["scales"]}}},
   "water01": {"skills": {"s_103": {"immune": ["水"], "passives": ["water_body"]}, "n_water01_ripple": {"opt_in": true, "passives": ["ripple"]}, "n_water01_leftover": {"opt_in": true, "passives": ["leftover"]}}},
@@ -42,7 +42,15 @@
   "scarecrow": {"kindling": {"ground": "火焰", "on_death": true}, "warded_by": ["crow"], "trait": {"icons": ["shield"], "text": "乌鸦还活着时不受伤：先打乌鸦。不会动；每 3 轮再叫 1 只（最多 3 只）"}},
   "scarecrow2": {"reaction_immune": ["火"], "trail": ["火焰"], "trait": {"icons": ["fire"], "text": "烧着了：离开的空地变火焰，不会叠燃烧（火伤害照吃）"}},
   "shroom": {"immune_on": ["低草", "高草", "荆棘"], "trail": ["低草"], "trait": {"icons": ["grass", "shield"], "text": "站在低草、高草、荆棘上时不受伤：先烧掉、冻掉它脚下的草，或者把它推下草地。离开的空地长低草"}},
-  "shroom2": {"reaction_immune": ["毒"], "trait": {"icons": ["gas"], "text": "不会叠中毒。满地毒雾：一点火就炸"}}
+  "shroom2": {"reaction_immune": ["毒"], "trait": {"icons": ["gas"], "text": "不会叠中毒。满地毒雾：一点火就炸"}},
+  "pigeon": {"props": ["flying"]},
+  "icicle": {"reaction_immune": ["霜"]},
+  "snowman": {"aura": {"name": "结冰", "grow": {"水洼": "冰面"}}},
+  "vane": {"trait": {"icons": ["vane", "pit"], "text": "钉在屋脊上不会动。每 3 轮转风：全场顺风推 2 格（它自己不动），背后是屋檐就掉下去。血量降到一半挣断杆子，进入暴风雪"}},
+  "vane2": {"trait": {"icons": ["blizzard", "pit"], "text": "暴风雪：每 2 轮全场顺风推 1 格，会走了。风也会把它的小怪推下屋檐"}},
+  "snowking": {"lit_only": true, "lit_word": "冻得太硬", "reaction_immune": ["霜"], "on_death": {"split": {"kind": "snowball", "n": 2}}, "trait": {"icons": ["fire", "snowball"], "text": "冻得太硬打不动：它燃烧着、周围 8 格有火或燃烧的单位、或者天蛾人（提着灯）贴着它时才受伤。倒下碎成 2 个雪球（也要打完）"}},
+  "snowball": {"reaction_immune": ["霜"], "on_death": {"ground": "积雪"}},
+  "blackcat": {"hurt_only": ["坠落", "撞击", "爆炸"], "trait": {"icons": ["cat", "pit"], "text": "打不疼它：只有撞上东西（1 点）、被推下屋檐（3 点，再爬回来）、被炸到才受伤。它自己不会往坑里走；每 3 轮炸毛，把身边的人掀开"}}
  },
  "affixes": {
   "_doc": "精英词缀（15 §6）：精英生成时按房间的 elite_affixes 抽一个，字段和单位规则属性一样（合并进 Rules.unit_rule）。name / text / icon 给界面用。on_death = 死后在原地放的地形；props 里的 always_wet = 每个敌方回合开始重新变潮湿。",
@@ -53,6 +61,8 @@
   "ember":   {"name": "余烬", "text": "不怕火，离开的空地变火焰", "icon": "fire", "immune": ["火"], "reaction_immune": ["火"], "trail": ["火焰"]},
   "greasy":  {"name": "油腻", "text": "离开的空地变油渍", "icon": "oil", "trail": ["油渍"]},
   "steamy":  {"name": "冒汽", "text": "离开的空地变雾", "icon": "steam", "trail": ["雾"]},
-  "thorny":  {"name": "带刺", "text": "离开的空地长荆棘", "icon": "thorns", "trail": ["荆棘"]}
+  "thorny":  {"name": "带刺", "text": "离开的空地长荆棘", "icon": "thorns", "trail": ["荆棘"]},
+  "frosty": {"name": "结霜", "text": "不受霜伤害，离开的空地结冰", "icon": "ice", "immune": ["霜"], "reaction_immune": ["霜"], "trail": ["冰面"]},
+  "feathered": {"name": "长羽毛", "text": "会飞：不掉坑，推下屋檐也掉不下去", "icon": "feather", "props": ["flying"]}
  }
 }

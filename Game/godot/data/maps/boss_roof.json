@@ -1,0 +1,121 @@
+{
+ "schema": 2,
+ "id": "boss_roof",
+ "room": "",
+ "room_type": "roof",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "风向鸡",
+ "sub": "屋脊上的风向鸡转个不停。它指向哪边，风就往哪边刮；背后是屋檐的话，就掉下去了。",
+ "music_base": 3,
+ "map": [
+  "o#S..S#o",
+  "o......o",
+  "o⇠.ss.⇢o",
+  "S......S",
+  "o.s..s.o",
+  "o......o",
+  "o.i..i.o",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {},
+ "boss_target_add": -1,
+ "phases": {
+  "vane2": {
+   "ground": {
+    "冰面": [
+     [
+      2,
+      3
+     ],
+     [
+      5,
+      3
+     ],
+     [
+      3,
+      5
+     ],
+     [
+      4,
+      5
+     ]
+    ],
+    "积雪": [
+     [
+      1,
+      5
+     ],
+     [
+      6,
+      5
+     ]
+    ]
+   },
+   "spawn": [
+    {
+     "kind": "pigeon",
+     "pos": [
+      1,
+      1
+     ]
+    }
+   ]
+  }
+ }
+}

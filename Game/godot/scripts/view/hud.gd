@@ -587,7 +587,9 @@ const UNIT_NAME := {"crawler": "爬行者", "spitter": "吐丝者", "roller": "�
 	"puffball": "蒲公英", "windup": "发条兵", "moldbear": "霉熊", "bubbler": "泡泡", "sparker": "火花虫", "soapbug": "肥皂虫",
 	"bedbeast": "床底的大家伙", "drainer": "排水口里的东西",
 	"oilcan": "油壶", "kettle": "水壶", "bellows": "风箱", "cook": "灶台上的老妈子",
-	"vine": "藤蔓", "flytrap": "捕蝇草", "sunflower": "向日葵", "oak": "老橡树", "oak2": "老橡树·拔根", "oak3": "老橡树·最后一片叶子"}
+	"vine": "藤蔓", "flytrap": "捕蝇草", "sunflower": "向日葵", "oak": "老橡树", "oak2": "老橡树·拔根", "oak3": "老橡树·最后一片叶子",
+	"pigeon": "鸽子", "icicle": "冰溜子", "snowman": "雪人", "vane": "屋脊上的风向鸡", "vane2": "断了杆子的风向鸡",
+	"snowking": "堆了一冬的雪人", "snowball": "雪球", "blackcat": "屋顶上的黑猫"}
 ## 单位的中文名：表里没有就读技能配置的 name，再退回目标物的 name（19 的新 Boss 都走配置）
 static func unit_name(k: String) -> String:
 	return str(UNIT_NAME.get(k, HERO_NAME.get(k, Data.unit_def(k).get("name", Rules.OBJ.get(k, {}).get("name", k)))))

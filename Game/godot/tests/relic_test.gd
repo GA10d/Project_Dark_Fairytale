@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 111, "遗物池应为 111 件（MVP 51 + 15 的 10 件 + 17 的 8 件 + 18 的 8 件 + 通用属性 10 件 + 20 的专属 24 件），实际 %d" % ids.size())
-	var want := {"common": 29, "rare": 26, "legendary": 10, "contract": 6, "resonance": 4, "exclusive": 32, "event": 4}
+	ok(ids.size() == 119, "遗物池应为 119 件（20 的专属 32 件 + 22 屋顶 8 件进池以后），实际 %d" % ids.size())
+	var want := {"common": 33, "rare": 29, "legendary": 11, "contract": 6, "resonance": 4, "exclusive": 32, "event": 4}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -848,6 +848,78 @@ func test_stat_old_teddy() -> void:
 	var e := s3.add_unit("crawler", "enemy", Vector2i(3, 3))
 	Rules.new(s3).damage(e, 99, "物理")
 	ok(not e.alive, "旧玩偶熊不救敌人")
+
+# ---------------------------------------------------------------- 屋顶（22 §3.6）
+func test_roof_mittens() -> void:
+	for pair in [[[], 1], [["r_mittens"], 0]]:
+		var s := rb(pair[0])
+		var h := tough(s, "water01", "hero", Vector2i(2, 3))
+		s.ground[Vector2i(3, 3)] = "积雪"
+		Rules.new(s).push(h, Vector2i(1, 0), 1)
+		ok(h.chill == pair[1], "连指手套 %s：进积雪冰冷 %d，实际 %d" % [pair[0], pair[1], h.chill])
+
+func test_roof_crampons() -> void:
+	for pair in [[[], Vector2i(7, 3)], [["r_crampons"], Vector2i(3, 3)]]:
+		var s := rb(pair[0])
+		var e := tough(s, "crawler", "enemy", Vector2i(2, 3))
+		for x in range(3, 8): s.ground[Vector2i(x, 3)] = "冰面"
+		Rules.new(s).push(e, Vector2i(1, 0), 1)
+		ok(e.pos == pair[1], "防滑钉 %s：冰面上停在 %s，实际 %s" % [pair[0], pair[1], e.pos])
+
+func test_roof_snow_boots() -> void:
+	for pair in [[[], Vector2i(2, 4)], [["r_snow_boots"], Vector2i(2, 3)]]:
+		var s := rb(pair[0])
+		var h := tough(s, "water01", "hero", Vector2i(2, 3))
+		var e := tough(s, "crawler", "enemy", Vector2i(5, 3))
+		s.ground[Vector2i(2, 3)] = "瓦坡↓"
+		s.ground[Vector2i(5, 3)] = "瓦坡↓"
+		var r := Rules.new(s)
+		r.conveyor_phase()
+		ok(h.pos == pair[1] and e.pos == Vector2i(5, 4), "雪地靴 %s：我方停在 %s，敌人照样滑，实际 %s" % [pair[0], pair[1], h.pos])
+		if pair[0].size(): ok(has_ev(r.ev, "relic", "id", "r_snow_boots"), "雪地靴发遗物事件")
+
+func test_roof_snowglobe() -> void:
+	var s := rb(["r_snowglobe"])
+	Relics.battle_start(s)
+	var n := s.ground.values().filter(func(g): return g == "积雪").size()
+	ok(n == 4, "雪景球：开局 4 格积雪，实际 %d" % n)
+
+func test_roof_eaves() -> void:
+	for pair in [[[], 3], [["r_eaves"], 5]]:
+		var s := rb(pair[0])
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+		e.elite = true
+		s.ground[Vector2i(4, 3)] = "坑洞"
+		Rules.new(s).push(e, Vector2i(1, 0), 1)
+		ok(10 - e.hp == pair[1] and e.pos == Vector2i(3, 3), "屋檐 %s：精英掉坑 %d 点，实际 %d" % [pair[0], pair[1], 10 - e.hp])
+
+func test_roof_chilblain() -> void:
+	for pair in [[[], 1], [["r_chilblain"], 2]]:
+		var s := rb(pair[0])
+		var e := tough(s, "crawler", "enemy", Vector2i(6, 3))
+		e.chill = 1
+		Rules.new(s).push(e, Vector2i(1, 0), 3)
+		ok(10 - e.hp == pair[1], "冻疮 %s：冰冷的敌人撞墙 %d 点，实际 %d" % [pair[0], pair[1], 10 - e.hp])
+	var s2 := rb(["r_chilblain"])
+	var e2 := tough(s2, "crawler", "enemy", Vector2i(6, 3))
+	Rules.new(s2).push(e2, Vector2i(1, 0), 3)
+	ok(10 - e2.hp == 1, "冻疮：不冰冷的敌人照常 1 点")
+
+func test_roof_icicle_charm() -> void:
+	for pair in [[[], ""], [["r_icicle_charm"], "积雪"]]:
+		var s := rb(pair[0])
+		Rules.new(s).element_ground(Vector2i(4, 4), "霜")
+		ok(s.g(Vector2i(4, 4)) == pair[1], "冰溜子挂坠 %s：霜攻打中空地变成「%s」，实际「%s」" % [pair[0], pair[1], s.g(Vector2i(4, 4))])
+
+func test_roof_north_wind() -> void:
+	for pair in [[[], Vector2i(4, 3)], [["r_north_wind"], Vector2i(7, 3)]]:
+		var s := rb(pair[0])
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+		var r := Rules.new(s)
+		r.aura_phase()
+		r.status_countdown()
+		r.push(e, Vector2i(1, 0), 1)
+		ok(e.pos == pair[1], "北风 %s：敌方回合开始冰冷，我方回合推它滑到 %s，实际 %s" % [pair[0], pair[1], e.pos])
 
 # ---------------------------------------------------------------- 策划案 20：冰柜雪人、烛泪的专属遗物
 func test_frost01_relics() -> void:

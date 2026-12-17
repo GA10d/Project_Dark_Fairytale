@@ -1,0 +1,95 @@
+{
+ "schema": 2,
+ "id": "roof_03",
+ "room": "",
+ "room_type": "roof",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "结冰的排水沟",
+ "sub": "排水沟冻住了，冰从沟里一直漫到屋檐。",
+ "music_base": 2,
+ "map": [
+  "#S....S#",
+  "o.s..s.o",
+  "o......o",
+  "o.i..i.o",
+  "oii..iio",
+  "o......o",
+  "o..ss..o",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "terraform",
+   "rounds": 5,
+   "mode": "clear",
+   "ground": [
+    "冰面"
+   ],
+   "label": "把排水沟里的冰化掉"
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    1
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "terraform",
+ "rounds": 5,
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}
