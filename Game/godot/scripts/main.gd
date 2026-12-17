@@ -1292,7 +1292,7 @@ func _test_step(step: String, dir: String) -> void:
 				rr.hazard_phase()
 			else:
 				s.hazard_rules = [{"id": a[1], "n": int(a[2]) if a.size() > 2 else 6, "from": 1, "every": 1}]
-				rr.drop_hazards(s.turn_no)
+				rr.drop_hazards(maxi(1, s.turn_no))
 			await show.perform(rr.ev)
 			refresh_marks()
 		"hit":
