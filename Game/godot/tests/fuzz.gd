@@ -3,7 +3,7 @@ extends Node
 ## 运行：Godot --headless --path Game/godot res://tests/fuzz.tscn -- [局数] [种子] [relics]
 ## 第三个参数写 relics：每局随机带 0~6 件遗物（不管前置条件），不变式必须全过。
 ## 第三个参数写 skills：每只怪物从技能池（12 第 3.7 节，10 个）随机挑 4 个当配装，新被动也一起压。
-## 两个都要就写 relics+skills。
+## 两个都要就写 relics+skills。第三个参数含 ups：携带的技能随机强化 / 升级（策划案 24）。
 ## 走的是和游戏一样的 Rules + Flow，不创建任何画面。
 
 static var GROUNDS: Array = [""] + Rules.DB["terrain"].keys()   # 规则表里的所有地形（加新地形不用改这里）
@@ -11,6 +11,7 @@ var relic_mode := false
 var skill_mode := false
 var foes_mode := false       # 敌人模式：开局敌人和增援换成随机种类（所有 enemy_ai.json 里的敌人，15 的新敌人也在里面）
 var hazard_mode := false      # 灾害模式（16 §3）：每局随机 1~2 种灾害（炸弹雨、冰雹……），一半的局爆炸回血 / 每回合回血
+var ups_mode := false         # 强化 / 升级模式（24）：每只怪物携带的技能随机强化 0~2 次、一半升级
 var terrain_mode := false     # 地形模式：开局在空地上随机撒地形批次 A（P4-B），看推动、坠落、推送的不变式
 const BATCH_A := ["冰面", "毒冰", "冰刺", "水流↑", "水流→", "水流↓", "水流←", "熔蜡", "蜡块", "坑洞", "裂地板", "玩具轨道↑", "玩具轨道→", "玩具轨道↓", "玩具轨道←", "泥"]
 var skill_use := {}           # 技能模式：每个技能被带了几次
@@ -32,6 +33,7 @@ func _ready() -> void:
 	relic_mode = args.size() > 2 and "relics" in args[2]
 	skill_mode = args.size() > 2 and "skills" in args[2]
 	terrain_mode = args.size() > 2 and "terrain" in args[2]
+	ups_mode = args.size() > 2 and "ups" in args[2]
 	foes_mode = args.size() > 2 and "foes" in args[2]
 	hazard_mode = args.size() > 2 and "hazards" in args[2]
 	var t0 := Time.get_ticks_msec()
@@ -103,6 +105,7 @@ var s: GState
 var flow: Flow
 var globe_pos := {}
 var cur := ""
+var cur_ups := {}
 
 func _play(li: int, team: Array, sd: int, rel := []) -> String:
 	var L: Dictionary = Levels.LIST[li]
@@ -115,6 +118,18 @@ func _play(li: int, team: Array, sd: int, rel := []) -> String:
 			var pick := pool.slice(0, 4)
 			for sid in pick: skill_use[sid] = skill_use.get(sid, 0) + 1
 			h.loadout = Profile.expand(h.kind, pick)
+	if ups_mode:
+		var rs: Dictionary = s.rs.duplicate(true)
+		var sr := RunState.new()
+		for h in s.alive_units("hero"):
+			for x in (Bot.skills_of(h) if not h.loadout.is_empty() else Data.skills_of(h.kind)):
+				var b := SkillUps.boost_of(x)
+				for i in rng.randi_range(0, 2):
+					if not b.is_empty(): SkillUps.take(sr, h.kind, x["name"], "boost")
+				if rng.randf() < 0.5 and not SkillUps.up_of(x).is_empty(): SkillUps.take(sr, h.kind, x["name"], "up")
+		for op in SkillUps.ops(sr): Relics._op(s, rs, op, "ups")
+		s.rs = rs
+		cur_ups = sr.skill_up
 	if terrain_mode:
 		for k in rng.randi_range(4, 10):
 			var c := Vector2i(rng.randi_range(0, s.w - 1), rng.randi_range(0, s.h - 1))
@@ -136,6 +151,7 @@ func _play(li: int, team: Array, sd: int, rel := []) -> String:
 	cur = "L%d seed %d team %s relics %s" % [li + 1, sd, "+".join(team), ",".join(rel)]
 	if hazard_mode: cur += " hazards %s" % str(s.hazard_rules)
 	if skill_mode: cur += " loadouts %s" % str(s.alive_units("hero").map(func(h): return h.loadout))
+	if ups_mode: cur += " ups %s" % str(cur_ups)
 	# 开局：遗物开战触发器，敌人原地宣告，排第一波增援
 	_ev("开战", flow.battle_start())
 	flow.begin_plan()
@@ -238,7 +254,8 @@ func _random_skill(h) -> bool:
 		return _fail("预览和实际结果不一致：%s\n预览：%s\n实际：%s" % [sk["name"], a, b])
 	if pev.size() != ev.size():
 		return _fail("预览和实际的事件数量不同：%s %d vs %d" % [sk["name"], pev.size(), ev.size()])
-	var cost := int(sk.get("costAmount", 0)) if sk.get("cost") == "心力" else 0
+	var msk: Dictionary = Rules.new(s).mod_skill(sk)      # 遗物、强化改过的心力（24）
+	var cost := int(msk.get("costAmount", 0)) if msk.get("cost") == "心力" else 0
 	if cost > heart_before:
 		return _fail("心力不够也放出来了：%s 需要 %d 只有 %d" % [sk["name"], cost, heart_before])
 	# 枕套（20 §4.7）和"抢着上"（21）会把 acted 还回去：本回合还能再出手一次

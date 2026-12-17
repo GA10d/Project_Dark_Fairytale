@@ -658,9 +658,14 @@ func _levelup(p: Dictionary) -> void:
 	var row := UIKit.hbox(24, BoxContainer.ALIGNMENT_CENTER)
 	row.add_child(UIKit.portrait(str(p["unit"]), 120))
 	for id in p["ids"]:
-		var sd := Bonds.stat_def(id)
-		var b := UIKit.button("%s\n%s" % [sd.get("name", id), sd.get("text", "")], true)
-		b.custom_minimum_size = Vector2(200, 110)
+		var ci := Bonds.choice_info(id)
+		var head := str(ci.get("name", id))
+		if str(ci.get("sub", "")) != "": head += "「%s」" % ci["sub"]
+		var b := UIKit.button("%s\n%s" % [head, ci.get("text", "")], true)
+		b.custom_minimum_size = Vector2(240, 120)
+		if ci["kind"] != "stat":
+			var sk := Bonds._skill_by_name(str(ci["skill"]))
+			b.tooltip_text = "%s（%s）\n%s" % [sk.get("name", ""), sk.get("kind", ""), sk.get("effect", "")]
 		var iid: String = id
 		b.pressed.connect(func():
 			Expedition.take_pending(run, iid)
@@ -704,6 +709,17 @@ func _shop() -> void:
 		var kk: String = k
 		bb.pressed.connect(func(): if RunShop.bandage(run, kk): refresh())
 		sv.add_child(bb)
+	# 重修（24）：撤销最近一次升级，同一组三张卡重选
+	var rw := RunShop.respec_why(run)
+	var rsb := UIKit.button("重修　%d 金" % RunShop.respec_price(run))
+	rsb.disabled = rw != ""
+	var last_pick := ""
+	if run.lv_hist.size():
+		var h: Dictionary = run.lv_hist[-1]
+		last_pick = "%s 选了「%s」" % [HUD.HERO_NAME.get(h["unit"], h["unit"]), Bonds.choice_info(str(h["pick"])).get("name", "")]
+	rsb.tooltip_text = "撤销最近一次升级，用同一组三张卡重新选（不重新抽）" + ("\n最近一次：" + last_pick if last_pick != "" else "") + ("\n" + rw if rw != "" else "")
+	rsb.pressed.connect(func(): if RunShop.respec(run): refresh())
+	sv.add_child(rsb)
 	bottom.add_child(sp)
 	# 卖遗物
 	var sellp := UIKit.panel(0.9)

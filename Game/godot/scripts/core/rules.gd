@@ -30,6 +30,8 @@ static func hazard_def(id: String) -> Dictionary:
 ## 技能效果积木（P2，data/skill_fx.json）：按技能名查。没写的技能 = 默认选点 + [{op: attack}]
 static var FX: Dictionary = _load_json("res://data/skill_fx.json").get("skills", {})
 const DEFAULT_EFFECTS := [{"op": "attack"}]
+## 技能强化 fx_n（24）：效果积木里这些数值字段 +n
+const FX_N_KEYS := ["n", "poison", "rooted", "burn", "chill"]
 
 static func fx_of(sk: Dictionary) -> Dictionary:
 	return FX.get(sk.get("name", ""), {})
@@ -265,6 +267,39 @@ func mod_skill(sk: Dictionary) -> Dictionary:
 				c["x"] = int(c["x"]) + step.x * n; c["y"] = int(c["y"]) + step.y * n
 		var idx := cells.find(last) + 1
 		for i in add.size(): cells.insert(idx + i, add[i])
+	# ---- 技能强化 / 升级（24，SkillUps）
+	if mods.has("cross") and cells.size() == 1:
+		# 落点变成十字：中心 + 上下左右
+		var c0: Dictionary = cells[0]
+		for d in D4:
+			var nc := c0.duplicate()
+			nc["x"] = int(c0["x"]) + d.x; nc["y"] = int(c0["y"]) + d.y
+			cells.append(nc)
+	if mods.has("broad"):
+		# 直线变 3 格宽：每格左右各加一格（推动方向不变）
+		for c in cells.duplicate():
+			if int(c["x"]) != 0: continue
+			for sx in [-1, 1]:
+				var nc: Dictionary = c.duplicate()
+				nc["x"] = sx
+				cells.append(nc)
+	if int(mods.get("dmg", 0)) != 0 or int(mods.get("hits", 0)) > 0:
+		var hits: Array = Data.hits_of(out).duplicate()
+		if int(mods.get("dmg", 0)) != 0 and hits.size() and int(hits[0]) > 0:
+			hits[0] = maxi(1, int(hits[0]) + int(mods["dmg"]))
+			out["damage"] = hits[0]
+		for i in int(mods.get("hits", 0)): hits.append(0)
+		out["hits"] = hits
+	if int(mods.get("cost", 0)) > 0 and out.get("cost") == "心力":
+		out["costAmount"] = maxi(0, int(out.get("costAmount", 0)) - int(mods["cost"]))
+	if int(mods.get("range", 0)) > 0 and out.get("target", {}).get("mode", "格子") == "格子":
+		var tc: Array = out["target"].get("cells", [])
+		var seen := {}
+		for p in tc: seen[Vector2i(int(p[0]), int(p[1]))] = true
+		for r in int(mods["range"]):
+			for v in seen.keys():
+				var nv: Vector2i = v + Vector2i(signi(v.x), signi(v.y))
+				if not seen.has(nv): seen[nv] = true; tc.append([nv.x, nv.y])
 	return out
 
 # ---------------------------------------------------------------- 几何
@@ -1338,8 +1373,19 @@ func cast(u, sk: Dictionary, cell: Vector2i, dir: Vector2i, extra := {}) -> Arra
 	if cell != u.pos: u.facing = dominant(cell - u.pos) if dir == Vector2i.ZERO else dir
 	ev.append({"t": "cast", "uid": u.uid, "skill": nm, "cell": cell, "dir": dir, "kind": u.kind})
 	pushed_any = false
+	var lvm: Dictionary = sk.get("_mod", {})
 	for op in fx_of(sk).get("effects", DEFAULT_EFFECTS):
+		if int(lvm.get("fx_n", 0)) > 0:
+			op = op.duplicate()
+			for k in FX_N_KEYS:
+				if op.get(k) is float or op.get(k) is int: op[k] = int(op[k]) + int(lvm["fx_n"])
 		run_op(u, sk, op, cell, dir, extra)
+	# 技能升级（24）：出手后自己加护盾 / 还能再走
+	if int(lvm.get("shield_self", 0)) > 0 and u.alive:
+		u.shield += int(lvm["shield_self"])
+		status_ev(u, "shield")
+		passive_ev(sk["name"] + "★", u.uid, u.pos)
+	var walk_again: bool = int(lvm.get("move_after", 0)) > 0 and u.alive and u.moved
 	u.acted = true
 	# 回旋（20 §4.4）：纸风车的技能推动了单位，本回合还能再走 2 格（每回合 1 次）
 	if pushed_any and u.alive and not u.clock_used and unit_has_passive(u, "swirl"):
@@ -1365,6 +1411,11 @@ func cast(u, sk: Dictionary, cell: Vector2i, dir: Vector2i, extra := {}) -> Arra
 		u.moved = false
 		u.move_cap = 2
 		passive_ev("发条", u.uid, u.pos)
+	# 技能升级"出手后还能再走"（24）：先走后打的，打完还能再走 n 格
+	if walk_again and u.moved and u.alive:
+		u.moved = false
+		u.move_cap = int(lvm["move_after"])
+		passive_ev(nm + "★", u.uid, u.pos)
 	ev.append({"t": "end"})
 	return ev
 

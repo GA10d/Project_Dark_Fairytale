@@ -226,7 +226,9 @@ func test_xp_and_mentor() -> void:
 	var lines := Bonds.award_xp(run, party, {"fire01": 1}, 0)
 	ok(Bonds.level(run, "fire01") == 2 and run.pending.size() == 1 and run.pending[0]["kind"] == "levelup", "6 点升到 2 级，进升级三选一")
 	ok(lines.any(func(l): return str(l[1]).contains("升到 2 级")), "结算行写升级")
-	ok(run.pending[0]["ids"] == ["hp", "move", "shield"], "三选一：血量、移动、护盾")
+	var ids0: Array = run.pending[0]["ids"]
+	ok(ids0.size() == 3 and str(ids0[0]).begins_with("boost:") and str(ids0[1]).begins_with("up:") and ["hp", "move", "shield"].has(ids0[2]), "三选一：强化、升级、属性（%s）" % [ids0])
+	run.pending[0]["ids"] = ["hp", "move", "shield"]
 	Expedition.take_pending(run, "hp")
 	ok(int(run.lv_stats["fire01"]["hp"]) == 1 and run.pending.is_empty(), "选了血量")
 	var L := Expedition.level_of(run.card_offer[0], run)
@@ -235,7 +237,8 @@ func test_xp_and_mentor() -> void:
 	ok(f.max_hp == int(Data.unit_def("fire01")["hp"]) + 1 and f.hp == f.max_hp, "升级加的血量上限开场是满的（%d/%d）" % [f.hp, f.max_hp])
 	# 封顶
 	run.lv_stats["fire01"] = {"hp": 2, "move": 1, "shield": 1}
-	ok(Bonds.levelup_choices(run, "fire01") == ["shield"], "到上限的属性不再出")
+	ok(Bonds.stat_choices(run, "fire01") == ["shield"], "到上限的属性不再出")
+	ok(Bonds.levelup_choices(run, "fire01").filter(func(x): return ["hp", "move"].has(x)).is_empty(), "到上限的属性不进三选一")
 	ok(Bonds.level_for(70) == 6 and Bonds.level_for(500) == 6 and Bonds.level_for(5) == 1, "等级 1~6")
 
 func test_battle_done_xp() -> void:
