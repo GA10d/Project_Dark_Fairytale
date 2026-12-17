@@ -1127,6 +1127,11 @@ func _test_step(step: String, dir: String) -> void:
 			s.ground[c] = a[3]
 			if Rules.has_duration(a[3]): s.gtime[c] = Rules.duration_of(a[3])
 			board.set_ground(c, a[3])
+		"zap":
+			# zap:x:y:伤害  —— 直接在这一格放电（截导电演出用）
+			var rr := Rules.new(s)
+			rr.elec_at(Vector2i(int(a[1]), int(a[2])), int(a[3]) if a.size() > 3 else 1)
+			await show.perform(rr.ev)
 		"tp":
 			var u = _hero(a[1])
 			if u: u.pos = Vector2i(int(a[2]), int(a[3])); views[u.uid].position = board.cell_pos(u.pos)
