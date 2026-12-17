@@ -206,7 +206,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 		"gust":
 			m.rig.shake(0.8, 0.5)
 			Audio.sfx("whoosh")
-			m.hud.show_banner("大风", "sweep", Color(0.75, 0.95, 1.0), "", 0.8)
+			m.hud.show_banner(str(e.get("name", "大风")), "sweep", Color(0.75, 0.95, 1.0), "", 0.8)
 			await wait(0.3)
 		"douse":
 			FX.one_shot(m.board, FX.smoke(10, Vector3(0.3, 0.1, 0.3), Color(0.12, 0.1, 0.16, 0.8), 1.0, 1.0), P(e["cell"]), 1.5)

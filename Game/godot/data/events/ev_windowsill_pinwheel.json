@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "id": "ev_windowsill_pinwheel",
+ "title": "窗台上的纸风车",
+ "rooms": [
+  "nursery"
+ ],
+ "room_weight": {},
+ "tags": [
+  "recruit"
+ ],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "spare_has",
+   "v": "wind01"
+  }
+ ],
+ "ready": true,
+ "text": "窗缝里漏进一丝风。窗台上插着一只纸风车，叶子上有蜡笔画的星星。没有风的时候，它自己转了一圈。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把它拔下来带走",
+   "preview": "纸风车加入这一局",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "wind01",
+     "choices": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把窗推开",
+   "preview": "下一场开局：场上所有雾、毒雾消失",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "雾",
+        "毒雾"
+       ],
+       "to": ""
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把窗关严",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "【蓝】发条兔给它上了一圈弦",
+   "preview": "队伍里有发条兔：纸风车加入这一局，+1 安稳度",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "wind01",
+     "choices": 1
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

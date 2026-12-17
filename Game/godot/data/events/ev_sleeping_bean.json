@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "id": "ev_sleeping_bean",
+ "title": "没发芽的豆子",
+ "rooms": [
+  "backyard"
+ ],
+ "room_weight": {},
+ "tags": [
+  "recruit"
+ ],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "spare_has",
+   "v": "grass01"
+  }
+ ],
+ "ready": true,
+ "text": "花盆翻倒在台阶上，土撒了一地。土里有一颗豆子，头顶冒出一片嫩叶，正抱着膝盖坐着——像是在等谁来接它。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把它捧起来",
+   "preview": "种子娃娃加入这一局",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "grass01",
+     "choices": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把土撒回草地上",
+   "preview": "下一场开局：8 格空地长出低草",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "低草",
+       "n": 8,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把花盆扶正",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "【蓝】溺水童灵给它浇了点水",
+   "preview": "队伍里有溺水童灵：种子娃娃加入这一局，+1 安稳度",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "grass01",
+     "choices": 1
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "water01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

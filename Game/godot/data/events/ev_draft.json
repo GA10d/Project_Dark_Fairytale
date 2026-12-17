@@ -1,0 +1,80 @@
+{
+ "schema": 1,
+ "id": "ev_draft",
+ "title": "穿堂风",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "走廊两头的门都开着，风从这头灌到那头，吹得门板一下一下地撞墙。地上的纸片全被卷到了墙角。",
+ "options": [
+  {
+   "id": "A",
+   "text": "让它吹",
+   "preview": "下一场：每轮穿堂风把场上所有单位顺着同一个方向推 1 格；+40 金",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "draft",
+       "add": 1
+      }
+     ]
+    },
+    {
+     "op": "gold",
+     "v": 40
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "顶着风把门关上",
+   "preview": "下一场开局：我方全部 +1 护盾",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "【蓝】它在风里转得飞快",
+   "preview": "队伍里有纸风车：得到它的一件专属遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "pool": "exclusive",
+     "unit": "wind01"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "wind01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

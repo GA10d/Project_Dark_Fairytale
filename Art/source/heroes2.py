@@ -432,3 +432,219 @@ HEROES2_PARTS = {
 }
 MODELS.update(HEROES2)
 REQUIRED.update(HEROES2_PARTS)
+
+
+# ============================================================================
+# grass01 - 种子娃娃 the seed doll (策划案 20 §4.3)
+# a fat bean that cracked open on its own: root feet, root arms, a sprout on its head,
+# and the kindergarten plant label still stuck in the soil next to it
+# ============================================================================
+def m_grass01():
+    BEAN = mat('BeanSkin', '#b08a5a', rough=0.7)
+    BEAND = mat('BeanSkinDark', '#7f5f3c', rough=0.7)
+    INNER = mat('BeanInnerGreen', '#b9d98a', rough=0.6)
+    ROOT = mat('RootPale', '#d8c7a0')
+    ROOTD = mat('RootDark', '#9c8460')
+    SOIL = mat('SoilClump', '#3d2c22', rough=0.95)
+    LEAF = mat('LeafBright', '#7ccf4e', rough=0.6)
+    LEAFD = mat('LeafDark', '#4f9a35', rough=0.6)
+    EYE = mat('BeadEye', '#1d1712', rough=0.3)
+    GLINT = mat('EyeGlint', '#fff6dc', emit=1.5)
+    STICK = mat('PopsicleStick', '#e4cf9c')
+    INK = mat('MarkerInk', '#3a5fb0')
+
+    # --- body: the lower half of the bean, kidney shaped, with the crack showing green
+    BC = V(0, 0, 0.3)
+    body = Part('Body', (0, 0, 0.18), None, jit=0.01)
+    prof = [(0.07, 0.0), (0.09, 0.12), (0.14, 0.2), (0.22, 0.25), (0.32, 0.265), (0.42, 0.25), (0.5, 0.22)]
+    def kidney(i, k, t, p):
+        # pinch the back a little (kidney bean) and flatten the sides
+        q = V(p.x * 0.92, p.y, p.z)
+        if q.y > 0.05:
+            q.y -= 0.035 * math.sin(min(1.0, (p.z - 0.07) / 0.43) * pi)
+        return q
+    vv = body.lathe(prof, BEAN, sides=12, pfn=kidney, cap1=False)
+    shade(body, vv, BEAND, lambda n, c: n.z < -0.4 or random.random() < 0.12)
+    # the crack down the front: a jagged green seam
+    pts = [V(0.02, -0.27, 0.47), V(-0.03, -0.27, 0.4), V(0.025, -0.272, 0.33), V(-0.02, -0.265, 0.26),
+           V(0.015, -0.25, 0.19)]
+    body.loft(pts, [0.03, 0.035, 0.03, 0.022, 0.01], INNER, sides=4, j=0.003)
+    # clods of soil stuck to the skin
+    for p, r in ((V(0.18, -0.12, 0.14), 0.035), (V(-0.2, 0.05, 0.2), 0.03), (V(0.1, 0.2, 0.12), 0.04)):
+        body.ico(p, (r, r, r * 0.7), SOIL, sub=1, j=0.008)
+
+    # --- legs: root feet that spread over the floor
+    for s, nm in ((1, 'LegL'), (-1, 'LegR')):
+        H = V(0.1 * s, -0.02, 0.1)
+        leg = Part(nm, H, body, jit=0.004)
+        leg.loft([H, H + V(0.03 * s, -0.03, -0.06), H + V(0.06 * s, -0.08, -0.095)], [0.045, 0.035, 0.02], ROOT, sides=5)
+        foot = H + V(0.06 * s, -0.08, -0.095)
+        for a in (-0.6, 0.0, 0.6):
+            d = V(math.sin(a) * s * 0.9 + 0.15 * s, -math.cos(a), 0).normalized()
+            leg.loft([foot, foot + d * 0.06 + V(0, 0, -0.002), foot + d * 0.11 + V(0, 0, 0.004)], [0.016, 0.011, 0.0],
+                     ROOTD if a == 0.0 else ROOT, sides=4, j=0.002)
+
+    # --- arms: thin pale roots with rootlets, held out a little
+    for s, nm in ((1, 'ArmL'), (-1, 'ArmR')):
+        S = V(0.23 * s, -0.04, 0.36)
+        arm = Part(nm, S, body, jit=0.003)
+        pts = [S + V(-0.03 * s, 0, 0.01), S, S + V(0.08 * s, -0.04, -0.06), S + V(0.12 * s, -0.08, -0.13)]
+        arm.loft(pts, [0.03, 0.028, 0.02, 0.01], ROOT, sides=5)
+        for t, off in ((0.55, V(0.03 * s, 0.0, -0.04)), (0.8, V(-0.01 * s, -0.04, -0.03))):
+            p = pts[1].lerp(pts[3], t)
+            arm.loft([p, p + off, p + off * 1.6 + V(0, 0, -0.01)], [0.008, 0.005, 0.0], ROOTD, sides=3, j=0.001)
+
+    # --- head: the top of the bean, with a face, nodding on the crack
+    hd = Part('Head', (0, 0, 0.5), body, jit=0.009)
+    hprof = [(0.48, 0.22), (0.56, 0.24), (0.65, 0.23), (0.72, 0.19), (0.77, 0.12), (0.795, 0.0)]
+    vv = hd.lathe(hprof, BEAN, sides=12, pfn=kidney, cap0=True)
+    shade(hd, vv, BEAND, lambda n, c: n.y > 0.6 or random.random() < 0.08)
+    # jagged crack rim between head and body (the seed coat split)
+    for k in range(10):
+        a = 2 * pi * k / 10 + 0.2
+        p = V(math.cos(a) * 0.205, math.sin(a) * 0.235, 0.49)
+        hd.cone(p, p + V(math.cos(a) * 0.01, math.sin(a) * 0.01, -0.035 - 0.02 * (k % 2)), 0.02, BEAN, sides=3, j=0.003)
+    # face: two big bead eyes with glints, tiny mouth
+    for s in (1, -1):
+        e = V(0.075 * s, -0.215, 0.63)
+        hd.ico(e, (0.036, 0.024, 0.044), EYE, sub=1, j=0.0)
+        hd.ico(e + V(0.012 * s, -0.02, 0.015), 0.009, GLINT, sub=1, j=0.0)
+    hd.bar(V(-0.02, -0.228, 0.56), V(0.02, -0.228, 0.555), 0.006, EYE, sides=3, j=0.0)
+
+    # --- sprout: a stem and two cotyledon leaves, the wobbly part
+    SP = V(0.0, 0.01, 0.79)
+    sp = Part('Sprout', SP, hd, jit=0.003)
+    stem = [SP, SP + V(0.01, -0.01, 0.06), SP + V(-0.005, -0.02, 0.12), SP + V(0.0, -0.02, 0.16)]
+    sp.loft(stem, [0.016, 0.014, 0.012, 0.01], LEAFD, sides=5)
+    top = stem[-1]
+    for s in (1, -1):
+        b = top + V(0.005 * s, 0, 0)
+        rows = []
+        for i in range(6):
+            t = i / 5
+            w = 0.045 * math.sin(t * pi) + 0.004
+            c = b + V(0.13 * t * s, -0.02 * t, 0.05 * math.sin(t * pi * 0.9) - 0.02 * t)
+            rows.append([c + V(0, -w, 0.004), c + V(0, w, 0.004)])
+        sp.rings(rows, LEAF, closed=False, j=0.002)
+        for i in range(5):
+            sp.bar(rows[i][0].lerp(rows[i][1], 0.5) + V(0, 0, 0.004), rows[i + 1][0].lerp(rows[i + 1][1], 0.5) + V(0, 0, 0.004),
+                   0.003, LEAFD, sides=3, j=0.0)
+
+    # --- the plant label stuck in the soil beside it (kindergarten name tag)
+    L0 = V(0.3, 0.06, 0.0)
+    body.box(L0 + V(0, 0, 0.14), (0.05, 0.012, 0.28), STICK, rot=(0, rad(-12), 0), j=0.002)
+    body.box(L0 + V(-0.02, -0.008, 0.21), (0.03, 0.004, 0.05), INK, rot=(0, rad(-12), 0), j=0.0)
+    body.ico(L0 + V(0, 0, 0.01), (0.06, 0.05, 0.025), SOIL, sub=1, j=0.008)
+
+
+# ============================================================================
+# wind01 - 纸风车 the paper pinwheel (策划案 20 §4.4)
+# a chopstick with a folded-paper dress, a button face at the hub and four curled
+# blades with crayon stars; it floats, trailing a paper streamer
+# ============================================================================
+def m_wind01():
+    STICK = mat('ChopstickWood', '#c9a46c')
+    STICKD = mat('ChopstickTip', '#8a6a42')
+    PAPER = mat('PaperCream', '#efe6d2', rough=0.9)
+    PAPERS = mat('PaperShade', '#cfc4ad', rough=0.9)
+    RED = mat('PaperRed', '#d9574a', rough=0.9)
+    YEL = mat('PaperYellow', '#e8c74a', rough=0.9)
+    BLU = mat('PaperBlue', '#5a8fd6', rough=0.9)
+    GRN = mat('PaperGreen', '#6dbb6a', rough=0.9)
+    STAR = mat('CrayonStar', '#fff3a8', emit=0.6)
+    PIN = mat('PinBrass', '#c8a24a', rough=0.35)
+    INK = mat('PencilInk', '#2b2a33')
+    RIB = mat('StreamerPink', '#e58fb0', rough=0.9)
+
+    # --- body: the chopstick + a folded paper dress (8 pleats)
+    body = Part('Body', (0, 0, 0.45), None, jit=0.004)
+    body.loft([V(0, 0, 0.12), V(0, 0, 0.5), V(0, 0, 0.86)], [0.018, 0.02, 0.02], STICK, sides=6)
+    body.cone(V(0, 0, 0.13), V(0, 0, 0.06), 0.018, STICKD, sides=6, j=0.001)
+    N = 8
+    top, bot = 0.72, 0.34
+    for k in range(N):
+        a0 = 2 * pi * k / N
+        a1 = 2 * pi * (k + 1) / N
+        am = (a0 + a1) / 2
+        r0, r1 = 0.05, 0.19
+        p = [V(math.cos(a0) * r0, math.sin(a0) * r0, top), V(math.cos(am) * (r0 + 0.012), math.sin(am) * (r0 + 0.012), top),
+             V(math.cos(a1) * r0, math.sin(a1) * r0, top)]
+        q = [V(math.cos(a0) * r1, math.sin(a0) * r1, bot), V(math.cos(am) * (r1 + 0.04), math.sin(am) * (r1 + 0.04), bot + 0.02),
+             V(math.cos(a1) * r1, math.sin(a1) * r1, bot)]
+        body.rings([p, q], PAPER if k % 2 else PAPERS, closed=False, j=0.003)
+    # paper collar
+    body.lathe([(0.72, 0.05), (0.74, 0.075), (0.75, 0.06)], PAPER, sides=8, j=0.002)
+
+    # --- head: round paper button face at the top of the stick
+    HC = V(0, -0.02, 0.92)
+    hd = Part('Head', (0, 0, 0.86), body, jit=0.003)
+    hd.lathe([(0.84, 0.0), (0.86, 0.1), (0.95, 0.12), (1.02, 0.1), (1.05, 0.0)], PAPER, sides=10, center=(0, 0, 0))
+    for s in (1, -1):
+        hd.ico(V(0.04 * s, -0.115, 0.96), (0.014, 0.008, 0.022), INK, sub=1, j=0.0)
+    hd.bar(V(-0.025, -0.118, 0.9), V(0.025, -0.118, 0.9), 0.005, INK, sides=3, j=0.0)
+    # cheek dots
+    for s in (1, -1):
+        hd.disc(V(0.07 * s, -0.112, 0.92), V(0, -1, 0), 0.014, RED, sides=6, j=0.0)
+
+    # --- wheel: four curled blades pinned behind the head like a halo (spins about the front axis)
+    W = V(0, 0.07, 0.99)
+    wh = Part('Wheel', W, hd, jit=0.002)
+    wh.loft([V(0, 0.0, 0.97), W + V(0, 0.02, 0)], [0.012, 0.012], PIN, sides=5)
+    wh.ico(W + V(0, 0.025, 0), 0.025, PIN, sub=1, j=0.0)
+    cols = (RED, YEL, BLU, GRN)
+    for k in range(4):
+        a = pi / 4 + k * pi / 2
+        u = V(math.cos(a), 0, math.sin(a))          # blade direction in the X-Z plane (front = -Y)
+        n = V(-math.sin(a), 0, math.cos(a))          # sideways in the plane
+        rows = []
+        for i in range(6):
+            t = i / 5
+            r = 0.03 + 0.27 * t
+            w = 0.02 + 0.15 * t                     # classic pinwheel blade: widens toward the tip
+            curl = -0.07 * t * t                    # the leading corner curls forward
+            c = W + u * r
+            rows.append([c + V(0, 0.004, 0), c + n * w + V(0, curl, 0)])
+        wh.rings(rows, cols[k], closed=False, j=0.002)
+        # back side of the blade (paper has two faces)
+        wh.rings([[q + V(0, 0.006, 0) for q in reversed(rw)] for rw in rows], PAPERS, closed=False, j=0.002)
+        # crayon star on each blade
+        sc = W + u * 0.2 + n * 0.08 + V(0, -0.01, 0)
+        star = []
+        for i in range(10):
+            ang = 2 * pi * i / 10
+            rr = 0.032 if i % 2 == 0 else 0.014
+            star.append(sc + u * (math.cos(ang) * rr) + n * (math.sin(ang) * rr))
+        wh.rings([star], STAR, closed=True, cap1=True, j=0.0)
+
+    # --- arms: accordion-folded paper strips (one continuous ribbon)
+    for s, nm in ((1, 'ArmL'), (-1, 'ArmR')):
+        S = V(0.06 * s, -0.01, 0.7)
+        arm = Part(nm, S, body, jit=0.002)
+        rows = []
+        for i in range(9):
+            t = i / 8
+            c = S + V(0.2 * t * s, -0.05 * t, -0.2 * t) + V(0, 0.025 if i % 2 else -0.025, 0)
+            rows.append([c + V(0, 0, 0.028), c + V(0, 0, -0.028)])
+        arm.rings(rows, PAPER, closed=False, j=0.0)
+        arm.rings([list(reversed(rw)) for rw in rows], PAPERS, closed=False, j=0.0)
+        arm.ico(rows[-1][0].lerp(rows[-1][1], 0.5) + V(0.015 * s, 0, -0.01), 0.028, PAPER, sub=1, j=0.002)
+
+    # --- tail: a pink paper streamer hanging from the bottom of the stick
+    T = V(0, 0, 0.12)
+    tl = Part('Tail', T, body, jit=0.002)
+    rows = []
+    for i in range(8):
+        t = i / 7
+        c = T + V(0.05 * math.sin(t * 5), 0.08 * t + 0.03 * math.sin(t * 7), -0.11 * t)
+        rows.append([c + V(-0.03, 0, 0), c + V(0.03, 0, 0)])
+    tl.rings(rows, RIB, closed=False, j=0.002)
+    tl.rings([list(reversed(rw)) for rw in rows], RIB, closed=False, j=0.002)
+
+
+HEROES2.update({'grass01': m_grass01, 'wind01': m_wind01})
+HEROES2_PARTS.update({
+    'grass01': ['Body', 'Head', 'Sprout', 'ArmL', 'ArmR', 'LegL', 'LegR'],
+    'wind01': ['Body', 'Head', 'Wheel', 'ArmL', 'ArmR', 'Tail'],
+})
+MODELS.update(HEROES2)
+REQUIRED.update(HEROES2_PARTS)

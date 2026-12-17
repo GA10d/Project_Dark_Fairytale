@@ -9,7 +9,7 @@
  "catchup_gap": 2,
  "epilogues": 3,
  "starters": ["fire01", "poison01", "water01", "elec01"],
- "names": {"fire01": "天蛾人", "poison01": "噤声婆", "water01": "溺水童灵", "elec01": "发条兔", "frost01": "冰柜雪人", "wax01": "烛泪"},
+ "names": {"fire01": "天蛾人", "poison01": "噤声婆", "water01": "溺水童灵", "elec01": "发条兔", "frost01": "冰柜雪人", "wax01": "烛泪", "grass01": "种子娃娃", "wind01": "纸风车"},
  "units": {
   "fire01": {"skills": [
    {"id": "s_001", "tier": 0},
@@ -84,6 +84,30 @@
    {"id": "n_wax01_eternal", "tier": 2, "order": 1},
    {"id": "n_wax01_harden", "tier": 3, "order": 0},
    {"id": "n_wax01_brace", "tier": 3, "order": 1}
+  ]},
+  "grass01": {"unlock": {"house": "backyard", "bosses": 1}, "skills": [
+   {"id": "n_grass01_seed", "tier": 0},
+   {"id": "n_grass01_root", "tier": 0, "missing_warn": "种子娃娃没带根须：自己种的荆棘也会扎到它"},
+   {"id": "n_grass01_vine", "tier": 0},
+   {"id": "n_grass01_thorns", "tier": 0},
+   {"id": "n_grass01_overgrow", "tier": 1, "order": 0},
+   {"id": "n_grass01_photo", "tier": 1, "order": 1},
+   {"id": "n_grass01_entangle", "tier": 2, "order": 0},
+   {"id": "n_grass01_harvest", "tier": 2, "order": 1},
+   {"id": "n_grass01_crown", "tier": 3, "order": 0},
+   {"id": "n_grass01_settle", "tier": 3, "order": 1}
+  ]},
+  "wind01": {"unlock": {"house": "nursery", "bosses": 1}, "skills": [
+   {"id": "n_wind01_puff", "tier": 0},
+   {"id": "n_wind01_body", "tier": 0, "missing_warn": "纸风车没带纸身：走过火焰、荆棘、毒雾照样吃地面效果"},
+   {"id": "n_wind01_whirl", "tier": 0},
+   {"id": "n_wind01_tailwind", "tier": 0},
+   {"id": "n_wind01_sweep", "tier": 1, "order": 0},
+   {"id": "n_wind01_swirl", "tier": 1, "order": 1},
+   {"id": "n_wind01_gale", "tier": 2, "order": 0},
+   {"id": "n_wind01_scatter", "tier": 2, "order": 1},
+   {"id": "n_wind01_eye", "tier": 3, "order": 0},
+   {"id": "n_wind01_kite", "tier": 3, "order": 1}
   ]}
  }
 }

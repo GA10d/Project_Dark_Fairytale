@@ -530,6 +530,31 @@ def candle_girl(x, y=FLOOR + 40, s=1.0, flip=False):
 	return g(b, x, y, s, flip)
 
 
+def seed_doll(x, y=FLOOR + 40, s=1.0, flip=False):
+	"""种子娃娃（策划案 20）：一颗胖豆子，裂缝，根须脚，头顶两片嫩叶"""
+	b = ell(0, -70, 50, 66)
+	b += path("M-30 -14l-26 14h10l20 -8zM30 -14l26 14h-10l-20 -8z")             # 根须脚
+	b += path("M-46 -84l-34 26l4 4l34 -22zM46 -84l34 26l-4 4l-34 -22z")          # 根须手
+	b += path("M-2 -134c-2 -16 2 -28 0 -40h4c2 12 -2 24 0 40z")                   # 茎
+	b += path("M0 -172c-20 -20 -44 -20 -58 -8c20 6 40 10 58 8zM2 -172c18 -22 42 -24 56 -14c-18 8 -38 14 -56 14z")
+	return g(b, x, y, s, flip)
+
+
+def pinwheel_doll(x, y=FLOOR + 40, s=1.0, flip=False):
+	"""纸风车（策划案 20）：筷子、折纸裙、圆纸脸、背后四片叶轮"""
+	b = rr(-3, -150, 6, 150, 2)
+	b += path("M-10 -150l-44 80h108l-44 -80z")                                  # 折纸裙
+	b += circ(0, -178, 22)
+	for k in range(4):
+		a = math.pi / 4 + k * math.pi / 2
+		ca, sa = math.cos(a), math.sin(a)
+		x1, y1 = ca * 70, -178 + sa * 70
+		x2, y2 = x1 - sa * 40, y1 + ca * 40
+		b += path("M0 -178L%s %sL%s %sz" % (_f(x1), _f(y1), _f(x2), _f(y2)))
+	b += path("M-10 -120l-40 20l2 6l40 -18zM10 -120l40 20l-2 6l-40 -18z")       # 纸带手
+	return g(b, x, y, s, flip)
+
+
 def crawler(x, y=FLOOR + 40, s=1.0, flip=False):
 	"""爬行者：一团身子很多条腿"""
 	b = ell(0, -40, 60, 34) + circ(46, -54, 22)

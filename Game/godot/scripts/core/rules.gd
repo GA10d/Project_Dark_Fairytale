@@ -194,6 +194,8 @@ var conducted := false     # 这次行动引发过导电（发条）
 var scaled := {}           # 鳞粉：这次行动已经给过护盾的队友 uid
 var skill_push := false    # 正在结算施法者技能本身的推拉（涟漪只认这个）
 var rippling := false      # 涟漪：正在传的那一下，不再继续传
+var pushed_any := false    # 这次施法的技能推动过单位（回旋）
+var soft_push := false     # 顺风：这一推撞上东西不受伤
 
 func _init(state: GState) -> void:
 	s = state
@@ -237,6 +239,11 @@ func mod_skill(sk: Dictionary) -> Dictionary:
 			if int(c["y"]) == 0: wmax = maxi(wmax, absi(int(c["x"])))
 		for i in int(mods["widen"]):
 			cells.append({"x": wmax + i + 1, "y": 0}); cells.append({"x": -(wmax + i + 1), "y": 0})
+	if mods.has("square"):
+		# 方块（玫瑰刺：荆棘丛变成 3×3）
+		cells.clear()
+		for y in range(-1, 2):
+			for x in range(-1, 2): cells.append({"x": x, "y": y})
 	if mods.has("extend") and cells.size() >= 2:
 		# 冲锋类：普通格沿直线往前多 n 格，末尾的推动格跟着往外挪
 		var plain := cells.filter(func(c): return str(c.get("move", "")) == "")
@@ -343,6 +350,9 @@ func set_ground(c: Vector2i, gname: String, why := "", dur := 0) -> void:
 	# 油渍（17 §2）：点着以后烧得更久（burn_dur），不管是被火攻点着、蔓延过来还是燃烧的单位走进来
 	if gname != "" and old != "" and s.tdef(old).has("burn_dur") and gscene(gname, "spread_fire"):
 		dur = maxi(dur if dur > 0 else s.dur(gname), int(s.tdef(old)["burn_dur"]))
+	if old == "荆棘" and gname != "" and gscene(gname, "spread_fire") and holder("thorn_crown") != null:
+		dur = (dur if dur > 0 else s.dur(gname)) + 1     # 荆冠（20 §4.3）：荆棘烧起来多烧 1 轮
+		passive_ev("荆冠", holder("thorn_crown").uid, c)
 	if old == gname:
 		if s.has_dur(gname): s.gtime[c] = dur if dur > 0 else s.dur(gname)
 		return
@@ -669,7 +679,12 @@ func element_unit(u, el: String) -> void:
 	if el == "火" and actor != null and actor.side == "hero" and prm("hero_burn_bonus") > 0:
 		n = 1 + prm("hero_burn_bonus")     # 火柴盒：我方火攻多叠燃烧
 	var was_rooted: int = u.rooted
+	var burn0: int = u.burn
 	unit_react(u, el, n)
+	if el == "火" and u.alive and u.burn > burn0 and unit_has_passive(u, "paper_body") and prm("paper_star") <= 0:
+		u.burn += 1     # 纸身（20 §4.4）：纸一点就着，多 1 层燃烧
+		passive_ev("纸身", u.uid, u.pos)
+		status_ev(u, "burn")
 	if u.alive and el in unit_rule(u).get("cool", []): _cool(u)
 	# 凝固（20 §4.2）：烛泪的蜡攻定身的单位多定 1 轮
 	if el == "蜡" and u.alive and u.rooted > was_rooted and actor != null and unit_has_passive(actor, "set_harder"):
@@ -903,7 +918,12 @@ func elec_at(c: Vector2i, dmg: int) -> void:
 ## 离开一格：地形的 leave 效果（荆棘扣血）
 func leave(u, c: Vector2i) -> void:
 	var rows: Array = s.tdef(s.g(c)).get("leave", [])
-	if rows.size() and not _exempt(u, s.g(c)): run_fx(u, rows, c)
+	if rows.size() and not _exempt(u, s.g(c)):
+		run_fx(u, rows, c)
+		var tc = holder("thorn_crown") if s.g(c) == "荆棘" and u.side == "enemy" else null
+		if tc != null and u.alive:
+			passive_ev("荆冠", tc.uid, c)     # 荆冠（20 §4.3）：敌人离开荆棘多受 1 点
+			damage(u, 1, "荆棘")
 	_trail(u, c)
 
 ## 痕迹（units.json 的 trail，15 §5）：单位离开的格子是空地，就变成这种地形（肥皂虫留泡沫、生苔留低草）
@@ -915,6 +935,7 @@ func _trail(u, c: Vector2i) -> void:
 
 ## 阵营过滤 "terrain:地形名"：这种地形的进入 / 离开 / 站立效果对这个阵营不生效（防火睡衣）
 func _exempt(u, gname: String) -> bool:
+	if gname != "" and unit_has_passive(u, "paper_body"): return true     # 纸身（20 §4.4）：飘在地面上
 	if s.filtered("terrain:" + gname, u.side):
 		relic_ev({"火焰": "r_fireproof_pjs", "水洼": "r_shower_cap", "灶火": "r_oven_mitt"}.get(gname, ""), u.pos)
 		if gname == "灶火": relic_ev("r_kitchen_god", u.pos)
@@ -955,10 +976,14 @@ func push(u, dir: Vector2i, dist := 1) -> void:
 		if s.blocked(to) or o != null or u.side == "target":
 			_bump(u, dir, to, o, moved and left <= 0)
 			break
+		if u.side == "hero" and gprop(s.g(to), "fall") and not unit_has_prop(u, "flying") and holder("kite_string") != null:
+			passive_ev("风筝线", holder("kite_string").uid, u.pos)    # 风筝线（20 §4.4）：停在坑边
+			break
 		var from: Vector2i = u.pos
 		leave(u, from)
 		if not u.alive: return
 		u.pos = to
+		if skill_push: pushed_any = true
 		ev.append({"t": "push", "uid": u.uid, "from": from, "to": to, "dir": dir})
 		moved = true
 		left -= 1
@@ -986,11 +1011,17 @@ func _bump(u, dir: Vector2i, to: Vector2i, o, slid := false) -> void:
 	if av != null:
 		extra += 1      # 雪崩（20 §4.1）：滑行撞停，双方各多 1 点（冰柜雪人自己不受）
 		passive_ev("雪崩", av.uid, u.pos)
+	if skill_push and actor != null and unit_has_passive(actor, "wind_eye"):
+		extra += 1      # 风眼（20 §4.4）：纸风车推的单位撞上东西，双方各多 1 点
+		passive_ev("风眼", actor.uid, u.pos)
 	var self_extra := 0 if unit_has_passive(u, "avalanche") else extra
 	if o == null and s.in_bounds(to) and s.g(to) in ["蜡块", "裂蜡块"] and holder("wax_bump") != null:
 		self_extra += 1     # 加固（20 §4.2）：撞上蜡块多 1 点
 		passive_ev("加固", holder("wax_bump").uid, to)
-	damage(u, prm("bump_dmg") + self_extra, "撞击")
+	var kite = holder("kite_string") if u.side == "hero" else null
+	if soft_push or kite != null:
+		if kite != null: passive_ev("风筝线", kite.uid, u.pos)   # 风筝线 / 顺风：我方被推不受撞击伤害
+	else: damage(u, prm("bump_dmg") + self_extra, "撞击")
 	if o == null and s.in_bounds(to) and u.alive:
 		var brows: Array = s.tdef(s.g(to)).get("bump", [])     # 撞上火炉：多烧 2 层
 		if brows.size(): run_fx(u, brows, u.pos)
@@ -1175,9 +1206,17 @@ func cast(u, sk: Dictionary, cell: Vector2i, dir: Vector2i, extra := {}) -> Arra
 		if int(sk.get("costAmount", 0)) > 0: ev.append({"t": "heart", "value": s.heart, "gain": -int(sk["costAmount"])})
 	if cell != u.pos: u.facing = dominant(cell - u.pos) if dir == Vector2i.ZERO else dir
 	ev.append({"t": "cast", "uid": u.uid, "skill": nm, "cell": cell, "dir": dir, "kind": u.kind})
+	pushed_any = false
 	for op in fx_of(sk).get("effects", DEFAULT_EFFECTS):
 		run_op(u, sk, op, cell, dir, extra)
 	u.acted = true
+	# 回旋（20 §4.4）：纸风车的技能推动了单位，本回合还能再走 2 格（每回合 1 次）
+	if pushed_any and u.alive and not u.clock_used and unit_has_passive(u, "swirl"):
+		u.clock_used = true
+		u.moved = false
+		u.move_cap = 2 + prm("swirl_bonus")
+		passive_ev("回旋", u.uid, u.pos)
+		if prm("swirl_bonus") > 0: relic_ev("r_paper_plane", u.pos)
 	# 发条：这次攻击引发了导电，本回合还能再走一次（最多 2 格），之后不能再行动
 	if conducted and u.alive and not u.clock_used and unit_has_passive(u, "clockwork"):
 		u.clock_used = true
@@ -1206,6 +1245,7 @@ func _area_attack(u, sk: Dictionary, cells: Array, center: Vector2i, push_from :
 			c = vt.pos
 		var el: String = a["el"]
 		var hits: Array = a["hits"]
+		if el == "风" and u.side == "hero": wind_dir = a["mv"] if a["mv"] != Vector2i.ZERO else dominant(c - u.pos)   # 我方风攻：气体顺着推的方向挪
 		for i in hits.size():
 			var dmg := int(hits[i])
 			if el == "电":
@@ -1397,6 +1437,28 @@ func _targeter(u, sk: Dictionary, kind: String) -> Array:
 					for k in [1, 2]:
 						var to: Vector2i = c + d * k
 						if s.in_bounds(to): out.append({"cell": to, "dir": d, "src": c, "dist": k})
+		"ally_other":
+			# 顺风：范围内的一个队友（不含自己）
+			for p in t.get("cells", []):
+				var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
+				var o = s.unit_at(c)
+				if o and o != u and o.alive and o.side == u.side: out.append({"cell": c, "dir": dominant(c - u.pos)})
+		"grass":
+			# 结籽：范围内的一格草（低草、高草、荆棘）
+			for p in t.get("cells", []):
+				var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
+				if s.in_bounds(c) and s.g(c) in GRASS: out.append({"cell": c, "dir": Vector2i.ZERO})
+		"enemy_on_grass":
+			# 缠根：范围内站在草上的敌人
+			for p in t.get("cells", []):
+				var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
+				var o = s.unit_at(c)
+				if o and o.alive and o.side == "enemy" and s.g(c) in GRASS: out.append({"cell": c, "dir": Vector2i.ZERO})
+		"gas":
+			# 吹散：范围内的一格雾、毒雾、乌云
+			for p in t.get("cells", []):
+				var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
+				if s.in_bounds(c) and s.g(c) in GAS: out.append({"cell": c, "dir": dominant(c - u.pos)})
 		"ally":
 			# 护蜡：范围内的一个队友（target.cells 含 [0,0] 就能选自己）
 			for p in t.get("cells", []):
@@ -1469,6 +1531,12 @@ func run_op(u, sk: Dictionary, op: Dictionary, cell: Vector2i, dir: Vector2i, ex
 		"shatter": _shatter(u, sk, cell, dir, extra)
 		"status": _op_status(u, op, cell)
 		"shield": _op_shield(u, op, cell)
+		"overgrow": _overgrow(u)
+		"entangle": _entangle(u, op, cell)
+		"harvest": _harvest(u, cell)
+		"tailwind": _tailwind(u, op, cell)
+		"sweep_gas": _sweep_gas(u, cell, dir, int(op.get("n", 2)))
+		"scatter": _scatter(u, cell, int(op.get("n", 2)))
 		var bad: push_error("未知的效果积木：" + str(bad))
 
 # ---------------------------------------------------------------- 20 的新怪物
@@ -1509,6 +1577,139 @@ func _op_shield(u, op: Dictionary, cell: Vector2i) -> void:
 	if int(op.get("rooted", 0)) > 0 and not "蜡" in unit_rule(t).get("reaction_immune", []):
 		t.rooted = maxi(t.rooted, int(op["rooted"]))
 		status_ev(t, "rooted")
+
+# ---------------------------------------------------------------- 策划案 20 第 2 批：种子娃娃、纸风车
+const GRASS := ["低草", "高草", "荆棘"]
+const GAS := ["雾", "毒雾", "乌云"]
+
+## 疯长：全场低草 → 高草；每片荆棘向上下左右的空地、低草、高草蔓延一次（同时生效）
+func _overgrow(u) -> void:
+	var grow := []
+	var spread := {}
+	for c in s.ground.keys():
+		match s.g(c):
+			"低草": grow.append(c)
+			"荆棘":
+				for d in D4:
+					var n: Vector2i = c + d
+					if s.in_bounds(n) and not s.solid(n) and not s.blocked(n) and s.g(n) in ["", "低草", "高草"]: spread[n] = true
+	ev.append({"t": "area", "cells": grow + spread.keys(), "el": "草", "center": u.pos, "skill": "疯长", "uid": u.uid})
+	for c in grow: set_ground(c, "高草", "疯长")
+	for c in spread.keys(): set_ground(c, "荆棘", "疯长")
+
+## 缠根：选中的敌人和与它相连（上下左右、都站在草上）的敌人全部定身 n 轮（牵牛花 +1）
+func _entangle(u, op: Dictionary, cell: Vector2i) -> void:
+	var t = s.unit_at(cell)
+	if t == null or t.side != "enemy" or not s.g(cell) in GRASS: return
+	var n := int(op.get("n", 2)) + prm("entangle_bonus")
+	if prm("entangle_bonus") > 0: relic_ev("r_morning_glory", cell)
+	var todo := [t]
+	var seen := {t.uid: true}
+	var cells := []
+	while todo.size():
+		var e = todo.pop_front()
+		cells.append(e.pos)
+		for d in D4:
+			var o = s.unit_at(e.pos + d)
+			if o and o.alive and o.side == "enemy" and not seen.has(o.uid) and s.g(o.pos) in GRASS:
+				seen[o.uid] = true; todo.append(o)
+	ev.append({"t": "area", "cells": cells, "el": "草", "center": cell, "skill": "缠根", "uid": u.uid})
+	for c in cells:
+		var e = s.unit_at(c)
+		if e:
+			e.rooted = maxi(e.rooted, n)
+			status_ev(e, "rooted")
+
+## 结籽：收割一格草，种子娃娃和相邻的队友各回 1 血
+func _harvest(u, cell: Vector2i) -> void:
+	if not s.g(cell) in GRASS: return
+	set_ground(cell, "", "结籽")
+	var hs := [u]
+	for d in D4:
+		var o = s.unit_at(u.pos + d)
+		if o and o.alive and o.side == u.side: hs.append(o)
+	for h in hs: heal(h, 1)
+
+## 顺风：把队友顺着施法者 → 它的方向推 n 格，撞上东西不受伤
+func _tailwind(u, op: Dictionary, cell: Vector2i) -> void:
+	var t = s.unit_at(cell)
+	if t == null or t == u or t.side != u.side: return
+	ev.append({"t": "area", "cells": [cell], "el": "风", "center": cell, "skill": "顺风", "uid": u.uid})
+	soft_push = true
+	skill_push = true
+	push(t, dominant(cell - u.pos), int(op.get("n", 2)))
+	skill_push = false
+	soft_push = false
+
+## 把一格气体（雾、毒雾、乌云）顺着 d 挪 n 格：挡住就停在障碍前；落点不是空地就散掉。返回落点（散掉 = (-1,-1)）
+func _move_gas(c: Vector2i, d: Vector2i, n: int, why: String) -> Vector2i:
+	var gname := s.g(c)
+	var left := int(s.gtime.get(c, s.dur(gname)))
+	set_ground(c, "", why)
+	var at := c
+	for i in n:
+		var to := at + d
+		if not s.in_bounds(to) or s.solid(to) or s.blocked(to): break
+		at = to
+	if at == c or s.g(at) == "" or s.g(at) in GAS:
+		set_ground(at, gname, why, left)
+		return at
+	return Vector2i(-1, -1)
+
+## 卷走：方向上相邻格起 3 格里的气体顺风挪 n 格（晴天娃娃 +1），从下风处先挪
+func _sweep_gas(u, cell: Vector2i, dir: Vector2i, n: int) -> void:
+	if dir == Vector2i.ZERO: return
+	n += prm("sweep_bonus")
+	if prm("sweep_bonus") > 0: relic_ev("r_teru_teru", u.pos)
+	var cells := []
+	for k in range(1, 4):
+		var c: Vector2i = u.pos + dir * k
+		if s.in_bounds(c) and s.g(c) in GAS: cells.append(c)
+	cells.reverse()
+	ev.append({"t": "area", "cells": cells.duplicate(), "el": "风", "center": cell, "skill": "卷走", "uid": u.uid})
+	for c in cells: _move_gas(c, dir, n, "卷走")
+
+## 吹散：一格气体往远离施法者的方向吹 n 格；毒雾落到单位头上，它立刻中毒 1 层
+func _scatter(u, cell: Vector2i, n: int) -> void:
+	if not s.g(cell) in GAS: return
+	var gname := s.g(cell)
+	var d := dominant(cell - u.pos)
+	ev.append({"t": "area", "cells": [cell], "el": "风", "center": cell, "skill": "吹散", "uid": u.uid})
+	var at := _move_gas(cell, d, n, "吹散")
+	if at != Vector2i(-1, -1) and gname == "毒雾":
+		var o = s.unit_at(at)
+		if o and o.alive and o.side != "target": add_poison(o, 1)
+
+## 敌方回合开始（dot_phase 开头）：光合、落地生根
+func grass_phase() -> void:
+	var ph = holder("photosynth")
+	if ph != null:
+		var amt := 1 + prm("photo_bonus")
+		for h in s.alive_units("hero"):
+			if h != ph and s.g(h.pos) in GRASS and h.hp < h.max_hp:
+				passive_ev("光合", ph.uid, h.pos)
+				heal(h, amt)
+				if prm("photo_bonus") > 0: relic_ev("r_shower_head", h.pos)
+	for g in s.alive_units("hero"):
+		if not unit_has_passive(g, "settle") or g.moved: continue
+		passive_ev("落地生根", g.uid, g.pos)
+		var cells := []
+		for d in D4 + DG:
+			var c: Vector2i = g.pos + d
+			if s.in_bounds(c) and not s.solid(c) and not s.blocked(c) and s.g(c) == "": cells.append(c)
+		for c in cells: set_ground(c, "低草", "落地生根")
+		for d in D4:
+			var o = s.unit_at(g.pos + d)
+			if o and o.alive and o.side == "enemy" and o.rooted < 1:
+				o.rooted = 1
+				status_ev(o, "rooted")
+
+## 我方回合开始：根须（站在草上回 1 血）
+func root_heal() -> void:
+	for h in s.alive_units("hero"):
+		if unit_has_passive(h, "grass_root") and s.g(h.pos) in GRASS and h.hp < h.max_hp:
+			passive_ev("根须", h.uid, h.pos)
+			heal(h, 1)
 
 # ---------------------------------------------------------------- 12 第 3.7 节的新技能
 ## ignite_or_place（垂灯）：选中格先按元素 el 结算地面反应（毒雾 / 毒池爆炸、水洼变雾、草点燃）；没有反应的地面直接换成 ground。
@@ -1656,6 +1857,7 @@ func _drag_cloud(u, src: Vector2i, dir: Vector2i, dist: int) -> void:
 func dot_phase() -> Array:
 	actor = null; ev = []
 	s.phase = "enemy"
+	grass_phase()
 	aura_phase()
 	for u in s.units.duplicate():
 		if not u.alive: continue
@@ -1957,6 +2159,15 @@ func _gust(e, sk: String, d: Vector2i) -> void:
 				continue
 		push(o, d, dist)
 
+## 穿堂风（事件，20 §4.4）：每轮场景阶段，场上所有单位顺着这一场固定的风向推 1 格（下风处先推），不伤人
+func _draft() -> void:
+	var d: Vector2i = D4[absi(hash([s.battle_seed, "draft"])) % 4]
+	ev.append({"t": "gust", "uid": -1, "dir": d, "name": "穿堂风"})
+	var us := s.units.filter(func(o): return o.alive and o.side != "target")
+	us.sort_custom(func(a, b): return a.pos.x * d.x + a.pos.y * d.y > b.pos.x * d.x + b.pos.y * d.y or (a.pos.x * d.x + a.pos.y * d.y == b.pos.x * d.x + b.pos.y * d.y and a.uid < b.uid))
+	for o in us:
+		if o.alive: push(o, d, prm("draft"))
+
 ## 敌人攻击带推（skill_fx 的 push：forward = 顺着攻击方向 / away = 背离攻击者；push_dist 格数，默认 1）
 func _intent_push(e, sk: String, t, d: Vector2i) -> void:
 	var mode := str(Rules.FX.get(sk, {}).get("push", ""))
@@ -2022,6 +2233,7 @@ func _stove_phase(spread: Dictionary) -> void:
 func scene_phase() -> Array:
 	actor = null; ev = []; elec_hit = {}
 	s.phase = "scene"
+	if prm("draft") > 0: _draft()
 	var spread := {}      # 本轮蔓延出来的格子 -> 地形（持续时间从下一轮开始算）
 	for pass_i in prm("fire_spread_times"):    # 燎原：蔓延 2 次
 		var fires := s.ground.keys().filter(func(c): return gscene(s.g(c), "spread_fire"))
@@ -2116,6 +2328,7 @@ func start_player_turn() -> Array:
 			u.shield += prm("turn2_shield")
 			status_ev(u, "shield")
 		relic_ev("r_wool_sweater")
+	if s.turn_no > 1: root_heal()
 	if prm("hero_regen") > 0 and s.turn_no > 1:
 		for u in s.alive_units("hero"): heal(u, prm("hero_regen"))     # 事件规则：我方每回合回血（16 §2）
 	# 火翼：狂怒形态下，每个我方回合开始时再烧一次
