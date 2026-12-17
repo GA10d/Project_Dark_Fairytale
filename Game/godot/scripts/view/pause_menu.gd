@@ -33,12 +33,9 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel = PanelContainer.new()
 	center.add_child(panel)
-	var style := HUD.panel_style(.98, 8, Color("886e4d"))
-	style.content_margin_left = 32
-	style.content_margin_right = 32
-	style.content_margin_top = 24
-	style.content_margin_bottom = 26
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", UIKit.paper("brass", "card", 34))     # 剪纸卡（37）
+	panel.rotation_degrees = -1.0
+	panel.resized.connect(func(): panel.pivot_offset = panel.size * 0.5)
 	panel.add_child(choices)
 	choices.custom_minimum_size.x = 324
 	choices.add_theme_constant_override("separation", 10)
@@ -148,11 +145,9 @@ func _quit_game() -> void:
 	tree.quit()
 
 func _button(caption: String, action: Callable) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size.y = 50
-	button.add_theme_font_size_override("font_size", 20)
-	button.add_theme_stylebox_override("normal", HUD.panel_style(.92, 5, Color("445264")))
-	button.add_theme_stylebox_override("hover", HUD.panel_style(.98, 5, Color("dfae68")))
+	var button := UIKit.paper_button(caption, "brass", 20)
+	button.custom_minimum_size.y = 52
+	var hov: StyleBox = button.get_theme_stylebox("hover")
+	button.add_theme_stylebox_override("focus", hov)     # 键盘焦点和悬停一样亮
 	button.pressed.connect(action)
 	choices.add_child(button)

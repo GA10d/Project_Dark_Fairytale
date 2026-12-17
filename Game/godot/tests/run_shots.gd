@@ -71,6 +71,22 @@ func go() -> void:
 	run.mods_next = []
 	cor.refresh()
 	await shot("e8_fireworks")
+	# 遗物三选一（37 §3）、升级、招募
+	run.pending = [{"kind": "relic", "ids": ["r_ember", "r_tooth_coin", "r_matchbox"], "title": "选一件遗物", "sub": "也可以跳过"}]
+	run.relics = ["r_tooth_coin"]
+	cor.refresh()
+	await shot("r1_relic_pick")
+	cor.hud.clear_overlay()
+	cor.hud.relic_chosen.emit("")
+	await get_tree().process_frame
+	run.relics = ["r_ember", "r_tooth_coin"]
+	run.pending = [{"kind": "levelup", "unit": team[0], "ids": ["hp", "move", "shield"], "title": "%s 升到 2 级" % HUD.HERO_NAME.get(team[0], team[0]), "sub": "选一样"}]
+	cor.refresh()
+	await shot("r2_levelup")
+	run.pending = [{"kind": "recruit", "ids": ["frost01", "wax01"], "title": "谁跟你们走？", "sub": "选一只加入这一局"}]
+	cor.refresh()
+	await shot("r3_recruit")
+	run.pending = []
 	# 第三场：噩梦
 	run.node_index = nodes.find("battle_nm")
 	Expedition.enter_node(run)
