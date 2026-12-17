@@ -48,6 +48,8 @@ func _process(delta: float) -> void:
 	_apply()
 
 func shake(strength := 1.0, dur := 0.35) -> void:
+	strength *= Settings.shake_scale()     # 设置里的镜头震动（23 §2）
+	if strength <= 0.0: return
 	_shake = maxf(_shake, strength)
 	_shake_t = maxf(_shake_t, dur)
 

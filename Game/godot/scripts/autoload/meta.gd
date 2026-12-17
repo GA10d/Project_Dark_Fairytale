@@ -16,6 +16,8 @@ var run := {}
 var last_settle := {}
 ## 读档时正在打的那一场（RunSave 的 battle），战斗场景开场时取走
 var resume_battle := {}
+## 这次启动游戏已经过了标题画面（23 §1：只在第一次进安全屋时出标题）
+var title_done := false
 
 func _ready() -> void:
 	var save_path := Profile.SAVE_PATH
@@ -125,7 +127,7 @@ func end_run(result: String) -> void:
 	go_home()
 
 func go_home() -> void:
-	Engine.time_scale = 1.0
+	Settings.enter_battle(false)
 	var tree := get_tree()
 	tree.paused = false
 	tree.change_scene_to_file(SAFEHOUSE)

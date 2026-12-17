@@ -190,7 +190,7 @@ func sfx(sfx_name: String, vol_db := 0.0, pitch_var := 0.06, pitch := 1.0) -> vo
 	if st == null: return
 	# 分类音量：音效都是 -1 dBFS 峰值，界面声要压低
 	var cat := 0.0
-	if sfx_name.begins_with("ui_") or sfx_name == "intent_tick": cat = -12.0
+	if sfx_name.begins_with("ui_") or sfx_name == "intent_tick": cat = -12.0 + Settings.ui_db()
 	elif sfx_name.begins_with("step_"): cat = -6.0
 	_play(st, vol_db + cat, pitch * (1.0 + randf_range(-pitch_var, pitch_var)))
 

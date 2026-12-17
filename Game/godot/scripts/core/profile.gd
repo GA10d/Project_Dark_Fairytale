@@ -19,6 +19,8 @@ var last_team: Array = [] # 上一次在安全屋确认出发的队伍（第 ①
 var runs_done := 0        # 已结算的局数（"新"气泡用）
 var last_result := ""     # 上一局：win / lose（事件"它认出了你"读）
 var beaten := {}          # 打败过的 Boss：房子 -> [Boss id]（新怪物的解锁条件，策划案 20 §2）
+var tips_seen: Array = []  # 看过的提示卡 id（策划案 23 §4）
+var coach_done := false   # 第一场战斗的引导做完 / 跳过了（23 §3）
 var path := SAVE_PATH
 
 # ---------------------------------------------------------------- 静态：技能池
@@ -118,7 +120,7 @@ func save() -> void:
 	f.store_string(JSON.stringify(to_dict(), " "))
 
 func to_dict() -> Dictionary:
-	return {"schema": SCHEMA, "roster": roster.duplicate(true), "last_team": last_team.duplicate(), "runs_done": runs_done, "last_result": last_result, "beaten": beaten.duplicate(true)}
+	return {"schema": SCHEMA, "roster": roster.duplicate(true), "last_team": last_team.duplicate(), "runs_done": runs_done, "last_result": last_result, "beaten": beaten.duplicate(true), "tips_seen": tips_seen.duplicate(), "coach_done": coach_done}
 
 func from_dict(d: Dictionary) -> void:
 	roster = {}
@@ -138,7 +140,20 @@ func from_dict(d: Dictionary) -> void:
 	beaten = {}
 	var bt: Dictionary = d.get("beaten", {})
 	for h in bt: beaten[str(h)] = Array(bt[h]).map(func(x): return str(x))
+	tips_seen = Array(d.get("tips_seen", [])).map(func(x): return str(x))
+	coach_done = bool(d.get("coach_done", false))
 	check_unlocks()
+
+## 设置里"重新看一遍"：提示卡和第一场引导都再来一次
+func reset_tips() -> void:
+	tips_seen = []
+	coach_done = false
+
+func tip_seen(id: String) -> bool:
+	return tips_seen.has(id)
+
+func mark_tip(id: String) -> void:
+	if not tips_seen.has(id): tips_seen.append(id)
 
 ## JSON 读回来的数字是浮点、数组是无类型的；顺手清掉数据里已经不存在的技能
 func _normalize(kind: String, m: Dictionary) -> void:
