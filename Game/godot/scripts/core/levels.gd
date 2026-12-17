@@ -106,6 +106,11 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 		s.ground[c] = gname
 		if s.has_dur(gname): s.gtime[c] = s.dur(gname)
 		else: s.gtime.erase(c)
+	# 目标物（摧毁目标等，14 §3.2.4）
+	for o in L.get("objects", []):
+		var ob := s.add_unit(o[0], "target", o[1])
+		var od: Dictionary = Rules.OBJ.get(o[0], {})
+		ob.hp = int(od.get("hp", s.params.get("guard_hp", 3))); ob.max_hp = ob.hp; ob.move = 0
 	for e in L["enemies"]:
 		if e.size() > 2: Flow.place_enemy(s, e[0], e[1], e[2])
 		else: s.add_unit(e[0], "enemy", e[1])

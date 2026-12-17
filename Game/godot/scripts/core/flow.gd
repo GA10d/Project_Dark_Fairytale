@@ -51,6 +51,7 @@ func enemies_in_order() -> Array:
 func plan_one(e, can_move: bool) -> Array:
 	if not e.alive: return []
 	e.intent = {}
+	if e.flee: return _flee(e, can_move)
 	if can_move and s.gprop(s.g(e.pos), "snare"):
 		can_move = false      # 缠足：站在荆棘上的敌人不能移动，只能原地宣告
 		var rr := Rules.new(s); rr.relic_ev("r_bound_feet", e.pos)
@@ -66,6 +67,57 @@ func plan_one(e, can_move: bool) -> Array:
 	if not e.alive: return ev
 	_declare(e, res)
 	return ev
+
+## 逃跑者（14 §3.2.2 击杀逃跑者）：不攻击，沿最短路往出口走；走到出口就逃掉了（这一场输）
+func _flee(e, can_move: bool) -> Array:
+	if not can_move or s.gprop(s.g(e.pos), "snare"): return []
+	var dist := exit_dist()
+	var r := Rules.new(s)
+	var reach := r.reachable(e)
+	var danger := r.danger_cells()
+	var best: Vector2i = e.pos
+	var best_d: int = dist.get(e.pos, 999)
+	var cells: Array = reach.keys()
+	cells.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
+	for c in cells:
+		var d: int = dist.get(c, 999)
+		if danger.has(c) and d > 0: continue
+		if d < best_d:
+			best = c; best_d = d
+	if best == e.pos: return []
+	r.actor = e
+	r.walk(e, reach[best])
+	if e.alive and exit_cells().has(e.pos):
+		s.bump("escaped")
+		e.alive = false
+		r.ev.append({"t": "escape", "uid": e.uid, "cell": e.pos})
+	return r.ev
+
+func exit_cells() -> Array:
+	return L.get("exit_cells", [])
+
+## 每格离出口几步（绕开障碍，不管单位）
+func exit_dist() -> Dictionary:
+	var dist := {}
+	var q: Array = []
+	for c in exit_cells():
+		dist[c] = 0; q.append(c)
+	var i := 0
+	while i < q.size():
+		var c: Vector2i = q[i]
+		i += 1
+		for d in Rules.D4:
+			var n: Vector2i = c + d
+			if not s.in_bounds(n) or s.blocked(n) or dist.has(n): continue
+			dist[n] = dist[c] + 1
+			q.append(n)
+	return dist
+
+## 逃跑者离出口还有几步（HUD 用；没有逃跑者返回 -1）
+func flee_left() -> int:
+	var f := s.units.filter(func(u): return u.flee and u.alive)
+	if f.is_empty(): return -1
+	return int(exit_dist().get(f[0].pos, 99))
 
 func _declare(e, res: Dictionary) -> void:
 	e.intent = res["intent"]
@@ -103,6 +155,23 @@ func execute(e) -> Array:
 ## 波次里的一项可以是种类名，也可以是 {"kind", "elite"}（精英）。
 func schedule_spawns() -> void:
 	s.pending_spawns = []
+	_schedule_waves()
+	_schedule_hatch()
+
+## 目标物孵化（蛛丝茧，14 §3.2.4）：下一轮是孵化轮时，排在茧旁边第一个空格
+func _schedule_hatch() -> void:
+	var nxt := s.turn_no + 1
+	for o in s.alive_units("target"):
+		var h: Dictionary = Rules.OBJ.get(o.kind, {}).get("hatch", {})
+		if h.is_empty() or nxt % int(h.get("every", 2)) != 0: continue
+		for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]:
+			var c: Vector2i = o.pos + d
+			if not s.in_bounds(c) or s.blocked(c) or s.unit_at(c) != null: continue
+			if s.pending_spawns.any(func(p): return p["cell"] == c): continue
+			s.pending_spawns.append({"cell": c, "kind": str(h.get("kind", "crawler")), "from": o.uid})
+			break
+
+func _schedule_waves() -> void:
 	var nxt := s.turn_no + 1
 	var waves: Dictionary = L.get("waves", {})
 	if not waves.has(nxt): return
@@ -129,6 +198,9 @@ func schedule_spawns() -> void:
 func emerge_one(sp: Dictionary) -> Dictionary:
 	var r := Rules.new(s)
 	var c: Vector2i = sp["cell"]
+	if sp.has("from"):
+		var src := s.unit(int(sp["from"]))
+		if src == null or not src.alive: return {"ev": [], "unit": null, "cancel": true}   # 茧已经被打掉了
 	var blocker := s.unit_at(c)
 	if blocker:
 		s.bump("blocks")
@@ -147,6 +219,7 @@ static func place_enemy(st: GState, kind: String, c: Vector2i, extra := {}) -> G
 	if extra.get("boss", false):
 		u.boss = true; bonus += int(extra.get("hp", 0))
 	if extra.has("hp_add"): bonus += int(extra["hp_add"])
+	if extra.get("flee", false): u.flee = true
 	if bonus != 0:
 		u.max_hp = maxi(1, u.max_hp + bonus); u.hp = u.max_hp
 	return u
@@ -174,7 +247,15 @@ func result() -> String:
 			if r > s.turn_no: return ""
 		return "win"
 	if goal == "boss" and not s.units.any(func(u): return u.boss and u.alive): return "win"
+	if goal == "destroy" and destroyed() >= int(L.get("need", 1)): return "win"
+	if goal == "assassinate":
+		if int(s.stats.get("escaped", 0)) > 0: return "lose"
+		if not s.units.any(func(u): return u.flee and u.alive): return "win"
 	return ""
+
+## 摧毁了几个目标物
+func destroyed() -> int:
+	return s.units.filter(func(u): return Rules.obj_role(u) == "destroy" and not u.alive).size()
 
 ## 一轮（敌方 + 场景回合）结束后的判定（14 §3.2.1 的"轮末"）："win" / "lose" / ""
 func round_end() -> String:
@@ -188,6 +269,8 @@ func round_end() -> String:
 			return "lose" if last else ""
 		"sweep":
 			return "lose" if int(L.get("rounds", 0)) > 0 and last else ""
+		"destroy", "assassinate":
+			return "lose" if last else ""
 	return ""
 
 ## 生存 / 守护关撑满回合就赢（平衡报告用的旧接口）

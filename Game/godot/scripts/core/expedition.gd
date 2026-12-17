@@ -10,8 +10,10 @@ extends RefCounted
 const DIR := "res://data/run/"
 const MAP_DIR := "res://data/maps/"
 const DANGER := ["火焰", "毒雾", "乌云"]
-const GOAL_NAME := {"sweep": "全歼", "survive": "撑过 %d 回合", "guard": "守护玻璃球 %d 回合", "terraform": "%s", "boss": "击败首领"}
-const GOAL_ICON := {"sweep": "skull", "survive": "hourglass", "guard": "globe", "terraform": "grass", "boss": "crown"}
+const GOAL_NAME := {"sweep": "全歼", "survive": "撑过 %d 回合", "guard": "守护玻璃球 %d 回合", "terraform": "%s", "boss": "击败首领",
+	"destroy": "摧毁 %d 个%s（%d 回合）", "assassinate": "在它逃出去之前击杀逃跑者（%d 回合）"}
+const GOAL_ICON := {"sweep": "skull", "survive": "hourglass", "guard": "globe", "terraform": "grass", "boss": "crown",
+	"destroy": "chrysalis", "assassinate": "move"}
 const BIAS := {
 	"gold": {"name": "金币", "icon": "coin", "text": "常规战基础金 +5"},
 	"calm": {"name": "安稳度", "icon": "calm", "text": "多 1 个安稳度附加目标"},
@@ -353,6 +355,9 @@ static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: St
 	var enemies := []
 	for i in mini(n, slots.size()):
 		enemies.append({"kind": start_pool[r.randi_range(0, start_pool.size() - 1)], "pos": slots[i]["pos"]})
+	if goal == "assassinate" and m.has("runner"):
+		# 逃跑者（14 §3.2.2）：本房间第一种敌人，精英血量，不攻击、往出口跑
+		enemies.append({"kind": pool[0], "pos": m["runner"], "flee": true, "elite": true})
 	var waves := {}
 	if goal == "sweep":
 		var counts: Array = DIFF["sweep_waves"][ri]
@@ -409,6 +414,7 @@ static func _gen_ground(run: RunState, m: Dictionary, mod: Dictionary, key: Stri
 	var taken := {}
 	for e in card.get("enemies", []): taken["%d,%d" % [int(e["pos"][0]), int(e["pos"][1])]] = true
 	for p in card.get("extra_spawns", []): taken["%d,%d" % [int(p[0]), int(p[1])]] = true
+	for p in _object_cells(card, m): taken[p] = true
 	for y in rows.size():
 		for x in str(rows[y]).length():
 			if str(rows[y])[x] == "P": deploy.append(Vector2i(x, y))
@@ -439,7 +445,7 @@ static func _gen_bonus(run: RunState, card: Dictionary, m: Dictionary, key: Stri
 		for need in BONUS[id].get("needs", []):
 			match need:
 				"waves": if card["waves"].is_empty(): return false
-				"fast_goal": if not goal in ["sweep", "terraform"]: return false
+				"fast_goal": if not goal in ["sweep", "terraform", "destroy"]: return false
 				"explosive": if not explosive: return false
 				"fire": if not fire: return false
 		return true)
@@ -510,9 +516,17 @@ static func _enemy_half(m: Dictionary, deploy: Array, c: Vector2i) -> bool:
 	avg = avg / maxf(1.0, deploy.size())
 	return c.y < h / 2.0 if avg >= h / 2.0 else c.y >= h / 2.0
 
-static func _taken(card: Dictionary) -> Dictionary:
+static func _taken(card: Dictionary, m := {}) -> Dictionary:
 	var out := {}
 	for e in card.get("enemies", []): out["%d,%d" % [int(e["pos"][0]), int(e["pos"][1])]] = true
+	for p in _object_cells(card, m): out[p] = true
+	return out
+
+## 这张卡上目标物占的格子（摧毁目标）
+static func _object_cells(card: Dictionary, m: Dictionary) -> Array:
+	if card.get("goal", {}).get("type", "") != "destroy": return []
+	var out := []
+	for o in m.get("objects", []): out.append("%d,%d" % [int(o["pos"][0]), int(o["pos"][1])])
 	return out
 
 ## 一格现在是什么地面（地图字符 + 已经生成的开局地形）
@@ -551,7 +565,7 @@ static func _pick_cells(r: RandomNumberGenerator, cand: Array, n: int) -> Array:
 static func _mod_ground_add(card: Dictionary, m: Dictionary, md: Dictionary, r: RandomNumberGenerator) -> void:
 	var g: String = md["ground"]
 	var deploy := _deploy(m)
-	var taken := _taken(card)
+	var taken := _taken(card, m)
 	var where: String = md.get("where", "empty")
 	var cand := []
 	if where == "spawns":
@@ -601,7 +615,7 @@ static func _mod_enemy_add(run: RunState, card: Dictionary, m: Dictionary, md: D
 		card["waves"] = waves
 		if card.has("target_count"): card["target_count"]["1"] = int(card["target_count"].get("1", 0)) + 1
 		return
-	var taken := _taken(card)
+	var taken := _taken(card, m)
 	var pos = null
 	for sl in m.get("enemy_slots", []):
 		if not taken.has("%d,%d" % [int(sl["pos"][0]), int(sl["pos"][1])]):
@@ -684,6 +698,17 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 		"guard": L["motto"] = "PROTECT"; L["motto_sub"] = "别让玻璃球被打碎"
 		"terraform": L["motto"] = "CHANGE"; L["motto_sub"] = str(goal.get("label", "改造地形"))
 		"boss": L["motto"] = "NIGHTMARE"; L["motto_sub"] = "击败%s" % card["title"]
+		"destroy": L["motto"] = "BREAK"; L["motto_sub"] = "摧毁 %d 个%s" % [int(goal.get("need", 1)), Rules.OBJ.get(str(goal.get("object", "cocoon")), {}).get("name", "目标物")]
+		"assassinate": L["motto"] = "HUNT"; L["motto_sub"] = "别让它逃出去"
+	if goal["type"] == "destroy":
+		L["need"] = int(goal.get("need", 1))
+		var objs := []
+		for o in m.get("objects", []): objs.append([str(o["kind"]), Vector2i(int(o["pos"][0]), int(o["pos"][1]))])
+		L["objects"] = objs
+	if goal["type"] == "assassinate":
+		var ex := []
+		for p in m.get("zones", {}).get("exit", []): ex.append(Vector2i(int(p[0]), int(p[1])))
+		L["exit_cells"] = ex
 	if goal["type"] == "terraform":
 		L["mode"] = goal.get("mode", "clear")
 		L["ground"] = goal.get("ground", [])
@@ -694,7 +719,7 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 	var es := []
 	for e in card.get("enemies", []):
 		var ex := {}
-		for k in ["elite", "boss", "hp", "hp_add"]:
+		for k in ["elite", "boss", "hp", "hp_add", "flee"]:
 			if e.has(k): ex[k] = e[k]
 		if ex.is_empty(): es.append([str(e["kind"]), Vector2i(int(e["pos"][0]), int(e["pos"][1]))])
 		else: es.append([str(e["kind"]), Vector2i(int(e["pos"][0]), int(e["pos"][1])), ex])
@@ -740,7 +765,8 @@ static func goal_text(goal: Dictionary) -> String:
 	var t: String = goal["type"]
 	var fmt: String = GOAL_NAME.get(t, t)
 	match t:
-		"survive", "guard": return fmt % int(goal.get("rounds", 5))
+		"survive", "guard", "assassinate": return fmt % int(goal.get("rounds", 5))
+		"destroy": return fmt % [int(goal.get("need", 1)), Rules.OBJ.get(str(goal.get("object", "cocoon")), {}).get("name", "目标物"), int(goal.get("rounds", 5))]
 		"terraform": return "%s（%d 回合）" % [goal.get("label", "改造地形"), int(goal.get("rounds", 5))]
 	return fmt
 

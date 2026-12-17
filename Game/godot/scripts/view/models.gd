@@ -143,6 +143,20 @@ static func _placeholder(model: String) -> Node3D:
 			var gm: StandardMaterial3D = g.material_override
 			gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gm.roughness = 0.05; gm.metallic_specular = 1.0
 			_box(base, "Sleeper", Vector3(0.18, 0.08, 0.1), Vector3(0, 0.25, 0), Color(0.9, 0.85, 0.8), 0.3)
+		"cocoon":
+			# 蛛丝茧：灰白的丝团挂在几根丝上，里面有东西在发光、在动
+			var base := _joint(root, "Base", Vector3.ZERO)
+			for i in 4:
+				var a := PI * 0.5 * i + 0.4
+				var strand := _box(base, "S%d" % i, Vector3(0.02, 0.75, 0.02), Vector3(cos(a) * 0.28, 0.36, sin(a) * 0.28), Color(0.82, 0.8, 0.76))
+				strand.rotation = Vector3(sin(a) * 0.35, 0, -cos(a) * 0.35)
+			var sac := _joint(base, "Sac", Vector3(0, 0.42, 0))
+			var shell := _ball(sac, "Shell", 0.26, Vector3.ZERO, Color(0.86, 0.84, 0.8))
+			shell.scale = Vector3(0.9, 1.35, 0.9)
+			for i in 5:
+				var w := _ball(sac, "W%d" % i, 0.12, Vector3(cos(i * 1.3) * 0.16, -0.18 + 0.09 * i, sin(i * 1.3) * 0.16), Color(0.76, 0.74, 0.7))
+				w.scale = Vector3(1.3, 0.55, 1.3)
+			_ball(sac, "Core", 0.1, Vector3(0, 0.02, 0.16), Color(0.75, 0.2, 0.15), 2.5)
 		_:
 			# 家具替身
 			var h: float = {"prop_wardrobe": 1.5, "prop_bed": 0.6, "prop_desk": 0.8, "prop_toybox": 0.55, "prop_blocks": 0.7, "prop_rocking_horse": 0.8}.get(model, 0.8)

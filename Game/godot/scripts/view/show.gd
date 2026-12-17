@@ -212,6 +212,13 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 					m.sfx.impact_frames(2)
 					m.rig.shake(1.2, 0.5)
 				await v.die()
+		"escape":
+			# 逃跑者跑出了出口：烟一散，人没了
+			var v := view(e["uid"])
+			if v:
+				Audio.sfx("whoosh")
+				FX.one_shot(m.board, FX.smoke(18, Vector3(0.3, 0.1, 0.3), Color(0.15, 0.1, 0.2, 0.8), 1.2, 1.0), v.global_position, 2.0)
+				await v.die()
 		"burn_tick":
 			var v := view(e["uid"])
 			if v:

@@ -29,6 +29,10 @@
   {
    "type": "survive",
    "rounds": 5
+  },
+  {
+   "type": "assassinate",
+   "rounds": 4
   }
  ],
  "scaling": "auto",
@@ -101,5 +105,25 @@
   "2": [
    "spitter"
   ]
- }
+ },
+ "zones": {
+  "exit": [
+   [
+    0,
+    2
+   ],
+   [
+    0,
+    3
+   ],
+   [
+    0,
+    4
+   ]
+  ]
+ },
+ "runner": [
+  7,
+  2
+ ]
 }

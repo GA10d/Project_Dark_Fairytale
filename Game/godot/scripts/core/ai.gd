@@ -51,7 +51,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 	var reach := r.reachable(e) if can_move else {}
 	var cells: Array = [e.pos] + reach.keys()
 	cells.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
-	var targets: Array = s.alive_units("hero") + s.alive_units("target")
+	var targets: Array = s.alive_units("hero") + s.alive_units("target").filter(func(t): return Rules.obj_role(t) == "guard")
 	var best := {}
 	var best_key := []
 	var home: Vector2i = e.pos
@@ -80,6 +80,8 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 				if opt["skill"] in RANGED and t.side == "hero" and r.hidden(t): continue   # 高草里隐匿
 				if t.side == "enemy":
 					score -= 4
+				elif t.side == "target" and Rules.obj_role(t) != "guard":
+					continue  # 摧毁目标：敌人不瞄准（误伤照算）
 				elif t.side == "target" and int(planned.get("n%d" % t.uid, 0)) >= 2:
 					continue  # 守护目标每轮最多被 2 个敌人瞄准
 				else:
