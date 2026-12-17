@@ -41,6 +41,15 @@ func run() -> void:
 	press("选择关卡")
 	esc()
 	if not check(menu().page=="pause","submenu back"):return
+	# 设置页（23 §2）：打开、改战斗速度、Esc 回到暂停页
+	press("设置")
+	if not check(menu().page=="settings" and menu().sub_page != null and not menu().panel.visible,"settings page"):return
+	var old_speed: float = Settings.get_value("battle_speed")
+	Settings.set_value("battle_speed", 2.0)
+	if not check(is_equal_approx(Engine.time_scale, 2.0),"battle speed applies in battle"):return
+	Settings.set_value("battle_speed", old_speed)
+	esc()
+	if not check(menu().page=="pause" and menu().panel.visible,"settings back"):return
 	press("退出游戏")
 	press("返回")
 	esc()
