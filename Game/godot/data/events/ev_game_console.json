@@ -82,7 +82,8 @@
      "v": "电"
     }
    ],
-   "blue": true
+   "blue": true,
+   "pick": "hero"
   }
  ]
 }

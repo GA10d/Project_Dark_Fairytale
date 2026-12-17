@@ -83,8 +83,8 @@
    "elite_affixes": ["charged", "wired"],
    "bosses": [
     {"id": "boss_crt", "name": "深夜没关的电视", "kind": "crt", "hp": 2, "map": "boss_crt", "type": "mechanic"},
-    {"id": "boss_octoplug", "name": "插线板章鱼", "kind": "octoplug", "hp": 1, "map": "boss_octoplug", "type": "mechanic"},
-    {"id": "boss_sofa", "name": "沙发里的大家伙", "kind": "sofa", "hp": 2, "map": "boss_sofa", "type": "stat"}
+    {"id": "boss_octoplug", "name": "插线板章鱼", "kind": "octoplug", "hp": 0, "map": "boss_octoplug", "type": "mechanic"},
+    {"id": "boss_sofa", "name": "沙发里的大家伙", "kind": "sofa", "hp": 0, "map": "boss_sofa", "type": "stat"}
    ]},
   {"id": "attic", "name": "阁楼", "element": "电", "element2": "风", "color": "ffe066", "icon": "zap", "mvp": true,
    "line": "放着不要的东西，和不说的事",

@@ -51,7 +51,6 @@ func test_data_complete() -> void:
 	var ids := Relics.all_ids()
 	ok(ids.size() == 169, "遗物池应为 169 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 26 故障 10 件 + 27 地下室 8 件 + 28 客厅 8 件进池以后），实际 %d" % ids.size())
 	var want := {"common": 49, "rare": 42, "legendary": 14, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4, "glitch": 10}
-	var want := {"common": 45, "rare": 39, "legendary": 13, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4, "glitch": 10}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
