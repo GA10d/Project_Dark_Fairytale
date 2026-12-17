@@ -19,6 +19,7 @@ const ELEM_COL := {
 	"vane": Color(0.45, 0.85, 0.75), "vane2": Color(0.62, 0.9, 1.0), "snowking": Color(0.7, 0.88, 1.0), "blackcat": Color(0.82, 1.0, 0.3),
 	"stray": Color(0.55, 1.0, 0.35), "lamppost": Color(1.0, 0.78, 0.38), "umbrella": Color(0.72, 0.78, 0.95), "car": Color(1.0, 0.8, 0.45),
 	"car2": Color(1.0, 0.6, 0.32), "light_green": Color(0.35, 1.0, 0.55), "light_red": Color(1.0, 0.3, 0.22), "streetman": Color(0.85, 0.82, 0.72),
+	"glitch": Color(1.0, 0.0, 1.0), "glitch_echo": Color(0.0, 1.0, 1.0), "glitch_boss": Color(1.0, 0.0, 1.0), "glitch_boss2": Color(1.0, 0.0, 1.0),
 }
 const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "frost01": 1.2, "wax01": 1.18, "grass01": 1.0, "wind01": 1.3, "train01": 0.95, "bubble01": 1.0, "tooth01": 1.0, "doll01": 1.0, "decoy": 0.72, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85, "cocoon": 0.95,
 	"puffball": 0.95, "windup": 1.05, "moldbear": 0.9, "bubbler": 1.0, "sparker": 0.5, "soapbug": 0.6, "bedbeast": 0.6, "drainer": 0.75,
@@ -28,7 +29,10 @@ const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.
 	"cooker": 0.7, "trunk": 0.7, "ratking": 0.48, "spiderqueen": 0.75, "eggsac": 0.9, "crow": 0.5,
 	"scarecrow": 1.77, "scarecrow2": 1.8, "shroom": 1.06, "shroom2": 1.2,
 	"pigeon": 0.6, "icicle": 0.62, "snowman": 0.7, "snowball": 0.46, "vane": 1.75, "vane2": 1.65, "snowking": 1.65, "blackcat": 1.52,
-	"stray": 0.64, "lamppost": 1.42, "umbrella": 1.05, "car": 0.64, "car2": 0.64, "light_green": 1.5, "light_red": 1.5, "streetman": 1.74}
+	"stray": 0.64, "lamppost": 1.42, "umbrella": 1.05, "car": 0.64, "car2": 0.64, "light_green": 1.5, "light_red": 1.5, "streetman": 1.74,
+	"glitch": 0.95, "glitch_echo": 0.95, "glitch_boss": 1.75, "glitch_boss2": 1.75}
+## 故障体（策划案 25 §8）待机时偶尔闪成的别的敌人（都有 GLB）
+const GHOST_POOL := ["crawler", "spitter", "roller", "oilcan", "kettle", "sparker", "puffball", "pigeon", "snowman", "bellows", "soapbug", "vine", "icicle", "moldbear"]
 ## 夜景里太暗、看不清轮廓的单位：[边光颜色, 边光强度, 底亮, 边光宽窄（越大越细）]（shaders/rim）
 ## 影子只描一圈细边、身体保持黑，还是"一团影子"
 const RIM := {"crow": [Color(0.62, 0.74, 1.0), 0.9, 0.1, 2.4], "shade": [Color(0.7, 0.55, 1.0), 1.1, 0.02, 3.2],
@@ -67,9 +71,17 @@ var rest := {}   # 部件的初始变换
 var affix := ""  # 精英词缀（15 §6）：星标旁边加词缀图标
 var clock := 0   # Boss 时钟（15 §7）：还有几轮放大招；0 = 没有时钟
 var rank := ""   # boss（首领：放大、王冠）/ elite（精英：略大、星标）
+var glitch := "" # 故障单位（25）：原种类；"" = 普通单位。kind 是画面上的样子（变形后的种类 / 扮成的我方怪物）
+var glitch_mat: ShaderMaterial
+var ghosts: Array = []       # 待机闪烁用的别的敌人模型（藏着，轮流露一下）
+var ghost_on: Node3D
+var ghost_t := 0.0           # 到下一次闪烁
+var ghost_left := 0.0        # 这一次还露多久
 
 func setup(u, camera: Camera3D) -> void:
-	uid = u.uid; kind = u.kind; side = u.side
+	uid = u.uid; side = u.side
+	kind = u.mask if u.mask != "" else u.kind
+	glitch = u.glitch
 	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage; chill = u.chill; frozen = u.frozen; bubbled = u.bubbled; rooted = u.rooted
 	cam = camera
 	t = randf() * 10.0
@@ -95,6 +107,7 @@ func setup(u, camera: Camera3D) -> void:
 		flash_mat.next_pass = FX.smat("rim", {"col": Color(str(team_rim[0])), "strength": float(team_rim[1]), "fill": float(team_rim[2]), "power": float(team_rim[3])})
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		mi.material_overlay = flash_mat
+	if glitch != "": _glitchify()
 	# 敌人：脚下一圈暗红光，我方：元素色
 	if kind in ["fire01","lamplighter","globe","lamppost"]:
 		var socket := part("Sleeper" if kind == "globe" else "LanternCore")
@@ -133,6 +146,43 @@ func setup(u, camera: Camera3D) -> void:
 func part(p: String) -> Node3D:
 	return Models.part(model, p)
 
+## 故障配色：模型的材质全换成故障白模；再藏几个别的敌人的模型，待机时偶尔闪一下
+func _glitchify() -> void:
+	glitch_mat = FX.smat("glitch", {"seed": randf() * 100.0, "strength": 1.0})
+	_glitch_paint(model)
+	var pool := GHOST_POOL.filter(func(k): return k != kind)
+	pool.shuffle()
+	for k in pool.slice(0, 3):
+		var g := Models.make(k)
+		g.scale = model.scale
+		g.visible = false
+		_glitch_paint(g)
+		add_child(g)
+		ghosts.append(g)
+	ghost_t = randf_range(0.6, 2.5)
+
+func _glitch_paint(n: Node3D) -> void:
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = glitch_mat
+		mi.material_overlay = flash_mat
+
+func _glitch_idle(delta: float) -> void:
+	if ghost_on:
+		ghost_left -= delta
+		if ghost_left <= 0.0:
+			ghost_on.visible = false
+			ghost_on = null
+			model.visible = true
+			ghost_t = randf_range(0.6, 2.5)
+		return
+	ghost_t -= delta
+	if ghost_t <= 0.0 and ghosts.size():
+		ghost_on = ghosts.pick_random()
+		ghost_on.rotation.y = model.rotation.y
+		ghost_on.visible = true
+		model.visible = false
+		ghost_left = randf_range(0.08, 0.15)
+
 func top() -> Vector3:
 	return global_position + Vector3(0, HEIGHT.get(kind, 1.0), 0)
 
@@ -164,6 +214,7 @@ func _process(delta: float) -> void:
 	if dead: return
 	if status_root and cam:
 		status_root.global_basis = cam.global_basis
+	if glitch != "": _glitch_idle(delta)
 	if busy: return
 	var b := Models.part(model, "Body")
 	match kind:
@@ -475,6 +526,16 @@ func _process(delta: float) -> void:
 			_sway("ArmR", Vector3(sin(t * 0.9) * 0.03, 0, 0))
 			_sway("Cloak", Vector3(sin(t * 0.7) * 0.03, 0, sin(t * 1.1) * 0.025))
 			_breathe(b, 0.006)
+		"glitch", "glitch_echo":
+			# 白模方块：上下浮，问号转
+			if b and rest.has("Body"): b.position.y = rest["Body"].origin.y + sin(t * 2.2) * 0.04
+			var q := Models.part(model, "Mark")
+			if q: q.rotation.y = t * 1.7
+		"glitch_boss", "glitch_boss2":
+			# T 字姿势一动不动，只有偶尔整个人抽一下
+			if b and rest.has("Body"):
+				var jt := 0.04 * sin(t * 61.0) if fmod(t, 3.3) < 0.12 else 0.0
+				b.transform = rest["Body"] * Transform3D(Basis.from_euler(Vector3(0, jt * 4.0, 0)), Vector3(jt, 0, 0))
 		"cocoon":
 			var sac := Models.part(model, "Sac")
 			if sac: sac.rotation.z = sin(t * 2.3) * 0.06 + sin(t * 7.1) * 0.015
@@ -716,6 +777,8 @@ func bump(dir: Vector3) -> void:
 
 func die() -> void:
 	dead = true
+	for g in ghosts: g.visible = false
+	if model: model.visible = true
 	status_root.visible = false
 	fx["ring"].visible = false
 	_clear_status_fx()
@@ -724,7 +787,9 @@ func die() -> void:
 		var src = mi.material_override if mi.material_override else (mi.mesh.surface_get_material(0) if mi.mesh and mi.mesh.get_surface_count() > 0 else null)
 		var col := Color(0.6, 0.6, 0.6)
 		if src is StandardMaterial3D: col = src.albedo_color
-		var dm := FX.smat("dissolve", {"albedo": col, "edge_col": Color(1.0, 0.35, 0.1) if side == "enemy" else Color(0.6, 0.8, 1.0)})
+		var edge := Color(1.0, 0.35, 0.1) if side == "enemy" else Color(0.6, 0.8, 1.0)
+		if glitch != "": edge = Color(1.0, 0.0, 1.0)
+		var dm := FX.smat("dissolve", {"albedo": col, "edge_col": edge})
 		mi.material_override = dm
 		mi.material_overlay = null
 		mats.append(dm)

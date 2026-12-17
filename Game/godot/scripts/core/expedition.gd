@@ -108,6 +108,7 @@ static func offer_doors(run: RunState) -> void:
 		var mods: Array = ROOMS[t].get("mods", []).filter(func(m): return MODS["room"].get(m, {}).get("ready", false))
 		var mod: String = mods[r.randi_range(0, mods.size() - 1)] if mods.size() else ""
 		run.door_offer.append({"type": t, "mod": mod, "bias": biases[i % biases.size()], "boss": pick_boss(run, t, ri)})
+	Glitch.patch_doors(run, ri)      # 故障房（25 §1）：1% 的局在第 2 / 3 个房间换掉最后一扇门
 	run.phase = "doors"
 
 ## 这扇门后面是哪个 Boss（19 §1，D86）：选门时就抽好，门上写名字。键 boss/<房间序号>/<房子>，不动别的随机
@@ -313,7 +314,7 @@ static func _pool(run: RunState, cards: Array, nightmare: bool, allow_used := fa
 	for id in TEMPLATES:
 		var m: Dictionary = TEMPLATES[id]
 		if m.get("kind", "battle") != "battle": continue
-		if m["room_type"] != rt and m["room_type"] != "any": continue
+		if m["room_type"] != rt and (m["room_type"] != "any" or rt == Glitch.ROOM): continue     # 故障房只用自己的测试关卡
 		var tiers: Array = m.get("tiers", [1, 4])
 		if ri + 1 < int(tiers[0]) or ri + 1 > int(tiers[1]): continue
 		if taken.has(id) or (not allow_used and run.used_maps.has(id)): continue

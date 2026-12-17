@@ -59,6 +59,7 @@
   "garden": ["gar_roses", "gar_pots", "gar_birdbath", "gar_coldframe", "yard_bush", "yard_wheelbarrow", "yard_stump"],
   "treehouse": ["tree_crates", "tree_fort", "tree_lantern", "tree_branch", "tree_chest", "telescope"],
   "roof": ["roof_chimney", "roof_antenna", "roof_skylight", "roof_vent", "roof_snowdrift", "roof_nest"],
-  "street": ["str_lamp", "str_stop", "str_manhole", "str_mailbox", "str_cones", "str_bike"]
+  "street": ["str_lamp", "str_stop", "str_manhole", "str_mailbox", "str_cones", "str_bike"],
+  "glitch": ["wb_cube", "wb_tall", "wb_cyl", "wb_ramp", "wb_stack", "wb_missing"]
  }
 }

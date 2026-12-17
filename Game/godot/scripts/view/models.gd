@@ -47,6 +47,24 @@ static func _ball(n: Node3D, nm: String, r: float, pos: Vector3, col: Color, emi
 	n.add_child(mi)
 	return mi
 
+static var _missing: StandardMaterial3D
+
+## "缺失贴图"：洋红黑格子（故障房的墙、家具、门画）
+static func missing_mat(cells := 4.0) -> StandardMaterial3D:
+	if _missing and cells == 4.0: return _missing
+	var img := Image.create(2, 2, false, Image.FORMAT_RGB8)
+	img.set_pixel(0, 0, Color(1, 0, 1)); img.set_pixel(1, 1, Color(1, 0, 1))
+	img.set_pixel(1, 0, Color(0, 0, 0)); img.set_pixel(0, 1, Color(0, 0, 0))
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * cells * 0.5
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if cells == 4.0: _missing = m
+	return m
+
 static func _joint(n: Node3D, nm: String, pos: Vector3) -> Node3D:
 	var j := Node3D.new(); j.name = nm; j.position = pos
 	n.add_child(j)
@@ -157,6 +175,64 @@ static func _placeholder(model: String) -> Node3D:
 				var w := _ball(sac, "W%d" % i, 0.12, Vector3(cos(i * 1.3) * 0.16, -0.18 + 0.09 * i, sin(i * 1.3) * 0.16), Color(0.76, 0.74, 0.7))
 				w.scale = Vector3(1.3, 0.55, 1.3)
 			_ball(sac, "Core", 0.1, Vector3(0, 0.02, 0.16), Color(0.75, 0.2, 0.15), 2.5)
+		"glitch", "glitch_echo":
+			# 故障体原形（25 §8）：灰白模方块，头上一个转着的问号和一个小方块
+			var body := _joint(root, "Body", Vector3(0, 0.36, 0))
+			_box(body, "Cube", Vector3(0.6, 0.6, 0.6), Vector3.ZERO, Color(0.62, 0.62, 0.64))
+			var mark := _joint(body, "Mark", Vector3(0, 0.62, 0))
+			var q := Label3D.new()
+			q.text = "?"
+			q.font_size = 96; q.pixel_size = 0.006
+			q.modulate = Color(1.0, 0.0, 1.0) if model == "glitch" else Color(0.0, 1.0, 1.0)
+			q.outline_modulate = Color(0, 0, 0); q.outline_size = 10
+			q.double_sided = true; q.shaded = false
+			q.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			mark.add_child(q)
+			var bit := _box(mark, "Bit", Vector3(0.14, 0.14, 0.14), Vector3(0.32, -0.12, 0), Color(0.62, 0.62, 0.64))
+			bit.rotation = Vector3(0.6, 0.8, 0.0)
+		"glitch_boss", "glitch_boss2":
+			# 未命名.glb（25 §4）：引擎里默认的那个 T 字姿势灰色小人
+			var grey := Color(0.66, 0.66, 0.68)
+			var body := _joint(root, "Body", Vector3(0, 0.9, 0))
+			_box(body, "Pelvis", Vector3(0.34, 0.16, 0.2), Vector3(0, 0.02, 0), grey)
+			_box(body, "Torso", Vector3(0.42, 0.52, 0.22), Vector3(0, 0.36, 0), grey)
+			var head := _joint(body, "Head", Vector3(0, 0.66, 0))
+			_box(head, "Neck", Vector3(0.09, 0.08, 0.09), Vector3(0, 0.02, 0), grey)
+			_ball(head, "Skull", 0.13, Vector3(0, 0.17, 0), grey)
+			for sd in [-1, 1]:
+				var arm := _joint(body, "ArmL" if sd < 0 else "ArmR", Vector3(0.21 * sd, 0.56, 0))
+				_box(arm, "Upper", Vector3(0.32, 0.09, 0.09), Vector3(0.16 * sd, 0, 0), grey)
+				_box(arm, "Lower", Vector3(0.3, 0.08, 0.08), Vector3(0.47 * sd, 0, 0), grey)
+				_box(arm, "Hand", Vector3(0.1, 0.06, 0.1), Vector3(0.67 * sd, 0, 0), grey)
+				var leg := _joint(root, "LegL" if sd < 0 else "LegR", Vector3(0.1 * sd, 0.88, 0))
+				_box(leg, "L", Vector3(0.13, 0.84, 0.13), Vector3(0, -0.42, 0), grey)
+				_box(leg, "Foot", Vector3(0.13, 0.05, 0.22), Vector3(0, -0.85, 0.04), grey)
+		"wb_cube", "wb_tall", "wb_cyl", "wb_ramp", "wb_stack", "wb_missing":
+			# 故障房的家具（25 §8）：灰色白模，没贴图
+			var wm := FX.smat("glitch", {"strength": 0.0, "grid": 4.0, "base": Color(0.58, 0.58, 0.6)})
+			var parts := []
+			match model:
+				"wb_cube": parts.append(_box(root, "Block", Vector3(0.8, 0.8, 0.8), Vector3(0, 0.4, 0), Color.GRAY))
+				"wb_tall": parts.append(_box(root, "Block", Vector3(0.7, 1.6, 0.5), Vector3(0, 0.8, 0), Color.GRAY))
+				"wb_stack":
+					parts.append(_box(root, "Block", Vector3(0.8, 0.5, 0.8), Vector3(0, 0.25, 0), Color.GRAY))
+					var top := _box(root, "Top", Vector3(0.5, 0.45, 0.5), Vector3(0.06, 0.72, -0.04), Color.GRAY)
+					top.rotation.y = 0.5
+					parts.append(top)
+				"wb_cyl":
+					var mi := MeshInstance3D.new()
+					var cm := CylinderMesh.new(); cm.top_radius = 0.36; cm.bottom_radius = 0.36; cm.height = 1.0; cm.radial_segments = 12
+					mi.mesh = cm; mi.position.y = 0.5; mi.name = "Block"
+					root.add_child(mi); parts.append(mi)
+				"wb_ramp":
+					var mi := MeshInstance3D.new()
+					var pm := PrismMesh.new(); pm.size = Vector3(0.85, 0.7, 0.85); pm.left_to_right = 0.0
+					mi.mesh = pm; mi.position.y = 0.35; mi.name = "Block"
+					root.add_child(mi); parts.append(mi)
+				"wb_missing":
+					var mb := _box(root, "Block", Vector3(0.8, 0.9, 0.8), Vector3(0, 0.45, 0), Color.GRAY)
+					mb.material_override = missing_mat()
+			for p in parts: p.material_override = wm
 		_:
 			# 家具替身
 			var h: float = {"prop_wardrobe": 1.5, "prop_bed": 0.6, "prop_desk": 0.8, "prop_toybox": 0.55, "prop_blocks": 0.7, "prop_rocking_horse": 0.8}.get(model, 0.8)

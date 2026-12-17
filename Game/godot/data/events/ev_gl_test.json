@@ -1,0 +1,69 @@
+{
+ "schema": 1,
+ "id": "ev_gl_test",
+ "title": "测试战斗",
+ "rooms": [
+  "glitch"
+ ],
+ "tags": [
+  "glitch"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "一行字浮在半空：\n\n[DEBUG] 下一场只是测试，别当真。",
+ "options": [
+  {
+   "id": "A",
+   "text": "开始测试",
+   "preview": "下一场开局，所有不是首领的敌人血量变成 1；+20 金",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "console_hp1",
+       "add": 1
+      }
+     ]
+    },
+    {
+     "op": "gold",
+     "v": 20
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "跳过测试",
+   "preview": "下一场开局多 2 只故障体；得到 1 件故障遗物",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      },
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    },
+    {
+     "op": "relic",
+     "tier": "glitch"
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ],
+ "_note": "故障房（策划案 25 §7）"
+}

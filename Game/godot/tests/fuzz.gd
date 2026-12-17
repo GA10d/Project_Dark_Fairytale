@@ -339,7 +339,8 @@ func _check_intents() -> bool:
 	var on_target := {}
 	for e in s.alive_units("enemy"):
 		if e.intent.is_empty(): continue
-		if not EnemyAI.is_skill(e.intent.get("skill", "")): return _fail("未知的敌人意图：%s" % e.intent)
+		if not EnemyAI.is_skill(e.intent.get("skill", "")) and not (e.intent.get("mimic", false) and Glitch.copyable(Data.skill(str(e.intent.get("as", "")), str(e.intent["skill"]), true))):
+			return _fail("未知的敌人意图：%s" % e.intent)     # 复制者（25 §4）的意图是我方的技能
 		if s.spawn_points.has(e.pos) and false: pass
 		var cells := r.intent_cells(e)
 		var t = s.unit_at(cells[0]) if cells.size() else null

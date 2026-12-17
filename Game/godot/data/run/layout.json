@@ -12,5 +12,6 @@
  "doors_first": 2,
  "doors": 3,
  "doors_final": 2,
+ "glitch": {"chance": 0.01, "rooms": [2, 3], "_doc": "故障房（25 §1）：一局开始时用种子（键 glitch）掷 chance，中了就在 rooms（第几个房间，1 起）里挑一个，那一次选门的最后一扇门换成故障门。启动参数 --glitch 每局都出、--glitch=0 永远不出"},
  "tutorial_single_card": true
 }

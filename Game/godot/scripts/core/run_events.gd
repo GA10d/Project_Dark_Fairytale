@@ -86,6 +86,10 @@ static func cond(run: RunState, c: Dictionary) -> bool:
 		"bondable": return _cmp(Bonds.free_kinds(run).size(), op, int(c["v"]))     # 还没有羁绊的怪物（21）
 		"bond_any": return not Bonds.existing_pair(run, c.get("types", [])).is_empty()
 		"spare_has": return run.meta_info.get("spare", []).has(str(c["v"])) and not run.team.has(str(c["v"]))
+		"real_hour":
+			# 系统时间（25 §7）：小时在 [v, to] 里（故障房的"现在是凌晨"）
+			var hr := int(Time.get_time_dict_from_system()["hour"])
+			return hr >= int(c["v"]) and hr <= int(c.get("to", c["v"]))
 	push_warning("未知的事件条件：%s" % c["k"])
 	return false
 
@@ -107,6 +111,7 @@ static func cond_text(c: Dictionary) -> String:
 		"bond_any": return "队伍里有%s" % ("、".join(c.get("types", []).map(func(t): return Bonds.bond_def(t).get("name", t))) if c.get("types", []).size() else "羁绊")
 		"flag": return "本局没做过某件事" if not c.get("is", true) else "本局做过某件事"
 		"room_index": return "第 %s %d 个房间" % [opn, int(c["v"]) + 1]
+		"real_hour": return "只在 %d 点到 %d 点之间" % [int(c["v"]), int(c.get("to", c["v"])) + 1]
 	var fmt: String = COND_TEXT.get(c["k"], c["k"] + " %s %d")
 	return fmt % [opn, int(c["v"])]
 
@@ -136,6 +141,7 @@ static func candidates(run: RunState) -> Array:
 		if not e.get("ready", true) or run.events_seen.has(id): continue
 		var rooms: Array = e.get("rooms", ["any"])
 		if not (rooms.has("any") or rooms.has(rt)): continue
+		if rt == Glitch.ROOM and not rooms.has(rt): continue     # 故障房只抽自己的事件（25 §7）
 		if not conds(run, e.get("appear", [])): continue
 		out.append(id)
 	out.sort()
@@ -198,7 +204,8 @@ static func _effect(run: RunState, ev: Dictionary, e: Dictionary, pick: String, 
 	var lines: Array = rep["lines"]
 	match e["op"]:
 		"gold":
-			var v := int(e["v"])
+			var v := int(e.get("v", 0))
+			if e.has("per_run"): v = run_gold(run, int(e["per_run"]), int(e.get("max", 100)))     # 每一局都记得（25 §7）
 			if v < 0 and e.get("clamp", false): v = -mini(-v, run.gold)
 			Expedition.add_gold(run, v)
 			if v != 0: lines.append(["coin", "%+d 金" % v, "gold" if v > 0 else "bad"])
@@ -352,9 +359,27 @@ static func _resolve_mods(run: RunState, ev: Dictionary, mods: Array, pick: Stri
 ## 羁绊事件的文字：{a}{b} 换成那一对的名字（21）
 static func fill(run: RunState, ev_id: String, text: String) -> String:
 	if not text.contains("{"): return text
+	text = _meta_fill(run, text)
 	var pr := Bonds.pair_for_event(run, def(ev_id))
 	if pr.size() < 2: return text
 	return text.replace("{a}", _name(pr[0])).replace("{b}", _name(pr[1]))
+
+## 故障房的事件（25 §7）知道一些"游戏外"的事：现在几点、这是第几局、上一局怎么样、带了谁。只读时间和局数，不读文件
+static func _meta_fill(run: RunState, text: String) -> String:
+	var tm := Time.get_time_dict_from_system()
+	var last := str(run.meta_info.get("last_run", ""))
+	return text.replace("{real_time}", "%02d:%02d" % [int(tm["hour"]), int(tm["minute"])]) \
+		.replace("{run_no}", str(run_no(run))) \
+		.replace("{run_gold}", str(run_gold(run, 5, 100))) \
+		.replace("{last_run}", "你们走到了天亮" if last == "win" else ("你们没能走到天亮" if last == "lose" else "还没有上一局")) \
+		.replace("{team}", "、".join(run.team.map(func(k): return _name(k))))
+
+## 这是账号的第几局（1 起）
+static func run_no(run: RunState) -> int:
+	return int(run.meta_info.get("runs_done", 0)) + 1
+
+static func run_gold(run: RunState, per: int, cap: int) -> int:
+	return mini(cap, per * run_no(run))
 
 static func mod_text(m: Dictionary) -> String:
 	match m["op"]:

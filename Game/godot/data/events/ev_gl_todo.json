@@ -1,0 +1,57 @@
+{
+ "schema": 1,
+ "id": "ev_gl_todo",
+ "title": "[事件标题]",
+ "rooms": [
+  "glitch"
+ ],
+ "tags": [
+  "glitch"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "{在这里写一段气氛描写：孩子推开门，看见了 ____。}\n\n// 文案还没写，先用占位符顶一下。",
+ "options": [
+  {
+   "id": "A",
+   "text": "[选项 A]",
+   "preview": "[效果描述待补充]（得到 1 件故障遗物）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "glitch"
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "[选项 B]",
+   "preview": "安稳度 +2",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "[TODO：删掉这个选项]",
+   "preview": "+60 金",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 60
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ],
+ "_note": "故障房（策划案 25 §7）"
+}

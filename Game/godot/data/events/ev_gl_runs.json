@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "id": "ev_gl_runs",
+ "title": "第 {run_no} 次",
+ "rooms": [
+  "glitch"
+ ],
+ "tags": [
+  "glitch"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "它说：“这是你第 {run_no} 次走进这栋房子了。上一次，{last_run}。这一次你带来了 {team}。”\n\n它都记得。",
+ "options": [
+  {
+   "id": "A",
+   "text": "每一次都记得",
+   "preview": "+{run_gold} 金（每一局 5 金，最多 100）",
+   "effects": [
+    {
+     "op": "gold",
+     "per_run": 5,
+     "max": 100
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "忘掉吧",
+   "preview": "安稳度 +1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ],
+ "_note": "故障房（策划案 25 §7）"
+}

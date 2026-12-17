@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "id": "ev_gl_dev_note",
+ "title": "开发者留言",
+ "rooms": [
+  "glitch"
+ ],
+ "tags": [
+  "glitch"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "地上有一张便签：\n\n// 这个房间本来不该被看见。\n// 如果你看到了这行字：对不起，也谢谢你一路玩到这里。\n// 拿点东西走吧。\n// TODO：发布前记得删掉这个房间",
+ "options": [
+  {
+   "id": "A",
+   "text": "拿走",
+   "preview": "得到 1 件故障遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "glitch"
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "帮忙删掉",
+   "preview": "安稳度 +3",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 3
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ],
+ "_note": "故障房（策划案 25 §7）"
+}

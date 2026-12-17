@@ -1,0 +1,90 @@
+{
+ "schema": 2,
+ "id": "gl_08",
+ "room": "",
+ "room_type": "glitch",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "test_origin.tscn",
+ "sub": "坐标 (0, 0, 0)。所有东西一开始都摆在这里。",
+ "music_base": 2,
+ "map": [
+  "#S....S#",
+  "........",
+  "..f~~c..",
+  "..~..~..",
+  "..~..~..",
+  "..c~~f..",
+  "........",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    5
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "waves": {
+  "1": [
+   "glitch"
+  ],
+  "2": [
+   "glitch"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

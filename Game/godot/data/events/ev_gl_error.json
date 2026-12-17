@@ -1,0 +1,63 @@
+{
+ "schema": 1,
+ "id": "ev_gl_error",
+ "title": "游戏遇到了一个问题",
+ "rooms": [
+  "glitch"
+ ],
+ "tags": [
+  "glitch"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "游戏遇到了一个问题，需要关闭。我们对此引起的不便表示抱歉。\n\n错误代码：0xDREAM_NOT_FOUND\n\n窗口没有关掉。它在等你点一个按钮。",
+ "options": [
+  {
+   "id": "A",
+   "text": "发送错误报告",
+   "preview": "遗物三选一",
+   "effects": [
+    {
+     "op": "relic",
+     "choices": 3
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "不发送",
+   "preview": "+40 金",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 40
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "查看详细信息",
+   "preview": "选一只怪物得到 1 道伤痕；得到 1 件故障遗物",
+   "effects": [
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    },
+    {
+     "op": "relic",
+     "tier": "glitch"
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  }
+ ],
+ "_note": "故障房（策划案 25 §7）"
+}

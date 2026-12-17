@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 143, "遗物池应为 143 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件进池以后），实际 %d" % ids.size())
-	var want := {"common": 41, "rare": 36, "legendary": 12, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4}
+	ok(ids.size() == 153, "遗物池应为 153 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 25 故障 10 件进池以后），实际 %d" % ids.size())
+	var want := {"common": 41, "rare": 36, "legendary": 12, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4, "glitch": 10}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -1230,3 +1230,96 @@ func test_new_element_relics() -> void:
 	Rules.new(s8).cast(f, sk("wind01", "一口气"), z.pos, Vector2i(0, -1))
 	ok(z.pos == Vector2i(3, 1), "风铃：风攻推 2 格，实际 %s" % z.pos)
 	ok(Relics.eligible("r_wind_chime", [], ["wind01"]), "风铃：带了风系怪物进池")
+
+# ---------------------------------------------------------------- 故障遗物（25 §6）
+func test_g_glitch_relics() -> void:
+	# 上帝模式：第 1 轮我方不受伤害，第 2 轮照常
+	var s := rb(["r_gl_god"])
+	var h := tough(s, "fire01", "hero", Vector2i(3, 3))
+	s.turn_no = 1
+	var r := Rules.new(s)
+	r.damage(h, 3, "物理")
+	ok(h.hp == 10 and has_ev(r.ev, "relic", "id", "r_gl_god"), "上帝模式：第 1 轮不掉血，实际 %d" % h.hp)
+	s.turn_no = 2
+	r.damage(h, 3, "物理")
+	ok(h.hp == 7, "上帝模式：第 2 轮照常掉血")
+	# 穿模：一整列家具挡着，带了能穿过去（但不能停在家具上）
+	for ids in [[], ["r_gl_noclip"]]:
+		var s2 := rb(ids)
+		var h2 := tough(s2, "fire01", "hero", Vector2i(1, 3))
+		for y in 8: s2.props[Vector2i(2, y)] = "wb_cube"
+		var reach := Rules.new(s2).reachable(h2)
+		ok(reach.has(Vector2i(3, 3)) == (ids.size() > 0), "穿模：%s能穿过家具" % ("带了" if ids.size() else "没带不"))
+		ok(not reach.has(Vector2i(2, 3)), "穿模：不能停在家具上")
+	# 数值溢出：我方伤害 +2，敌人血量 +1
+	var s3 := rb(["r_gl_overflow"])
+	var c3 := s3.add_unit("crawler", "enemy", Vector2i(3, 3))
+	ok(c3.max_hp == int(Data.unit_def("crawler")["hp"]) + 1, "数值溢出：敌人血量 +1")
+	ok(int(s3.params["hero_dmg_bonus"]) == 2, "数值溢出：我方伤害 +2")
+	# Ctrl+Z：前 2 次倒下撤销
+	var s4 := rb(["r_gl_undo"])
+	var h4 := tough(s4, "fire01", "hero", Vector2i(3, 3), 2)
+	var r4 := Rules.new(s4)
+	r4.damage(h4, 5, "物理")
+	ok(h4.alive and h4.hp == 1, "Ctrl+Z：第 1 次倒下留 1 血")
+	r4.damage(h4, 5, "物理")
+	ok(h4.alive and h4.hp == 1, "Ctrl+Z：第 2 次倒下留 1 血")
+	r4.damage(h4, 5, "物理")
+	ok(not h4.alive, "Ctrl+Z：第 3 次倒下就倒下了")
+	# 碰撞箱错位：敌人第 3 次攻击打空
+	var s5 := rb(["r_gl_hitbox"])
+	var h5 := tough(s5, "fire01", "hero", Vector2i(3, 4))
+	var e5 := tough(s5, "crawler", "enemy", Vector2i(3, 3))
+	var fl5 := Flow.new(s5, {})
+	var hps := []
+	for i in 3:
+		e5.intent = {"skill": "撕咬", "dir": Vector2i(0, 1), "offset": Vector2i(0, 1)}
+		var before := h5.hp
+		var ev5 := fl5.execute(e5)
+		hps.append(before - h5.hp)
+		if i == 2: ok(has_ev(ev5, "fizzle", "why", "hitbox"), "碰撞箱错位：第 3 次打空的事件")
+	ok(hps == [1, 1, 0], "碰撞箱错位：第 3 次打空，实际 %s" % [hps])
+	# 控制台：开战时不是首领的敌人血量变成 1
+	var s6 := rb(["r_gl_console"])
+	var a6 := tough(s6, "crawler", "enemy", Vector2i(2, 2), 5)
+	var b6 := tough(s6, "crawler", "enemy", Vector2i(4, 2), 5)
+	b6.boss = true
+	var ev6 := Flow.new(s6, {}).battle_start()
+	ok(a6.hp == 1 and b6.hp == 5, "控制台：小怪 1 血、首领不变")
+	ok(has_ev(ev6, "relic", "id", "r_gl_console"), "控制台：发遗物事件")
+	# 多出来的存档槽：几选一多 1 个
+	tested["r_gl_slot"] = true
+	var run := RunState.new()
+	run.add("r_gl_slot")
+	ok(run.reward_slots().size() == 4, "多出来的存档槽：4 选 1")
+	# 价格没填：商店 ×0.25
+	tested["r_gl_price"] = true
+	var run2 := RunState.start(5)
+	Expedition.begin(run2, ["fire01", "water01", "elec01"])
+	Expedition.choose_door(run2, 0)
+	var m0 := RunShop.mult(run2)
+	run2.add("r_gl_price")
+	ok(is_equal_approx(RunShop.mult(run2), m0 * 0.25), "价格没填：价格 ×0.25")
+	# 120 帧：我方移动 +2
+	var s7 := rb(["r_gl_fps"])
+	var h7 := s7.add_unit("fire01", "hero", Vector2i(3, 3))
+	ok(h7.move == int(Data.unit_def("fire01")["move"]) + 2, "120 帧：移动 +2")
+	# 卡顿：第 3 轮敌人的攻击不结算
+	var s8 := rb(["r_gl_lag"])
+	var h8 := tough(s8, "fire01", "hero", Vector2i(3, 4))
+	var e8 := tough(s8, "crawler", "enemy", Vector2i(3, 3))
+	var fl8 := Flow.new(s8, {})
+	for tn in [2, 3]:
+		s8.turn_no = tn
+		e8.intent = {"skill": "撕咬", "dir": Vector2i(0, 1), "offset": Vector2i(0, 1)}
+		var before := h8.hp
+		var ev8 := fl8.execute(e8)
+		ok((before - h8.hp == 0) == (tn == 3), "卡顿：第 %d 轮%s" % [tn, "卡住" if tn == 3 else "照常"])
+		if tn == 3: ok(has_ev(ev8, "fizzle", "why", "lag"), "卡顿：哑火事件")
+	# 故障遗物不进普通奖励
+	var run3 := RunState.start(9)
+	Expedition.begin(run3, ["fire01", "water01", "elec01"])
+	Expedition.choose_door(run3, 0)
+	for i in 30:
+		for id in Relics.offer(run3, 2, run3.team, run3.reward_slots()):
+			ok(Relics.def(id)["rarity"] != "glitch", "故障遗物不进普通房间的奖励")

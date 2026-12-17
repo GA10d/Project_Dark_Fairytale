@@ -7,9 +7,9 @@ extends RefCounted
 const PATH := "res://data/relics.json"
 
 const RARITY_NAME := {"common": "普通", "rare": "稀有", "legendary": "传说", "contract": "契约",
-	"resonance": "共鸣", "exclusive": "专属", "event": "事件"}
+	"resonance": "共鸣", "exclusive": "专属", "event": "事件", "glitch": "故障"}
 const RARITY_COL := {"common": Color("e6e1d8"), "rare": Color("6fb3ff"), "legendary": Color("ffc456"),
-	"contract": Color("c27cff"), "resonance": Color("7ff0c8"), "exclusive": Color("ff8f6b"), "event": Color("a2a2ad")}
+	"contract": Color("c27cff"), "resonance": Color("7ff0c8"), "exclusive": Color("ff8f6b"), "event": Color("a2a2ad"), "glitch": Color("ff2bd6")}
 const ELEM_COL := {"火": Color(1, 0.5, 0.15), "水": Color(0.4, 0.72, 1), "毒": Color(0.6, 0.95, 0.2),
 	"电": Color(1, 0.9, 0.3), "草": Color(0.45, 0.85, 0.4), "雾": Color(0.75, 0.78, 0.88),
 	"风": Color(0.78, 0.93, 0.9), "霜": Color(0.7, 0.9, 1.0), "蜡": Color(1.0, 0.82, 0.55)}
@@ -266,9 +266,22 @@ static func offer(run: RunState, room: int, party: Array, slots: Array, theme :=
 		pool.sort()
 		var id := _pick(rng, pool, pool.map(func(x): return weight(x, run, party)))
 		if id != "": out[0] = id      # 第 1 格总是 general
+	_glitch_slots(run, out, rng)
 	for id in out: run.seen[id] = true
 	run.no_legend = 0 if out.any(func(id): return def(id)["rarity"] == "legendary") else run.no_legend + 1
 	return out
+
+## 故障房（25 §6）：遗物三选一 / 商店的第一格换成故障遗物；故障房的 Boss 之后（下一个节点就出房间）三格都换
+static func _glitch_slots(run: RunState, out: Array, rng: RandomNumberGenerator) -> void:
+	if not Glitch.in_room(run) or out.is_empty(): return
+	var pool := all_ids().filter(func(id): return def(id)["rarity"] == "glitch" and eligible(id, run.relics, run.team) and not out.has(id))
+	pool.sort()
+	var n := out.size() if Expedition.node_type(run) == "boss" else 1
+	for i in mini(n, out.size()):
+		if pool.is_empty(): return
+		var id: String = pool[rng.randi_range(0, pool.size() - 1)]
+		pool.erase(id)
+		out[i] = id
 
 static func _related(id: String, party_el: Array) -> bool:
 	return elems(id).any(func(el): return party_el.has(el))

@@ -8,7 +8,8 @@
   "exclusive": 80,
   "resonance": 100,
   "contract": 0,
-  "event": 0
+  "event": 0,
+  "glitch": 100
  },
  "relics": [
   {
@@ -3952,6 +3953,241 @@
     }
    ],
    "source": "策划案 22 §4.6"
+  },
+  {
+   "id": "r_gl_god",
+   "name": "上帝模式",
+   "rarity": "glitch",
+   "element": [],
+   "keywords": [
+    "生存"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "gl_god",
+   "text": "每场第 1 轮，我方不受任何伤害。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "god_turns",
+     "value": 1
+    }
+   ],
+   "source": "策划案 25 §6"
+  },
+  {
+   "id": "r_gl_noclip",
+   "name": "穿模",
+   "rarity": "glitch",
+   "element": [],
+   "keywords": [
+    "移动"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "gl_noclip",
+   "text": "我方移动可以穿过单位、家具和墙（不能停在上面）。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "noclip",
+     "value": 1
+    }
+   ],
+   "source": "策划案 25 §6"
+  },
+  {
+   "id": "r_gl_overflow",
+   "name": "数值溢出",
+   "rarity": "glitch",
+   "element": [],
+   "keywords": [
+    "伤害"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "gl_overflow",
+   "text": "我方伤害 +2；敌人血量 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_dmg_bonus",
+     "value": 2
+    },
+    {
+     "op": "add_param",
+     "key": "enemy_hp_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 25 §6"
+  },
+  {
+   "id": "r_gl_undo",
+   "name": "Ctrl+Z",
+   "rarity": "glitch",
+   "element": [],
+   "keywords": [
+    "生存"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "gl_undo",
+   "text": "每场战斗，前 2 次有我方怪物倒下时撤销：留 1 血。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "revive",
+     "value": 2
+    }
+   ],
+   "source": "策划案 25 §6"
+  },
+  {
+   "id": "r_gl_hitbox",
+   "name": "碰撞箱错位",
+   "rarity": "glitch",
+   "element": [],
+   "keywords": [
+    "意图"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "gl_hitbox",
+   "text": "每场战斗里，敌人每 3 次攻击有 1 次打空。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "enemy_miss_every",
+     "value": 3
+    }
+   ],
+   "source": "策划案 25 §6"
+  },
+  {
+   "id": "r_gl_console",
+   "name": "~控制台",
+   "rarity": "glitch",
+   "element": [],
+   "keywords": [
+    "伤害"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "gl_console",
+   "text": "开战时，场上所有不是首领的敌人血量变成 1。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "console_hp1",
+     "value": 1
+    }
+   ],
+   "source": "策划案 25 §6"
+  },
+  {
+   "id": "r_gl_slot",
+   "name": "多出来的存档槽",
+   "rarity": "glitch",
+   "element": [],
+   "keywords": [
+    "经济"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "gl_slot",
+   "text": "遗物几选一多 1 个选项。",
+   "ops": [
+    {
+     "op": "run_param",
+     "key": "offer_slots",
+     "value": 1
+    }
+   ],
+   "source": "策划案 25 §6"
+  },
+  {
+   "id": "r_gl_price",
+   "name": "价格没填",
+   "rarity": "glitch",
+   "element": [],
+   "keywords": [
+    "经济"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "gl_price",
+   "text": "商店价格 ×0.25。",
+   "ops": [
+    {
+     "op": "run_param",
+     "key": "price_pct",
+     "value": -75
+    }
+   ],
+   "source": "策划案 25 §6"
+  },
+  {
+   "id": "r_gl_fps",
+   "name": "120 帧",
+   "rarity": "glitch",
+   "element": [],
+   "keywords": [
+    "移动"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "gl_fps",
+   "text": "我方移动 +2。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_move_bonus",
+     "value": 2
+    }
+   ],
+   "source": "策划案 25 §6"
+  },
+  {
+   "id": "r_gl_lag",
+   "name": "卡顿",
+   "rarity": "glitch",
+   "element": [],
+   "keywords": [
+    "意图"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "gl_lag",
+   "text": "每第 3 轮，敌人宣告的攻击全部卡住，不结算。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "lag_every",
+     "value": 3
+    }
+   ],
+   "source": "策划案 25 §6"
   }
  ]
 }

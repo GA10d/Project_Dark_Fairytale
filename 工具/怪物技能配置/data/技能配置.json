@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "rev": 606,
+  "rev": 607,
   "units": [
     {
       "id": "u_fire01",
@@ -15050,6 +15050,250 @@
           "note": "",
           "hits": [
             0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u_glitch",
+      "name": "故障体",
+      "side": "敌人",
+      "element": "",
+      "hp": 3,
+      "move": 3,
+      "role": "故障房（25）的唯一敌人：每回合变成最能打的一种敌人",
+      "source": "策划案 25",
+      "note": "变形以后种类、技能、移动、免疫全按那种敌人；血不变。",
+      "skills": [
+        {
+          "id": "s_176",
+          "kind": "普攻",
+          "name": "乱码",
+          "cost": "无",
+          "costAmount": 0,
+          "costNote": "",
+          "type": "近战",
+          "damage": 1,
+          "tag": "",
+          "ground": "",
+          "target": {
+            "mode": "格子",
+            "cells": [
+              [
+                0,
+                -1
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                -1,
+                0
+              ]
+            ]
+          },
+          "area": {
+            "rotate": true,
+            "cells": [
+              {
+                "x": 0,
+                "y": 0
+              }
+            ]
+          },
+          "effect": "打相邻 1 格。",
+          "example": "",
+          "note": "",
+          "hits": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u_glitch_boss",
+      "name": "未命名.glb",
+      "side": "敌人",
+      "element": "",
+      "hp": 2,
+      "move": 3,
+      "role": "故障房 Boss（机制）：复制我方怪物带的技能",
+      "source": "策划案 25",
+      "note": "每次宣告前在副本上试放我方的技能，挑最好的一下，扮成那只怪物。血量一半换阶段。",
+      "skills": [
+        {
+          "id": "s_177",
+          "kind": "普攻",
+          "name": "空指针",
+          "cost": "无",
+          "costAmount": 0,
+          "costNote": "",
+          "type": "近战",
+          "damage": 2,
+          "tag": "",
+          "ground": "",
+          "target": {
+            "mode": "格子",
+            "cells": [
+              [
+                0,
+                -1
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                -1,
+                0
+              ]
+            ]
+          },
+          "area": {
+            "rotate": true,
+            "cells": [
+              {
+                "x": 0,
+                "y": 0
+              }
+            ]
+          },
+          "effect": "打相邻 1 格。",
+          "example": "",
+          "note": "",
+          "hits": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u_glitch_boss2",
+      "name": "未命名.glb（复制粘贴）",
+      "side": "敌人",
+      "element": "",
+      "hp": 2,
+      "move": 3,
+      "role": "故障房 Boss 第二阶段：每只我方怪物旁边出现一个回声",
+      "source": "策划案 25",
+      "note": "继续复制。",
+      "skills": [
+        {
+          "id": "s_178",
+          "kind": "普攻",
+          "name": "越界访问",
+          "cost": "无",
+          "costAmount": 0,
+          "costNote": "",
+          "type": "近战",
+          "damage": 2,
+          "tag": "",
+          "ground": "",
+          "target": {
+            "mode": "格子",
+            "cells": [
+              [
+                0,
+                -1
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                -1,
+                0
+              ]
+            ]
+          },
+          "area": {
+            "rotate": true,
+            "cells": [
+              {
+                "x": 0,
+                "y": 0
+              }
+            ]
+          },
+          "effect": "打相邻 1 格。",
+          "example": "",
+          "note": "",
+          "hits": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "u_glitch_echo",
+      "name": "回声",
+      "side": "敌人",
+      "element": "",
+      "hp": 2,
+      "move": 3,
+      "role": "故障房 Boss 复制出来的我方怪物：只会用那只怪物带的技能",
+      "source": "策划案 25",
+      "note": "",
+      "skills": [
+        {
+          "id": "s_179",
+          "kind": "普攻",
+          "name": "回声",
+          "cost": "无",
+          "costAmount": 0,
+          "costNote": "",
+          "type": "近战",
+          "damage": 1,
+          "tag": "",
+          "ground": "",
+          "target": {
+            "mode": "格子",
+            "cells": [
+              [
+                0,
+                -1
+              ],
+              [
+                1,
+                0
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                -1,
+                0
+              ]
+            ]
+          },
+          "area": {
+            "rotate": true,
+            "cells": [
+              {
+                "x": 0,
+                "y": 0
+              }
+            ]
+          },
+          "effect": "打相邻 1 格。",
+          "example": "",
+          "note": "",
+          "hits": [
+            1
           ]
         }
       ]

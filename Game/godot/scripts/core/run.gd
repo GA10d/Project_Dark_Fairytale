@@ -131,10 +131,13 @@ func offer_slot_count() -> int:
 	return maxi(1, 3 + int(run_params["offer_slots"]))
 
 func reward_slots() -> Array:
-	match offer_slot_count():
+	var n := offer_slot_count()
+	match n:
 		1: return ["general"]
 		2: return ["general", "special"]
-	return ["general", "general", "special"]
+	var out := ["general", "general", "special"]
+	for i in n - 3: out.insert(0, "general")      # 多出来的存档槽（25 §6）：多 1 个选项
+	return out
 
 ## 安稳度上限（契约"失眠" −1）
 func calm_max() -> int:

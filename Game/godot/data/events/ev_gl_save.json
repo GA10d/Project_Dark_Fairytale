@@ -1,0 +1,67 @@
+{
+ "schema": 1,
+ "id": "ev_gl_save",
+ "title": "存档损坏",
+ "rooms": [
+  "glitch"
+ ],
+ "tags": [
+  "glitch"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "这一段记忆读不出来了。读出来的部分是这样的：\n\n██▓ 孩子 ▒░ 妈妈 ███ 那天晚上 ▓▒░ ……\n\n要修复吗？",
+ "options": [
+  {
+   "id": "A",
+   "text": "修复",
+   "preview": "交出 1 件遗物；从 3 件更高一档的遗物里选 1",
+   "effects": [
+    {
+     "op": "relic_trade"
+    }
+   ],
+   "requires": [
+    {
+     "k": "relic_tradeable",
+     "v": 1,
+     "op": ">="
+    }
+   ],
+   "blue": true,
+   "pick": "relic"
+  },
+  {
+   "id": "B",
+   "text": "保持原样",
+   "preview": "得到 1 件故障遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "glitch"
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "全部删掉",
+   "preview": "+50 金；−1 安稳度",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 50
+    },
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ],
+ "_note": "故障房（策划案 25 §7）"
+}
