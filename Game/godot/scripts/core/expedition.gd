@@ -358,7 +358,7 @@ static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: St
 		enemies.append({"kind": _pick_kind(r, start_pool, cap), "pos": slots[i]["pos"]})
 	if goal == "assassinate" and m.has("runner"):
 		# 逃跑者（14 §3.2.2）：本房间第一种敌人，精英血量，不攻击、往出口跑
-		enemies.append({"kind": pool[0], "pos": m["runner"], "flee": true, "elite": true})
+		enemies.append({"kind": pool[0], "pos": m["runner"], "flee": true, "elite": true, "hp_add": 2})   # 逃跑者：精英 +2 再 +2（15 §11：一回合就被打死太容易）
 	var waves := {}
 	if goal == "sweep":
 		var counts: Array = DIFF["sweep_waves"][ri]
