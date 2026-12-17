@@ -10,16 +10,12 @@ var _rows := {}
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var sb := HUD.panel_style(0.97, 8, Color("886e4d"))
-	sb.content_margin_left = 34; sb.content_margin_right = 34; sb.content_margin_top = 24; sb.content_margin_bottom = 24
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", UIKit.paper("brass", "card", 36))     # 剪纸卡（37）
 	custom_minimum_size = Vector2(620, 0)
 	theme = UIKit.theme()
 	var v := UIKit.vbox(10)
 	add_child(v)
-	var head := UIKit.label("设置", 30, Color("f9d59e"))
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(head)
+	v.add_child(UIKit.ribbon("设置", "night", 28))
 
 	_section(v, "声音")
 	_slider(v, "master", "总音量")

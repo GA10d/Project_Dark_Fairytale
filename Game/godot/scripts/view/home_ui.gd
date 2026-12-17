@@ -36,8 +36,9 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = UIKit.theme()
 	add_child(root)
-	var top := UIKit.panel(0.72)
-	top.position = Vector2(24, 18)
+	var top := UIKit.paper_panel("brass", "tab", 12)
+	top.position = Vector2(30, 24)
+	UIKit.tilt(top, -1.5)
 	var tv := UIKit.hbox(12)
 	top.add_child(tv)
 	tv.add_child(UIKit.icon("moon", 30, Color(1, 0.85, 0.6)))
@@ -49,7 +50,7 @@ func _ready() -> void:
 	hint.position = Vector2(-hint.get_combined_minimum_size().x * 0.5, -46)
 	root.add_child(hint)
 	hover_tag = PanelContainer.new()
-	hover_tag.add_theme_stylebox_override("panel", HUD.panel_style(0.9, 6, Color(1, 1, 1, 0.15)))
+	hover_tag.add_theme_stylebox_override("panel", UIKit.paper("brass", "tab", 10))
 	hover_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hover_label = UIKit.label("", 17)
 	hover_tag.add_child(hover_label)
@@ -78,15 +79,17 @@ func member_line(kind: String) -> String:
 # ---------------------------------------------------------------- 怪物卡（点怪物）
 func show_monster(kind: String) -> void:
 	close_card()
-	card = UIKit.panel(0.92, Color("886e4d"))
-	card.custom_minimum_size = Vector2(340, 0)
+	card = UIKit.paper_panel("brass", "card", 26)
+	card.custom_minimum_size = Vector2(350, 0)
 	card.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	card.position = Vector2(-370, -200)
+	card.position = Vector2(-390, -210)
 	root.add_child(card)
+	UIKit.tilt(card, 1.2)
+	UIKit.deal([card], 0.0, 0.32)
 	var v := UIKit.vbox(10)
 	card.add_child(v)
 	var head := UIKit.hbox(12)
-	head.add_child(UIKit.portrait(kind, 96))
+	head.add_child(_glow_portrait(kind, 96))
 	var hv := UIKit.vbox(4)
 	hv.add_child(UIKit.label(SortieCheck.name_of(kind), 26, Color("f5e6ca")))
 	var m := prof.member(kind)
@@ -114,18 +117,18 @@ func show_monster(kind: String) -> void:
 	v.add_child(UIKit.label("当前配置（%s）" % prof.preset(kind)["name"], 14, UIKit.DIM))
 	v.add_child(icons)
 	if prof.pending(kind) > 0:
-		var b := UIKit.button("%s想起了一件事" % SortieCheck.name_of(kind), true, 18)
+		var b := UIKit.paper_button("%s想起了一件事" % SortieCheck.name_of(kind), "ember", 18, "star")
 		b.pressed.connect(func(): open_ceremony(kind, Callable()))
 		v.add_child(b)
 	if not m["lore"]["intro_read"]:
-		var b2 := UIKit.button("它是怎么来的", true, 18)
+		var b2 := UIKit.paper_button("它是怎么来的", "plum", 18, "moon")
 		b2.pressed.connect(func(): open_intro(kind))
 		v.add_child(b2)
 	var row := UIKit.hbox(8)
-	var bp := UIKit.button("配置技能")
+	var bp := UIKit.paper_button("配置技能", "brass", 17)
 	bp.pressed.connect(func(): open_archive(kind))
 	row.add_child(bp)
-	var bd := UIKit.button("日记")
+	var bd := UIKit.paper_button("日记", "brass", 17)
 	bd.pressed.connect(func(): open_diary(kind))
 	row.add_child(bd)
 	v.add_child(row)
@@ -148,9 +151,10 @@ func _open_modal(alpha := 0.78, framed := true) -> VBoxContainer:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	modal.add_child(center)
+	UIKit.motes(modal, 22)
 	var v := UIKit.vbox(14)
-	if framed:
-		var p := UIKit.panel(0.94, Color("886e4d"))
+	if framed:     # 一张纸，叠在夜色上（策划案 37）
+		var p := UIKit.paper_panel("brass", "card", 34)
 		center.add_child(p)
 		p.add_child(v)
 	else:
@@ -164,11 +168,28 @@ func close_modal(emit := true) -> void:
 		prof.save()
 		if emit: modal_closed.emit()
 
-func _title(v: Container, txt: String, sub := "") -> void:
-	var h := UIKit.hbox(14, BoxContainer.ALIGNMENT_CENTER)
-	h.add_child(UIKit.label(txt, 32, Color("faedda")))
-	if sub != "": h.add_child(UIKit.label(sub, 18, Color(1, 0.85, 0.6)))
-	v.add_child(h)
+## 页标题：缎带；sub 是缎带下面一句小字（比如"3/5"）
+func _title(v: Container, txt: String, sub := "", tone := "night") -> void:
+	v.add_child(UIKit.heading(txt, sub, tone, 30))
+
+## 立绘背后一团光，轻轻上下浮（怪物卡、仪式、入住）
+func _glow_portrait(kind: String, size: int) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(size, size)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var col: Color = UnitView.ELEM_COL.get(kind, UIKit.BRASS)
+	var g := UIKit._layer(UIKit.ui_tex("glow"), Color(col.r, col.g, col.b, 0.45))
+	g.offset_left = -size * 0.25; g.offset_top = -size * 0.25; g.offset_right = size * 0.25; g.offset_bottom = size * 0.25
+	c.add_child(g)
+	var pt := UIKit.portrait(kind, size)
+	pt.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.add_child(pt)
+	UIKit.bob(pt, 3.0, 2.8)
+	return c
+
+## 次要按钮：纸标签；on = 选中（页签、筛选、预设）
+func _tab_btn(txt: String, on := false, size := 17) -> Button:
+	return UIKit.paper_button(txt, "brass" if on else "ash", size)
 
 func _buttons(v: Container, items: Array) -> HBoxContainer:
 	var h := UIKit.hbox(16, BoxContainer.ALIGNMENT_CENTER)
@@ -188,9 +209,7 @@ func show_settlement(ls: Dictionary) -> void:
 	var ic := CenterContainer.new()
 	ic.add_child(UIKit.orb("sun" if res == "clear" else ("moon" if res == "be" else "door"), col, 86))
 	banner.add_child(ic)
-	var tl := UIKit.label(head, 44, col)
-	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	banner.add_child(tl)
+	banner.add_child(UIKit.ribbon(head, {"clear": "dawn", "be": "moon"}.get(res, "night"), 40))
 	var sl := UIKit.label(sub, 18, UIKit.DIM)
 	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_child(sl)
@@ -227,20 +246,21 @@ func show_settlement(ls: Dictionary) -> void:
 		if reveal: _dream_reveal(pg)     # 渐进解锁（34）：梦里新出现的东西单独一页
 		else: close_modal())
 	_buttons(v, [ok])
-	UIKit.fade_in(cards, 0.12, 0.4)
+	UIKit.deal(cards, 0.12, 0.45)
 
 ## 结算里的一只怪物：出征 +1、可解锁几个、尾声；没上场 / 不算的灰掉
 func _settle_card(k: String, r: Dictionary, void_run: bool) -> Control:
 	var on: bool = r.get("sortie", false)
 	var accent: Color = UnitView.ELEM_COL.get(k, UIKit.BRASS)
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UIKit.card_style(accent if on else Color(0.4, 0.42, 0.5), 0.3 if int(r.get("unlocks", 0)) > 0 else 0.0))
+	var p := UIKit.paper_panel("brass" if on else "ash", "card", 20)
 	p.custom_minimum_size = Vector2(196, 0)
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	UIKit.lift(p, [-1.5, 1.2, -0.6, 1.6, -1.0][absi(hash(k)) % 5])
 	p.modulate = Color.WHITE if on else Color(0.6, 0.62, 0.7)
 	var cv := UIKit.vbox(8, BoxContainer.ALIGNMENT_CENTER)
 	p.add_child(cv)
 	var pc := CenterContainer.new()
-	pc.add_child(UIKit.portrait(k, 150))
+	pc.add_child(_glow_portrait(k, 150) if int(r.get("unlocks", 0)) > 0 else UIKit.portrait(k, 150))
 	cv.add_child(pc)
 	var nl := UIKit.label(SortieCheck.name_of(k), 20, Color("f5e6ca"))
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -267,9 +287,9 @@ func _settle_card(k: String, r: Dictionary, void_run: bool) -> Control:
 
 ## 长夜（32）的结算：一张月光色的小卡
 func _asc_settle(asc: Dictionary) -> Control:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UIKit.card_style(ASC_COL, 0.25))
+	var p := UIKit.paper_panel("moon", "paper", 22)
 	p.custom_minimum_size = Vector2(620, 0)
+	UIKit.tilt(p, 0.8)
 	var al := UIKit.vbox(4)
 	p.add_child(al)
 	var ah := UIKit.hbox(8)
@@ -287,11 +307,7 @@ func _asc_settle(asc: Dictionary) -> Control:
 func _dream_reveal(pg: Dictionary) -> void:
 	var v := _open_modal(0.88, false)
 	v.add_theme_constant_override("separation", 16)
-	var hh := UIKit.hbox(8, BoxContainer.ALIGNMENT_CENTER)
-	hh.add_child(UIKit.icon("moon", 26, DREAM_COL))
-	hh.add_child(UIKit.label("梦更深了", 26, DREAM_COL))
-	v.add_child(hh)
-	v.add_child(UIKit.divider(360, DREAM_COL))
+	v.add_child(UIKit.heading("梦更深了", "", "moon", 32))
 	var row := UIKit.hbox(60, BoxContainer.ALIGNMENT_CENTER)
 	var shown := []
 	for id in pg.get("new", []):
@@ -344,7 +360,7 @@ func _next_text(nx: Dictionary, nights: int) -> String:
 
 # ---------------------------------------------------------------- 入住碎片
 func open_intro(kind: String) -> void:
-	var v := _open_modal()
+	var v := _open_modal(0.8, false)
 	var lo: Dictionary = Profile.lore(kind).get("intro", {})
 	_lore_page(v, kind, "%s 住进来了" % SortieCheck.name_of(kind), lo)
 	prof.member(kind)["lore"]["intro_read"] = true
@@ -353,16 +369,25 @@ func open_intro(kind: String) -> void:
 	ok.pressed.connect(func(): close_modal())
 	_buttons(v, [ok])
 
+## 故事的一页：左边发光的立绘，右边一张歪着贴上去的信纸（策划案 37）
 func _lore_page(v: Container, kind: String, head: String, seg: Dictionary) -> void:
-	var row := UIKit.hbox(26)
-	row.add_child(UIKit.portrait(kind, 260))
+	_title(v, head, "", "moon")
+	var row := UIKit.hbox(34, BoxContainer.ALIGNMENT_CENTER)
+	row.add_child(_glow_portrait(kind, 250))
+	var page := UIKit.paper_panel("plum", "paper", 30)
+	page.custom_minimum_size = Vector2(580, 0)
 	var tv := UIKit.vbox(12)
-	tv.custom_minimum_size = Vector2(560, 0)
-	tv.add_child(UIKit.label(head, 28, Color("faedda")))
-	tv.add_child(UIKit.label(str(seg.get("title", "")), 20, Color(1, 0.85, 0.6)))
+	page.add_child(tv)
+	var th := UIKit.hbox(10)
+	th.add_child(UIKit.medal("moon", UIKit.TONE["plum"], 40))
+	th.add_child(UIKit.label(str(seg.get("title", "")), 22, Color(1, 0.86, 0.62)))
+	tv.add_child(th)
+	tv.add_child(UIKit.divider(520, UIKit.TONE["plum"]))
 	tv.add_child(UIKit.label(str(seg.get("text", "")), 20, UIKit.TEXT, true))
-	row.add_child(tv)
+	row.add_child(page)
+	UIKit.tilt(page, -1.0)
 	v.add_child(row)
+	UIKit.deal([page], 0.0, 0.5)
 
 # ---------------------------------------------------------------- 解锁仪式（第 1.6 节）
 ## then：领完以后做什么（比如继续出征流程）；空 = 关掉面板
@@ -370,17 +395,23 @@ func open_ceremony(kind: String, then: Callable) -> void:
 	var m := prof.member(kind)
 	var nm := SortieCheck.name_of(kind)
 	if int(m["pending_unlocks"]) > 0 and not prof.candidates(kind).is_empty():
-		var v := _open_modal()
+		var v := _open_modal(0.82, false)
 		var ch := int(m["lore"]["chapters_played"]) + 1
 		var chapters: Array = Profile.lore(kind).get("chapters", [])
 		var seg: Dictionary = chapters[ch - 1] if ch - 1 < chapters.size() else {}
 		_lore_page(v, kind, "%s想起了一件事" % nm, {"title": "第 %d 章 · %s" % [ch, seg.get("title", "")], "text": seg.get("text", "")})
 		var cands := prof.candidates(kind)
-		v.add_child(UIKit.label("选一个" if cands.size() > 1 else "只剩这一个了", 20, Color(1, 0.85, 0.6)))
-		var row := UIKit.hbox(24, BoxContainer.ALIGNMENT_CENTER)
+		var pick := UIKit.label("它想起来的是哪一个？选一个" if cands.size() > 1 else "只剩这一个了", 20, Color(1, 0.85, 0.6))
+		pick.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(pick)
+		var row := UIKit.hbox(30, BoxContainer.ALIGNMENT_CENTER)
+		var dealt := []
 		for sid in cands:
-			var cv := UIKit.vbox(8)
-			cv.add_child(_big_card(kind, sid))
+			var cv := UIKit.vbox(10)
+			var bc := _big_card(kind, sid)
+			cv.add_child(bc)
+			UIKit.lift(bc, [-2.0, 1.5, -1.0][dealt.size() % 3])
+			dealt.append(bc)
 			var b := UIKit.button("收下" if cands.size() == 1 else "选这个", true, 18)
 			var s_id: String = sid
 			b.pressed.connect(func():
@@ -391,9 +422,10 @@ func open_ceremony(kind: String, then: Callable) -> void:
 			cv.add_child(b)
 			row.add_child(cv)
 		v.add_child(row)
+		UIKit.deal(dealt, 0.12)
 		return
 	if int(m["pending_epilogues"]) > 0:
-		var v2 := _open_modal()
+		var v2 := _open_modal(0.8, false)
 		var n := prof.claim_epilogue(kind)
 		prof.save()
 		monster_changed.emit(kind)
@@ -407,12 +439,16 @@ func open_ceremony(kind: String, then: Callable) -> void:
 	_after_ceremony(kind, then)
 
 func _learned(kind: String, sid: String, then: Callable) -> void:
-	var v := _open_modal()
+	var v := _open_modal(0.78, false)
+	v.add_theme_constant_override("separation", 20)
 	var s := Profile.skill_info(kind, sid)
-	_title(v, "学会了 %s" % s.get("name", ""))
+	_title(v, "学会了 %s" % s.get("name", ""), "", "dawn")
 	var row := UIKit.hbox(0, BoxContainer.ALIGNMENT_CENTER)
-	row.add_child(_big_card(kind, sid))
+	var bc := _big_card(kind, sid)
+	row.add_child(bc)
 	v.add_child(row)
+	UIKit.tilt(bc, -1.5)
+	UIKit.deal([bc], 0.0, 0.6)
 	v.add_child(UIKit.label("新技能不会自动进任何预设：出征时在第 ② 步换上它", 16, UIKit.DIM))
 	var ok := UIKit.button("好", true)
 	ok.pressed.connect(func(): _after_ceremony(kind, then))
@@ -427,26 +463,40 @@ func _after_ceremony(kind: String, then: Callable) -> void:
 	else:
 		close_modal()
 
+## 一张技能牌：竖卡，顶上大圆章（技能图标），名字、类型和花费的小标签，说明，会引发的反应
 func _big_card(kind: String, sid: String) -> Control:
 	var s := Profile.skill_info(kind, sid)
 	var col := UIKit.skill_color(kind, s)
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UIKit.skill_style(s, Color(0.07, 0.07, 0.1, 0.95), col))
-	p.custom_minimum_size = Vector2(320, 150)
-	var v := UIKit.vbox(6)
+	var p := UIKit.paper_panel("brass", "card", 26)
+	p.custom_minimum_size = Vector2(300, 330)
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	var v := UIKit.vbox(8, BoxContainer.ALIGNMENT_BEGIN)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(v)
-	var h := UIKit.hbox(10)
-	h.add_child(UIKit.icon(UIKit.skill_icon(s), 44, col))
-	var hv := UIKit.vbox(2)
-	hv.add_child(UIKit.label(str(s.get("name", "")), 24, Color("f5e6ca")))
-	hv.add_child(UIKit.label("%s · %s" % [s.get("kind", ""), UIKit.cost_text(s)], 15, UIKit.DIM))
-	h.add_child(hv)
-	v.add_child(h)
+	var mc := CenterContainer.new()
+	mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var md := UIKit.medal(UIKit.skill_icon(s), col, 104)
+	mc.add_child(md)
+	v.add_child(mc)
+	UIKit.bob(md, 3.0)
+	var nl := UIKit.label(str(s.get("name", "")), 26, Color("f5e6ca"))
+	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(nl)
+	var tags := UIKit.hbox(6, BoxContainer.ALIGNMENT_CENTER)
+	tags.add_child(UIKit.pill(str(s.get("kind", "")), col, "", 14))
+	tags.add_child(UIKit.pill(UIKit.cost_text(s), Color(1, 0.55, 0.62) if UIKit.cost_text(s).ends_with("♥") else UIKit.DIM, "", 14))
+	v.add_child(tags)
 	var eff := UIKit.label(str(s.get("effect", "")), 15, UIKit.TEXT, true)
-	eff.custom_minimum_size = Vector2(290, 0)
+	eff.custom_minimum_size = Vector2(250, 0)
+	eff.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(eff)
 	var rs := SortieCheck.reactions_of(kind, s)
-	if not rs.is_empty(): v.add_child(UIKit.label("会引发：" + "、".join(rs), 14, col.lerp(Color.WHITE, 0.3)))
+	if not rs.is_empty():
+		var rl := UIKit.label("会引发：" + "、".join(rs), 14, col.lerp(Color.WHITE, 0.3), true)
+		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rl.custom_minimum_size = Vector2(250, 0)
+		v.add_child(rl)
+	p.tooltip_text = UIKit.skill_tip(kind, s)
 	return p
 
 # ---------------------------------------------------------------- 出征流程（第 2 节）
@@ -474,28 +524,40 @@ func _step_loadout_or_review(i: int) -> void:
 
 func _step_team() -> void:
 	TipLayer.tip("sortie")
-	var v := _open_modal()
+	var first := modal == null or not modal.has_meta("team")     # 第一次打开才发牌，点选只换状态
+	var v := _open_modal(0.8, false)
+	modal.set_meta("team", true)
 	var tmin := int(Profile.cfg("team_min", 4))
 	var tmax := mini(int(Profile.cfg("team_max", 5)), prof.kinds().size())
-	_title(v, "带谁去", "%d/%d" % [flow_team.size(), tmax])
+	_title(v, "带谁去", "选好了 %d 只，最多 %d 只" % [flow_team.size(), tmax])
 	var grid := GridContainer.new()
 	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
+	grid.add_theme_constant_override("h_separation", 22)
+	grid.add_theme_constant_override("v_separation", 22)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(grid)
-	for k in prof.kinds():
+	var dealt := []
+	var kinds := prof.kinds()
+	for idx in kinds.size():
+		var k: String = kinds[idx]
 		var on := flow_team.has(k)
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(230, 300)
-		var col: Color = UnitView.ELEM_COL.get(k, Color.WHITE)
-		b.add_theme_stylebox_override("normal", UIKit.box(Color(0.08, 0.07, 0.1, 0.95) if on else Color(0.05, 0.05, 0.06, 0.8), UIKit.BRASS if on else Color("475367"), 10, 2 if on else 1))
-		b.add_theme_stylebox_override("hover", UIKit.box(Color(0.12, 0.1, 0.14, 0.95), col, 10, 2))
-		b.modulate = Color.WHITE if on else Color(0.62, 0.65, 0.74)
+		b.custom_minimum_size = Vector2(222, 290 if kinds.size() > 5 else 310)
+		var tone := "brass" if on else "ash"
+		for st in ["normal", "hover", "pressed"]:
+			var sb: StyleBox = UIKit.paper(tone, "card", 14)
+			if sb is StyleBoxTexture and st == "hover": sb.modulate_color = Color(1.25, 1.2, 1.15)
+			b.add_theme_stylebox_override(st, sb)
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.modulate = Color.WHITE if on else Color(0.66, 0.68, 0.76)
 		var cv := UIKit.vbox(6, BoxContainer.ALIGNMENT_CENTER)
 		cv.set_anchors_preset(Control.PRESET_FULL_RECT)
 		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(cv)
-		cv.add_child(UIKit.portrait(k, 170))
+		var pc := CenterContainer.new()
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pc.add_child(UIKit.portrait(k, 160 if kinds.size() > 5 else 170))
+		cv.add_child(pc)
 		var nl := UIKit.label(SortieCheck.name_of(k), 20, Color("f5e6ca"))
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cv.add_child(nl)
@@ -509,6 +571,12 @@ func _step_team() -> void:
 			var s := Profile.skill_info(k, sid)
 			ic.add_child(UIKit.icon(UIKit.skill_icon(s), 22, UIKit.skill_color(k, s)))
 		cv.add_child(ic)
+		if on:     # "出征"小印章，斜盖在右上角
+			var stamp := UIKit.pill("出征", UIKit.TONE["ember"], "sword", 14, true)
+			stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			stamp.position = Vector2(140, 10)
+			stamp.rotation_degrees = 9.0
+			b.add_child(stamp)
 		var kk: String = k
 		b.pressed.connect(func():
 			Audio.sfx("ui_click", -4.0)
@@ -516,7 +584,10 @@ func _step_team() -> void:
 			elif flow_team.size() < tmax: flow_team.append(kk)
 			_step_team())
 		grid.add_child(b)
-	var back := UIKit.button("返回")
+		UIKit.lift(b, [-1.5, 1.0, -0.5, 1.5, -1.0, 0.5][idx % 6])
+		dealt.append(b)
+	if first: UIKit.deal(dealt, 0.05, 0.36)
+	var back := _tab_btn("返回", true, 18)
 	back.pressed.connect(func(): close_modal())
 	var nxt := UIKit.button("下一步", true)
 	nxt.disabled = flow_team.size() < mini(tmin, prof.kinds().size())
@@ -533,9 +604,9 @@ func open_archive(kind: String) -> void:
 func _step_loadout(kinds: Array, idx: int) -> void:
 	edit_idx = clampi(idx, 0, kinds.size() - 1)
 	var kind: String = kinds[edit_idx]
-	var v := _open_modal()
+	var v := _open_modal(0.82, false)
 	v.custom_minimum_size = Vector2(W, 0)
-	_title(v, "挑 4 个" if flow_mode == "sortie" else "画本", "" if flow_mode == "sortie" else "不出征时也能改预设")
+	_title(v, "挑 4 个" if flow_mode == "sortie" else "画本", "" if flow_mode == "sortie" else "不出征时也能改预设", "night" if flow_mode == "sortie" else "moon")
 	# 队伍头像栏
 	var tabs := UIKit.hbox(10, BoxContainer.ALIGNMENT_CENTER)
 	for i in kinds.size():
@@ -543,8 +614,15 @@ func _step_loadout(kinds: Array, idx: int) -> void:
 		var n: int = prof.preset(k)["skills"].size()
 		var tb := Button.new()
 		tb.custom_minimum_size = Vector2(190, 56)
-		tb.add_theme_stylebox_override("normal", UIKit.box(Color(0.08, 0.07, 0.1, 0.95), UIKit.BRASS if i == edit_idx else Color("475367"), 8, 2 if i == edit_idx else 1))
-		tb.add_theme_stylebox_override("hover", UIKit.box(Color(0.12, 0.1, 0.14, 0.95), UIKit.BRASS, 8, 2))
+		var on := i == edit_idx
+		for st in ["normal", "hover", "pressed"]:
+			var sb: StyleBox = UIKit.paper("brass" if on else "ash", "tab", 8)
+			if sb is StyleBoxTexture: sb.modulate_color = Color(1.3, 1.25, 1.2) if st == "hover" else (Color.WHITE if on else Color(0.8, 0.8, 0.85))
+			tb.add_theme_stylebox_override(st, sb)
+		tb.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		if on:
+			UIKit.tilt(tb, -2.0)
+			tb.z_index = 1
 		var th := UIKit.hbox(8)
 		th.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		th.position = Vector2(6, 4)
@@ -555,29 +633,43 @@ func _step_loadout(kinds: Array, idx: int) -> void:
 		tb.pressed.connect(func(): sel_slot = -1; _step_loadout(kinds, ii))
 		tabs.add_child(tb)
 	v.add_child(tabs)
-	var main := UIKit.hbox(22)
+	var main := UIKit.hbox(26)
 	v.add_child(main)
-	# 左：立绘、血量 / 移动、预设
+	# 左：一张竖卡——立绘、血量 / 移动、预设
+	var lp := UIKit.paper_panel("brass", "card", 22)
+	lp.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	UIKit.tilt(lp, -1.2)
 	var left := UIKit.vbox(10)
-	left.custom_minimum_size = Vector2(250, 0)
-	left.add_child(UIKit.portrait(kind, 240))
-	left.add_child(UIKit.label(SortieCheck.name_of(kind), 26, Color("f5e6ca")))
+	left.custom_minimum_size = Vector2(240, 0)
+	lp.add_child(left)
+	var lpc := CenterContainer.new()
+	lpc.add_child(_glow_portrait(kind, 210))
+	left.add_child(lpc)
+	var ln := UIKit.label(SortieCheck.name_of(kind), 26, Color("f5e6ca"))
+	ln.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left.add_child(ln)
 	var d: Dictionary = Data.unit_def(kind)
-	left.add_child(UIKit.label("♥ %d　移动 %d" % [int(d.get("hp", 3)), int(d.get("move", 3))], 17, UIKit.DIM))
-	left.add_child(UIKit.label("技能 %d/%d" % [prof.unlocked(kind).size(), Profile.slot_ids(kind).size()], 17, UIKit.DIM))
-	left.add_child(UIKit.label("预设", 15, UIKit.DIM))
-	var pr := UIKit.hbox(6)
+	var lt := UIKit.hbox(6, BoxContainer.ALIGNMENT_CENTER)
+	lt.add_child(UIKit.pill("♥ %d" % int(d.get("hp", 3)), Color(1, 0.55, 0.62), "", 15))
+	lt.add_child(UIKit.pill("移动 %d" % int(d.get("move", 3)), UIKit.TONE["moon"], "", 15))
+	left.add_child(lt)
+	var ls := UIKit.label("想起了 %d/%d 个技能" % [prof.unlocked(kind).size(), Profile.slot_ids(kind).size()], 15, UIKit.DIM)
+	ls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left.add_child(ls)
+	left.add_child(UIKit.divider(220))
+	var pl := UIKit.label("预设", 15, UIKit.DIM)
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left.add_child(pl)
+	var pr := UIKit.hbox(6, BoxContainer.ALIGNMENT_CENTER)
 	var m := prof.member(kind)
 	for i in m["presets"].size():
-		var pb := UIKit.button(str(i + 1))
-		pb.custom_minimum_size = Vector2(56, 42)
-		if i == int(m["active_preset"]):
-			pb.add_theme_stylebox_override("normal", UIKit.box(Color("3a2a1c"), UIKit.BRASS, 6, 2))
+		var pb := _tab_btn(str(i + 1), i == int(m["active_preset"]), 18)
+		pb.custom_minimum_size = Vector2(52, 44)
 		var pi: int = i
 		pb.pressed.connect(func(): prof.set_active_preset(kind, pi); sel_slot = -1; _step_loadout(kinds, edit_idx))
 		pr.add_child(pb)
 	left.add_child(pr)
-	main.add_child(left)
+	main.add_child(lp)
 	# 右：已装备、技能池、详情
 	var right := UIKit.vbox(10)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -595,9 +687,8 @@ func _step_loadout(kinds: Array, idx: int) -> void:
 			right.add_child(UIKit.label("附属：%s（跟着%s，不占槽）" % ["、".join(att), Profile.skill_info(kind, sid).get("name", "")], 14, UIKit.DIM))
 	var fl := UIKit.hbox(6)
 	for f in ["", "普攻", "主动", "被动"]:
-		var fb := UIKit.button("全部" if f == "" else f)
-		fb.custom_minimum_size = Vector2(76, 36)
-		if f == filter: fb.add_theme_stylebox_override("normal", UIKit.box(Color("3a2a1c"), UIKit.BRASS, 6, 2))
+		var fb := _tab_btn("全部" if f == "" else f, f == filter, 16)
+		fb.custom_minimum_size = Vector2(76, 38)
 		var ff: String = f
 		fb.pressed.connect(func(): filter = ff; _step_loadout(kinds, edit_idx))
 		fl.add_child(fb)
@@ -614,7 +705,7 @@ func _step_loadout(kinds: Array, idx: int) -> void:
 	right.add_child(grid)
 	var detail := PanelContainer.new()
 	detail.name = "Detail"
-	detail.add_theme_stylebox_override("panel", UIKit.box(Color(0.03, 0.045, 0.07, 0.9), Color(1, 1, 1, 0.08), 6))
+	detail.add_theme_stylebox_override("panel", UIKit.paper("ash", "paper", 18))
 	detail.custom_minimum_size = Vector2(0, 150)
 	right.add_child(detail)
 	_fill_detail(detail, kind, hovered if Profile.entry(kind, hovered).size() > 0 else "")
@@ -622,7 +713,7 @@ func _step_loadout(kinds: Array, idx: int) -> void:
 	var missing := 0
 	for k in kinds:
 		missing += maxi(0, 4 - prof.preset(k)["skills"].size())
-	var back := UIKit.button("上一步" if flow_mode == "sortie" else "关上画本")
+	var back := _tab_btn("上一步" if flow_mode == "sortie" else "关上画本", true, 18)
 	var nxt := UIKit.button("下一步" if flow_mode == "sortie" else "好了", true)
 	nxt.disabled = flow_mode == "sortie" and missing > 0
 	if flow_mode == "sortie":
@@ -793,29 +884,27 @@ func _detail_col(kind: String, sid: String, caption_txt: String) -> Control:
 
 # ---------------------------------------------------------------- 第 ③ 步：全队检查
 func _step_review() -> void:
+	var first := modal == null or not modal.has_meta("review")     # 换长夜等级会重开这一页：只第一次发牌
 	var v := _open_modal(0.86, false)
+	modal.set_meta("review", true)
 	v.add_theme_constant_override("separation", 16)
 	var team := {}
 	for k in flow_team: team[k] = prof.loadout(k)
 	var ed := _editable(flow_team)
-	var head := UIKit.vbox(4, BoxContainer.ALIGNMENT_CENTER)
-	var tl := UIKit.label("今晚带它们出门", 34, Color("faedda"))
-	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_child(tl)
-	head.add_child(UIKit.divider(420))
-	v.add_child(head)
+	_title(v, "今晚带它们出门", "", "night")
 	# 阵容：一只一张卡（立绘、名字、4 个技能格；悬停技能看说明，点卡换技能）
-	var line := UIKit.hbox(18, BoxContainer.ALIGNMENT_CENTER)
+	var line := UIKit.hbox(24, BoxContainer.ALIGNMENT_CENTER)
 	var cards := []
 	for k in flow_team:
 		var c := _hero_card(k, team[k], ed)
 		line.add_child(c)
+		UIKit.lift(c, [-1.5, 1.2, -0.8, 1.6, -1.1][cards.size() % 5])
 		cards.append(c)
 	v.add_child(line)
 	# 二级信息收进一排小按钮：心力、反应、提醒、梦；点开在下面展开
 	var strip := UIKit.hbox(12, BoxContainer.ALIGNMENT_CENTER)
 	var drawer := PanelContainer.new()
-	drawer.add_theme_stylebox_override("panel", UIKit.card_style(UIKit.BRASS, 0.0, 10))
+	drawer.add_theme_stylebox_override("panel", UIKit.paper("brass", "paper", 22))
 	drawer.visible = false
 	drawer.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var open_key := [""]
@@ -864,7 +953,7 @@ func _step_review() -> void:
 		ac.add_child(_asc_picker())
 		v.add_child(ac)
 		TipLayer.tip("ascension")
-	var back := UIKit.button("上一步")
+	var back := _tab_btn("上一步", true, 18)
 	back.pressed.connect(func():
 		if not ed.is_empty(): _step_loadout(ed, 0)
 		elif prof.kinds().size() > int(Profile.cfg("team_min", 4)): _step_team()
@@ -877,19 +966,18 @@ func _step_review() -> void:
 		close_modal(false)
 		depart.emit(flow_team.duplicate(), lo))
 	_buttons(v, [back, go])
-	UIKit.fade_in(cards)
+	if first: UIKit.deal(cards, 0.09)
 
 ## 阵容里的一张卡
 func _hero_card(k: String, ids: Array, ed: Array) -> Control:
-	var accent: Color = UnitView.ELEM_COL.get(k, UIKit.BRASS)
 	var b := Button.new()
 	b.name = "hero_" + k
 	var w := 250 if flow_team.size() <= 4 else 214
 	b.custom_minimum_size = Vector2(w, 360)
-	b.add_theme_stylebox_override("normal", UIKit.card_style(accent))
-	b.add_theme_stylebox_override("hover", UIKit.card_style(accent, 0.35))
-	b.add_theme_stylebox_override("pressed", UIKit.card_style(accent, 0.5))
-	b.add_theme_stylebox_override("disabled", UIKit.card_style(accent))
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBox = UIKit.paper("brass", "card", 12)
+		if sb is StyleBoxTexture and st == "hover": sb.modulate_color = Color(1.25, 1.2, 1.15)
+		b.add_theme_stylebox_override(st, sb)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	var cv := UIKit.vbox(8, BoxContainer.ALIGNMENT_BEGIN)
 	cv.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -898,7 +986,7 @@ func _hero_card(k: String, ids: Array, ed: Array) -> Control:
 	b.add_child(cv)
 	var pc := CenterContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pc.add_child(UIKit.portrait(k, w - 50))
+	pc.add_child(_glow_portrait(k, w - 60))
 	cv.add_child(pc)
 	var nl := UIKit.label(SortieCheck.name_of(k), 22, Color("f5e6ca"))
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1016,7 +1104,7 @@ func _dream_drawer(nx: Dictionary) -> Control:
 
 ## 长夜选择（32 §3）：通关过一次以后出现在全队检查的底部；‹ › 换等级，悬停看累计的全部效果
 func _asc_picker() -> Control:
-	var p := UIKit.panel(0.9, ASC_COL * Color(1, 1, 1, 0.6))
+	var p := UIKit.paper_panel("moon", "tab", 14)
 	var h := UIKit.hbox(12)
 	p.add_child(h)
 	h.add_child(UIKit.icon("nightsky", 30, ASC_COL))
@@ -1053,24 +1141,42 @@ func _asc_picker() -> Control:
 func open_diary(kind := "") -> void:
 	var ks := prof.kinds()
 	if kind == "" or not ks.has(kind): kind = ks[0]
-	var v := _open_modal()
+	var v := _open_modal(0.82, false)
 	v.custom_minimum_size = Vector2(1100, 0)
-	_title(v, "日记")
-	var tabs := UIKit.hbox(10, BoxContainer.ALIGNMENT_CENTER)
+	_title(v, "日记", "", "moon")
+	var tabs := HFlowContainer.new()
+	tabs.alignment = FlowContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("h_separation", 8)
+	tabs.add_theme_constant_override("v_separation", 8)
 	for k in ks:
-		var tb := UIKit.button(SortieCheck.name_of(k) + ("  •" if not prof.member(k)["lore"]["unread"].is_empty() else ""))
-		if k == kind: tb.add_theme_stylebox_override("normal", UIKit.box(Color("3a2a1c"), UIKit.BRASS, 6, 2))
+		var tb := _tab_btn(SortieCheck.name_of(k) + ("  •" if not prof.member(k)["lore"]["unread"].is_empty() else ""), k == kind, 16)
+		if k == kind: UIKit.tilt(tb, -2.0)
 		var kk: String = k
 		tb.pressed.connect(func(): open_diary(kk))
 		tabs.add_child(tb)
 	v.add_child(tabs)
+	# 一本摊开的本子：左页立绘，右页一段一段的回忆
+	var book := UIKit.paper_panel("plum", "paper", 28)
+	UIKit.tilt(book, -0.6)
+	var bh := UIKit.hbox(28)
+	book.add_child(bh)
+	var bl := UIKit.vbox(10, BoxContainer.ALIGNMENT_BEGIN)
+	bl.custom_minimum_size = Vector2(230, 0)
+	var bpc := CenterContainer.new()
+	bpc.add_child(_glow_portrait(kind, 200))
+	bl.add_child(bpc)
+	var bn := UIKit.label(SortieCheck.name_of(kind), 26, Color("f5e6ca"))
+	bn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bl.add_child(bn)
+	bh.add_child(bl)
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(1060, 520)
+	sc.custom_minimum_size = Vector2(800, 500)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var lv := UIKit.vbox(14)
-	lv.custom_minimum_size = Vector2(1030, 0)
+	lv.custom_minimum_size = Vector2(780, 0)
 	sc.add_child(lv)
-	v.add_child(sc)
+	bh.add_child(sc)
+	v.add_child(book)
 	var lo := Profile.lore(kind)
 	var lm: Dictionary = prof.member(kind)["lore"]
 	var segs := []
@@ -1082,10 +1188,14 @@ func open_diary(kind := "") -> void:
 	if segs.is_empty():
 		lv.add_child(UIKit.label("还是空白的一页。", 18, UIKit.DIM))
 	for sg in segs:
-		lv.add_child(UIKit.label("%s · %s" % [sg[0], sg[1].get("title", "")], 19, Color(1, 0.85, 0.6)))
+		var sh := UIKit.hbox(10)
+		sh.add_child(UIKit.medal("moon" if str(sg[0]).begins_with("尾声") else ("door" if sg[0] == "入住" else "star"), UIKit.TONE["plum"], 34))
+		sh.add_child(UIKit.label("%s · %s" % [sg[0], sg[1].get("title", "")], 20, Color(1, 0.85, 0.6)))
+		lv.add_child(sh)
 		var t := UIKit.label(str(sg[1].get("text", "")), 18, UIKit.TEXT, true)
-		t.custom_minimum_size = Vector2(1000, 0)
+		t.custom_minimum_size = Vector2(760, 0)
 		lv.add_child(t)
+		lv.add_child(UIKit.divider(700, UIKit.TONE["plum"] * Color(1, 1, 1, 0.5)))
 	var left := 6 - int(lm["chapters_played"])
 	if left > 0: lv.add_child(UIKit.label("（还有 %d 章没想起来：每解锁一个技能，想起一章）" % left, 15, UIKit.DIM))
 	lm["unread"] = []

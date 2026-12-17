@@ -197,12 +197,11 @@ func _note(event: String) -> void:
 
 # ---------------------------------------------------------------- 小部件
 func _panel(border: Color) -> PanelContainer:
+	# 提示卡是一张月光色的小纸条，微微歪着（37）
 	var p := PanelContainer.new()
-	var sb := HUD.panel_style(0.94, 8, border)
-	sb.border_width_left = 3
-	sb.content_margin_left = 16; sb.content_margin_right = 14; sb.content_margin_top = 12; sb.content_margin_bottom = 12
-	p.add_theme_stylebox_override("panel", sb)
+	p.add_theme_stylebox_override("panel", UIKit.paper("brass" if border.r > border.b else "moon", "paper", 18))
 	p.custom_minimum_size.x = WIDTH
+	UIKit.tilt(p, -1.2)
 	return p
 
 func _rich(bb: String) -> RichTextLabel:

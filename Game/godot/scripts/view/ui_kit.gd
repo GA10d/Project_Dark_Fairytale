@@ -22,8 +22,7 @@ static func theme() -> Theme:
 	_theme = Theme.new()
 	_theme.default_font = font
 	_theme.default_font_size = 18
-	var tip := HUD.panel_style(0.95, 6, Color(1, 1, 1, 0.15))
-	_theme.set_stylebox("panel", "TooltipPanel", tip)
+	_theme.set_stylebox("panel", "TooltipPanel", paper("brass", "tab", 10))     # 悬停说明也是一张小纸条（37）
 	_theme.set_color("font_color", "TooltipLabel", TEXT)
 	return _theme
 
