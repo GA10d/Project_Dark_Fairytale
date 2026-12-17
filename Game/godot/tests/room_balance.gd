@@ -83,7 +83,7 @@ func _play(card: Dictionary, run: RunState, n: int) -> Dictionary:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([card["map"], card["goal"]["type"], i])
 		var bs := BattleSim.new(Expedition.level_of(card, run), party, [], rng.randi())
-		var r := bs.bot_play(1.0, rng)
+		var r := bs.bot_play(1.0, rng, 16 if card["goal"]["type"] == "boss" else 12)   # 三阶段的最终 Boss 打得久
 		if r == "win": st["win"] += 1
 		st["downs"] += int(bs.s.stats.get("hero_downs", 0))
 		st["turns"] += bs.s.turn_no

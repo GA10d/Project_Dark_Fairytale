@@ -689,7 +689,7 @@ static func boss_card(run: RunState) -> Dictionary:
 		"elite": ri + 1 >= int(DIFF.get("boss_elite_from_room", 3))}]
 	var slots: Array = m.get("enemy_slots", [])
 	var cap := {}
-	for i in mini(int(DIFF["start_enemies"][ri]) - 1, slots.size()):
+	for i in mini(int(DIFF["boss_start_adds"][ri]), slots.size()):
 		enemies.append({"kind": _pick_kind(r, pool, cap), "pos": slots[i]["pos"]})
 	var waves := {}
 	var tc := {}
@@ -698,7 +698,7 @@ static func boss_card(run: RunState) -> Dictionary:
 		var list := []
 		for j in int(DIFF.get("spawn_max", 2)): list.append({"kind": _pick_kind(r, pool, cap)})
 		waves[str(w)] = list
-		tc[str(w)] = int(row[w - 1])
+		tc[str(w)] = maxi(1, int(row[w - 1]) + int(m.get("boss_target_add", 0)))   # 多阶段 Boss 换阶段自己带援兵，地图可以少补一只（18 §11）
 	var mod := mod_def(run.room().get("mod", ""))
 	var card := {"slot": 0, "map": tid, "title": b.get("name", m.get("title", "")), "goal": {"type": "boss"}, "nightmare": false, "boss": true,
 		"room_type": run.room()["type"], "mods_applied": [], "ops": [], "bonus": [], "enemies": enemies, "waves": waves, "target_count": tc,

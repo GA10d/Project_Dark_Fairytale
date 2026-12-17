@@ -998,6 +998,7 @@ func _phase_shift() -> void:
 	refresh_intents()
 	refresh_marks()
 	_refresh_hud()
+	if hover != Vector2i(-99, -99): _on_hover(hover)   # 信息卡跟着换成新阶段
 	await get_tree().create_timer(0.4, false).timeout
 
 ## 一局里：怪物倒地一次扣 1 点安稳度，实时扣（D11）；归零立即 BE（D70）
