@@ -51,7 +51,7 @@ func _ready() -> void:
 	pause_menu.run_mode = Meta.in_run()
 	pause_menu.room1_cleared = Meta.in_run() and Meta.run["room1_cleared"]
 	add_child(pause_menu)
-	pause_menu.home_requested.connect(func(): Meta.end_run("abandon"))
+	pause_menu.home_requested.connect(func(): Meta.abandon_run())
 	pause_menu.shade.theme = hud.root.theme
 	pause_menu.restart_requested.connect(func(): _change_room(level_i, phase != "select"))
 	pause_menu.level_requested.connect(func(index: int): _change_room(index, false))
