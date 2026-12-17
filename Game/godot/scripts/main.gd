@@ -35,6 +35,7 @@ var calm_charged := 0        # 这一场已经扣过安稳度的倒地次数
 var be := false              # 安稳度在这一场里归零了
 
 func _ready() -> void:
+	Settings.enter_battle(true)      # 战斗速度（23 §2）；测试的 fast 步骤会再改
 	_build_world()
 	rig = CamRig.new(); add_child(rig)
 	board = BoardView.new(); add_child(board)
@@ -122,7 +123,7 @@ func _ready() -> void:
 
 func _change_room(index: int, enter: bool) -> void:
 	next_room = {"level": index, "party": hero_kinds.duplicate(), "enter": enter}
-	Engine.time_scale = 1.
+	Settings.enter_battle(false)
 	Audio.hero_hold.clear()
 	Audio.hero_until.clear()
 	var tree := get_tree()
@@ -1059,7 +1060,7 @@ func _on_result(action: String) -> void:
 	sfx.tint(Color(1, 1, 1, 0), 0.3)
 	sfx.desat(0.0, 0.3)
 	if action == "corridor":
-		Engine.time_scale = 1.0
+		Settings.enter_battle(false)
 		get_tree().paused = false
 		get_tree().change_scene_to_file(Meta.RUN)
 		return
