@@ -89,6 +89,7 @@ func _build_menu() -> void:
 	else:
 		_item("进入梦境", enter, true)
 	_item("设置", _open_settings)
+	_item("帮助", _open_help)
 	_item("制作人员", _open_credits)
 	_item("退出", _quit)
 	for c in menu.get_children():
@@ -192,6 +193,11 @@ func _open_settings() -> void:
 	sp.closed.connect(_close_sub)
 	_show_sub(sp)
 	sp.focus_first()
+
+func _open_help() -> void:
+	var hp := HelpPanel.new()
+	hp.closed.connect(_close_sub)
+	_show_sub(hp)
 
 func _open_credits() -> void:
 	var p := _sub_panel()

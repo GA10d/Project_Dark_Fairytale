@@ -16,10 +16,18 @@ var run := {}
 var last_settle := {}
 ## 读档时正在打的那一场（RunSave 的 battle），战斗场景开场时取走
 var resume_battle := {}
+## 测试 / 截图在跑（tests/ 下的场景或 --test=）：新手提示默认不弹，免得改到存档；--tips 打开（截图用）
+var testing := false
+var force_tips := false
 ## 这次启动游戏已经过了标题画面（23 §1：只在第一次进安全屋时出标题）
 var title_done := false
 
 func _ready() -> void:
+	for a in OS.get_cmdline_args():
+		if a.begins_with("res://tests/"): testing = true
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--test="): testing = true
+		if a == "--tips": force_tips = true
 	var save_path := Profile.SAVE_PATH
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--profile="): save_path = a.substr(10)
