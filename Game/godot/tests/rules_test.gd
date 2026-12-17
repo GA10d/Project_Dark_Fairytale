@@ -2250,3 +2250,133 @@ func test_final_pool_doors() -> void:
 	r3.rooms = [{"type": "nursery"}, {"type": "bathroom"}, {"type": "kitchen"}, {"type": "roof", "boss": "boss_snowking"}]
 	var bc := Expedition.boss_card(r3)
 	ok(bc.get("hazards", []).any(func(h): return h["id"] == "embers"), "雪人王的地图自带壁炉火星")
+
+# ---------------------------------------------------------------- 22 §4：门外的路
+func _lane_board() -> GState:
+	var s := board()
+	s.battle_seed = 7
+	s.hazard_rules = [{"id": "car", "n": 1, "from": 2, "every": 2, "lanes": [{"row": 3, "side": -1}]}]
+	return s
+
+func test_street_enemies_from_config() -> void:
+	for kind in ["stray", "lamppost", "umbrella", "car", "car2", "light_green", "light_red", "streetman"]:
+		var nm := EnemyAI.skill_of(kind)
+		ok(nm != "" and EnemyAI.is_skill(nm), "%s 的普攻 %s 在技能配置和 skill_fx 里" % [kind, nm])
+		ok(HUD.UNIT_NAME.has(kind), "%s 应该有中文名" % kind)
+	ok(EnemyAI.elem("闪") == "电" and EnemyAI.elem("伞风") == "风", "闪是电攻，伞风是风攻")
+	ok(Rules.unit_has_prop(Flow.place_enemy(board(), "lamppost", Vector2i(1, 1)), "lantern"), "歪脖子路灯提着灯")
+	ok(Rules.unit_has_prop(Flow.place_enemy(board(), "umbrella", Vector2i(1, 1)), "flying"), "黑雨伞会飞")
+
+func test_car_lane_drop_and_hit() -> void:
+	var s := _lane_board()
+	ok(Rules.new(s).drop_hazards(1).is_empty(), "第 1 轮还没车")
+	ground_(s, Vector2i(5, 3), "坑洞")
+	s.props[Vector2i(6, 3)] = "prop_box"
+	var ev := Rules.new(s).drop_hazards(2)
+	ok(ev.size() == 1 and s.hazards.size() == 6, "第 2 轮：整条车道亮车灯（坑、障碍上不落），实际 %d 格" % s.hazards.size())
+	ok(s.hazards.all(func(h): return h["dir"] == Vector2i(0, -1)), "被撞开的方向是路边")
+	var e := s.add_unit("crawler", "enemy", Vector2i(2, 3))
+	e.hp = 5; e.max_hp = 5
+	var h := s.add_unit("water01", "hero", Vector2i(4, 3))
+	var hp0 := h.hp
+	var r := Rules.new(s)
+	r.hazard_phase()
+	ok(e.hp == 3 and e.pos == Vector2i(2, 2), "车撞敌人 2 点，撞到路边，实际 hp %d pos %s" % [e.hp, e.pos])
+	ok(h.hp == hp0 - 2 and h.pos == Vector2i(4, 2), "敌我都撞")
+	ok(r.ev.any(func(x): return x["t"] == "car"), "有来车的事件")
+	ok(s.hazards.is_empty(), "车开过去，车灯灭了")
+	ok(Rules.new(s).drop_hazards(3).is_empty() and Rules.new(s).drop_hazards(4).size() == 1, "每 2 轮来一次")
+
+func test_car_relics() -> void:
+	var s := _lane_board()
+	s.params["car_guard"] = 1
+	Rules.new(s).drop_hazards(2)
+	var h := s.add_unit("water01", "hero", Vector2i(1, 3))
+	var hp0 := h.hp
+	Rules.new(s).hazard_phase()
+	ok(h.hp == hp0 and h.pos == Vector2i(1, 3), "反光背心：我方不被撞")
+	var s2 := _lane_board()
+	s2.params["rush_hour"] = 1
+	s2.params["bump_dmg"] = 2
+	s2.hazard_rules[0]["lanes"].append({"col": 6, "side": 1})
+	Rules.new(s2).drop_hazards(3)
+	ok(s2.hazards.size() == 15, "晚高峰：每轮都来车，每次多一条（15 格），实际 %d" % s2.hazards.size())
+	var e := s2.add_unit("crawler", "enemy", Vector2i(1, 3))
+	e.hp = 9; e.max_hp = 9
+	Rules.new(s2).hazard_phase()
+	ok(e.hp == 9 - 3, "晚高峰：撞击 +1 也算在车上，实际 %d" % (9 - e.hp))
+
+func test_bump_relic_params() -> void:
+	var s := board()
+	s.params["foe_bump_dmg"] = 1
+	s.params["hero_bump_guard"] = 1
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	e.hp = 9; e.max_hp = 9
+	var h := s.add_unit("water01", "hero", Vector2i(5, 5))
+	var hp0 := h.hp
+	var r := Rules.new(s)
+	r.damage(e, 1, "撞击"); r.damage(h, 1, "撞击"); r.damage(e, 1, "物理")
+	ok(e.hp == 9 - 2 - 1, "保险杠：敌人受撞击 +1，别的伤害不变，实际 %d" % (9 - e.hp))
+	ok(h.hp == hp0, "护膝：我方撞击 −1")
+	var s2 := board()
+	s2.params["env_gold"] = 3
+	var k := s2.add_unit("crawler", "enemy", Vector2i(3, 3))
+	s2.phase = "scene"
+	Rules.new(s2).damage(k, 99, "燃烧")
+	var k2 := s2.add_unit("crawler", "enemy", Vector2i(4, 4))
+	s2.phase = "player"
+	Rules.new(s2).damage(k2, 99, "物理")
+	ok(s2.gold == 3, "零钱罐：环境击杀 +3 金，亲手打死的不给，实际 %d" % s2.gold)
+
+func test_lamps_and_streetman() -> void:
+	var s := board()
+	var m := Flow.place_enemy(s, "streetman", Vector2i(3, 3), {"boss": true})
+	var hp0 := m.hp
+	var lp := Flow.place_enemy(s, "lamppost", Vector2i(4, 3))
+	var r := Rules.new(s)
+	ok(r.guard_why(m) == "lit", "路灯下等车的人：灯底下打不动")
+	r.damage(m, 2, "物理")
+	ok(m.hp == hp0, "灯底下不受伤")
+	r.damage(lp, 99, "物理")
+	r.damage(m, 2, "物理")
+	ok(m.hp == hp0 - 2, "路灯倒了：打得动了")
+	s.params["foe_lamp_off"] = 1
+	var lp2 := Flow.place_enemy(s, "lamppost", Vector2i(2, 3))
+	ok(lp2.alive and Rules.new(s).guard_why(m) == "", "停电通知：敌方的灯不亮")
+	s.params["hero_lantern"] = 1
+	s.add_unit("water01", "hero", Vector2i(3, 4))
+	ok(Rules.new(s).guard_why(m) == "lit", "手电筒：我方都算提着灯（反而照亮了他）")
+	var s2 := board()
+	var k := Flow.place_enemy(s2, "streetman", Vector2i(3, 3), {"boss": true})
+	k.clock = 1
+	s2.add_unit("water01", "hero", Vector2i(0, 7))
+	k.intent = {"skill": "招手", "dir": Vector2i(0, 1), "offset": Vector2i.ZERO}
+	Rules.new(s2).execute_intent(k)
+	ok(s2.alive_units("enemy").filter(func(u): return u.kind == "lamppost").size() == 1, "招手：叫来一根路灯")
+
+func test_traffic_light_cycle_calls_cars() -> void:
+	var s := _lane_board()
+	s.hazard_rules[0]["n"] = 0
+	var l := Flow.place_enemy(s, "light_green", Vector2i(3, 5), {"boss": true})
+	var fl := Flow.new(s, {"goal": "boss"})
+	ok(Rules.new(s).drop_hazards(2).is_empty(), "红绿灯的图：车道平时不来车")
+	fl.boss_round()
+	ok(s.hazards.is_empty(), "绿灯第 1 轮：没车")
+	fl.boss_round()
+	ok(l.kind == "light_red" and s.hazards.size() == 8, "换红灯：整条车道亮车灯，实际 %s %d" % [l.kind, s.hazards.size()])
+	var hp0 := l.hp
+	Rules.new(s).damage(l, 2, "物理")
+	ok(l.hp == hp0, "红灯：打不动")
+	Rules.new(s).damage(l, 1, "电")
+	ok(l.hp == hp0 - 1, "红灯：电能让它短路")
+	fl.boss_round(); fl.boss_round()
+	ok(l.kind == "light_green", "再过 2 轮换回绿灯")
+
+func test_wet_elec_guard() -> void:
+	var s := board()
+	s.params["hero_wet_guard"] = 1
+	var h := s.add_unit("fire01", "hero", Vector2i(3, 3))
+	h.wet = true
+	var hp0 := h.hp
+	Rules.new(s).elec_at(Vector2i(3, 3), 1)
+	ok(hp0 - h.hp == 1, "电工胶带：潮湿的我方被电不翻倍，实际 %d" % (hp0 - h.hp))

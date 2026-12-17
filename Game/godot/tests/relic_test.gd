@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 111, "遗物池应为 111 件（MVP 51 + 15 的 10 件 + 17 的 8 件 + 18 的 8 件 + 通用属性 10 件 + 20 的专属 16 件 + 22 屋顶 8 件），实际 %d" % ids.size())
-	var want := {"common": 33, "rare": 29, "legendary": 11, "contract": 6, "resonance": 4, "exclusive": 24, "event": 4}
+	ok(ids.size() == 119, "遗物池应为 119 件（MVP 51 + 15 的 10 件 + 17 的 8 件 + 18 的 8 件 + 通用属性 10 件 + 20 的专属 16 件 + 22 屋顶 8 件 + 门外的路 8 件），实际 %d" % ids.size())
+	var want := {"common": 37, "rare": 32, "legendary": 12, "contract": 6, "resonance": 4, "exclusive": 24, "event": 4}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -848,6 +848,70 @@ func test_stat_old_teddy() -> void:
 	var e := s3.add_unit("crawler", "enemy", Vector2i(3, 3))
 	Rules.new(s3).damage(e, 99, "物理")
 	ok(not e.alive, "旧玩偶熊不救敌人")
+
+# ---------------------------------------------------------------- 门外的路（22 §4.6）
+func _car_lane(s: GState) -> void:
+	s.battle_seed = 3
+	s.hazard_rules = [{"id": "car", "n": 1, "from": 1, "every": 1, "lanes": [{"row": 3, "side": -1}]}]
+
+func test_street_kneepads_bumper() -> void:
+	for ids in [[], ["r_kneepads", "r_bumper"]]:
+		var s := rb(ids)
+		var h := tough(s, "water01", "hero", Vector2i(2, 3))
+		var e := tough(s, "crawler", "enemy", Vector2i(6, 3))
+		var r := Rules.new(s)
+		r.push(h, Vector2i(-1, 0), 3)
+		r.push(e, Vector2i(1, 0), 3)
+		var on: bool = ids.size() > 0
+		ok(10 - h.hp == (0 if on else 1) and 10 - e.hp == (2 if on else 1), "护膝 / 保险杠 %s：我方撞墙 %d，敌人撞墙 %d" % [ids, 10 - h.hp, 10 - e.hp])
+		if on: ok(has_ev(r.ev, "relic", "id", "r_kneepads") and has_ev(r.ev, "relic", "id", "r_bumper"), "护膝、保险杠发遗物事件")
+
+func test_street_flashlight_blackout() -> void:
+	var s := rb(["r_flashlight"])
+	var m := tough(s, "streetman", "enemy", Vector2i(3, 3))
+	tough(s, "water01", "hero", Vector2i(3, 4))
+	ok(Rules.new(s).guard_why(m) == "lit", "手电筒：我方提着灯，照亮了等车的人")
+	var s2 := rb(["r_blackout"])
+	var m2 := tough(s2, "streetman", "enemy", Vector2i(3, 3))
+	tough(s2, "lamppost", "enemy", Vector2i(3, 4))
+	ok(Rules.new(s2).guard_why(m2) == "", "停电通知：敌方的路灯不亮")
+
+func test_street_coin_jar() -> void:
+	var s := rb(["r_coin_jar"])
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 3), 1)
+	s.phase = "scene"
+	var r := Rules.new(s)
+	r.damage(e, 1, "燃烧")
+	ok(s.gold == 3 and has_ev(r.ev, "relic", "id", "r_coin_jar"), "零钱罐：烧死的敌人 +3 金，实际 %d" % s.gold)
+
+func test_street_hi_vis() -> void:
+	for pair in [[[], 8], [["r_hi_vis"], 10]]:
+		var s := rb(pair[0])
+		_car_lane(s)
+		var h := tough(s, "water01", "hero", Vector2i(2, 3))
+		Rules.new(s).drop_hazards(1)
+		Rules.new(s).hazard_phase()
+		ok(h.hp == pair[1], "反光背心 %s：被车撞后 %d 血，实际 %d" % [pair[0], pair[1], h.hp])
+
+func test_street_tape() -> void:
+	for pair in [[[], 2], [["r_tape"], 1]]:
+		var s := rb(pair[0])
+		var h := tough(s, "fire01", "hero", Vector2i(3, 3))
+		h.wet = true
+		Rules.new(s).elec_at(Vector2i(3, 3), 1)
+		ok(10 - h.hp == pair[1], "电工胶带 %s：潮湿被电 %d 点，实际 %d" % [pair[0], pair[1], 10 - h.hp])
+
+func test_street_rush_hour() -> void:
+	var s := rb(["r_rush_hour"])
+	_car_lane(s)
+	s.hazard_rules[0]["every"] = 3
+	s.hazard_rules[0]["lanes"].append({"row": 5, "side": 1})
+	var r := Rules.new(s)
+	r.drop_hazards(2)
+	ok(s.hazards.size() == 16 and has_ev(r.ev, "relic", "id", "r_rush_hour"), "晚高峰：每轮都来车，多一条车道，实际 %d 格" % s.hazards.size())
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 5))
+	Rules.new(s).hazard_phase()
+	ok(10 - e.hp == 3, "晚高峰：车撞 2 + 撞击加成 1，实际 %d" % (10 - e.hp))
 
 # ---------------------------------------------------------------- 屋顶（22 §3.6）
 func test_roof_mittens() -> void:

@@ -163,6 +163,24 @@ def ev_stopped_clock(sc=None):
 
 
 @scene
+def ev_vending(sc=None):
+	sc = Scene("kitchen", 18, light=(480, 300), light_r=460, light_col="#ffc0d8")
+	sc.add(rr(360, FLOOR - 340, 240, 460, 16))
+	sc.add('<rect x="384" y="%d" width="150" height="250" rx="6" fill="#ffd6e8" opacity="0.25"/>' % (FLOOR - 316))
+	for r_ in range(4):
+		for c_ in range(3):
+			sc.fore('<circle cx="%d" cy="%d" r="12" fill="%s" opacity="0.85"/>' % (412 + c_ * 46, FLOOR - 280 + r_ * 58, ("#ff8ac0", "#ffd36a", "#9ad8ff")[(r_ + c_) % 3]))
+	sc.add(rr(548, FLOOR - 270, 36, 60, 4))
+	sc.glow(470, FLOOR - 200, 240, "#ffb0d8", 0.5)
+	for i in range(6):
+		cx = 300 + sc.rng.uniform(0, 360); cy = FLOOR + 140 + sc.rng.uniform(-20, 30)
+		sc.fore('<circle cx="%s" cy="%s" r="9" fill="%s"/>' % (_f(cx), _f(cy), ("#ff8ac0", "#ffd36a", "#9ad8ff")[i % 3]))
+	party(sc, 110, FLOOR + 170, 0.5, ("rabbit", "ghost"), 130)
+	sc.add(teddy(790, FLOOR + 150, 0.6, True, missing_arm=True)); sc.shadow(790, FLOOR + 150, 40)
+	return sc
+
+
+@scene
 def ev_nightmare_contract(sc=None):
 	sc = Scene("any", 19, light=(480, 560), light_r=420, light_col="#ffd27a")
 	sc.add_far(door(480, FLOOR + 10, 1.0, 0.08, "#ffd27a"))
@@ -2183,7 +2201,7 @@ def ev_stray_dogs(sc=None):
 
 
 @scene
-def ev_vending(sc=None):
+def ev_street_vending(sc=None):
 	sc = Scene("street", 114, light=(620, 420), light_r=360, light_col="#cfe0ff", floor=False)
 	hy = 470
 	st_skyline(sc, hy, 120, lit=0.06)
