@@ -43,6 +43,12 @@
  ],
  "props_by_room": {
   "bathroom": ["laundry", "towels", "bottles", "stool", "duck"],
-  "attic": ["telescope", "orrery", "chess", "atlas", "castle", "prop_toybox"]
+  "attic": ["att_trunk", "att_boxes", "att_dressform", "att_sheet", "att_radio", "att_chair", "telescope", "castle"],
+  "kitchen": ["kit_stove", "kit_fridge", "kit_table", "kit_counter", "kit_sacks", "kit_pots"],
+  "basement": ["bas_boiler", "bas_shelf", "bas_washer", "bas_freezer", "bas_crates", "bas_trike"],
+  "master": ["mas_bed", "mas_vanity", "mas_armchair", "mas_clock", "mas_nightstand", "mas_cradle"],
+  "backyard": ["yard_swing", "yard_sandbox", "yard_doghouse", "yard_wheelbarrow", "yard_bush", "yard_stump"],
+  "garden": ["gar_roses", "gar_pots", "gar_birdbath", "gar_coldframe", "yard_bush", "yard_wheelbarrow", "yard_stump"],
+  "treehouse": ["tree_crates", "tree_fort", "tree_lantern", "tree_branch", "tree_chest", "telescope"]
  }
 }

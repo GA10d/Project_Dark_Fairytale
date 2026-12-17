@@ -209,11 +209,30 @@ func _doors() -> void:
 	for i in run.door_offer.size():
 		row.add_child(_door_card(run.door_offer[i], i))
 
+## 门画：assets/doors/<房子>.png（tests/door_art.tscn 在房子自己的场景里拍的）；没有就画门的图标
+func _door_art(room_type: String, c: Color) -> Control:
+	var path := "res://assets/doors/%s.png" % room_type
+	if not ResourceLoader.exists(path):
+		var icon := UIKit.icon("door", 96, c)
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		return icon
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UIKit.box(Color(0, 0, 0, 1), c.darkened(0.2), 8, 2))
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tr := TextureRect.new()
+	tr.texture = load(path)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tr.custom_minimum_size = Vector2(282, 150)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(tr)
+	return frame
+
 func _door_card(d: Dictionary, i: int) -> Control:
 	var rd: Dictionary = Expedition.ROOMS[d["type"]]
 	var c := Color(str(rd.get("color", "ffffff")))
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(330, 470)
+	b.custom_minimum_size = Vector2(330, 540)
 	b.add_theme_stylebox_override("normal", UIKit.box(Color(0.05, 0.05, 0.08, 0.95), c.darkened(0.35), 14, 2))
 	b.add_theme_stylebox_override("hover", UIKit.box(Color(0.09, 0.08, 0.12, 0.98), c, 14, 3))
 	b.add_theme_stylebox_override("pressed", UIKit.box(Color(0.12, 0.1, 0.14, 1), Color.WHITE, 14, 3))
@@ -223,9 +242,7 @@ func _door_card(d: Dictionary, i: int) -> Control:
 	cv.offset_left = 22; cv.offset_right = -22; cv.offset_top = 22; cv.offset_bottom = -20
 	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(cv)
-	var door := UIKit.icon("door", 96, c)
-	door.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	cv.add_child(door)
+	cv.add_child(_door_art(d["type"], c))
 	var nm := UIKit.label(rd["name"], 34, Color("f5e6ca"))
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cv.add_child(nm)

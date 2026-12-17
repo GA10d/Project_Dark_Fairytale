@@ -16,10 +16,25 @@ func spill(p: Vector3, c: Color, radius: float, power: float) -> OmniLight3D:
 	return l
 
 ## 房子种类 -> 场景（nursery 8 宽、bath 9 宽、orbit 10 宽）。没写的房子按棋盘宽度选（旧的三关演示）
-const SCENE_OF := {"nursery": 0, "bathroom": 1, "attic": 2}
+const SCENE_OF := {"nursery": 0, "bathroom": 1}
+## 其他房子的场景写在 data/scenery.json：模型、地面花纹、环境光、灯（见 _build_house）。有写的优先
+static var HOUSES: Dictionary = _read_houses()
+var flicker: Array = []      # [灯, 基础亮度, 方式]
+
+static func _read_houses() -> Dictionary:
+	var f := FileAccess.open("res://data/scenery.json", FileAccess.READ)
+	if f == null: return {}
+	var d = JSON.parse_string(f.get_as_text())
+	return d.get("houses", {}) if d is Dictionary else {}
+
+static func scene_of(room_type: String) -> String:
+	return str(HOUSES.get(room_type, {}).get("scene", room_type)) if HOUSES.has(room_type) else ""
 
 func build(width: int, room_type := "") -> void:
 	board_width = float(width)
+	if HOUSES.has(room_type):
+		_build_house(HOUSES[room_type])
+		return
 	var index: int = SCENE_OF.get(room_type, clampi(width - 8, 0, 2))
 	var h := board_width * 0.5
 	var room := (load("res://night/%s.glb" % ["nursery","bath","orbit"][index]) as PackedScene).instantiate()
@@ -87,6 +102,85 @@ func build(width: int, room_type := "") -> void:
 		warm = spill(Vector3(1.68,1.28,-h-.46),Color("ff994c"),4.6,3.8)
 	_process(0.)
 
+func _add_walls(room: Node3D) -> void:
+	for tag in ["West","North","East","South"]:
+		var wall := room.find_child(tag,true,false) as MeshInstance3D
+		if wall == null: continue
+		wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for surface in wall.mesh.get_surface_count():
+			var original := wall.mesh.surface_get_material(surface)
+			if original and original.resource_name == "NightSky":
+				var sky := ShaderMaterial.new()
+				sky.shader = preload("res://night/eclipse.gdshader")
+				sky.set_shader_parameter("wall",walls.size())
+				wall.set_surface_override_material(surface,sky)
+		walls.append(wall)
+
+func _v3(a, k := 1.0) -> Vector3:
+	return Vector3(float(a[0]) * k, float(a[1]), float(a[2]) * k)
+
+## data/scenery.json 里的一栋房子：墙（GLB）、地面花纹、环境、主光和补光、点光源（位置按 8 宽写，按棋盘宽度缩放）
+func _build_house(cfg: Dictionary) -> void:
+	var native := float(cfg.get("width", 8))
+	var k := board_width / native
+	var room := (load("res://night/%s.glb" % cfg["glb"]) as PackedScene).instantiate() as Node3D
+	if not is_equal_approx(k, 1.0): room.scale = Vector3(k, 1.0, k)
+	add_child(room)
+	_add_walls(room)
+	if room.find_child("West", true, false) == null:
+		walls.clear()          # 室外：没有要随镜头藏起来的墙
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(board_width + 2.55, 0.42, board_width + 2.55)
+	var plane := MeshInstance3D.new()
+	plane.mesh = mesh
+	plane.position.y = -0.21
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://night/floor.gdshader")
+	mat.set_shader_parameter("width", board_width)
+	mat.set_shader_parameter("night", int(cfg.get("floor", 0)))
+	var lk: Dictionary = cfg.get("leak", {})
+	mat.set_shader_parameter("leak_x", float(lk.get("x", 1.64)) * k)
+	mat.set_shader_parameter("leak_slant", float(lk.get("slant", .34)))
+	mat.set_shader_parameter("leak_amount", float(lk.get("amount", 1.0)))
+	mat.set_shader_parameter("moon", float(cfg.get("moon", 1.0)))
+	plane.material_override = mat
+	add_child(plane)
+	var world := get_parent().get_parent()
+	var env := world.get("env") as Environment
+	if env:
+		env.background_color = Color(str(cfg.get("background", "101523")))
+		env.ambient_light_color = Color(str(cfg.get("ambient", "bdc8df")))
+		env.ambient_light_energy = float(cfg.get("ambient_energy", .49))
+		env.tonemap_exposure = float(cfg.get("exposure", .84))
+		env.glow_intensity = .31
+		env.glow_bloom = .008
+		env.glow_hdr_threshold = 1.32
+		env.ssao_radius = .41
+		env.ssao_intensity = 2.3
+		env.volumetric_fog_density = float(cfg.get("fog", .0035))
+		if cfg.has("fog_color"): env.volumetric_fog_albedo = Color(str(cfg["fog_color"]))
+		env.adjustment_contrast = 1.035
+		env.adjustment_saturation = float(cfg.get("saturation", .98))
+	var key: Dictionary = cfg.get("key", {})
+	for light in world.get_children():
+		if light is DirectionalLight3D:
+			light.light_color = Color(str(key.get("color", "b6c2de")))
+			light.light_energy = float(key.get("energy", .69))
+			light.shadow_blur = 1.12
+			light.look_at(_v3(key.get("dir", [1, -1.05, .32])))
+		elif light is OmniLight3D or light is SpotLight3D:
+			light.visible = false
+	var fl: Dictionary = cfg.get("fill", {})
+	var fill := DirectionalLight3D.new()
+	fill.light_color = Color(str(fl.get("color", "ffcfaa")))
+	fill.light_energy = float(fl.get("energy", .35))
+	add_child(fill)
+	fill.look_at(_v3(fl.get("dir", [-.46, -.7, -.86])))
+	for l in cfg.get("lights", []):
+		var o := spill(_v3(l["pos"], k), Color(str(l["color"])), float(l["range"]) * maxf(k, 1.0), float(l["energy"]))
+		if l.has("flicker"): flicker.append([o, o.light_energy, str(l["flicker"])])
+	_process(0.)
+
 func _process(_dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
@@ -96,4 +190,14 @@ func _process(_dt: float) -> void:
 		walls[i].visible = cam.global_position.dot(axis) < board_width*.5+.55
 	if warm:
 		warm.light_energy = 1.75+.095*sin(Time.get_ticks_msec()*.004)
+	var t := Time.get_ticks_msec() * .001
+	for f in flicker:
+		var base: float = f[1]
+		match f[2]:
+			"fire": f[0].light_energy = base * (.86 + .1 * sin(t * 7.3) + .06 * sin(t * 17.9 + 1.3))
+			"bulb": f[0].light_energy = base * (0.15 if fmod(t, 6.3) < .09 or absf(fmod(t, 6.3) - .25) < .05 else 1.0)
+			"breath": f[0].light_energy = base * (.8 + .2 * sin(t * 1.3))
+			"storm":
+				var u := fmod(t, 9.7)
+				f[0].light_energy = base * (1.0 if u < .07 or (u > .18 and u < .3) else 0.0)
 
