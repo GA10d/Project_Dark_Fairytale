@@ -1,0 +1,104 @@
+{
+ "schema": 2,
+ "id": "street_06",
+ "room": "",
+ "room_type": "street",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "起雾的桥",
+ "sub": "桥下面是河。雾从河上漫上来，看不清桥的边在哪儿。",
+ "music_base": 2,
+ "map": [
+  "oS....So",
+  "o.%..%.o",
+  "o......o",
+  "o..%%..o",
+  "o......o",
+  "o.%..%.o",
+  "o......o",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    1
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "survive",
+ "rounds": 5,
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "hazards": [
+  {
+   "id": "car",
+   "n": 1,
+   "from": 2,
+   "every": 2,
+   "lanes": [
+    {
+     "row": 3,
+     "side": -1
+    }
+   ]
+  }
+ ]
+}

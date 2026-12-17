@@ -360,6 +360,7 @@ func boss_round() -> Array:
 		e.intent = {}
 		e.cyc = int(EnemyAI.cycle_of(to).get("every", 2))
 		_shed(r, e)
+		for op in cy.get("ops", []): r._self_op(e, op)      # 红绿灯换灯时放车过去（22 §4）
 		if Rules.unit_has_prop(e, "always_wet"): e.wet = true
 		elif e.wet and str(cy.get("dry", "")) == "yes": e.wet = false
 	var dead := s.units.filter(func(u): return not u.alive and u.side == "enemy" and str(Rules.unit_rule(u).get("twin", "")) != "")

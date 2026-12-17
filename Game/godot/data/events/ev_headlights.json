@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "id": "ev_headlights",
+ "title": "远处的车灯",
+ "rooms": [
+  "street"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "两束车灯从路的那头扫过来，晃得什么都看不见。等它们过去，路上多了几个影子。",
+ "options": [
+  {
+   "id": "A",
+   "text": "躲到路边",
+   "preview": "下一场：上场的怪物开局护盾 1；开局多 1 只本房间的敌人",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      },
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "站在路中间挥手",
+   "preview": "+1 安稳度；下一场：晚高峰",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "rush_hour",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让水系怪物往车道上泼水",
+   "preview": "下一场开局敌人一侧 4 格空地变成水洼（电顺着水传）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 4,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "水"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

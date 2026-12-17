@@ -48,7 +48,14 @@
   "vane2": {"trait": {"icons": ["blizzard", "pit"], "text": "暴风雪：每 2 轮全场顺风推 1 格，会走了。风也会把它的小怪推下屋檐"}},
   "snowking": {"lit_only": true, "lit_word": "冻得太硬", "reaction_immune": ["霜"], "on_death": {"split": {"kind": "snowball", "n": 2}}, "trait": {"icons": ["fire", "snowball"], "text": "冻得太硬打不动：它燃烧着、周围 8 格有火或燃烧的单位、或者天蛾人（提着灯）贴着它时才受伤。倒下碎成 2 个雪球（也要打完）"}},
   "snowball": {"reaction_immune": ["霜"], "on_death": {"ground": "积雪"}},
-  "blackcat": {"hurt_only": ["坠落", "撞击", "爆炸"], "trait": {"icons": ["cat", "pit"], "text": "打不疼它：只有撞上东西（1 点）、被推下屋檐（3 点，再爬回来）、被炸到才受伤。它自己不会往坑里走；每 3 轮炸毛，把身边的人掀开"}}
+  "blackcat": {"hurt_only": ["坠落", "撞击", "爆炸"], "trait": {"icons": ["cat", "pit"], "text": "打不疼它：只有撞上东西（1 点）、被推下屋檐（3 点，再爬回来）、被炸到才受伤。它自己不会往坑里走；每 3 轮炸毛，把身边的人掀开"}},
+  "lamppost": {"props": ["lantern", "conductor"]},
+  "umbrella": {"props": ["flying"]},
+  "car": {"trait": {"icons": ["car", "headlight"], "text": "自己不走路：冲撞时沿直线冲到撞上东西为止。每 3 轮开远光灯（一条直线电攻 2）。血量降到一半爆胎，开始按喇叭把人掀开，车门里跳出一只野狗"}},
+  "car2": {"trait": {"icons": ["horn", "dog"], "text": "爆了胎：每 2 轮按喇叭，周围 8 格的人被掀开 1 格。车道上照样来车，把它引过去"}},
+  "light_green": {"trait": {"icons": ["traffic_light", "car"], "text": "绿灯：现在打得动。每 2 轮换灯；换成红灯的那一刻，所有车道一起亮车灯，下一轮车开过去"}},
+  "light_red": {"hurt_only": ["电"], "trait": {"icons": ["traffic_light", "zap"], "text": "红灯：打不动，只有电能让它短路。每 2 轮换回绿灯"}},
+  "streetman": {"dark_only": true, "trait": {"icons": ["lamp_post", "wave_hand"], "text": "站在灯底下打不动：周围 8 格有路灯、点灯者、天蛾人（都提着灯）、火或燃烧的单位时不受伤。把路灯打掉，或者把它推进黑处。每 3 轮招手叫来一根路灯"}}
  },
  "affixes": {
   "_doc": "精英词缀（15 §6）：精英生成时按房间的 elite_affixes 抽一个，字段和单位规则属性一样（合并进 Rules.unit_rule）。name / text / icon 给界面用。on_death = 死后在原地放的地形；props 里的 always_wet = 每个敌方回合开始重新变潮湿。",
@@ -61,6 +68,7 @@
   "steamy":  {"name": "冒汽", "text": "离开的空地变雾", "icon": "steam", "trail": ["雾"]},
   "thorny":  {"name": "带刺", "text": "离开的空地长荆棘", "icon": "thorns", "trail": ["荆棘"]},
   "frosty": {"name": "结霜", "text": "不受霜伤害，离开的空地结冰", "icon": "ice", "immune": ["霜"], "reaction_immune": ["霜"], "trail": ["冰面"]},
-  "feathered": {"name": "长羽毛", "text": "会飞：不掉坑，推下屋檐也掉不下去", "icon": "feather", "props": ["flying"]}
+  "feathered": {"name": "长羽毛", "text": "会飞：不掉坑，推下屋檐也掉不下去", "icon": "feather", "props": ["flying"]},
+  "foggy": {"name": "起雾", "text": "离开的空地起雾", "icon": "fog", "trail": ["雾"]}
  }
 }

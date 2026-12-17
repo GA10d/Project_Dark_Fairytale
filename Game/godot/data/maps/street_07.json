@@ -1,0 +1,108 @@
+{
+ "schema": 2,
+ "id": "street_07",
+ "room": "",
+ "room_type": "street",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "路边停着的车",
+ "sub": "一排车停在路边，车窗黑洞洞的。车道上只剩一条缝能过。",
+ "music_base": 2,
+ "map": [
+  "#S....S#",
+  "........",
+  "........",
+  ".##..##.",
+  "........",
+  "........",
+  ".#....#.",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    1
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "hazards": [
+  {
+   "id": "car",
+   "n": 1,
+   "from": 2,
+   "every": 2,
+   "lanes": [
+    {
+     "row": 4,
+     "side": 1
+    },
+    {
+     "row": 2,
+     "side": -1
+    }
+   ]
+  }
+ ]
+}
