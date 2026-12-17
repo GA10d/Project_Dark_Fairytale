@@ -3,7 +3,8 @@ extends Node
 ## 运行：Godot --headless --path Game/godot res://tests/run_test.tscn -- [局数=200] [模式]
 ##   模式 quick（默认）：战斗结果按随机数直接给（快），同时把每张卡真的搭成棋盘、随机打 2 轮，检查能不能开打
 ##   模式 bot：每一场都让自动玩家（Bot，只看一步）真打，输出整局的通关率、进第 4 个房间时的安稳度、金钱（慢，几分钟一局）
-##     bot 后面可以跟：开局安稳度（-1 = 用 economy.json）、种子偏移（并行跑几个进程时错开）、自动玩家档位 novice / expert（默认）、长夜等级（32；给了就按老玩家算：打败过 5 个房子的 Boss，开局安稳度吃满局外成长）。怪物只带新手的 4 个技能（和第一局一样）
+##     bot 后面可以跟：开局安稳度（-1 = 用 economy.json）、种子偏移（并行跑几个进程时错开）、自动玩家档位 novice / expert（默认）、长夜等级（32；给了就按老玩家算：打败过 5 个房子的 Boss，开局安稳度吃满局外成长；-1 = 不用）、
+##     新存档第几夜（34：只开放那一夜开放的进阶机制；-1 = 全开）。怪物只带新手的 4 个技能（和第一局一样）
 
 const HEROES := ["fire01", "poison01", "water01", "elec01"]
 var fails := 0
@@ -28,7 +29,7 @@ func _ready() -> void:
 	test_shop()
 	test_goals()
 	if args.size() > 4: Bot.set_level(args[4])     # novice / expert（22 §2）
-	if mode == "bot": sim_bot(runs, int(args[2]) if args.size() > 2 else -1, int(args[3]) if args.size() > 3 else 0, int(args[5]) if args.size() > 5 else -1)
+	if mode == "bot": sim_bot(runs, int(args[2]) if args.size() > 2 else -1, int(args[3]) if args.size() > 3 else 0, int(args[5]) if args.size() > 5 else -1, int(args[6]) if args.size() > 6 else -1)
 	else: sim_quick(runs)
 	print("RUN_TEST time=%.1fs" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	print("RUN_TEST_RESULT ", "FAIL %d" % fails if fails else "PASS")
@@ -317,7 +318,7 @@ func _try_battle(c: Dictionary, rng: RandomNumberGenerator, run: RunState = null
 		if bs.result != "": break
 
 # ---------------------------------------------------------------- 整局（自动玩家真打）
-func sim_bot(runs: int, calm_start := -1, seed_off := 0, asc := -1) -> void:
+func sim_bot(runs: int, calm_start := -1, seed_off := 0, asc := -1, nights := -1) -> void:
 	var res := {}
 	var los := {}
 	for k in HEROES: los[k] = Profile.expand(k, Profile.starter_ids(k))
@@ -331,7 +332,9 @@ func sim_bot(runs: int, calm_start := -1, seed_off := 0, asc := -1) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5000 + seed_off + i
 		var run := RunState.start(5000 + seed_off + i)
-		Expedition.begin(run, HEROES, false, {} if asc < 0 else {"ascension": asc, "houses_beaten": 5, "asc_top": Ascension.max_level()})
+		var info := {} if asc < 0 else {"ascension": asc, "houses_beaten": 5, "asc_top": Ascension.max_level()}
+		if nights >= 0: info["mechs"] = Progression.open_for(nights, HEROES)     # 渐进解锁（34）：按新存档第 nights 夜开放的机制
+		Expedition.begin(run, HEROES, false, info)
 		if calm_start >= 0: run.calm = mini(calm_start, run.calm_max())
 		var rc := []
 		var turn := 0

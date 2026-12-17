@@ -683,6 +683,14 @@ func _run_test() -> void:
 				ui.show_settlement({"result": "clear", "room1_cleared": true, "members": {"fire01": {"sortie": true, "unlocks": 1, "epilogues": 0}, "water01": {"sortie": true, "unlocks": 1, "epilogues": 0}},
 					"asc": {"level": 4, "first": true, "unlocked": 5, "rewards": Ascension.reward_lines(4), "best": ["fire01", "water01"]}})
 				await get_tree().create_timer(0.5).timeout
+			"dawn_prog":
+				# 假装刚回家：梦里新出现了风（渐进解锁，34）
+				dawn = true; _apply_light(); ui.set_dawn(true)
+				ui.show_settlement({"result": "be", "room1_cleared": true, "members": {"fire01": {"sortie": true, "unlocks": 1, "epilogues": 0}, "water01": {"sortie": true, "unlocks": 1, "epilogues": 0}},
+					"progress": Progression.settle_info([], ["风"], 2)})
+				await get_tree().create_timer(0.5).timeout
+			"nights":
+				Meta.profile.nights = int(a[1])
 			"grant":
 				# 假装刚出征回来：给 a[1] 待领取的解锁 a[2] 次
 				Meta.profile.member(a[1])["pending_unlocks"] += int(a[2]); _refresh_bubbles()

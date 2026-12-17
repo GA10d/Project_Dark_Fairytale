@@ -36,6 +36,7 @@ func _ready() -> void:
 		# 开发 / 截图用：--unlock=all 或 --unlock=frost01,wax01 让还没入住的怪物直接入住
 		if a2.begins_with("--unlock="):
 			var want := a2.substr(9).split(",")
+			if want.has("all"): Progression.force_all = true     # 渐进解锁（34）也全开
 			for k in Profile.locked_pool():
 				if want.has("all") or want.has(k): profile.add_member(k, profile.runs_done, false)
 	if save_path != Profile.SAVE_PATH: RunSave.path = save_path.get_basename() + "_run.json"
@@ -56,8 +57,11 @@ func start_run(team: Array, loadouts: Dictionary) -> void:
 	RunSave.clear()
 	var spare := profile.kinds().filter(func(k): return not team.has(k))
 	var asc := clampi(profile.asc_pick, 0, profile.asc_unlocked())     # 长夜（32）：第 ③ 步选的等级
-	Expedition.begin(RunState.start(randi()), team, first, {"spare": spare, "last_run": profile.last_result, "runs_done": profile.runs_done, "houses_beaten": profile.houses_beaten(),
-		"ascension": asc, "asc_top": profile.asc_top})     # 这一局的种子、遗物、金钱、安稳度、门（13、14）
+	var info := {"spare": spare, "last_run": profile.last_result, "runs_done": profile.runs_done, "houses_beaten": profile.houses_beaten(),
+		"ascension": asc, "asc_top": profile.asc_top}
+	if not profile.mechs_complete() and not Progression.force_all:
+		info["mechs"] = profile.open_mechs()      # 渐进解锁（34）：这一局梦里出现哪些进阶机制；不写 = 全开
+	Expedition.begin(RunState.start(randi()), team, first, info)     # 这一局的种子、遗物、金钱、安稳度、门（13、14）
 	RunState.current.loadouts = loadouts.duplicate(true)     # 升级卡从携带的技能里抽（24）
 
 ## 一局中途加入的怪物（事件招募）：用它的当前预设
@@ -144,7 +148,10 @@ func end_run(result: String) -> void:
 		var rs := RunState.current
 		if rs and rs.expedition and rs.rooms.size() > 0 and rs.rooms[0].get("result", "") == "clear": run["room1_cleared"] = true
 		profile.last_result = "win" if result == "clear" else "lose"
+		var mechs_before: Array = rs.meta_info.get("mechs", Progression.mech_ids()) if rs else profile.open_mechs()
 		last_settle = {"result": result, "room1_cleared": run["room1_cleared"], "members": profile.settle(run, result)}
+		var prog: Dictionary = Progression.settle_info(mechs_before, profile.open_mechs(), profile.nights)     # 渐进解锁（34）：梦里新出现的机制
+		if prog["new"].size() or prog["secret"] or not prog["next"].is_empty(): last_settle["progress"] = prog
 		if result == "clear" and rs and rs.expedition:
 			last_settle["asc"] = profile.clear_ascension(rs.ascension, run["team"])     # 长夜（32）：解锁下一级、奖励、贴纸
 		profile.save()

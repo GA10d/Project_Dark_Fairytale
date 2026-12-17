@@ -1,0 +1,55 @@
+{
+ "schema": 1,
+ "_doc": "新存档的渐进解锁（策划案 34，D103）。新存档只有 base 里的元素（初始 4 只怪物的火、毒、水、电，加上它们自己就会造出来的雾）。ladder：每算数的一局（夜数 = 结算时算出征的局：打完、梦碎、或者打完第 1 个房间再放弃）攒到 after 夜，mechs 里的机制出现在梦里。monster_brings_element：怪物入住时，它的元素马上算开放（不用等夜数）。mechs：每个机制管哪些内容 —— element = 这个元素的敌人（单位的 element）、遗物（element 里有它）、房子（element / element2 是它）、事件里的同元素遗物 / 招募 / 加敌人；ground = 地图字符、房间修正、精英词缀、事件里出现这些地形就算用到；hazards = 灾害 id（地图自带 / 事件 / 修正）；formations = 开局站位（地图的 formation、噩梦修正、事件）。没开放的东西不进抽取；某个池子筛空了就退回不筛（不重画地图）。secret_after_all：故障房（26）等阶梯全开了才会出现。老存档（没有 nights 字段、已经打过局）直接算全开。数值随便改：after 改夜数，mechs 挪位置，ladder 加行。",
+ "base": ["火", "水", "毒", "电", "雾"],
+ "monster_brings_element": true,
+ "secret_after_all": true,
+ "ladder": [
+  {"after": 2, "mechs": ["风"]},
+  {"after": 4, "mechs": ["草"]},
+  {"after": 6, "mechs": ["霜"]},
+  {"after": 8, "mechs": ["蜡", "包围"]}
+ ],
+ "mechs": {
+  "风": {
+   "name": "风",
+   "icon": "gale",
+   "color": "bfe3ff",
+   "element": "风",
+   "line": "风攻会把单位推开，还能把雾、毒雾、乌云整片吹走，把火吹灭。"
+  },
+  "草": {
+   "name": "草",
+   "icon": "grass",
+   "color": "8fd65a",
+   "element": "草",
+   "hazards": ["seeds", "spores"],
+   "line": "草攻让地上疯长：高草里能藏身，荆棘会扎人，有的敌人会把你缠住。"
+  },
+  "霜": {
+   "name": "霜",
+   "icon": "ice",
+   "color": "8fd0ff",
+   "element": "霜",
+   "ground": ["冰面", "冰刺", "积雪", "毒冰"],
+   "hazards": ["hail", "cold_snap"],
+   "line": "霜让单位冰冷、把潮湿的冻住；水洼和雾会结成冰面，冰冷的单位被推会一路滑出去。"
+  },
+  "蜡": {
+   "name": "蜡",
+   "icon": "wax",
+   "color": "ffe0a8",
+   "element": "蜡",
+   "ground": ["熔蜡", "蜡块"],
+   "hazards": ["wax"],
+   "line": "蜡攻把单位定在原地（还能打，不能走）；熔蜡在回合结束凝固成蜡块，能把水洼、毒池封住。"
+  },
+  "包围": {
+   "name": "被包围与突袭",
+   "icon": "area",
+   "color": "ffb08a",
+   "formations": ["center", "ambush"],
+   "line": "有的房间会把你们围在中间，有时还来不及布阵就被打散了。"
+  }
+ }
+}

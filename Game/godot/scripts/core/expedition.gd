@@ -105,6 +105,7 @@ static func offer_doors(run: RunState) -> void:
 	var last := ri == rooms_per_run() - 1 and finals.size() > 0
 	var types := ROOMS.keys().filter(func(t): return ROOMS[t].get("mvp", false) and not used.has(t) and bool(ROOMS[t].get("final", false)) == last)
 	types.sort()
+	types = Progression.keep(types, func(t): return Progression.house_ok(run, t))     # 渐进解锁（34）：还没出现在梦里的房子不开门
 	RunSeed.shuffle(r, types)
 	var n := int(LAYOUT.get("doors_first", 2)) if ri == 0 else int(LAYOUT.get("doors", 3))
 	if last: n = int(LAYOUT.get("doors_final", 2))
@@ -114,7 +115,7 @@ static func offer_doors(run: RunState) -> void:
 	run.door_offer = []
 	for i in mini(n, types.size()):
 		var t: String = types[i]
-		var mods: Array = ROOMS[t].get("mods", []).filter(func(m): return MODS["room"].get(m, {}).get("ready", false))
+		var mods: Array = ROOMS[t].get("mods", []).filter(func(m): return MODS["room"].get(m, {}).get("ready", false) and Progression.mod_ok(run, MODS["room"].get(m, {})))
 		var mod: String = mods[r.randi_range(0, mods.size() - 1)] if mods.size() else ""
 		run.door_offer.append({"type": t, "mod": mod, "bias": biases[i % biases.size()], "boss": pick_boss(run, t, ri)})
 	Glitch.patch_doors(run, ri)      # 故障房（26 §1）：1% 的局在第 2 / 3 个房间换掉最后一扇门
@@ -124,6 +125,7 @@ static func offer_doors(run: RunState) -> void:
 static func pick_boss(run: RunState, t: String, ri: int) -> String:
 	var pool: Array = ROOMS.get(t, {}).get("bosses", []).filter(func(b): return int(b.get("from_room", 1)) <= ri + 1)
 	if pool.is_empty(): return ""
+	pool = Progression.keep(pool, func(b): return Progression.boss_ok(run, b))
 	var r := RunSeed.rng(run.seed_value, "boss/%d/%s" % [ri, t])
 	return str(pool[r.randi_range(0, pool.size() - 1)]["id"])
 
@@ -164,6 +166,7 @@ static func pick_guest(run: RunState) -> Dictionary:
 	var host := boss_def(run)
 	var pool := guest_pool().filter(func(p): return str(p[1].get("id", "")) != str(host.get("id", "")) and str(p[1].get("kind", "")) != str(host.get("kind", "")))
 	if pool.is_empty(): return {}
+	pool = Progression.keep(pool, func(p): return Progression.house_ok(run, p[0]) and Progression.boss_ok(run, p[1]))     # 渐进解锁（34）：还没出现在梦里的房子的首领不来串门
 	var r := RunSeed.rng(run.seed_value, "boss_guest/%d" % run.room_index)
 	var p: Array = pool[r.randi_range(0, pool.size() - 1)]
 	return {"id": str(p[1]["id"]), "house": p[0], "name": str(p[1].get("name", "首领")), "kind": str(p[1].get("kind", "crawler"))}
@@ -330,6 +333,14 @@ static func add_gold(run: RunState, n: int) -> void:
 static func room_def(run: RunState) -> Dictionary:
 	return ROOMS.get(run.room().get("type", ""), {})
 
+## 这个房间的敌人名单（登场顺序）；渐进解锁（34）：还没出现在梦里的元素的敌人先不来，筛空了不筛
+static func room_enemies(run: RunState) -> Array:
+	return Progression.keep(room_def(run).get("enemies", ["crawler"]), func(k): return Progression.kind_ok(run, k))
+
+## 这个房间精英的词缀池（同上）
+static func room_affixes(run: RunState) -> Array:
+	return Progression.keep(room_def(run).get("elite_affixes", []), func(a): return Progression.affix_ok(run, a))
+
 static func mod_def(id: String) -> Dictionary:
 	return MODS["room"].get(id, {})
 
@@ -351,6 +362,7 @@ static func draw_cards(run: RunState) -> Array:
 			# 模板不够（14 §3.5 兜底 ①）：放开"本局用过"，记一笔，测试里统计（M3 铺地图后应该归零）
 			run.stats["map_repeats"] = int(run.stats.get("map_repeats", 0)) + 1
 			pool = _pool(run, cards, nm, true)
+		if pool.is_empty(): pool = _pool(run, cards, nm, true, false)     # 渐进解锁（34）把池子筛空了：不筛
 		if pool.is_empty(): break
 		var ws := pool.map(func(id): return float(TEMPLATES[id].get("weight", 1)) * (3.0 if TEMPLATES[id]["room_type"] == run.room()["type"] else 1.0))
 		var tid: String = pool[RunSeed.pick_weighted(r, ws)]
@@ -363,7 +375,7 @@ static func draw_cards(run: RunState) -> Array:
 		cards.append(build_card(run, tid, goal, slot, nm))
 	return cards
 
-static func _pool(run: RunState, cards: Array, nightmare: bool, allow_used := false) -> Array:
+static func _pool(run: RunState, cards: Array, nightmare: bool, allow_used := false, gate := true) -> Array:
 	var ri := run.room_index
 	var rt: String = run.room()["type"]
 	var taken := cards.map(func(c): return c["map"])
@@ -378,6 +390,7 @@ static func _pool(run: RunState, cards: Array, nightmare: bool, allow_used := fa
 		if nightmare and not m.get("nightmare_ok", false): continue
 		out.append(id)
 	out.sort()
+	if gate: out = out.filter(func(id): return Progression.map_ok(run, TEMPLATES[id]))     # 渐进解锁（34）：用到还没开放的机制的地图先不用
 	# 账号第一局的房间 1：只用带水洼或雾的模板（D69），没有就不限
 	if run.first_run and ri == 0:
 		var wet := out.filter(func(id): return _has_any(TEMPLATES[id], ["~", "%"]))
@@ -409,7 +422,7 @@ static func build_card(run: RunState, tid: String, goal: Dictionary, slot: int, 
 	if nightmare:
 		var r_nm := RunSeed.rng(run.seed_value, "nightmare/" + key)
 		var nms: Array = MODS["nightmare"].keys().filter(func(k): return MODS["nightmare"][k].get("ready", false) \
-			and (k != "nm_eyes" or m.get("nightmare_spawns", []).size() > 0))
+			and (k != "nm_eyes" or m.get("nightmare_spawns", []).size() > 0) and Progression.mod_ok(run, MODS["nightmare"][k]))
 		nms.sort()
 		nm_mod = nms[r_nm.randi_range(0, nms.size() - 1)] if nms.size() else ""
 		card["nm_mod"] = nm_mod
@@ -452,7 +465,7 @@ static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: St
 		if m.has("target_count"): card["target_count"] = m["target_count"].duplicate(true)
 		return
 	var r := RunSeed.rng(run.seed_value, "enemies/" + key)
-	var pool: Array = room_def(run).get("enemies", ["crawler"]).slice(0, int(DIFF["enemy_pool_size"][ri]))
+	var pool: Array = room_enemies(run).slice(0, int(DIFF["enemy_pool_size"][ri]))
 	var late: Array = ROOM_DATA.get("intro_late", [])
 	var start_pool := pool.filter(func(k): return not (ri == 0 and late.has(k)))
 	if start_pool.is_empty(): start_pool = ["crawler"]
@@ -567,7 +580,7 @@ static func _per_room_row(row, ri: int) -> int:
 
 ## 精英词缀（15 §6）：给开局和增援里的精英（逃跑者除外）从房间的 elite_affixes 里抽一个
 static func _give_affixes(run: RunState, enemies: Array, waves: Dictionary, key: String) -> void:
-	var pool: Array = room_def(run).get("elite_affixes", [])
+	var pool := room_affixes(run)
 	if pool.is_empty(): return
 	var r := RunSeed.rng(run.seed_value, key)
 	var all := enemies.duplicate()
@@ -824,12 +837,12 @@ static func _mod_ground_convert(card: Dictionary, m: Dictionary, md: Dictionary,
 static func _mod_enemy_add(run: RunState, card: Dictionary, m: Dictionary, md: Dictionary, r: RandomNumberGenerator) -> void:
 	var kind: String = md.get("kind", "crawler")
 	if kind == "$room":
-		var pool: Array = room_def(run).get("enemies", ["crawler"]).slice(0, int(DIFF["enemy_pool_size"][clampi(run.room_index, 0, 3)]))
+		var pool: Array = room_enemies(run).slice(0, int(DIFF["enemy_pool_size"][clampi(run.room_index, 0, 3)]))
 		kind = pool[r.randi_range(0, pool.size() - 1)]
 	var e := {"kind": kind}
 	if md.get("elite", false):
 		e["elite"] = true
-		var ap: Array = room_def(run).get("elite_affixes", [])
+		var ap := room_affixes(run)
 		if ap.size(): e["affix"] = str(ap[r.randi_range(0, ap.size() - 1)])
 	if md.get("when", "start") == "wave1":
 		var waves: Dictionary = card.get("waves", {})
@@ -880,7 +893,7 @@ static func boss_card(run: RunState) -> Dictionary:
 			if TEMPLATES[id].get("kind", "") == "boss": tid = id; break
 	var m: Dictionary = TEMPLATES[tid]
 	var r := RunSeed.rng(run.seed_value, "enemies/%d/boss" % ri)
-	var pool: Array = rd.get("enemies", ["crawler"]).slice(0, int(DIFF["enemy_pool_size"][ri]))
+	var pool: Array = room_enemies(run).slice(0, int(DIFF["enemy_pool_size"][ri]))
 	var bp: Array = m.get("boss_pos", [3, 1])
 	var hp := boss_hp(run, b)
 	var elite := boss_elite(run)
