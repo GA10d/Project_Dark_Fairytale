@@ -920,6 +920,11 @@ static func battle_done(run: RunState, outcome: Dictionary) -> Dictionary:
 	run.stats["battles"] += 1
 	run.stats["downs"] += int(st.get("hero_downs", 0))
 	run.stats["hand_kills"] += int(st.get("hand_kills", 0))
+	# 一夜回顾（23 §6）：每只怪物亲手击杀了几只
+	var kb: Dictionary = run.stats.get("kills_by", {})
+	var kb_in: Dictionary = outcome.get("kills_by", {})
+	for k in kb_in: kb[k] = int(kb.get(k, 0)) + int(kb_in[k])
+	run.stats["kills_by"] = kb
 	run.stats["env_kills"] += int(st.get("env_kills", 0))
 	run.rooms[run.room_index]["downs"] = int(run.room().get("downs", 0)) + int(st.get("hero_downs", 0))
 	if int(st.get("hero_downs", 0)) > 0:

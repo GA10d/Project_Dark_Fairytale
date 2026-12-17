@@ -120,6 +120,19 @@ func note_bosses() -> Array:
 	if out.size() or rs.beaten.size(): profile.save()
 	return out
 
+## 暂停菜单"放弃这一局，回家"：一局里先到走廊看一夜回顾（23 §6），再从那里回家结算；
+## 直接试玩（不在一局结构里）照旧马上回家
+func abandon_run() -> void:
+	var rs := RunState.current
+	if not in_run() or rs == null or not rs.expedition or rs.phase == "end":
+		end_run("abandon")
+		return
+	Expedition.finish(rs, "abandon")
+	RunSave.save(rs.to_dict(), run)      # 在回顾页退出游戏，下次读档回到回顾页，不会回到放弃的那一场
+	Settings.enter_battle(false)
+	get_tree().paused = false
+	get_tree().change_scene_to_file(RUN)
+
 ## 结算并回安全屋。result：clear / be / abandon
 func end_run(result: String) -> void:
 	if in_run():

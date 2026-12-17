@@ -21,6 +21,7 @@ func run() -> void:
 	await test_coach()
 	test_help()
 	test_title()
+	await test_abandon_recap()
 	print("SHELL_TEST pass=%d fail=%d" % [passes, fails])
 	print("SHELL_RESULT ", "FAIL" if fails > 0 else "PASS")
 	get_tree().quit(1 if fails > 0 else 0)
@@ -118,3 +119,44 @@ func test_title() -> void:
 	t._close_sub()
 	ok(t.sub_page == null and t.column.visible, "back to menu")
 	t.free()
+
+## 一局里放弃：先到走廊的一夜回顾，再回家结算（23 §6）
+func test_abandon_recap() -> void:
+	var tree := get_tree()
+	tree.current_scene = null         # 换场景时测试节点不跟着被释放
+	RunSave.path = "/tmp/shell_test_run.json"
+	var team: Array = Meta.profile.kinds()
+	var lo := {}
+	for k in team: lo[k] = Meta.profile.loadout(k)
+	Meta.start_run(team, lo)
+	var run := RunState.current
+	Expedition.choose_door(run, 0)
+	run.stats["kills_by"] = {team[1]: 3}
+	Meta.abandon_run()
+	await tree.scene_changed
+	ok(tree.current_scene.scene_file_path == Meta.RUN and run.phase == "end" and run.result == "abandon", "abandon goes to recap")
+	var raw = JSON.parse_string(FileAccess.get_file_as_string(RunSave.path))     # 不用 load_save：它会替换 RunState.current
+	ok(raw is Dictionary and str(raw["run"].get("phase", "")) == "end", "recap state saved")
+	await tree.create_timer(0.3).timeout
+	var txt := _texts(tree.current_scene)
+	ok(txt.contains("本局最佳") and txt.contains("提前回家") and txt.contains("这一夜的大家"), "recap shows title, team and MVP")
+	var b := _button(tree.current_scene, "回安全屋")
+	ok(b != null, "home button")
+	if b:
+		b.pressed.emit()
+		await tree.scene_changed
+		ok(tree.current_scene.scene_file_path == Meta.SAFEHOUSE and not Meta.in_run(), "back home settled")
+	RunSave.clear()
+
+func _texts(n: Node) -> String:
+	var out := ""
+	if n is Label: out += (n as Label).text + "\n"
+	for c in n.get_children(): out += _texts(c)
+	return out
+
+func _button(n: Node, txt: String) -> Button:
+	if n is Button and (n as Button).text == txt: return n
+	for c in n.get_children():
+		var r := _button(c, txt)
+		if r: return r
+	return null
