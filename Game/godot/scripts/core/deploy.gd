@@ -169,7 +169,7 @@ static func bot_plan(s: GState, L: Dictionary) -> Dictionary:
 	var heroes := s.alive_units("hero")
 	heroes.sort_custom(func(a, b): return a.uid < b.uid)
 	var es := s.alive_units("enemy")
-	var guard := s.alive_units("target").filter(func(u): return Rules.obj_role(u) != "destroy")
+	var guard := s.alive_units("target").filter(func(u): return not Rules.obj_role(u) in ["destroy", "device"])
 	var taken := []
 	var out := {}
 	for h in heroes:

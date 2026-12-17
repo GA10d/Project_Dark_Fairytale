@@ -1,0 +1,122 @@
+{
+ "schema": 1,
+ "id": "ev_power_strip",
+ "title": "冒火花的插线板",
+ "rooms": [
+  "living"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "墙角的插线板上插头叠着插头，一个转换器上又插着转换器。它在黑暗里啪地闪了一下，闻得到一股焦糊味。",
+ "options": [
+  {
+   "id": "A",
+   "text": "绕着走",
+   "preview": "下一场开局 6 格空地拖着电线，敌人一侧 1 格插线板",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "电线",
+       "n": 6,
+       "where": "empty"
+      },
+      {
+       "op": "ground_add",
+       "ground": "插线板",
+       "n": 1,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拔掉几个插头",
+   "preview": "−10 金；下一场开局只有 2 格电线",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "电线",
+       "n": 2,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 10
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把烧焦的插头收起来",
+   "preview": "+25 金；下一场开局 6 格电线，敌人一侧 2 格起火",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "电线",
+       "n": 6,
+       "where": "empty"
+      },
+      {
+       "op": "ground_add",
+       "ground": "火焰",
+       "n": 2,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "用蜡把冒火花的插孔封上",
+   "preview": "15 金，下一场没有多出来的电线",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "蜡"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

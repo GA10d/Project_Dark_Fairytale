@@ -564,6 +564,8 @@ static func auto_terrain(ground: String) -> Dictionary:
 		var arrow: String = {Vector2i(0, -1): "↑", Vector2i(1, 0): "→", Vector2i(0, 1): "↓", Vector2i(-1, 0): "←"}.get(Vector2i(int(dv[0]), int(dv[1])), "")
 		rows.append([[[ui.get("icon", "flow"), col], arrow], "推送：回合结束时把上面的单位往箭头方向推 1 格（不接力）"])
 	if "conductor" in pr: rows.append([[["zap", C_ELEC], "⇄"], "导电"])
+	if "flammable" in pr and "conductor" in pr: rows.append([[["fire", C_FIRE], "→", ["self", col]], "可燃：火烧过去就烧断了"])
+	if "mains" in td.get("scene", []): rows.append([[["zap", C_ELEC], "%d" % Rules.param("mains_dmg"), "⇄"], "通着电：每轮结束往连着的电线、水、潮湿的单位放 %d 点电" % Rules.param("mains_dmg")])
 	for row in td.get("enter", []):
 		if row.has("damage"): rows.append([[mv, ["hp", C_BAD], "-%d" % Rules.param(str(row["damage"])) if row["damage"] is String else "-%d" % int(row["damage"])], "进入时受伤"])
 		elif row.get("set", {}).get("wet", false): rows.append([[mv, ["wet", C_WATER]], "进入：变潮湿，扑灭身上的燃烧"])
@@ -605,6 +607,8 @@ const UNIT_NAME := {"crawler": "爬行者", "spitter": "吐丝者", "roller": "�
 	"vine": "藤蔓", "flytrap": "捕蝇草", "sunflower": "向日葵", "oak": "老橡树", "oak2": "老橡树·拔根", "oak3": "老橡树·最后一片叶子",
 	"pigeon": "鸽子", "icicle": "冰溜子", "snowman": "雪人", "vane": "屋脊上的风向鸡", "vane2": "断了杆子的风向鸡",
 	"snowking": "堆了一冬的雪人", "snowball": "雪球", "blackcat": "屋顶上的黑猫",
+	"tv": "雪花电视", "floorfan": "落地扇", "remote": "遥控器", "mouse": "有线鼠标", "roomba": "扫地机器人",
+	"crt": "深夜没关的电视", "octoplug": "插线板章鱼", "plug": "插头", "sofa": "沙发里的大家伙",
 	"fan": "旧电扇", "lights": "灯串", "radio": "旧收音机", "perfume": "香水瓶", "sheep": "数羊", "slipper": "毛绒拖鞋",
 	"sleeper": "被子里的大人", "mirror": "镜子里的妈妈", "mirror2": "镜子里的妈妈", "hatstand": "衣帽架",
 	"slug": "鼻涕虫", "leakpipe": "漏水管", "freezer": "老冰柜", "furnace": "烧红的老锅炉", "icebox": "冰柜里的东西",

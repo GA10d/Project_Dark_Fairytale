@@ -2812,6 +2812,131 @@ func test_doll01_stuff_tinder_mend_link_puppet() -> void:
 	ok(b.hp < 9, "傀儡：攻击打在另一个敌人身上")
 	Rules._rule_cache.clear()
 
+# ---------------------------------------------------------------- 客厅：雪花电视、落地扇、插线板
+func _tv_pair(s: GState, a: Vector2i, fa: Vector2i, b: Vector2i, fb: Vector2i) -> Array:
+	var t1 := s.add_unit("tv", "target", a); t1.facing = fa
+	var t2 := s.add_unit("tv", "target", b); t2.facing = fb
+	t1.link = t2.uid; t2.link = t1.uid
+	t1.move = 0; t2.move = 0
+	return [t1, t2]
+
+func test_tv_push_through_screen() -> void:
+	var s := board()
+	_tv_pair(s, Vector2i(0, 2), Vector2i(1, 0), Vector2i(7, 5), Vector2i(-1, 0))
+	var e := s.add_unit("crawler", "enemy", Vector2i(1, 2))
+	var r := Rules.new(s)
+	r.push(e, Vector2i(-1, 0), 2)
+	ok(e.alive and e.pos == Vector2i(5, 5), "推进电视：从另一台屏幕前出来，剩下的一格接着往那边推（%s）" % e.pos)
+	ok(r.ev.any(func(x): return x["t"] == "teleport" and x.has("tv")), "推进电视有传送事件")
+
+func test_tv_blocked_exit_kills() -> void:
+	var s := board()
+	_tv_pair(s, Vector2i(0, 2), Vector2i(1, 0), Vector2i(7, 5), Vector2i(-1, 0))
+	var e := s.add_unit("crawler", "enemy", Vector2i(1, 2))
+	s.add_unit("crawler", "enemy", Vector2i(6, 5))       # 出口站着人
+	var boss := s.add_unit("roller", "enemy", Vector2i(1, 3)); boss.boss = true; boss.hp = 9; boss.max_hp = 9
+	var r := Rules.new(s)
+	r.push(e, Vector2i(-1, 0), 1)
+	ok(not e.alive, "出口被挡住：推进电视的普通敌人直接没了")
+	ok(r.ev.any(func(x): return x["t"] == "tv_jam"), "卡死事件")
+	ok(not r.tv_open(Vector2i(8, 5)), "出界的出口算被挡住")
+
+func test_tv_side_is_solid() -> void:
+	var s := board()
+	_tv_pair(s, Vector2i(3, 3), Vector2i(0, 1), Vector2i(6, 6), Vector2i(0, -1))
+	var e := s.add_unit("crawler", "enemy", Vector2i(2, 3))
+	var r := Rules.new(s)
+	var hp0 := e.hp
+	r.push(e, Vector2i(1, 0), 1)
+	ok(e.pos == Vector2i(2, 3) and e.hp == hp0 - 1, "从侧面推上电视：撞上（受 1 点），电视不坏")
+
+func test_tv_walk_and_reach() -> void:
+	var s := board()
+	_tv_pair(s, Vector2i(3, 3), Vector2i(0, 1), Vector2i(6, 0), Vector2i(0, 1))
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 5))
+	var r := Rules.new(s)
+	var reach := r.reachable(h)
+	ok(reach.has(Vector2i(6, 1)), "走进电视屏幕：从另一台前面出来，算一步")
+	ok(not reach.has(Vector2i(3, 3)), "电视那一格不能站")
+	var path: Array = reach.get(Vector2i(6, 2), [])
+	r.walk(h, path)
+	ok(h.pos == Vector2i(6, 2), "沿着钻电视的路走到底")
+	ok(r.ev.filter(func(x): return x["t"] == "move").size() == 2 and r.ev.any(func(x): return x["t"] == "teleport"), "走路分成两段，中间一次传送")
+	s.add_unit("crawler", "enemy", Vector2i(6, 1))
+	ok(not Rules.new(s).reachable(s.add_unit("fire01", "hero", Vector2i(2, 5))).has(Vector2i(6, 2)), "出口有人：不能钻")
+
+func test_tv_ray_and_hook() -> void:
+	var s := board()
+	_tv_pair(s, Vector2i(3, 2), Vector2i(0, 1), Vector2i(7, 6), Vector2i(-1, 0))
+	var rm := s.add_unit("remote", "enemy", Vector2i(3, 5))
+	var h := s.add_unit("fire01", "hero", Vector2i(5, 6))
+	var r := Rules.new(s)
+	rm.intent = {"skill": "红外", "dir": Vector2i(0, -1), "offset": Vector2i(0, -1)}
+	ok(r.intent_cells(rm) == [Vector2i(5, 6)], "遥控器的红外钻过电视，打中另一台出口那边的人（%s）" % [r.intent_cells(rm)])
+	var hp0 := h.hp
+	r.execute_intent(rm)
+	ok(h.hp < hp0, "红外打中")
+	var s2 := board()
+	_tv_pair(s2, Vector2i(3, 2), Vector2i(0, 1), Vector2i(7, 6), Vector2i(-1, 0))
+	var ms := s2.add_unit("mouse", "enemy", Vector2i(3, 3))
+	var h2 := s2.add_unit("fire01", "hero", Vector2i(5, 6))
+	ms.intent = {"skill": "甩线", "dir": Vector2i(0, -1), "offset": Vector2i(0, -1)}
+	var r2 := Rules.new(s2)
+	ok(r2.intent_cells(ms) == [Vector2i(5, 6)], "鼠标甩线钻过电视")
+	r2.execute_intent(ms)
+	ok(h2.alive and h2.pos == Vector2i(6, 6), "拽回来也走电视：停在离鼠标最近、能站的那一格（%s）" % h2.pos)
+
+func test_tv_drift_and_fan() -> void:
+	var s := board()
+	var tv: Array = _tv_pair(s, Vector2i(0, 2), Vector2i(1, 0), Vector2i(7, 2), Vector2i(-1, 0))
+	tv[0].drift = Vector2i(0, -1)
+	var fan := s.add_unit("floorfan", "target", Vector2i(0, 5)); fan.facing = Vector2i(1, 0); fan.drift = Vector2i(0, -1)
+	var e := s.add_unit("crawler", "enemy", Vector2i(2, 5))
+	s.ground[Vector2i(1, 5)] = "雾"; s.gtime[Vector2i(1, 5)] = 3
+	var r := Rules.new(s)
+	r.device_phase()
+	ok(tv[0].pos == Vector2i(0, 1), "电视每轮顺着 drift 挪一格")
+	ok(e.pos == Vector2i(3, 5), "落地扇把吹到的第一个单位推一格")
+	ok(s.g(Vector2i(1, 5)) == "", "落地扇吹散雾")
+	ok(fan.facing == Vector2i(0, -1) and fan.drift == Vector2i(1, 0), "会摇头的扇子换个方向")
+	tv[0].pos = Vector2i(0, 0)
+	r.device_phase()
+	ok(tv[0].pos == Vector2i(0, 1) and tv[0].drift == Vector2i(0, 1), "挪到头就掉头")
+
+func test_mains_zaps_wire_net() -> void:
+	var s := board()
+	s.ground[Vector2i(2, 2)] = "插线板"
+	s.ground[Vector2i(3, 2)] = "电线"; s.ground[Vector2i(4, 2)] = "电线"
+	var e := s.add_unit("crawler", "enemy", Vector2i(4, 2))
+	var h := s.add_unit("fire01", "hero", Vector2i(6, 6))
+	var hp0 := e.hp
+	var r := Rules.new(s)
+	ok(r.danger_cells().has(Vector2i(4, 2)), "通电的电线算危险格")
+	r.scene_phase()
+	ok(e.hp == hp0 - 1, "插线板每轮往电线上放 1 点电")
+	ok(h.hp == h.max_hp, "不连着的不挨电")
+
+func test_tv_pair_conducts() -> void:
+	var s := board()
+	_tv_pair(s, Vector2i(1, 1), Vector2i(0, 1), Vector2i(6, 6), Vector2i(0, -1))
+	s.ground[Vector2i(6, 5)] = "水洼"
+	var e := s.add_unit("crawler", "enemy", Vector2i(6, 5)); e.wet = true
+	var r := Rules.new(s)
+	r.elec_at(Vector2i(1, 1), 1)
+	ok(not e.alive or e.hp < 3, "电打在一台电视上，从另一台旁边的水里出来")
+
+func test_roomba_cleans_and_crosses_tv() -> void:
+	var s := board()
+	_tv_pair(s, Vector2i(3, 3), Vector2i(0, 1), Vector2i(6, 0), Vector2i(0, 1))
+	var rb := s.add_unit("roomba", "enemy", Vector2i(3, 6))
+	var h := s.add_unit("elec01", "hero", Vector2i(6, 4))
+	s.ground[Vector2i(3, 5)] = "水洼"
+	rb.intent = {"skill": "吸尘", "dir": Vector2i(0, -1), "offset": Vector2i(0, -1)}
+	var r := Rules.new(s)
+	ok(r.intent_cells(rb) == [Vector2i(6, 4)], "扫地机器人钻过电视接着冲（%s）" % [r.intent_cells(rb)])
+	var hp0 := h.hp
+	r.execute_intent(rb)
+	ok(s.g(Vector2i(3, 5)) == "" and rb.pos == Vector2i(6, 3) and h.hp == hp0 - 2, "吸干水洼，停在人前面撞 2 点（%s）" % rb.pos)
 # ---------------------------------------------------------------- 地下室（策划案 27）
 func test_basement_enemies_from_config() -> void:
 	for kind in ["slug", "leakpipe", "freezer", "furnace", "icebox", "washer", "washer2"]:

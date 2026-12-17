@@ -3596,6 +3596,704 @@ FOE_PARTS.update({
 
 
 # ============================================================================
+# Living room (客厅, electric + wind) — the TV left on in a dark living room: blue-white static
+# glow is the key light, cables snake across the carpet, the old sofa sags in the dark.
+# Appliances are dull plastic and veneer; the pale parts (static, chrome, yellowed plastic) read
+# at night, eyes are LEDs and switch-lights.
+# ============================================================================
+def _tree(root):
+    """root and every Part built under it so far (for scaling a finished model)."""
+    from rig_base import PARTS
+    out = [root]
+    for P in PARTS:
+        q = P.parent
+        while q is not None and q is not root:
+            q = q.parent
+        if q is root:
+            out.append(P)
+    return out
+
+
+def _cord(part, pts, r, m, sides=5, j=0.0):
+    """A cable: a constant-radius loft along a polyline."""
+    part.loft(pts, [r] * len(pts), m, sides=sides, j=j)
+
+
+def _aim(d):
+    """Euler that turns local +Y onto direction d (local Z stays as close to up as it can)."""
+    return Vector(d).normalized().to_track_quat('Y', 'Z').to_euler()
+
+
+def _plug(part, p, d, body_m, pin_m, w=0.06, L=0.08, h=0.035, pins=2, ground=False):
+    """A mains plug at p, its pins pointing along d (the cord joins at the back)."""
+    d = Vector(d).normalized()
+    e = _aim(d)
+    M = e.to_matrix()
+    c = Vector(p) + d * (L * 0.5)
+    part.box(c, (w, L, h), body_m, rot=e, j=0.0)
+    part.box(c - d * (L * 0.5), (w * 0.6, 0.02, h * 0.7), body_m, rot=e, j=0.0)      # strain relief
+    xs = (-0.3, 0.3) if pins == 2 else (-0.33, 0.0, 0.33)
+    for i, x in enumerate(xs):
+        a = c + d * (L * 0.5) + M @ V(x * w, 0, 0)
+        if ground and i == 1:
+            a = a + M @ V(0, 0, h * 0.25)
+        part.bar(a, a + d * L * 0.55, w * 0.07, pin_m, sides=4, j=0.0)
+
+
+def _rect(c, w, h, y):
+    """Rectangle (x-z plane) ring at depth y around centre c (for tapering CRT backs)."""
+    c = Vector(c)
+    return [V(c.x - w / 2, y, c.z - h / 2), V(c.x + w / 2, y, c.z - h / 2), V(c.x + w / 2, y, c.z + h / 2),
+            V(c.x - w / 2, y, c.z + h / 2)]
+
+
+def _screen(part, c, w, h, bulge, m, nx=6, nz=5):
+    """A slightly bulging CRT face in the x-z plane facing -Y, centred on c (the part's pivot).
+    The game draws static on it with night/static.gdshader (uv from local x/z), so keep it flat-ish."""
+    c = Vector(c)
+    rows = []
+    for iz in range(nz + 1):
+        v = iz / nz - 0.5
+        row = []
+        for ix in range(nx + 1):
+            u = ix / nx - 0.5
+            k = 1.0 - (2 * u) ** 2 * 0.5 - (2 * v) ** 2 * 0.5
+            row.append(c + V(u * w, -bulge * k, v * h))
+        rows.append(row)
+    part.rings(rows, m, closed=False, j=0.0)
+
+
+# ============================================================================
+# 雪花电视 tv — a small old CRT on a spindly stand, rabbit-ear antenna, the screen full of
+# blue-white snow (animated by the game). A device: no face, just the screen glaring at you.
+# ============================================================================
+def m_tv():
+    CASE = mat('TvCaseBrown', '#2e2620', rough=0.55)
+    CASE2 = mat('TvCaseDark', '#1b1715', rough=0.6)
+    BEZEL = mat('TvBezelInk', '#121113', rough=0.5)
+    METAL = mat('TvChrome', '#9aa3ad', rough=0.3)
+    KNOB = mat('TvKnobCream', '#b3aa96', rough=0.5)
+    WOOD = mat('TvStandWood', '#2a1c14', rough=0.8)
+    GRILLE = mat('TvGrilleDark', '#0c0b0c', rough=0.9)
+    LED = mat('TvPowerLed', '#ff4a2a', emit=5.0)
+    SNOW = mat('TvStatic', '#cfe2ff', emit=3.0)
+    CORD = mat('CordBlack', '#101012', rough=0.6)
+
+    body = Part('Body', (0, 0, 0.3), None, jit=0.002)
+    # spindly stand: a thin shelf on four splayed legs
+    body.box(V(0, 0.03, 0.17), (0.56, 0.42, 0.03), WOOD, j=0.002)
+    for sx in (1, -1):
+        for sy in (1, -1):
+            top = V(0.22 * sx, 0.03 + 0.15 * sy, 0.16)
+            body.loft([top, top + V(0.04 * sx, 0.03 * sy, -0.16)], [0.022, 0.014], WOOD, sides=5)
+            body.lathe([(0.0, 0.016), (0.02, 0.016)], METAL, sides=5,
+                       center=(top.x + 0.04 * sx, top.y + 0.03 * sy, 0), cap0=True)       # brass ferrules
+    # the set: front bezel box, then the tube tapering away at the back
+    Z0, Z1, W = 0.19, 0.61, 0.56
+    zc = (Z0 + Z1) / 2
+    body.box(V(0, -0.1, zc), (W, 0.12, Z1 - Z0), CASE)
+    body.rings([_rect(V(0, 0, zc), W - 0.02, Z1 - Z0 - 0.02, -0.04), _rect(V(0, 0, zc + 0.02), 0.4, 0.3, 0.16),
+                _rect(V(0, 0, zc + 0.02), 0.28, 0.2, 0.25)], CASE2, cap1=True)
+    for k in range(5):                                                       # vent slots on the back
+        body.box(V(0, 0.2 + 0.01 * k, zc + 0.12 - 0.012 * k), (0.2, 0.012, 0.006), GRILLE, rot=(rad(-50), 0, 0), j=0.0)
+    # bezel round the screen (left part of the front), the control strip on the right
+    SX, SW, SH = -0.06, 0.38, 0.3
+    body.box(V(SX, -0.162, zc), (SW + 0.05, 0.012, SH + 0.05), BEZEL, j=0.0)
+    body.box(V(0.205, -0.162, zc), (0.11, 0.008, 0.36), CASE2, j=0.0)
+    for k, z in enumerate((zc + 0.11, zc + 0.03)):
+        P = V(0.205, -0.166, z)
+        body.loft([P, P + V(0, -0.03, 0)], [0.032, 0.03], KNOB, sides=8)
+        body.box(P + V(0, -0.032, 0.0), (0.008, 0.006, 0.05), CASE2, rot=(0, rad(30 + 70 * k), 0), j=0.0)
+    for k in range(5):
+        body.box(V(0.205, -0.168, zc - 0.05 - 0.022 * k), (0.08, 0.008, 0.008), GRILLE, j=0.0)
+    body.ico(V(0.235, -0.17, zc - 0.155), 0.01, LED, sub=1, j=0.0)
+    body.box(V(0, -0.1, Z1 + 0.005), (W - 0.04, 0.1, 0.01), CASE2, j=0.0)                # chipped top trim
+    # power cord out of the back, down to the floor
+    _cord(body, [V(0.1, 0.22, zc - 0.05), V(0.14, 0.3, zc - 0.1), V(0.16, 0.34, 0.08), V(0.2, 0.38, 0.012),
+                 V(0.32, 0.44, 0.012)], 0.012, CORD)
+
+    scr = Part('Screen', V(SX, -0.168, zc), body, jit=0.0)
+    _screen(scr, V(SX, -0.168, zc), SW, SH, 0.025, SNOW)
+
+    # rabbit ears on a little dome
+    A = V(-0.02, 0.06, Z1 + 0.01)
+    ant = Part('Antenna', A, body, jit=0.001)
+    ant.lathe([(A.z, 0.07, 0.05), (A.z + 0.03, 0.06, 0.045), (A.z + 0.05, 0.03)], CASE2, sides=8,
+              center=(A.x, A.y, 0))
+    ant.lathe([(A.z + 0.05, 0.012), (A.z + 0.07, 0.012)], METAL, sides=6, center=(A.x, A.y, 0))
+    for s, d, L in ((1, V(0.55, 0.1, 1.0), 0.42), (-1, V(-0.75, 0.05, 0.85), 0.36)):
+        d = d.normalized()
+        b = A + V(0.01 * s, 0, 0.06)
+        mid = b + d * L * 0.55
+        tip = b + d * L + (V(0.06, 0.02, -0.04) if s < 0 else V(0, 0, 0))   # the left ear is bent
+        ant.loft([b, mid], [0.008, 0.007], METAL, sides=4)
+        ant.loft([mid, tip], [0.0055, 0.0045], METAL, sides=4)
+        ant.ico(tip, 0.013, METAL, sub=1, j=0.0)
+    ant.box(V(0.05, 0.06, Z1 + 0.04), (0.05, 0.015, 0.012), KNOB, j=0.0)                # tuning tab
+
+
+# ============================================================================
+# 落地扇 fan — a standing electric fan: heavy round base, chrome pole, wire cage, three pale
+# blades that spin (Blades). Front (-Y) is where it blows.
+# ============================================================================
+def m_floorfan():
+    PLAST = mat('FanPlasticCream', '#8f8a7c', rough=0.5)
+    PLAST2 = mat('FanPlasticDark', '#2a2a2d', rough=0.5)
+    CHROME = mat('FanChrome', '#a6afb8', rough=0.25)
+    BLADE = mat('FanBladePale', '#9fb4c4', rough=0.35)
+    BLADE2 = mat('FanBladeEdge', '#c7d6e2', rough=0.35)
+    BTN = mat('FanButtonPale', '#c9c3b2', rough=0.5)
+    LED = mat('FanLedBlue', '#5ab4ff', emit=5.0)
+    CORD = mat('CordBlack', '#101012', rough=0.6)
+
+    body = Part('Body', (0, 0, 0.05), None, jit=0.002)
+    body.lathe([(0.0, 0.2), (0.03, 0.21), (0.05, 0.19), (0.07, 0.12), (0.09, 0.06)], PLAST2, sides=12)
+    for k, x in enumerate((-0.06, 0.0, 0.06)):                                  # speed buttons on the front
+        body.box(V(x, -0.15, 0.06 - 0.005 * k), (0.04, 0.03, 0.02), BTN if k != 1 else PLAST, rot=(rad(25), 0, 0),
+                 j=0.0)
+    body.ico(V(0.11, -0.14, 0.055), 0.009, LED, sub=1, j=0.0)
+    body.lathe([(0.08, 0.025), (0.45, 0.02)], CHROME, sides=8)
+    body.lathe([(0.44, 0.03), (0.48, 0.03)], PLAST2, sides=8)                        # height collar
+    body.lathe([(0.47, 0.014), (0.74, 0.014)], CHROME, sides=6)
+    _cord(body, [V(0, 0.18, 0.02), V(0.05, 0.28, 0.01), V(0.18, 0.38, 0.01), V(0.25, 0.48, 0.01)], 0.01, CORD)
+
+    H = V(0, 0.0, 0.78)
+    hd = Part('Head', H, body, jit=0.002)
+    hd.box(H + V(0, 0.02, -0.02), (0.05, 0.06, 0.06), PLAST2, j=0.0)                    # tilt joint
+    hd.loft([H + V(0, -0.03, 0.06), H + V(0, 0.05, 0.06), H + V(0, 0.13, 0.06), H + V(0, 0.17, 0.06)],
+            [0.07, 0.085, 0.075, 0.03], PLAST, sides=10)                                  # motor housing
+    hd.lathe([(H.z + 0.12, 0.012), (H.z + 0.16, 0.016)], PLAST2, sides=6, center=(0, 0.08, 0))  # oscillation knob
+    C = H + V(0, -0.1, 0.06)                                                            # cage centre
+    R = 0.25
+    for y, r in ((C.y - 0.06, R), (C.y + 0.05, R * 0.97)):
+        hd.torus(V(C.x, y, C.z), r, 0.008, CHROME, axis='Y', segs=20, sides=4)
+    hd.torus(V(C.x, C.y - 0.005, C.z), R + 0.012, 0.012, PLAST, axis='Y', segs=20, sides=4)   # clip ring
+    for k in range(16):                                                                  # cage wires
+        a = 2 * pi * k / 16
+        d = V(math.cos(a), 0, math.sin(a))
+        hd.loft([C + V(0, -0.09, 0) + d * 0.05, C + V(0, -0.08, 0) + d * 0.16, C + V(0, -0.06, 0) + d * R],
+                [0.004] * 3, CHROME, sides=3)
+        hd.loft([C + V(0, 0.05, 0) + d * R * 0.97, C + V(0, 0.07, 0) + d * 0.14, C + V(0, 0.08, 0) + d * 0.08],
+                [0.004] * 3, CHROME, sides=3)
+    hd.torus(V(C.x, C.y - 0.085, C.z), 0.1, 0.004, CHROME, axis='Y', segs=12, sides=3)
+    hd.loft([C + V(0, -0.1, 0), C + V(0, -0.088, 0)], [0.05, 0.055], PLAST, sides=10)     # front badge
+    hd.disc(C + V(0, -0.101, 0), V(0, -1, 0), 0.035, PLAST2, sides=10, j=0.0)
+
+    bl = Part('Blades', C, hd, jit=0.0)
+    bl.loft([C + V(0, -0.04, 0), C + V(0, 0.0, 0), C + V(0, 0.02, 0)], [0.035, 0.045, 0.04], PLAST2, sides=8)
+    for k in range(3):
+        a = 2 * pi * k / 3 + 0.3
+        d = V(math.cos(a), 0, math.sin(a))
+        n = V(-math.sin(a), 0, math.cos(a))                     # sweep direction in the blade plane
+        phi = rad(28)                                           # blade pitch
+        q = n * math.cos(phi) + V(0, 1, 0) * math.sin(phi)      # chord direction
+        th = -n * math.sin(phi) + V(0, 1, 0) * math.cos(phi)    # thickness direction
+        rings = []
+        for i in range(6):
+            u = i / 5
+            p = C + d * (0.035 + 0.185 * u) + n * 0.035 * u * u + V(0, -0.012, 0)
+            w = 0.03 + 0.05 * math.sin(min(u, 0.92) * pi * 0.9)
+            if i == 5:
+                w *= 0.6
+            sk = n * 0.02 * u                                   # swept-back tip
+            rings.append([p + sk + q * w, p + sk + th * 0.004, p + sk - q * w * 0.8, p + sk - th * 0.004])
+        bl.rings(rings, BLADE if k else BLADE2, cap0=True, cap1=True)
+
+
+# ============================================================================
+# 遥控器 remote — a TV remote come alive: grey-black slab, rubber buttons, a red IR LED eye
+# glowing at the front tip, six little wire legs (Leg_1..Leg_4 + the front pair in Body)
+# ============================================================================
+def m_remote():
+    from mathutils import Matrix
+    SHELL = mat('RemoteShell', '#232327', rough=0.45)
+    SHELL2 = mat('RemoteShellEdge', '#3a3a40', rough=0.45)
+    RUB = mat('RemoteRubberGrey', '#6e6e76', rough=0.9)
+    RUB2 = mat('RemoteRubberPale', '#a8a8ae', rough=0.9)
+    RED = mat('RemotePowerRed', '#8a2420', rough=0.8)
+    BLUE = mat('RemoteRubberBlue', '#2e4a7a', rough=0.8)
+    LED = mat('EyeIrRed', '#ff2a1e', emit=7.0)
+    LENS = mat('IrLensDark', '#3a0a0a', rough=0.2)
+    LEG = mat('RemoteLegInk', '#141416', rough=0.6)
+
+    C = V(0, 0, 0.13)
+    body = Part('Body', C, None, jit=0.002)
+    L, Wd, T = 0.5, 0.15, 0.05
+    prof = [(-L / 2, 0.055, 0.02), (-L / 2 + 0.03, 0.07, 0.025), (-0.05, 0.075, 0.025), (0.12, 0.065, 0.025),
+            (L / 2 - 0.02, 0.07, 0.025), (L / 2, 0.06, 0.02)]
+    rings = []
+    for y, hw, hh in prof:                       # rounded slab: 8-point ring per station along Y
+        rings.append([V(C.x + hw * x, C.y + y, C.z + hh * z) for x, z in
+                      ((-1, -0.6), (-0.7, -1), (0.7, -1), (1, -0.6), (1, 0.6), (0.7, 1), (-0.7, 1), (-1, 0.6))])
+    body.rings(rings, SHELL, cap0=True, cap1=True, fm=lambda i, k: SHELL2 if k in (0, 3) else SHELL)
+    top = C.z + 0.026
+    # buttons: power, d-pad ring, number grid, volume rockers
+    body.lathe([(top, 0.018), (top + 0.012, 0.014)], RED, sides=8, center=(0.03, C.y - 0.2, 0))
+    body.torus(V(0, C.y - 0.1, top + 0.004), 0.032, 0.008, RUB, segs=12, sides=4)
+    body.lathe([(top, 0.016), (top + 0.01, 0.014)], RUB2, sides=8, center=(0, C.y - 0.1, 0))
+    for r in range(4):
+        for c in range(3):
+            body.box(V(-0.035 + 0.035 * c, C.y - 0.03 + 0.042 * r, top + 0.005), (0.024, 0.026, 0.012),
+                     RUB2 if (r + c) % 4 else BLUE, j=0.0)
+    for s in (1, -1):
+        body.box(V(0.05 * s, C.y + 0.19, top + 0.005), (0.022, 0.06, 0.012), RUB, j=0.0)
+    body.box(V(0, C.y + 0.17, C.z - 0.027), (0.11, 0.13, 0.004), SHELL2, j=0.0)              # battery lid seam
+    # the IR eye: a dark lens window with a hot red LED behind it
+    F = V(0, C.y - L / 2 - 0.004, C.z + 0.004)
+    body.ico(F, (0.04, 0.012, 0.016), LENS, sub=1, j=0.0)
+    body.ico(F + V(0, -0.007, 0), (0.024, 0.01, 0.014), LED, sub=1, j=0.0)
+    # the front pair of legs ride with the body (they paw at the air)
+    body.xf(body.bm.verts[:], Matrix.Rotation(rad(-12), 3, 'X'), C)     # nose up a little
+    for i, (s, y) in enumerate(((1, -0.12), (-1, -0.12), (1, 0.13), (-1, 0.13))):
+        hip = C + V(0.06 * s, y, -0.02)
+        lg = Part('Leg_%d' % (i + 1), hip, body, jit=0.0)
+        knee = hip + V(0.065 * s, -0.01, 0.025)
+        foot = hip + V(0.09 * s, -0.02, -hip.z + 0.005)
+        lg.loft([hip, knee, foot], [0.013, 0.011, 0.008], LEG, sides=4)
+        lg.ico(foot, (0.014, 0.018, 0.006), LEG, sub=0, j=0.0)
+    for P in _tree(body):                                        # a size up, it is tiny on the board
+        P.xf(P.bm.verts[:], Matrix.Scale(1.3, 3))
+        P.pivot = P.pivot * 1.3
+
+
+# ============================================================================
+# 有线鼠标 mouse — a wired computer mouse that crept off the desk: yellowed beige shell, two
+# buttons like a brow over red pinprick eyes, a scroll wheel, the long cord tail ending in a
+# USB plug, a red optical glow under its belly
+# ============================================================================
+def m_mouse():
+    SHELL = mat('MouseBeige', '#8f877a', rough=0.5)
+    SHELL2 = mat('MouseBeigeDark', '#5c564d', rough=0.55)
+    BASE = mat('MouseBaseGrey', '#26262a', rough=0.6)
+    WHEEL = mat('MouseWheelRubber', '#1a1a1c', rough=0.9)
+    GLOW = mat('MouseOpticalRed', '#ff2a2a', emit=8.0)
+    EYE = mat('EyeMouseRed', '#ff4a3a', emit=6.0)
+    CORD = mat('MouseCordGrey', '#55555e', rough=0.6)
+    USB = mat('UsbSteel', '#a0a8b0', rough=0.3)
+    USB2 = mat('UsbPlasticBlack', '#141416', rough=0.5)
+
+    C = V(0, 0, 0.07)
+    body = Part('Body', C, None, jit=0.002)
+    body.box(V(0, 0.0, 0.03), (0.17, 0.27, 0.02), BASE, j=0.0)
+    prof = [(0.03, 0.085, 0.13, 0.0), (0.055, 0.09, 0.14, 0.0), (0.085, 0.08, 0.13, 0.01), (0.105, 0.06, 0.1, 0.03),
+            (0.118, 0.03, 0.06, 0.04), (0.121, 0.0, 0.0, 0.04)]
+    body.lathe(prof, SHELL, sides=12, fm=lambda i, k: SHELL2 if i == 0 else SHELL)
+    # glowing red belly light (spills onto the floor)
+    body.disc(V(0, -0.02, 0.019), V(0, 0, -1), (0.05, 0.03), GLOW, sides=8, j=0.0)
+    body.ico(V(0, -0.02, 0.015), (0.02, 0.015, 0.006), GLOW, sub=1, j=0.0)
+    # button seam and the split between the two buttons
+    body.box(V(0, -0.075, 0.1), (0.008, 0.12, 0.012), BASE, rot=(rad(-22), 0, 0), j=0.0)
+    body.box(V(0, -0.012, 0.114), (0.15, 0.008, 0.01), BASE, j=0.0)
+    for s in (1, -1):                                                    # pinprick eyes under the button lip
+        body.ico(V(0.035 * s, -0.13, 0.062), (0.02, 0.008, 0.012), BASE, sub=1, j=0.0)
+        body.ico(V(0.035 * s, -0.136, 0.064), (0.012, 0.005, 0.008), EYE, sub=1, j=0.0)
+    for s in (1, -1):                                                    # tiny feet
+        for y in (-0.08, 0.07):
+            body.ico(V(0.07 * s, y, 0.012), (0.022, 0.03, 0.012), BASE, sub=1, j=0.0)
+    wh = Part('Wheel', V(0, -0.05, 0.11), body, jit=0.0)
+    wh.loft([V(-0.009, -0.05, 0.11), V(0.009, -0.05, 0.11)], [0.022, 0.022], WHEEL, sides=10)
+    tl = Part('Tail', V(0, 0.13, 0.05), body, jit=0.0)
+    pts = [V(0, 0.13, 0.05), V(0, 0.2, 0.03), V(0.06, 0.28, 0.012), V(0.15, 0.3, 0.012), V(0.2, 0.22, 0.012),
+           V(0.16, 0.13, 0.012), V(0.24, 0.07, 0.03), V(0.3, 0.04, 0.06)]
+    _cord(tl, pts, 0.011, CORD)
+    tl.loft([V(0, 0.13, 0.05), V(0, 0.16, 0.045)], [0.016, 0.012], SHELL2, sides=6)            # strain relief
+    d = (pts[-1] - pts[-2]).normalized()
+    e = _aim(d)
+    tl.box(pts[-1] + d * 0.03, (0.045, 0.06, 0.025), USB2, rot=e, j=0.0)
+    tl.box(pts[-1] + d * 0.075, (0.04, 0.04, 0.016), USB, rot=e, j=0.0)
+    tl.box(pts[-1] + d * 0.08, (0.03, 0.03, 0.006), USB2, rot=e, j=0.0)
+    from mathutils import Matrix                                       # the whole mouse a size up
+    for P in (body, wh, tl):
+        P.xf(P.bm.verts[:], Matrix.Scale(1.55, 3))
+        P.pivot = P.pivot * 1.55
+
+
+# ============================================================================
+# 扫地机器人 roomba — a round robot vacuum: low wide disc, black bumper round the front, two
+# side brushes (Brush_1, Brush_2) that spin when it moves, one blinking status light (Light)
+# ============================================================================
+def m_roomba():
+    TOP = mat('RoombaTopGrey', '#3a3c42', rough=0.35)
+    TOP2 = mat('RoombaTopRing', '#5a5e66', rough=0.3)
+    BUMP = mat('RoombaBumperBlack', '#151517', rough=0.6)
+    BIN = mat('RoombaBinGrey', '#26272b', rough=0.5)
+    BTN = mat('RoombaButtonPale', '#b9bec6', rough=0.4)
+    BRISTLE = mat('RoombaBristle', '#8a8f96', rough=0.9)
+    LIGHT = mat('RoombaLightCyan', '#4affd2', emit=7.0)
+    SENS = mat('RoombaSensorDark', '#0a0b0c', rough=0.15)
+    DUST = mat('RoombaDustFluff', '#6f6a64', rough=1.0)
+
+    body = Part('Body', (0, 0, 0.06), None, jit=0.0015)
+    body.lathe([(0.012, 0.29), (0.03, 0.31), (0.085, 0.31), (0.1, 0.29), (0.105, 0.2), (0.106, 0.0)], TOP,
+               sides=24, fm=lambda i, k: TOP2 if i == 3 else TOP)
+    body.lathe([(0.1, 0.12), (0.112, 0.12)], TOP2, sides=20, cap0=False, cap1=True)
+    # bumper: a thicker black band round the front half
+    rings = []
+    for z in (0.025, 0.09):
+        ring = []
+        for k in range(13):
+            a = pi + pi * k / 12
+            ring.append(V(math.cos(a) * 0.325, math.sin(a) * 0.325, z))
+        rings.append(ring)
+    inner = [[V(p.x * 0.95, p.y * 0.95, p.z) for p in rings[1]], [V(p.x * 0.95, p.y * 0.95, p.z) for p in rings[0]]]
+    body.rings(rings + inner, BUMP, closed=False, loop=True)
+    body.box(V(0, 0.2, 0.106), (0.22, 0.06, 0.006), BIN, j=0.0)                       # dust bin lid seam
+    body.box(V(0, 0.26, 0.06), (0.16, 0.04, 0.04), BIN, j=0.0)
+    body.ico(V(0.08, 0.29, 0.03), (0.04, 0.02, 0.02), DUST, sub=1, j=0.005)            # fluff stuck in the bin
+    body.lathe([(0.112, 0.045), (0.12, 0.04)], BTN, sides=12, center=(0, -0.02, 0))       # the big CLEAN button
+    body.ico(V(0, -0.255, 0.075), (0.05, 0.03, 0.018), SENS, sub=1, j=0.0)              # cliff/IR sensor window
+    for s in (1, -1):
+        body.ico(V(0.18 * s, -0.08, 0.012), (0.035, 0.06, 0.012), BUMP, sub=1, j=0.0)   # wheels peeking
+    lt = Part('Light', V(0, -0.12, 0.112), body, jit=0.0)
+    lt.ico(V(0, -0.12, 0.116), (0.025, 0.018, 0.012), LIGHT, sub=1, j=0.0)
+    for i, s in enumerate((1, -1)):
+        P = V(0.2 * s, -0.2, 0.012)
+        br = Part('Brush_%d' % (i + 1), P, body, jit=0.0)
+        br.lathe([(P.z - 0.004, 0.018), (P.z + 0.012, 0.014)], BUMP, sides=6, center=(P.x, P.y, 0))
+        for k in range(4):
+            a = 2 * pi * k / 4 + 0.3 * s
+            d = V(math.cos(a), math.sin(a), 0)
+            br.loft([P + d * 0.01, P + d * 0.08 + V(0, 0, -0.004), P + d * 0.13 + V(0.01 * s, 0, -0.008)],
+                    [0.005, 0.009, 0.004], BRISTLE, sides=3)
+
+
+# ============================================================================
+# 深夜没关的电视 crt — living-room boss: a big console TV in a sagging wooden cabinet on splayed
+# legs, its bent antenna like horns, the screen full of snow with two pale eyes in it (drawn by
+# the game shader), the speaker grille a mouth, two thick cables for arms
+# ============================================================================
+def m_crt():
+    WOOD = mat('ConsoleWalnut', '#3a2618', rough=0.7)
+    WOOD2 = mat('ConsoleWalnutDark', '#24170f', rough=0.75)
+    VENEER = mat('ConsoleVeneerPeel', '#5a3e28', rough=0.85)
+    BEZEL = mat('ConsoleBezelInk', '#141215', rough=0.45)
+    CLOTH = mat('SpeakerClothDark', '#2c2620', rough=1.0)
+    BRASS = mat('ConsoleBrass', '#8a6e3a', rough=0.45)
+    KNOB = mat('ConsoleKnobCream', '#b0a48a', rough=0.5)
+    METAL = mat('ConsoleChrome', '#9aa3ad', rough=0.3)
+    TOOTH = mat('SpeakerSlatPale', '#8e8574', rough=0.6)
+    SNOW = mat('TvStatic', '#cfe2ff', emit=3.0)
+    CORD = mat('CordBlack', '#101012', rough=0.6)
+    PLUGM = mat('PlugCream', '#b5ad98', rough=0.5)
+    PIN = mat('PlugBrassPin', '#b8964a', rough=0.35)
+    SPARK = mat('SparkBlueWhite', '#bfe4ff', emit=10.0)
+    LED = mat('ConsoleDialGlow', '#ffb24a', emit=4.0)
+
+    W, D = 0.86, 0.52
+    Z0, Z1 = 0.16, 0.92
+    body = Part('Body', (0, 0, 0.4), None, jit=0.003)
+    body.box(V(0, 0.02, (Z0 + Z1) / 2), (W, D, Z1 - Z0), WOOD)
+    body.box(V(0, 0.02, Z1 + 0.015), (W + 0.04, D + 0.04, 0.03), WOOD2, j=0.002)            # lid overhang
+    body.box(V(0, 0.02, Z0 - 0.01), (W + 0.02, D + 0.02, 0.025), WOOD2, j=0.002)
+    for sx in (1, -1):                                                              # splayed tapered legs
+        for sy in (1, -1):
+            top = V(0.36 * sx, 0.02 + 0.2 * sy, Z0)
+            body.loft([top, top + V(0.06 * sx, 0.05 * sy, -Z0 + 0.02), top + V(0.065 * sx, 0.055 * sy, -Z0)],
+                      [0.03, 0.018, 0.016], WOOD2, sides=5)
+            body.lathe([(0.0, 0.02), (0.035, 0.02)], BRASS, sides=5,
+                       center=(top.x + 0.065 * sx, top.y + 0.055 * sy, 0))
+    # peeled veneer and a ring stain on the lid
+    body.box(V(-0.3, -D / 2 + 0.019, 0.3), (0.12, 0.006, 0.1), VENEER, rot=(0, rad(8), 0), j=0.002)
+    body.box(V(W / 2 + 0.002, 0.1, 0.5), (0.006, 0.16, 0.08), VENEER, rot=(rad(-6), 0, 0), j=0.002)
+    body.torus(V(0.25, 0.1, Z1 + 0.032), 0.06, 0.006, VENEER, segs=10, sides=3)
+    # the screen bay: bezel, the bulging tube
+    SX, SZ, SW, SH = -0.08, 0.66, 0.56, 0.4
+    body.box(V(SX, -D / 2 + 0.01, SZ), (SW + 0.08, 0.02, SH + 0.08), BEZEL, j=0.0)
+    # control column on the right: dial with a warm glow, knobs, brass trim
+    CX = 0.33
+    body.box(V(CX, -D / 2 + 0.01, SZ), (0.14, 0.012, 0.44), WOOD2, j=0.0)
+    body.loft([V(CX, -D / 2, SZ + 0.12), V(CX, -D / 2 - 0.02, SZ + 0.12)], [0.05, 0.05], BRASS, sides=12)
+    body.disc(V(CX, -D / 2 - 0.021, SZ + 0.12), V(0, -1, 0), 0.042, LED, sides=12, j=0.0)
+    body.bar(V(CX, -D / 2 - 0.024, SZ + 0.12), V(CX + 0.03, -D / 2 - 0.024, SZ + 0.15), 0.003, BEZEL, sides=3, j=0.0)
+    for k, z in enumerate((SZ - 0.01, SZ - 0.1)):
+        P = V(CX, -D / 2, z)
+        body.loft([P, P + V(0, -0.04, 0)], [0.04, 0.036], KNOB, sides=8)
+        body.box(P + V(0, -0.042, 0), (0.01, 0.006, 0.06), WOOD2, rot=(0, rad(-20 + 80 * k), 0), j=0.0)
+    # speaker grille under the screen: dark cloth behind pale slats = a grinning mouth
+    GZ = 0.32
+    body.box(V(0, -D / 2 + 0.005, GZ), (W - 0.1, 0.012, 0.2), CLOTH, j=0.0)
+    for k in range(11):
+        x = -0.36 + 0.072 * k
+        h = 0.16 - 0.03 * abs(math.sin(k * 1.3))
+        body.box(V(x, -D / 2 - 0.006, GZ), (0.022, 0.014, h), TOOTH, j=0.002)
+    body.box(V(0, -D / 2 - 0.004, GZ + 0.11), (W - 0.08, 0.014, 0.02), BRASS, j=0.0)
+    body.box(V(0, -D / 2 - 0.004, GZ - 0.11), (W - 0.08, 0.014, 0.02), BRASS, j=0.0)
+
+    scr = Part('Screen', V(SX, -D / 2 - 0.0, SZ), body, jit=0.0)
+    _screen(scr, V(SX, -D / 2, SZ), SW, SH, 0.04, SNOW)
+
+    # bent rabbit-ear antenna like a pair of horns
+    A = V(-0.05, 0.06, Z1 + 0.03)
+    cr = Part('Crown', A, body, jit=0.001)
+    cr.lathe([(A.z, 0.1, 0.07), (A.z + 0.04, 0.085, 0.06), (A.z + 0.07, 0.035)], BEZEL, sides=10,
+             center=(A.x, A.y, 0))
+    for s in (1, -1):
+        b = A + V(0.03 * s, 0, 0.07)
+        pts = [b, b + V(0.12 * s, -0.02, 0.18), b + V(0.26 * s, -0.04, 0.3), b + V(0.36 * s, -0.08, 0.3),
+               b + V(0.42 * s, -0.12, 0.24)]
+        cr.loft(pts, [0.014, 0.012, 0.01, 0.008, 0.006], METAL, sides=5)
+        cr.ico(pts[-1], 0.018, METAL, sub=1, j=0.0)
+        cr.loft([b, b + V(0.03 * s, -0.005, 0.045)], [0.02, 0.018], BEZEL, sides=5)
+    # cables for arms: out of the back corners, round the sides, onto the floor in front
+    for s, nm in ((1, 'ArmL'), (-1, 'ArmR')):
+        S = V(0.42 * s, 0.2, 0.45)
+        arm = Part(nm, S, body, jit=0.0)
+        pts = [S, S + V(0.08 * s, -0.05, 0.02), S + V(0.16 * s, -0.25, -0.1), S + V(0.18 * s, -0.45, -0.3),
+               S + V(0.12 * s, -0.6, -0.43), S + V(0.05 * s, -0.72, -0.435)]
+        _cord(arm, pts, 0.026, CORD, sides=6)
+        arm.loft([S + V(-0.04 * s, 0.0, 0.0), S + V(0.03 * s, -0.02, 0.0)], [0.045, 0.035], BEZEL, sides=6)
+        d = (pts[-1] - pts[-2]).normalized()
+        if s > 0:
+            _plug(arm, pts[-1], d, PLUGM, PIN, w=0.09, L=0.1, h=0.05, pins=3, ground=True)
+        else:
+            _plug(arm, pts[-1], d, BEZEL, METAL, w=0.06, L=0.11, h=0.06, pins=2)
+        tip = pts[-1] + d * 0.2
+        for k in range(5):
+            a = 2 * pi * k / 5 + 0.4 * s
+            arm.bar(tip, tip + V(math.cos(a) * 0.06, -0.01, math.sin(a) * 0.05 + 0.02), 0.004, SPARK, sides=3)
+
+
+# ============================================================================
+# 插线板章鱼 octoplug — living-room boss: a power strip reared up like an octopus mantle, its
+# sockets running down the front like suckers, two glowing switch-lights for eyes, eight cords
+# for tentacles (Leg_1..Leg_8) curling on the floor, each ending in a plug
+# ============================================================================
+def m_octoplug():
+    from mathutils import Matrix
+    CASE = mat('StripPlasticCream', '#a39d8c', rough=0.5)
+    CASE2 = mat('StripPlasticShadow', '#6e6a5f', rough=0.55)
+    SOCK = mat('StripSocketDark', '#151416', rough=0.6)
+    SW = mat('StripSwitchRed', '#7a1a14', rough=0.4)
+    EYE = mat('EyeSwitchOrange', '#ff5a1e', emit=8.0)
+    SCORCH = mat('StripScorch', '#2a2220', rough=0.9)
+    CORD = mat('CordBlack', '#101012', rough=0.6)
+    CORD2 = mat('CordGreyOld', '#4a4a50', rough=0.6)
+    PLUGM = mat('PlugCream', '#b5ad98', rough=0.5)
+    PLUGD = mat('PlugBlack', '#1c1c1f', rough=0.5)
+    PIN = mat('PlugBrassPin', '#b8964a', rough=0.35)
+    SPARK = mat('SparkBlueWhite', '#bfe4ff', emit=10.0)
+
+    body = Part('Body', (0, 0, 0.3), None, jit=0.002)
+    # the knot of cords the strip sits on
+    for k in range(5):
+        a = 2 * pi * k / 5
+        body.torus(V(math.cos(a) * 0.05, math.sin(a) * 0.05, 0.08 + 0.03 * (k % 2)), 0.12, 0.022,
+                   CORD if k % 2 else CORD2, axis='Z', segs=10, sides=5, sa=1.0, sb=0.7)
+    body.ico(V(0, 0.02, 0.15), (0.13, 0.11, 0.08), CORD, sub=1, j=0.006)
+    # the strip: a tall rounded box leaning back, sockets down its front
+    n0 = len(body.bm.verts)
+    M0 = V(0, 0.03, 0.18)
+    Hh, Ww, Dd = 0.62, 0.2, 0.13
+    rings = []
+    for i, z in enumerate((0.0, 0.03, Hh - 0.04, Hh)):
+        sh = 0.8 if i in (0, 3) else 1.0
+        ring = []
+        for k in range(10):
+            a = 2 * pi * k / 10
+            ring.append(V(math.cos(a) * Ww / 2 * sh, M0.y + math.sin(a) * Dd / 2 * sh, M0.z + z))
+        rings.append(ring)
+    body.rings(rings, CASE, cap0=True, cap1=True, fm=lambda i, k: CASE2 if k in (2, 3, 4) else CASE)
+    fr = M0.y - Dd / 2 - 0.004
+    for k in range(5):                                                   # sockets (two pin holes + ground)
+        z = M0.z + 0.1 + 0.095 * k
+        body.disc(V(0, fr, z), V(0, -1, 0), 0.042, CASE2, sides=10, j=0.0)
+        for s in (1, -1):
+            body.box(V(0.016 * s, fr - 0.002, z + 0.004), (0.008, 0.004, 0.02), SOCK, j=0.0)
+        body.box(V(0, fr - 0.002, z - 0.02), (0.012, 0.004, 0.008), SOCK, j=0.0)
+    body.ico(V(0.05, fr + 0.004, M0.z + 0.2), (0.04, 0.01, 0.06), SCORCH, sub=1, j=0.003)    # burn mark
+    # switch-lights as eyes at the top
+    for s in (1, -1):
+        E = V(0.05 * s, fr - 0.004, M0.z + Hh - 0.08)
+        body.box(E, (0.06, 0.02, 0.05), SW, rot=(rad(-10 * s), 0, 0), j=0.0)
+        body.box(E + V(0, -0.012, 0.005), (0.045, 0.006, 0.03), EYE, j=0.0)
+    body.xf(list(body.bm.verts)[n0:], Matrix.Rotation(rad(-12), 3, 'X'), M0)   # lean back
+    # tentacles: cords fanning out on the floor, ends curling up, a plug on each
+    for k in range(8):
+        a = 2 * pi * k / 8 + pi / 8
+        d = V(math.cos(a), math.sin(a), 0)
+        n = V(-math.sin(a), math.cos(a), 0)
+        hip = V(0, 0.02, 0.1) + d * 0.1
+        lg = Part('Leg_%d' % (k + 1), hip, body, jit=0.0)
+        curl = 1 if k % 2 else -1
+        pts = [hip, hip + d * 0.12 + V(0, 0, -0.06), hip + d * 0.26 + V(0, 0, -0.08) + n * 0.03 * curl,
+               hip + d * 0.4 + V(0, 0, -0.08) + n * 0.08 * curl, hip + d * 0.5 + V(0, 0, -0.02) + n * 0.12 * curl,
+               hip + d * 0.52 + V(0, 0, 0.06) + n * 0.1 * curl]
+        for p in pts:
+            p.z = max(p.z, 0.022)
+        _cord(lg, pts, 0.02 - 0.0005 * k, CORD if k % 3 else CORD2, sides=5)
+        dd = (pts[-1] - pts[-2]).normalized()
+        dark = k % 2 == 0
+        _plug(lg, pts[-1], dd, PLUGD if dark else PLUGM, PIN, w=0.06, L=0.07, h=0.035, pins=3 if k % 3 == 0 else 2,
+              ground=k % 3 == 0)
+        if k in (1, 4, 6):
+            tip = pts[-1] + dd * 0.13
+            for q in range(3):
+                b = 2 * pi * q / 3 + k
+                lg.bar(tip, tip + V(math.cos(b) * 0.04, math.sin(b) * 0.04, 0.03), 0.003, SPARK, sides=3)
+
+
+# ============================================================================
+# 插头 plug — target object: a fat old mains adapter half pulled out of a floor socket, its
+# cord trailing off the tile, the pins sparking (Spark flickers in the game)
+# ============================================================================
+def m_plug():
+    PLATE = mat('FloorSocketBrass', '#6e5a34', rough=0.45)
+    PLATE2 = mat('FloorSocketDark', '#2a241c', rough=0.6)
+    CASE = mat('PlugCream', '#b5ad98', rough=0.5)
+    CASE2 = mat('PlugCreamShadow', '#7d776a', rough=0.55)
+    SCORCH = mat('PlugScorch', '#2a1e18', rough=0.9)
+    PIN = mat('PlugBrassPin', '#b8964a', rough=0.35)
+    CORD = mat('CordBlack', '#101012', rough=0.6)
+    SPARK = mat('SparkBlueWhite', '#bfe4ff', emit=10.0)
+    SPARK2 = mat('SparkYellow', '#ffe27a', emit=8.0)
+
+    body = Part('Body', (0, 0, 0.2), None, jit=0.002)
+    body.box(V(0, 0, 0.03), (0.42, 0.42, 0.06), PLATE2, j=0.002)
+    body.box(V(0, 0, 0.063), (0.36, 0.36, 0.008), PLATE, j=0.0)
+    for sx in (1, -1):
+        for sy in (1, -1):
+            body.ico(V(0.15 * sx, 0.15 * sy, 0.068), (0.014, 0.014, 0.005), PLATE2, sub=0, j=0.0)   # screws
+    body.box(V(0.0, 0.0, 0.069), (0.2, 0.2, 0.004), PLATE2, j=0.0)                         # socket face
+    body.ico(V(-0.09, 0.08, 0.07), (0.07, 0.05, 0.003), SCORCH, sub=1, j=0.0)
+    # the adapter, tilted and half pulled out: pins showing in the gap
+    from mathutils import Matrix
+    G = V(0, 0, 0.13)
+    for s in (1, -1):
+        body.bar(V(0.045 * s, 0.0, 0.07), V(0.045 * s, 0.0, 0.15), 0.012, PIN, sides=4, j=0.0)
+    body.bar(V(0, 0.03, 0.07), V(0, 0.03, 0.15), 0.012, PIN, sides=4, j=0.0)
+    blk = V(0, 0, 0.3)
+    n0 = len(body.bm.verts)
+    body.box(blk, (0.26, 0.2, 0.3), CASE, j=0.002)
+    body.box(blk + V(0, 0, 0.16), (0.24, 0.18, 0.03), CASE2, j=0.002)
+    for k in range(4):                                                      # grip ribs
+        body.box(V(0.131, 0, 0.22 + 0.04 * k), (0.008, 0.16, 0.012), CASE2, j=0.0)
+        body.box(V(-0.131, 0, 0.22 + 0.04 * k), (0.008, 0.16, 0.012), CASE2, j=0.0)
+    body.ico(V(0.06, -0.101, 0.2), (0.06, 0.004, 0.04), SCORCH, sub=1, j=0.0)
+    body.box(V(0, -0.101, 0.38), (0.1, 0.004, 0.03), CASE2, j=0.0)                         # rating label
+    body.xf(list(body.bm.verts)[n0:], Matrix.Rotation(rad(9), 3, 'Y') @ Matrix.Rotation(rad(-6), 3, 'X'), G)
+    # cord out of the top, a loop, down onto the floor and away off the tile
+    cd = Part('Cord', V(0.03, 0.02, 0.47), body, jit=0.0)
+    pts = [V(0.03, 0.02, 0.47), V(0.05, 0.04, 0.55), V(0.12, 0.12, 0.58), V(0.22, 0.2, 0.5), V(0.28, 0.26, 0.3),
+           V(0.3, 0.3, 0.1), V(0.34, 0.36, 0.02), V(0.44, 0.44, 0.02), V(0.52, 0.5, 0.02)]
+    cd.loft([V(0.03, 0.02, 0.45), V(0.03, 0.02, 0.5)], [0.035, 0.025], CASE2, sides=6)
+    _cord(cd, pts, 0.017, CORD, sides=6)
+    # sparks in the gap
+    sp = Part('Spark', V(0.0, -0.06, 0.12), body, jit=0.0)
+    for k in range(7):
+        a = 2 * pi * k / 7
+        d = V(math.cos(a), -0.6, math.sin(a) * 0.8 + 0.3).normalized()
+        b = V(0.0, -0.06, 0.12)
+        L = 0.07 + 0.04 * (k % 3)
+        mid = b + d * L * 0.5 + V(0.01 * (k % 2), 0, 0.01)
+        sp.bar(b, mid, 0.004, SPARK, sides=3, j=0.0)
+        sp.bar(mid, b + d * L, 0.003, SPARK2 if k % 2 else SPARK, sides=3, j=0.0)
+    sp.ico(V(0.0, -0.06, 0.12), 0.02, SPARK, sub=1, j=0.0)
+
+
+# ============================================================================
+# 沙发里的大家伙 sofa — living-room boss: an old sagging sofa; the seat cushions lift like a jaw
+# (JawU) on a dark maw with teeth and two eyes; the rolled arms are paws with claws (ArmL/ArmR);
+# coins, a hair clip and the lost remote stuck in the cracks
+# ============================================================================
+def m_sofa():
+    from mathutils import Matrix
+    FAB = mat('SofaVelvetMoss', '#3c4234', rough=0.95)
+    FAB2 = mat('SofaVelvetShadow', '#272b22', rough=0.95)
+    FAB3 = mat('SofaVelvetWorn', '#5a5e48', rough=0.95)
+    WOOD = mat('SofaLegWood', '#24170f', rough=0.7)
+    VOID = mat('FaceVoid', '#050405')
+    GUM = mat('SofaMawRed', '#3a1418', rough=0.7)
+    TOOTH = mat('SofaToothSpring', '#a8a090', rough=0.5)
+    BTN = mat('SofaButtonBrass', '#8a6e3a', rough=0.45)
+    COIN = mat('CoinGold', '#c8a24a', rough=0.35)
+    COIN2 = mat('CoinSilver', '#a8aeb4', rough=0.35)
+    REM = mat('RemoteShell', '#232327', rough=0.45)
+    REMB = mat('RemoteRubberPale', '#a8a8ae', rough=0.9)
+    EYE = mat('EyeSofaYellow', '#ffd24a', emit=7.0)
+    CLAW = mat('SofaClawPale', '#b4ac98', rough=0.5)
+
+    W, D = 0.96, 0.6
+    body = Part('Body', (0, 0, 0.25), None, jit=0.006)
+    body.box(V(0, 0.0, 0.12), (W, D, 0.16), FAB2, j=0.004)                       # base frame (skirt)
+    body.box(V(0, -D / 2 + 0.01, 0.1), (W + 0.01, 0.03, 0.12), FAB, j=0.004)
+    for sx in (1, -1):
+        for sy in (1, -1):
+            body.lathe([(0.0, 0.022), (0.04, 0.03)], WOOD, sides=6, center=(0.42 * sx, 0.24 * sy, 0))
+    # backrest: sagging, two fat back cushions, brass tufting buttons
+    body.box(V(0, D / 2 - 0.07, 0.48), (W, 0.14, 0.5), FAB, j=0.004)
+    body.ico(V(0, D / 2 - 0.07, 0.74), (W / 2, 0.08, 0.04), FAB, sub=2, j=0.004)
+    for s in (1, -1):
+        body.ico(V(0.22 * s, D / 2 - 0.17, 0.5), (0.22, 0.08, 0.17), FAB3 if s > 0 else FAB, sub=2, j=0.01)
+        for z in (0.44, 0.58):
+            body.ico(V(0.22 * s + 0.06, D / 2 - 0.25, z), 0.012, BTN, sub=0, j=0.0)
+            body.ico(V(0.22 * s - 0.06, D / 2 - 0.25, z), 0.012, BTN, sub=0, j=0.0)
+    body.ico(V(0.33, D / 2 - 0.25, 0.4), (0.06, 0.01, 0.04), FAB2, sub=1, j=0.0)    # a worn patch
+    # the maw: dark hollow with lower teeth (springs) along the front rail, two eyes deep inside
+    body.box(V(0, -0.02, 0.21), (W - 0.2, D - 0.2, 0.02), VOID, j=0.0)
+    body.box(V(0, 0.03, 0.25), (W - 0.2, 0.06, 0.08), GUM, j=0.0)
+    for k in range(10):
+        x = -0.34 + 0.0755 * k
+        body.cone(V(x, -D / 2 + 0.06, 0.2), V(x + 0.005, -D / 2 + 0.065, 0.27 + 0.02 * (k % 2)), 0.018, TOOTH,
+                  sides=4)
+    for s in (1, -1):
+        E = V(0.13 * s, -0.06, 0.3)
+        body.ico(E, (0.065, 0.02, 0.04), VOID, sub=1, j=0.0)
+        body.ico(E + V(0, -0.014, 0), (0.05, 0.014, 0.024), EYE, sub=1, rot=(0, rad(14 * s), 0), j=0.0)
+    # things stuck in the cracks: coins, the lost remote, a hair clip
+    for (p, m, r) in ((V(-0.34, -D / 2 + 0.07, 0.23), COIN, (0, rad(70), rad(20))),
+                      (V(0.2, 0.05, 0.215), COIN2, (rad(40), 0, 0)), (V(-0.05, -0.18, 0.205), COIN, (0, 0, 0))):
+        body.lathe([(-0.004, 0.028), (0.004, 0.028)], m, sides=10,
+                   pfn=lambda i, k, t, pp, p=p, r=r: p + Euler(r).to_matrix() @ pp, j=0.0)
+    body.box(V(0.4, -0.02, 0.32), (0.06, 0.24, 0.03), REM, rot=(rad(30), rad(70), 0), j=0.0)
+    for k in range(3):
+        body.box(V(0.4 + 0.012, -0.08 + 0.05 * k, 0.32 + 0.03 * k), (0.03, 0.02, 0.02), REMB, rot=(rad(30), rad(70), 0),
+                 j=0.0)
+
+    # the seat cushions: the upper jaw, hinged at the back of the seat, lifted
+    hinge = V(0, D / 2 - 0.15, 0.3)
+    jaw = Part('JawU', hinge, body, jit=0.006)
+    for s in (1, -1):
+        jaw.ico(V(0.205 * s, -0.08, 0.3), (0.21, 0.23, 0.07), FAB if s > 0 else FAB3, sub=2)
+        jaw.ico(V(0.205 * s, -0.08, 0.255), (0.2, 0.22, 0.03), FAB2, sub=1, j=0.002)
+    for k in range(9):                                                      # upper teeth under the front lip
+        x = -0.32 + 0.08 * k
+        jaw.cone(V(x, -0.28, 0.255), V(x, -0.285, 0.19 - 0.015 * (k % 2)), 0.016, TOOTH, sides=4)
+    jaw.ico(V(-0.1, -0.31, 0.3), (0.06, 0.012, 0.04), FAB2, sub=1, j=0.0)   # a pressed-in dent
+    jaw.xf(jaw.bm.verts[:], Matrix.Rotation(rad(-30), 3, 'X'), hinge)
+
+    # rolled arms = paws reaching forward, claws on the floor in front
+    for s, nm in ((1, 'ArmL'), (-1, 'ArmR')):
+        S = V((W / 2 - 0.06) * s, D / 2 - 0.08, 0.3)
+        arm = Part(nm, S, body, jit=0.006)
+        arm.box(V((W / 2 - 0.06) * s, 0.0, 0.25), (0.13, D - 0.06, 0.3), FAB, j=0.004)
+        arm.loft([V((W / 2 - 0.06) * s, D / 2 - 0.02, 0.42), V((W / 2 - 0.06) * s, -D / 2 - 0.02, 0.42)],
+                 [(0.085, 0.06), (0.085, 0.06)], FAB3 if s > 0 else FAB, sides=8)
+        P = V((W / 2 - 0.05) * s, -D / 2 - 0.06, 0.1)
+        arm.loft([V((W / 2 - 0.06) * s, -D / 2 + 0.02, 0.4), P + V(0, 0.02, 0.12), P], [(0.08, 0.06), 0.075, 0.07],
+                 FAB, sides=7)
+        arm.ico(P + V(0, -0.04, -0.04), (0.09, 0.09, 0.06), FAB2, sub=1)
+        for kk in (-1, 0, 1):
+            c = P + V(0.045 * kk, -0.11, -0.06)
+            arm.loft([c + V(0, 0.03, 0.02), c, c + V(0, -0.045, -0.03)], [0.018, 0.012, 0.0], CLAW, sides=4, j=0.0)
+        arm.ico(V((W / 2 - 0.06) * s, -D / 2 - 0.035, 0.42), 0.014, BTN, sub=0, j=0.0)
+
+
+FOES.update({'tv': m_tv, 'floorfan': m_floorfan, 'remote': m_remote, 'mouse': m_mouse, 'roomba': m_roomba, 'crt': m_crt,
+             'octoplug': m_octoplug, 'plug': m_plug, 'sofa': m_sofa})
+FOE_PARTS.update({
+    'tv': ['Body', 'Screen', 'Antenna'],
+    'floorfan': ['Body', 'Head', 'Blades'],
+    'remote': ['Body', 'Leg_1', 'Leg_2', 'Leg_3', 'Leg_4'],
+    'mouse': ['Body', 'Wheel', 'Tail'],
+    'roomba': ['Body', 'Light', 'Brush_1', 'Brush_2'],
+    'crt': ['Body', 'Screen', 'Crown', 'ArmL', 'ArmR'],
+    'octoplug': ['Body'] + ['Leg_%d' % i for i in range(1, 9)],
+    'plug': ['Body', 'Cord', 'Spark'],
+    'sofa': ['Body', 'JawU', 'ArmL', 'ArmR'],
+})
+
+
+# ============================================================================
 # Basement (地下室, cold + water) — "冷，而且门只能从外面开". A dark basement with a boiler, a chest
 # freezer, a washing machine and leaking pipes. Wet sheen, frost and cold blue light are the pale parts.
 # ============================================================================

@@ -1,0 +1,99 @@
+{
+ "schema": 2,
+ "id": "boss_sofa",
+ "room": "",
+ "room_type": "living",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "沙发",
+ "sub": "被拽进坐垫里，再被弹出去。沙发两边各有一台电视：弹飞的人会钻进去。",
+ "music_base": 2,
+ "map": [
+  "##S..S##",
+  "........",
+  ".T....T.",
+  "S......S",
+  "...,,...",
+  ".#....#.",
+  "........",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {},
+ "devices": {
+  "1,2": {
+   "face": [
+    1,
+    0
+   ],
+   "drift": [
+    0,
+    1
+   ]
+  },
+  "6,2": {
+   "face": [
+    -1,
+    0
+   ],
+   "drift": [
+    0,
+    1
+   ]
+  }
+ }
+}

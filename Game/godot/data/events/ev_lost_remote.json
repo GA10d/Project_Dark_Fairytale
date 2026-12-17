@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "id": "ev_lost_remote",
+ "title": "找不到的遥控器",
+ "rooms": [
+  "living"
+ ],
+ "room_weight": {},
+ "tags": [
+  "loot"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "遥控器又不见了。沙发坐垫底下黑黑的，伸手进去能摸到硬币、发卡、还有一个一闪一闪的红点。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把坐垫全掀开",
+   "preview": "+25 金；下一场开局多 1 只遥控器",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "remote",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "不找了，拍电视",
+   "preview": "得到 1 件遗物（普通）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common"
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "坐着发呆",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让风把坐垫全吹起来",
+   "preview": "25 金，不惊动坐垫底下的东西",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "风"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

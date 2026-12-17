@@ -1,0 +1,103 @@
+{
+ "schema": 1,
+ "id": "ev_fish_tank",
+ "title": "漏水的鱼缸",
+ "rooms": [
+  "living"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "鱼缸裂了一道缝，水顺着电视柜流了一地。气泵还插在插线板上嗡嗡地响，水正往插线板那边淌。",
+ "options": [
+  {
+   "id": "A",
+   "text": "踩着水过去",
+   "preview": "下一场开局 6 格空地变成水洼，1 格变成插线板",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 6,
+       "where": "empty"
+      },
+      {
+       "op": "ground_add",
+       "ground": "插线板",
+       "n": 1,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拔掉气泵、擦干",
+   "preview": "−10 金；下一场开局只多 2 格水洼",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 2,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 10
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把鱼捞出来养",
+   "preview": "+1 安稳度；水属性的怪物下一场开局护盾 2",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "$elem:水",
+       "status": "shield",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "水"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

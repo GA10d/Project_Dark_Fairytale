@@ -2302,6 +2302,362 @@ ROOF_PROPS = {'roof_chimney': roof_chimney, 'roof_antenna': roof_antenna, 'roof_
               'roof_snowdrift': roof_snowdrift, 'roof_nest': roof_nest}
 
 
+# ================================================================== LIVING ROOM 客厅（电 / 风）
+def cable(p, pts, r, m, sides=5):
+    """a loose cable along pts"""
+    p.loft([V(*q) for q in pts], [r] * len(pts), m, sides, j=0)
+
+
+def books(p, x0, x1, y, z, depth, ms, seed=0, lean_last=True):
+    """a row of books standing on a shelf at height z, from x0 to x1"""
+    rnd = random.Random(seed)
+    x = x0
+    i = 0
+    while x < x1 - .03:
+        t = rnd.uniform(.03, .065)
+        hh = rnd.uniform(.18, .27)
+        if x + t > x1:
+            break
+        p.box((x + t / 2, y, z + hh / 2), (t, depth * rnd.uniform(.8, 1.0), hh), ms[(i * 7 + seed) % len(ms)], j=0)
+        x += t + .004
+        i += 1
+    return x
+
+
+def living():
+    w, h = W8, H
+    paper = mat('LivingPaper', '263046')
+    stripe = mat('LivingStripe', '2E3A54')
+    panel = mat('LivingWainscot', '2A2220')
+    trim = mat('LivingTrim', '4A3A30')
+    oak = mat('LivingOak', '3A2A20')
+    oak2 = mat('LivingOakDark', '261A14')
+    glass = mat('NightSky', '902734', .42)
+    curtain = mat('CurtainNavy', '1E2840')
+    curtain2 = mat('CurtainNavyFold', '2C3A5A')
+    brass = mat('LivingBrass', 'B08A4A', rough=.35)
+    doorlight = mat('Nightlight', 'FFAD54', .96)
+    shadow = mat('Caulk', '1B1C2A')
+    bark = mat('Sycamore', '100F20')
+    tvcase = mat('ConsoleWalnut', '3A2618', rough=.6)
+    bezel = mat('TvBezelInk', '121113', rough=.45)
+    static = mat('TvStatic', 'CFE2FF', 3.0)
+    vcr = mat('VcrBlack', '18181B', rough=.4)
+    clock = mat('VcrClockGreen', '6AFF9A', 4.0)
+    cord = mat('CordBlack', '101012', rough=.6)
+    photo = mat('PhotoSepia', '8A7A62')
+    photo2 = mat('PhotoBlue', '4A5A72')
+    socket = mat('SocketCream', '9E9682', rough=.45)
+    plugm = mat('PlugCream', 'B5AD98', rough=.5)
+    rad_m = mat('RadiatorIron', '3A3C42', rough=.45)
+    face = mat('ClockFace', 'D8CFB4', .15)
+    hand = mat('ClockHand', '1B1C2A')
+    bk = [mat('BookRed', '5A2224'), mat('BookGreen', '2C4232'), mat('BookBlue', '2A3650'), mat('BookOchre', '7A5A2A'),
+          mat('BookCream', '9A8E72'), mat('BookBrown', '4A3022')]
+    for side in range(4):
+        p = wall_part(side, 1701)
+        plaque(p, 0, 0, h / 2, w * 2 + .15, .162, h, paper)
+        # wallpaper: thin vertical stripes above the dado rail
+        for k in range(-26, 27):
+            x = k * .2
+            if abs(x) < w - .05:
+                plaque(p, x, .085, 2.45, .05, .01, 2.3, stripe)
+        # dado: dark panelling to 1.1 m, rail, skirting
+        plaque(p, 0, .095, .55, 2 * w, .03, 1.1, panel)
+        plaque(p, 0, .12, 1.12, 2 * w, .07, .06, trim)
+        plaque(p, 0, .12, .07, 2 * w, .06, .14, oak2)
+        plaque(p, 0, .08, h - .1, 2 * w, .22, .2, trim)          # cornice
+        for k in range(-6, 7):
+            frame(p, k * .82, .56, .62, .78, .11, trim, panel, bar=.03)
+        if side == 0:
+            # bay window on the moon wall, heavy navy drapes drawn almost shut, a gap of moonlight
+            sash(p, .12, 2.05, 2.2, 2.2, .1, oak, glass, cols=3, rows=3)
+            branches(p, .12, 1.0, 3.1, .9, .14, bark, 2)
+            plaque(p, .12, .22, .98, 2.5, .32, .06, oak)              # sill
+            for s in [-1, 1]:
+                q = []
+                for k, (z, b, off) in enumerate([(.0, .7, .05), (.6, .62, .05), (1.6, .66, .0), (2.6, .7, .0), (3.4, .72, -.02)]):
+                    q.append([V(.12 + s * (.62 + b * (i / 12 - .5) + off), -.3 + .07 * cos(i * pi * .8), z) for i in range(13)])
+                p.rings(q, curtain, closed=False, tri=True, j=.006)
+                for k in range(5):
+                    a = q[k][2]
+                    p.bar(a + V(0, -.02, 0), a + V(0, -.02, .5 if k < 4 else .1), .02, curtain2, 4, j=0)
+            p.box((.12, -.3, 3.45), (2.9, .26, .3), curtain2, j=0)        # pelmet
+            rod(p, -1.4, 3.3, 1.64, 3.3, .025, brass, .26)
+            # radiator under the sill
+            for k in range(12):
+                p.box((.12 - .66 + k * .12, -.2, .5), (.07, .1, .7), rad_m, j=0)
+            p.box((.12, -.2, .14), (1.5, .08, .04), rad_m, j=0)
+            p.box((.12, -.2, .86), (1.5, .08, .04), rad_m, j=0)
+        elif side == 1:
+            # the TV wall: a console with the TV left on, snow on the screen, the VCR blinking 12:00
+            T = V(-.9, -.4, 0)
+            p.box((T.x, T.y, .32), (1.9, .55, .6), tvcase, j=0)
+            p.box((T.x, T.y, .64), (1.96, .6, .04), oak2, j=0)
+            for s in [-1, 1]:
+                plaque(p, T.x + s * .48, .68, .32, .86, .02, .5, oak2)
+                p.ico((T.x + s * .1, -.69, .32), .02, brass, 1, j=0)
+            p.box((T.x - .45, T.y - .05, .74), (.62, .4, .14), vcr, j=0)       # VCR
+            p.box((T.x - .55, T.y - .255, .76), (.22, .01, .05), shadow, j=0)
+            for k, x in enumerate([-.33, -.29, -.25, -.19]):                     # "12:00"
+                p.box((T.x + x, T.y - .256, .77), (.025, .01, .035), clock, j=0)
+            # the set itself, a big tube in a walnut box
+            C = V(T.x + .25, T.y + .05, 1.18)
+            p.box((C.x, C.y, C.z), (1.0, .55, .8), tvcase, j=0)
+            p.box((C.x, C.y + .2, C.z + .05), (.7, .5, .55), tvcase, j=0)
+            p.box((C.x - .1, C.y - .28, C.z), (.74, .02, .6), bezel, j=0)
+            p.box((C.x - .1, C.y - .292, C.z), (.64, .01, .5), static, j=0)       # 雪花屏 (TvStatic → static shader)
+            for k, z in enumerate([C.z + .2, C.z + .05]):
+                p.loft([(C.x + .38, C.y - .28, z), (C.x + .38, C.y - .32, z)], [.035, .032], mat('KnobCream', 'B0A48A'), 8, j=0)
+            for s in [-1, 1]:
+                p.loft([(C.x + s * .05, C.y, C.z + .4), (C.x + s * .3, C.y - .05, C.z + .85)], [.008, .005], brass, 4, j=0)
+            # cables: from the back, down the console side and out across the floor (the board edge)
+            cable(p, [(T.x + .95, -.1, .5), (T.x + 1.05, -.2, .2), (T.x + 1.12, -.5, .02), (T.x + 1.1, -.9, .02),
+                      (T.x + 1.35, -1.2, .02)], .022, cord)
+            cable(p, [(T.x - .95, -.1, .5), (T.x - 1.05, -.25, .1), (T.x - 1.2, -.6, .02), (T.x - 1.0, -1.0, .02),
+                      (T.x - 1.3, -1.25, .02)], .02, cord)
+            # wall socket with a fat adapter and three plugs
+            plaque(p, .55, .1, .3, .16, .02, .22, socket)
+            p.box((.55, -.16, .3), (.14, .12, .2), plugm, j=0)
+            for k in range(3):
+                cable(p, [(.5 + .05 * k, -.22, .22), (.48 + .07 * k, -.3, .06), (.4 + .12 * k, -.5, .02), (.2 + .25 * k, -.8, .02)],
+                      .016, cord)
+            # family photos above, one hanging crooked; a wall clock
+            for i, (x, z, a, b, tl) in enumerate([(-1.7, 2.3, .35, .45, .0), (-1.2, 2.45, .3, .3, .06), (-.6, 2.35, .4, .5, -.03),
+                                                 (.0, 2.5, .3, .4, .12), (.45, 2.3, .25, .3, 0)]):
+                picture(p, x, z, a, b, .1, trim if i % 2 else brass, photo if i % 2 else photo2, tl)
+            p.disc((-.9, -.12, 3.05), (0, -1, 0), .2, face, 16)
+            p.torus((-.9, -.12, 3.05), .21, .025, brass, 'Y', 16)
+            rod(p, -.9, 3.05, -.9, 3.18, .01, hand, .14)
+            rod(p, -.9, 3.05, -.8, 2.98, .01, hand, .14)
+            door(p, 2.4, oak, mat('DoorTrimCream', '8A7E68'), doorlight, brass, w=1.0, h=2.35, ajar=-.6)
+        elif side == 2:
+            # built-in bookcase with a reading lamp on it
+            X = -1.2
+            p.box((X, -.2, 1.15), (2.0, .4, 2.3), oak2, j=0)
+            for k in range(5):
+                z = .12 + k * .46
+                p.box((X, -.22, z), (1.92, .38, .03), oak, j=0)
+                if k < 4:
+                    books(p, X - .9, X + .9 - (.3 if k == 2 else 0), -.24, z + .015, .3, bk, seed=k * 5 + 1)
+            p.box((X, -.22, 2.32), (2.08, .44, .06), trim, j=0)
+            for s in [-1, 1]:
+                p.box((X + s * .98, -.22, 1.15), (.05, .42, 2.3), oak, j=0)
+            p.lathe([(1.07, .07), (1.12, .05), (1.25, .02)], brass, 8, center=(X + .7, -.25, 0))
+            p.lathe([(1.25, .14), (1.42, .08)], mat('LampShadeWarm', 'E8B878', 1.1), 10, center=(X + .7, -.25, 0), cap0=False, cap1=False)
+            picture(p, 1.6, 2.1, .8, .6, .1, brass, mat('PaintingSea', '2A3A4A'), .02)
+            plaque(p, 1.6, .1, .3, .16, .02, .22, socket)
+            p.box((1.6, -.15, .3), (.12, .1, .18), plugm, j=0)
+            cable(p, [(1.6, -.2, .22), (1.55, -.3, .05), (1.3, -.6, .02), (1.0, -.9, .02)], .016, cord)
+        else:
+            # south wall: a sideboard with a mirror over it
+            p.box((0, -.25, .45), (1.8, .45, .9), oak, j=0)
+            p.box((0, -.25, .92), (1.9, .5, .04), oak2, j=0)
+            for s in [-1, 1]:
+                plaque(p, s * .45, .48, .45, .8, .02, .7, oak2)
+            p.disc((0, -.1, 1.8), (0, -1, 0), (.55, .4), mat('Mirror', '779BA5', .14, rough=.14), 18)
+            p.torus((0, -.12, 1.8), .56, .04, brass, 'Y', 18, sb=.75)
+            door(p, -2.6, oak, trim, doorlight, brass, w=.95, h=2.25)
+        place_wall(p, side)
+
+
+# ------------------------------------------------------------------ living-room props
+def liv_sofa(p):
+    cloth = mat('LoveseatRust', '5A3328')
+    cloth2 = mat('LoveseatRustShade', '42241C')
+    wood = mat('LivingOakDark', '261A14')
+    throw = mat('ThrowCrochet', '8A7A52')
+    throw2 = mat('ThrowCrochetB', '3A5A5A')
+    cush = mat('CushionMustard', '8A6A2A')
+    for s in [-1, 1]:
+        for t in [-1, 1]:
+            p.cone((s * .38, t * .24, .1), (s * .39, t * .25, 0), .03, wood, 5)
+    p.box((0, .02, .22), (.86, .58, .2), cloth2)
+    for s in [-1, 1]:
+        p.ico((s * .19, -.04, .36), (.2, .27, .07), cloth, 2)                   # seat cushions, sagging
+    p.box((0, .24, .6), (.84, .14, .6), cloth2)
+    for s in [-1, 1]:
+        p.ico((s * .2, .16, .58), (.2, .07, .2), cloth, 2)                      # back cushions
+        p.box((s * .41, .0, .38), (.1, .6, .3), cloth)                           # arms
+        p.loft([(s * .41, .3, .54), (s * .41, -.3, .54)], [(.07, .05), (.07, .05)], cloth, 8, j=0)
+    p.ico((.28, .1, .5), (.12, .06, .12), cush, 1)                              # a scatter cushion
+    # crocheted throw over the back and one arm, squares in two colours
+    q = [[V(x, y, z) for x in [-.42, -.2, 0, .2, .42]] for y, z in [(.32, .9), (.28, .93), (.2, .78), (.15, .6)]]
+    p.rings(q, throw, closed=False, tri=True, fm=lambda i, k: throw2 if (i + int(k)) % 2 else throw)
+    p.box((-.42, -.05, .52), (.12, .4, .03), throw2, rot=(0, -.2, 0))
+
+
+def liv_bookshelf(p):
+    wood = mat('LivingOak', '3A2A20')
+    wood2 = mat('LivingOakDark', '261A14')
+    bk = [mat('BookRed', '5A2224'), mat('BookGreen', '2C4232'), mat('BookBlue', '2A3650'), mat('BookOchre', '7A5A2A'),
+          mat('BookCream', '9A8E72'), mat('BookBrown', '4A3022')]
+    globe_glass = mat('SnowGlobe', 'B8D0E8', .25, alpha=.6)
+    frame_m = mat('LivingBrass', 'B08A4A', rough=.35)
+    p.box((0, .12, .9), (.84, .04, 1.8), wood2)
+    for s in [-1, 1]:
+        p.box((s * .4, 0, .9), (.04, .3, 1.8), wood)
+    for k in range(5):
+        z = .04 + k * .44
+        p.box((0, 0, z), (.8, .3, .03), wood)
+        if k < 4:
+            end = books(p, -.37, .37 - (.22 if k == 1 else 0), .0, z + .015, .24, bk, seed=k * 3 + 7)
+            if k == 1:
+                p.ico((.25, -.02, z + .07), .055, globe_glass, 2)                 # a snow globe
+                p.lathe([(z + .015, .05), (z + .04, .045)], wood2, 8, center=(.25, -.02, 0))
+            if k == 3:
+                n0 = mark(p)
+                p.box((.28, -.02, z + .13), (.1, .02, .14), frame_m)
+                turn(p, n0, Matrix.Rotation(-.2, 3, 'X'), (.28, -.02, z + .06))
+    p.box((0, 0, 1.79), (.86, .34, .04), wood2)
+    # a couple of books fallen out on the floor
+    p.box((-.1, -.3, .02), (.18, .24, .035), bk[2], rot=(0, 0, .4))
+    p.box((.12, -.32, .03), (.16, .22, .03), bk[0], rot=(.08, 0, -.3))
+
+
+def liv_tvstand(p):
+    wood = mat('LivingOak', '3A2A20')
+    wood2 = mat('LivingOakDark', '261A14')
+    case = mat('TvCaseBrown', '2E2620', rough=.55)
+    case2 = mat('TvCaseDark', '1B1715', rough=.6)
+    screen = mat('TvScreenOff', '1A2228', rough=.08)
+    glint = mat('TvScreenGlint', '6A7A8A', rough=.05)
+    metal = mat('TvChrome', '9AA3AD', rough=.3)
+    vcr = mat('VcrBlack', '18181B', rough=.4)
+    cord = mat('CordBlack', '101012', rough=.6)
+    tape = mat('VhsTape', '141414', rough=.4)
+    label = mat('VhsLabel', 'B8B09A')
+    knob = mat('KnobCream', 'B0A48A')
+    # low cabinet with two doors and an open shelf
+    p.box((0, 0, .26), (.86, .46, .44), wood)
+    p.box((0, 0, .5), (.9, .5, .04), wood2)
+    for s in [-1, 1]:
+        p.cone((s * .38, -.18, .06), (s * .4, -.2, 0), .025, wood2, 4)
+        p.cone((s * .38, .18, .06), (s * .4, .2, 0), .025, wood2, 4)
+    p.box((0, -.231, .3), (.8, .01, .3), wood2)
+    p.box((0, -.2, .17), (.78, .08, .02), wood2)
+    p.box((-.15, -.18, .28), (.36, .2, .08), vcr)                               # VCR on the shelf
+    for k in range(3):
+        p.box((.2 + k * .05, -.12, .3), (.035, .2, .12), tape)                  # tapes
+        p.box((.2 + k * .05, -.221, .3), (.036, .005, .08), label)
+    # the TV, switched off: a dark glassy screen with a pale glint
+    C = V(0, .02, .78)
+    p.box(C, (.62, .46, .5), case)
+    p.lathe([(C.z - .2, .2, .16, .25), (C.z + .2, .2, .16, .25)], case2, 4, phase=pi / 4)
+    p.box((C.x - .07, C.y - .232, C.z), (.44, .01, .38), case2)
+    p.box((C.x - .07, C.y - .24, C.z), (.38, .01, .32), screen)
+    p.bar((C.x - .2, C.y - .246, C.z + .1), (C.x - .06, C.y - .246, C.z + .14), .008, glint, 3)
+    for k, z in enumerate([C.z + .1, C.z - .02]):
+        p.loft([(C.x + .23, C.y - .232, z), (C.x + .23, C.y - .26, z)], [.03, .028], knob, 8, j=0)
+    for s, d in [(1, V(.5, .1, 1)), (-1, V(-.7, .05, .8))]:
+        d = d.normalized()
+        b = C + V(0, .05, .25)
+        p.lathe([(b.z, .05), (b.z + .04, .02)], case2, 8, center=(b.x, b.y, 0))
+        p.loft([b + V(0, 0, .03), b + d * .42], [.006, .004], metal, 4, j=0)
+        p.ico(b + d * .42, .012, metal, 1, j=0)
+    # cables spilling off the back onto the floor
+    cable(p, [(.15, .23, .7), (.25, .3, .4), (.3, .35, .05), (.38, .42, .02), (.45, .38, .02)], .015, cord)
+    cable(p, [(-.2, .23, .25), (-.3, .32, .05), (-.42, .3, .02), (-.44, .1, .02), (-.45, -.2, .02)], .013, cord)
+
+
+def liv_armchair(p):
+    wood = mat('LivingOakDark', '261A14')
+    cloth = mat('ArmchairMoss', '3E4A3A')
+    cloth2 = mat('ArmchairMossShade', '2C3629')
+    doily = mat('Doily', 'C8C0A8')
+    knit = mat('KnitWine', '6A2A30')
+    yarn = mat('YarnBlue', '3A5A8A')
+    for s in [-1, 1]:
+        for t in [-1, 1]:
+            p.cone((s * .3, t * .27, .16), (s * .32, t * .29, 0), .03, wood, 5)
+    p.box((0, .02, .28), (.66, .6, .22), cloth)
+    p.ico((0, -.05, .42), (.27, .26, .07), cloth2, 2)
+    p.lathe([(.38, .3, .08, .28), (.88, .31, .1, .28), (1.1, .26, .09, .26), (1.16, .0, .0, .26)], cloth, 10)
+    for s in [-1, 1]:
+        p.box((s * .3, .0, .48), (.1, .58, .2), cloth)
+        p.loft([(s * .3, .3, .6), (s * .3, -.3, .6)], [(.07, .05), (.07, .05)], cloth2, 8, j=0)
+        p.ico((s * .26, .2, .92), (.08, .12, .2), cloth, 1)                       # wings
+    p.box((0, .27, 1.02), (.3, .02, .22), doily, rot=(-.2, 0, 0))                 # antimacassar
+    # knitting left on the seat, a ball of yarn rolled to the floor with its thread
+    p.ico((-.08, -.1, .5), (.13, .1, .03), knit, 1)
+    p.bar((-.1, -.15, .52), (.1, -.05, .55), .006, wood, 3)
+    p.bar((-.12, -.08, .52), (.08, -.18, .56), .006, wood, 3)
+    p.ico((.25, -.4, .06), .06, yarn, 2)
+    cable(p, [(-.05, -.12, .5), (.05, -.3, .4), (.15, -.36, .1), (.22, -.4, .05)], .004, yarn, 3)
+
+
+def liv_lamp(p):
+    brass = mat('LivingBrass', 'B08A4A', rough=.35)
+    shade = mat('LampShadeWarm', 'E8B878', 1.1)
+    shade_in = mat('LampBulbGlow', 'FFD89A', 3.0)
+    wood = mat('LivingOak', '3A2A20')
+    wood2 = mat('LivingOakDark', '261A14')
+    cord = mat('CordBlack', '101012', rough=.6)
+    phone = mat('PhoneRed', '6A1E1E', rough=.35)
+    tray = mat('AshtrayGlass', '6E8A8A', rough=.15)
+    # floor lamp on a weighted base, a fringed shade, its glow underneath
+    L = V(-.18, .12, 0)
+    p.lathe([(0, .16), (.03, .16), (.05, .08), (.07, .03)], brass, 12, center=(L.x, L.y, 0))
+    p.lathe([(.07, .018), (1.45, .014)], brass, 6, center=(L.x, L.y, 0))
+    p.lathe([(1.4, .04), (1.48, .03)], brass, 8, center=(L.x, L.y, 0))
+    p.lathe([(1.36, .26), (1.72, .14)], shade, 14, center=(L.x, L.y, 0), cap0=False, cap1=False)
+    p.lathe([(1.44, .06), (1.52, .05), (1.56, 0)], shade_in, 10, center=(L.x, L.y, 0))
+    for k in range(20):
+        a = k * tau / 20
+        p.bar((L.x + .26 * cos(a), L.y + .26 * sin(a), 1.36), (L.x + .265 * cos(a), L.y + .265 * sin(a), 1.31), .006, shade, 3, j=0)
+    p.lathe([(1.0, .01), (1.0, .012)], brass, 6, center=(L.x, L.y, 0))
+    p.bar((L.x + .01, L.y, 1.05), (L.x + .01, L.y, .95), .005, brass, 3, j=0)        # pull chain
+    # a little side table with the corded phone and an ashtray
+    T = V(.22, -.12, 0)
+    p.lathe([(.0, .12), (.02, .12), (.04, .03), (.5, .025), (.52, .2), (.55, .2)], wood, 12, center=(T.x, T.y, 0))
+    p.lathe([(.55, .19), (.56, .0)], wood2, 12, center=(T.x, T.y, 0))
+    p.box((T.x - .02, T.y, .6), (.16, .2, .08), phone)
+    p.lathe([(.64, .05), (.65, .04)], phone, 10, center=(T.x - .02, T.y - .02, 0))
+    for s in [-1, 1]:
+        p.ico((T.x - .02 + s * .1, T.y + .03, .68), (.045, .05, .03), phone, 1)
+    p.bar((T.x - .12, T.y + .03, .68), (T.x + .08, T.y + .03, .68), .016, phone, 6)
+    cable(p, [(T.x - .1, T.y + .08, .6), (T.x - .2, T.y + .15, .45), (T.x - .15, T.y + .1, .3), (T.x - .2, T.y + .18, .02)], .006, cord, 4)
+    p.lathe([(.56, .06), (.6, .07), (.61, .04)], tray, 10, center=(T.x + .1, T.y - .1, 0))
+    cable(p, [(L.x, L.y, .04), (L.x + .1, L.y + .2, .015), (L.x + .3, L.y + .3, .015), (L.x + .45, L.y + .3, .015)], .01, cord)
+
+
+def liv_plant(p):
+    pot = mat('PotGlaze', '3A5A5A', rough=.3)
+    pot2 = mat('PotGlazeRim', '2A4040', rough=.3)
+    soil = mat('Soil', '1E1610')
+    stem = mat('RubberStem', '2A3020')
+    leaf = mat('RubberLeaf', '2A4A2A', rough=.35)
+    leaf2 = mat('RubberLeafLight', '3E6A3A', rough=.35)
+    can = mat('WateringCan', '5A6A72', rough=.35)
+    p.lathe([(0, .17), (.05, .21), (.4, .25), (.44, .27), (.48, .26)], pot, 14)
+    p.lathe([(.4, .26), (.48, .27)], pot2, 14, cap0=False, cap1=False)
+    p.lathe([(.44, .24), (.45, .0)], soil, 14)
+    rnd = random.Random(17)
+    for k in range(5):
+        a = k * tau / 5 + .4
+        top = V(.09 * cos(a), .09 * sin(a), .8 + .14 * (k % 2) + .07 * k)
+        mid = V(.05 * cos(a), .05 * sin(a), .66)
+        p.loft([V(0, 0, .44), mid, top], [.02, .016, .009], stem, 5, j=0)
+        for i in range(5):
+            t = .3 + i * .17
+            b = V(0, 0, .44).lerp(top, t) if t < 1 else top
+            b2 = mid.lerp(top, t)
+            ang = a + i * 2.2 + rnd.uniform(-.3, .3)
+            d = V(cos(ang), sin(ang), .35 + .3 * rnd.random()).normalized()
+            L = .26 + .1 * rnd.random()
+            u = d.cross(V(0, 0, 1)).normalized()
+            tip = b2 + d * L
+            midp = b2 + d * L * .5 + V(0, 0, .03)
+            q = [[b2, b2, b2], [midp - u * .09, midp + V(0, 0, .02), midp + u * .09], [tip, tip, tip]]
+            p.rings(q, leaf2 if (k + i) % 3 == 0 else leaf, closed=False, j=0)
+    # a watering can left beside the pot
+    p.lathe([(0, .08), (.16, .08), (.18, .06)], can, 10, center=(.3, -.25, 0))
+    p.loft([(.36, -.25, .06), (.45, -.28, .16), (.5, -.3, .2)], [.018, .014, .012], can, 5, j=0)
+    p.torus((.24, -.25, .2), .06, .01, can, 'X', 8)
+
+
+LIVING_PROPS = {'liv_sofa': liv_sofa, 'liv_bookshelf': liv_bookshelf, 'liv_tvstand': liv_tvstand, 'liv_armchair': liv_armchair,
+                'liv_lamp': liv_lamp, 'liv_plant': liv_plant}
 # ================================================================== STREET 门外的路（电 / 雾）
 # The night road right outside the child's front gate. The board is the road itself (floor style 11, dark wet
 # asphalt; the game draws the car lanes as marks). Around it: kerbs and sidewalks; across the road (north) the bus
@@ -2993,7 +3349,7 @@ KITCHEN_PROPS = {'kit_stove': kit_stove, 'kit_fridge': kit_fridge, 'kit_table': 
                  'kit_sacks': kit_sacks, 'kit_pots': kit_pots}
 
 ROOMS = {'kitchen': kitchen, 'attic': attic, 'basement': basement, 'master': master, 'backyard': backyard,
-         'garden': garden, 'treehouse': treehouse, 'roof': roof, 'street': street}
+         'garden': garden, 'treehouse': treehouse, 'roof': roof, 'street': street, 'living': living}
 PROPS = {}
 PROPS.update(KITCHEN_PROPS)
 PROPS.update(ATTIC_PROPS)
@@ -3002,4 +3358,5 @@ PROPS.update(MASTER_PROPS)
 PROPS.update(BACKYARD_PROPS)
 PROPS.update(TREEHOUSE_PROPS)
 PROPS.update(ROOF_PROPS)
+PROPS.update(LIVING_PROPS)
 PROPS.update(STREET_PROPS)

@@ -327,7 +327,7 @@ func _update_goal() -> void:
 			hud.set_goal("%d/%d" % [maxi(1, s.turn_no), flow.rounds()], Color(0.9, 0.85, 1.0))
 			hud.set_round(maxi(1, s.turn_no), flow.rounds())
 		"guard":
-			var g := s.alive_units("target")
+			var g := s.alive_units("target").filter(func(o): return Rules.obj_role(o) == "guard")
 			hud.set_goal("%d" % (g[0].hp if g.size() else 0), Color(0.7, 0.9, 1.0))
 			hud.set_round(maxi(1, s.turn_no), flow.rounds())
 		"terraform":
@@ -824,6 +824,7 @@ func refresh_hazards() -> void:
 		if Rules.hazard_def(str(rule["id"])).get("on", "") != "lane": continue
 		for ln in rule.get("lanes", []):
 			board.mark("hazards", rr.lane_cells(ln).filter(func(c): return not s.blocked(c)), Color(0.95, 0.85, 0.35), 1, 0.35, 0.0, 0.022)
+	_device_marks(rr)
 	for hz in s.hazards:
 		var d := Rules.hazard_def(str(hz["id"]))
 		var col := Color(1, 0.5, 0.2)
@@ -832,6 +833,23 @@ func refresh_hazards() -> void:
 		board.mark("hazards", [hz["cell"]], col, 2, 1.1, 1.0, 0.028)
 		_float_icons("hazards", board.cell_pos(hz["cell"], 1.15), [[str(d.get("icon", "act")), col, ""]], 0.0036)
 		if hz["id"] == "bombs": board.add_label("hazards", _bomb_model(board.cell_pos(hz["cell"], 0.0)))
+
+## 客厅的电器：一直标在地上 —— 电视屏幕前那一格（进去 / 出来的地方，淡蓝）、电视下一轮挪去的格子（箭头），
+## 落地扇吹得到的格子（淡白），插线板通着电的格子（淡黄）
+func _device_marks(rr: Rules) -> void:
+	for o in s.units:
+		if not o.alive or Rules.obj_role(o) != "device": continue
+		if o.kind == "tv" and rr.tv_mate(o) != null:
+			var f: Vector2i = o.pos + o.facing
+			if s.in_bounds(f) and not s.blocked(f): board.mark("hazards", [f], Color(0.55, 0.8, 1.0), 1, 0.55, 0.6, 0.023)
+			if o.drift != Vector2i.ZERO:
+				var nx: Vector2i = o.pos + o.drift
+				if not rr._device_can(nx): nx = o.pos - o.drift
+				if rr._device_can(nx): board.mark("hazards", [nx], Color(0.55, 0.8, 1.0), 3, 0.7, 0.0, 0.021)
+		elif o.kind == "floorfan":
+			board.mark("hazards", rr._fan_cells(o), Color(0.9, 0.95, 1.0), 1, 0.35, 0.0, 0.021)
+	var live := rr.mains_cells()
+	if live.size(): board.mark("hazards", live, Color(1.0, 0.9, 0.35), 1, 0.45, 0.8, 0.022)
 
 func _bomb_model(p: Vector3) -> Node3D:
 	var root := Node3D.new()

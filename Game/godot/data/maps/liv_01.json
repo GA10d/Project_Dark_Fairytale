@@ -1,0 +1,121 @@
+{
+ "schema": 2,
+ "id": "liv_01",
+ "room": "",
+ "room_type": "living",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "沙发前",
+ "sub": "两台电视隔着沙发对看。推进左边那台的，从右边那台出来。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  "........",
+  "T......T",
+  "...,,...",
+  "..#..#..",
+  "........",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "devices": {
+  "0,2": {
+   "face": [
+    1,
+    0
+   ],
+   "drift": [
+    0,
+    1
+   ]
+  },
+  "7,2": {
+   "face": [
+    -1,
+    0
+   ],
+   "drift": [
+    0,
+    -1
+   ]
+  }
+ }
+}

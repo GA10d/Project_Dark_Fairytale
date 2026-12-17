@@ -1,0 +1,124 @@
+{
+ "schema": 2,
+ "id": "liv_04",
+ "room": "",
+ "room_type": "living",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "插线板",
+ "sub": "地上一大圈电线，插线板每轮都往线上放电。线烧断了就不通了。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  ".wwwww..",
+  ".w...w..",
+  ".w.p.w,.",
+  ".w...w,.",
+  ".wwwww..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "destroy",
+   "need": 2,
+   "rounds": 5,
+   "object": "cocoon"
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    0,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "destroy",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    2
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    7,
+    2
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "objects": [
+  {
+   "kind": "cocoon",
+   "pos": [
+    2,
+    2
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    4,
+    3
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    7,
+    4
+   ]
+  }
+ ]
+}

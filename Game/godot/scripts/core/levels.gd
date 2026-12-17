@@ -80,6 +80,7 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 	var deploy := []
 	var prop_i := seed_i * 2
 	var fixed_props: Dictionary = L.get("props", {})
+	var devs := []     # 客厅的电器：[种类, 格子]（读完地图再放，好配对）
 	for y in s.h:
 		var row: String = rows[y]
 		for x in s.w:
@@ -100,6 +101,9 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 				var g := s.add_unit("globe", "target", c)
 				var ghp := int(s.params["guard_hp"])
 				g.hp = ghp; g.max_hp = ghp; g.move = 0
+			elif lg.get("devices", {}).has(ch):
+				devs.append([str(lg["devices"][ch]), c])
+	_place_devices(s, devs, L.get("devices", {}))
 	# 我方从中间的部署格开始放（开打前还能在布阵区里重新摆，见 Deploy）
 	deploy.sort_custom(func(a, b): return abs(a.x - s.w / 2.0) < abs(b.x - s.w / 2.0))
 	var placed := deploy.slice(0, heroes.size())
@@ -149,3 +153,30 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 				if st == "wet": u.wet = true
 				else: u.set(st, int(u.get(st)) + int(es[st]))
 	return s
+
+## 客厅的电器（电视、落地扇）：side target、role device 的单位。meta = 地图的 devices 表 {"x,y": {face, pair, drift}}；
+## 电视按 pair 字母两两配对，没写 pair 的按读图顺序两台一对
+static func _place_devices(s: GState, devs: Array, meta: Dictionary) -> void:
+	var by_pair := {}
+	var loose := []
+	for dv in devs:
+		var c: Vector2i = dv[1]
+		var m: Dictionary = meta.get("%d,%d" % [c.x, c.y], {})
+		var u := s.add_unit(dv[0], "target", c)
+		u.hp = 1; u.max_hp = 1; u.move = 0
+		var f = m.get("face", [0, 1])
+		u.facing = Vector2i(int(f[0]), int(f[1]))
+		var dr = m.get("drift", [0, 0])
+		u.drift = Vector2i(int(dr[0]), int(dr[1]))
+		if dv[0] != "tv": continue
+		if m.has("pair"):
+			var k := str(m["pair"])
+			if not by_pair.has(k): by_pair[k] = []
+			by_pair[k].append(u)
+		else: loose.append(u)
+	var groups: Array = by_pair.values()
+	for i in range(0, loose.size() - 1, 2): groups.append([loose[i], loose[i + 1]])
+	for gp in groups:
+		if gp.size() == 2:
+			gp[0].link = gp[1].uid
+			gp[1].link = gp[0].uid

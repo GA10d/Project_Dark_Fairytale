@@ -23,6 +23,7 @@ static var HOUSES: Dictionary = _read_houses()
 ## 战斗可读性（data/scenery.json 的 readability：default + 按房子覆盖）：棋盘提亮、棋盘外压暗、格线、舞台光、单位边光
 static var READABILITY: Dictionary = _read_section("readability")
 var flicker: Array = []      # [灯, 基础亮度, 方式]
+var tv_screen: Dictionary = {}   # 墙名 -> 墙上电视屏幕的 {x, y, w, h, energy}（客厅）
 
 static func _read_houses() -> Dictionary:
 	var f := FileAccess.open("res://data/scenery.json", FileAccess.READ)
@@ -136,6 +137,15 @@ func _add_walls(room: Node3D) -> void:
 				sky.shader = preload("res://night/eclipse.gdshader")
 				sky.set_shader_parameter("wall",walls.size())
 				wall.set_surface_override_material(surface,sky)
+			elif original and original.resource_name == "TvStatic":
+				# 客厅墙边没关的电视：屏幕画雪花（中心、大小写在 scenery.json 的 tv_screen 里）
+				var snow := ShaderMaterial.new()
+				snow.shader = preload("res://night/static.gdshader")
+				var ts: Dictionary = tv_screen.get(tag, {})
+				snow.set_shader_parameter("center", Vector2(float(ts.get("x", 0.0)), float(ts.get("y", 1.0))))
+				snow.set_shader_parameter("size", Vector2(float(ts.get("w", 0.64)), float(ts.get("h", 0.5))))
+				snow.set_shader_parameter("energy", float(ts.get("energy", 3.0)))
+				wall.set_surface_override_material(surface,snow)
 		walls.append(wall)
 
 func _v3(a, k := 1.0) -> Vector3:
@@ -148,6 +158,7 @@ func _build_house(cfg: Dictionary, room_type := "") -> void:
 	var room := (load("res://night/%s.glb" % cfg["glb"]) as PackedScene).instantiate() as Node3D
 	if not is_equal_approx(k, 1.0): room.scale = Vector3(k, 1.0, k)
 	add_child(room)
+	tv_screen = cfg.get("tv_screen", {})
 	_add_walls(room)
 	if room.find_child("West", true, false) == null:
 		walls.clear()          # 室外：没有要随镜头藏起来的墙
@@ -403,6 +414,12 @@ func _process(_dt: float) -> void:
 			"fire": f[0].light_energy = base * (.86 + .1 * sin(t * 7.3) + .06 * sin(t * 17.9 + 1.3))
 			"bulb": f[0].light_energy = base * (0.15 if fmod(t, 6.3) < .09 or absf(fmod(t, 6.3) - .25) < .05 else 1.0)
 			"breath": f[0].light_energy = base * (.8 + .2 * sin(t * 1.3))
+			"tv":
+				# 电视的光：一跳一跳地抖（雪花），隔一阵整个暗一下又亮回来（换台似的）
+				var fr := floorf(t * 12.0)
+				var j := fposmod(sin(fr * 12.9898) * 43758.5453, 1.0)
+				var dip := 0.35 if fmod(t, 5.3) < .12 else 1.0
+				f[0].light_energy = base * (.78 + .22 * j) * dip
 			"storm":
 				var u := fmod(t, 9.7)
 				f[0].light_energy = base * (1.0 if u < .07 or (u > .18 and u < .3) else 0.0)

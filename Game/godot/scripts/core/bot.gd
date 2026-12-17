@@ -35,7 +35,7 @@ static func threats(st: GState) -> int:
 		if e.intent.is_empty(): continue
 		for c in r.intent_cells(e):
 			var t := st.unit_at(c)
-			if t and t.side != "enemy" and Rules.obj_role(t) != "destroy": n += 2 if t.side == "target" else 1
+			if t and t.side != "enemy" and not Rules.obj_role(t) in ["destroy", "device"]: n += 2 if t.side == "target" else 1
 	return n
 
 ## 敌人宣告的攻击下回合会打到我方多少：{dmg, lethal}（守护目标的伤害 ×2；摧毁目标、敌人不算）
@@ -47,7 +47,7 @@ static func danger(st: GState) -> Dictionary:
 		var sk: String = e.intent.get("skill", "")
 		for c in r.intent_cells(e):
 			var t := st.unit_at(c)
-			if t == null or t.side == "enemy" or Rules.obj_role(t) == "destroy": continue
+			if t == null or t.side == "enemy" or Rules.obj_role(t) in ["destroy", "device"]: continue
 			hit[t.uid] = int(hit.get(t.uid, 0)) + EnemyAI.dmg_on(t, sk, st)
 	var dmg := 0
 	var lethal := 0

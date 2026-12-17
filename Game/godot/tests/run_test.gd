@@ -303,10 +303,11 @@ func _try_battle(c: Dictionary, rng: RandomNumberGenerator, run: RunState = null
 		var p: PackedStringArray = str(k).split(",")
 		var cell := Vector2i(int(p[0]), int(p[1]))
 		check(bs.s.g(cell) == c["start_ground"][k] and bs.s.props.get(cell, "") == "", "%s：生成的地形在空地上（%s）" % [c["map"], k])
-	if c["goal"]["type"] == "guard": check(bs.s.alive_units("target").size() == 1, "%s：守护卡有玻璃球" % c["map"])
-	elif c["goal"]["type"] == "destroy": check(bs.s.alive_units("target").size() >= int(c["goal"]["need"]), "%s：摧毁卡的目标物够数" % c["map"])
-	elif c["goal"]["type"] == "boss": check(bs.s.alive_units("target").size() == Expedition.TEMPLATES[c["map"]].get("objects", []).size(), "%s：Boss 图的目标物都放上了" % c["map"])
-	else: check(bs.s.alive_units("target").is_empty(), "%s：其他卡没有目标物" % c["map"])
+	var objs := bs.s.alive_units("target").filter(func(o): return Rules.obj_role(o) != "device")     # 客厅的电视、落地扇是场景，不算目标物
+	if c["goal"]["type"] == "guard": check(objs.size() == 1, "%s：守护卡有玻璃球" % c["map"])
+	elif c["goal"]["type"] == "destroy": check(objs.size() >= int(c["goal"]["need"]), "%s：摧毁卡的目标物够数" % c["map"])
+	elif c["goal"]["type"] == "boss": check(objs.size() == Expedition.TEMPLATES[c["map"]].get("objects", []).size(), "%s：Boss 图的目标物都放上了" % c["map"])
+	else: check(objs.is_empty(), "%s：其他卡没有目标物" % c["map"])
 	if c["goal"]["type"] == "assassinate":
 		check(bs.s.units.filter(func(u): return u.flee).size() == 1 and L["exit_cells"].size() >= 2, "%s：有逃跑者和出口" % c["map"])
 	bs.open()

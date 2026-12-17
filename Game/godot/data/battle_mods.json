@@ -20,6 +20,7 @@
   "enemy_hp_bonus":   {"text": "敌人血量 %+d", "icon": "hp", "col": [1.0, 0.5, 0.5]},
   "goal_rounds_delta":{"text": "生存、守护要撑的回合 %+d", "icon": "hourglass", "col": [0.85, 0.8, 1.0]},
   "rush_hour":        {"text": "晚高峰：车道每轮都来车，每次多 %d 条", "icon": "car", "col": [1.0, 0.92, 0.55]},
+  "tv_zap":           {"text": "雪花电视带电：敌人从电视里钻出来时挨 %d 点电", "icon": "tv", "col": [0.75, 0.88, 1.0]},
   "spike_dmg":        {"text": "冰刺伤害 %+d", "icon": "spike", "col": [0.75, 0.9, 1.0]},
   "thorn_dmg":        {"text": "荆棘伤害 %+d", "icon": "thorns", "col": [0.6, 0.9, 0.45]}
  },

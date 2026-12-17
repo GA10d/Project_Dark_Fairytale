@@ -1,0 +1,163 @@
+{
+ "schema": 2,
+ "id": "liv_08",
+ "room": "",
+ "room_type": "living",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "地毯上的四台电视",
+ "sub": "两对电视，屏幕都朝着地毯中间。别站在任何一台的屏幕前面。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  "..T..T..",
+  "........",
+  "T......T",
+  "...,,...",
+  "........",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "destroy",
+   "need": 2,
+   "rounds": 5,
+   "object": "cocoon"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    0,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "survive",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    7,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "devices": {
+  "2,1": {
+   "face": [
+    0,
+    1
+   ],
+   "pair": "A"
+  },
+  "7,3": {
+   "face": [
+    -1,
+    0
+   ],
+   "pair": "A",
+   "drift": [
+    0,
+    1
+   ]
+  },
+  "5,1": {
+   "face": [
+    0,
+    1
+   ],
+   "pair": "B"
+  },
+  "0,3": {
+   "face": [
+    1,
+    0
+   ],
+   "pair": "B",
+   "drift": [
+    0,
+    1
+   ]
+  }
+ },
+ "objects": [
+  {
+   "kind": "cocoon",
+   "pos": [
+    1,
+    2
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    6,
+    2
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    3,
+    5
+   ]
+  }
+ ]
+}

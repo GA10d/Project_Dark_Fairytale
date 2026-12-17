@@ -13,6 +13,7 @@ var foes_mode := false       # 敌人模式：开局敌人和增援换成随机�
 var hazard_mode := false      # 灾害模式（16 §3）：每局随机 1~2 种灾害（炸弹雨、冰雹……），一半的局爆炸回血 / 每回合回血
 var ups_mode := false         # 强化 / 升级模式（24）：每只怪物携带的技能随机强化 0~2 次、一半升级
 var terrain_mode := false     # 地形模式：开局在空地上随机撒地形批次 A（P4-B），看推动、坠落、推送的不变式
+var device_mode := false      # 电器模式（客厅，31）：开局放一对雪花电视（会挪），一半的局加落地扇、插线板 + 电线
 const BATCH_A := ["冰面", "毒冰", "冰刺", "水流↑", "水流→", "水流↓", "水流←", "熔蜡", "蜡块", "坑洞", "裂地板", "玩具轨道↑", "玩具轨道→", "玩具轨道↓", "玩具轨道←", "泥"]
 var skill_use := {}           # 技能模式：每个技能被带了几次
 var relic_use := {}           # 遗物模式：每件遗物被带了几局
@@ -33,6 +34,7 @@ func _ready() -> void:
 	relic_mode = args.size() > 2 and "relics" in args[2]
 	skill_mode = args.size() > 2 and "skills" in args[2]
 	terrain_mode = args.size() > 2 and "terrain" in args[2]
+	device_mode = args.size() > 2 and "devices" in args[2]
 	ups_mode = args.size() > 2 and "ups" in args[2]
 	foes_mode = args.size() > 2 and "foes" in args[2]
 	hazard_mode = args.size() > 2 and "hazards" in args[2]
@@ -137,6 +139,7 @@ func _play(li: int, team: Array, sd: int, rel := []) -> String:
 			var gname: String = BATCH_A[rng.randi_range(0, BATCH_A.size() - 1)]
 			s.ground[c] = gname
 			if s.has_dur(gname): s.gtime[c] = s.dur(gname)
+	if device_mode: _add_devices()
 	if hazard_mode:
 		var ids: Array = Rules.MODS["hazards"].keys()
 		ids.sort()
@@ -308,7 +311,9 @@ func _check(where: String) -> bool:
 		if u.side == "target":
 			# 目标物只吃 accept 里的元素（D58）：蛛丝茧、替身布偶（20 §4.8）会被点燃
 			if (u.burn > 0 and not Rules.obj_accepts(u, "火")) or u.poison > 0 or u.wet: return _fail("%s：玻璃球吃到了状态（违反 D58）" % where)
-			if globe_pos.get(u.uid, u.pos) != u.pos: return _fail("%s：玻璃球被移动了" % where)
+			if globe_pos.get(u.uid, u.pos) != u.pos and Rules.obj_role(u) != "device": return _fail("%s：玻璃球被移动了" % where)
+			if u.kind == "tv" and (u.link < 0 or s.units.filter(func(o): return o.uid == u.link and o.alive and o.link == u.uid).size() != 1):
+				return _fail("%s：电视 #%d 没有配好对" % [where, u.uid])
 		if u.side != "hero" and u.rage > 0: return _fail("%s：非我方单位有狂怒" % where)
 	for u in s.units:
 		if not u.alive and u.hp > 0 and u.max_hp > 0: return _fail("%s：%s#%d 标记死亡但血量 %d" % [where, u.kind, u.uid, u.hp])
@@ -367,3 +372,38 @@ func _dump(st: GState) -> String:
 	for c in gk: parts.append("%s=%s(%s)" % [c, st.ground[c], st.gtime.get(c, "-")])
 	parts.append("heart=%d gain=%d marks=%s" % [st.heart, st.heart_gain, st.marks])
 	return ";".join(parts)
+
+## 电器模式：空地上放一对电视（屏幕朝棋盘里面、随机挪动方向），一半的局再放落地扇、插线板 + 一串电线
+func _free_cell() -> Vector2i:
+	for i in 40:
+		var c := Vector2i(rng.randi_range(0, s.w - 1), rng.randi_range(0, s.h - 1))
+		if s.in_bounds(c) and not s.blocked(c) and s.unit_at(c) == null and not (c in s.spawn_points) and not s.ground.has(c): return c
+	return Vector2i(-1, -1)
+
+func _inward(c: Vector2i) -> Vector2i:
+	var opts := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].filter(func(d): return s.in_bounds(c + d))
+	return opts[rng.randi_range(0, opts.size() - 1)]
+
+func _add_devices() -> void:
+	var a := _free_cell()
+	var b := _free_cell()
+	if a.x >= 0 and b.x >= 0 and a != b:
+		var t1 := s.add_unit("tv", "target", a); t1.facing = _inward(a)
+		var t2 := s.add_unit("tv", "target", b); t2.facing = _inward(b)
+		t1.link = t2.uid; t2.link = t1.uid
+		if rng.randf() < 0.6: t1.drift = [Vector2i(1, 0), Vector2i(0, 1)][rng.randi_range(0, 1)]
+	if rng.randf() < 0.5:
+		var f := _free_cell()
+		if f.x >= 0:
+			var fan := s.add_unit("floorfan", "target", f); fan.facing = _inward(f)
+			if rng.randf() < 0.5: fan.drift = _inward(f)
+	if rng.randf() < 0.5:
+		var p := _free_cell()
+		if p.x >= 0:
+			s.ground[p] = "插线板"
+			var c := p
+			var d := _inward(p)
+			for i in rng.randi_range(2, 5):
+				c += d
+				if not s.in_bounds(c) or s.blocked(c) or s.ground.has(c): break
+				s.ground[c] = "电线"

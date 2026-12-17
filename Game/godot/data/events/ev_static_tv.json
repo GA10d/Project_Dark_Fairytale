@@ -1,0 +1,75 @@
+{
+ "schema": 1,
+ "id": "ev_static_tv",
+ "title": "满屏雪花",
+ "rooms": [
+  "living"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "半夜没人碰，电视自己亮了。满屏雪花沙沙地响，屏幕里好像有什么东西贴着玻璃往外看。",
+ "options": [
+  {
+   "id": "A",
+   "text": "拔掉插头",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把手伸进雪花里",
+   "preview": "得到 1 件遗物（稀有，三选一）；选 1 只怪物带 1 道伤痕",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "choices": 3
+    },
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "顺着天线放电",
+   "preview": "下一场：敌人从电视里钻出来时挨 1 点电",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "tv_zap",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

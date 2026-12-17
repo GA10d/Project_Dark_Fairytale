@@ -4579,6 +4579,199 @@
     }
    ],
    "source": "策划案 29"
+  },
+  {
+   "id": "r_mute_button",
+   "name": "静音键",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "落地扇"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "fan",
+   "text": "落地扇吹不动我方单位。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "fan_guard",
+     "value": 1
+    }
+   ],
+   "source": "策划案 31 §9"
+  },
+  {
+   "id": "r_insulating_tape",
+   "name": "绝缘胶带",
+   "rarity": "common",
+   "element": [
+    "电"
+   ],
+   "keywords": [
+    "插线板",
+    "电线"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "tape",
+   "text": "插线板每回合放的电不伤我方。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "mains_guard",
+     "value": 1
+    }
+   ],
+   "source": "策划案 31 §9"
+  },
+  {
+   "id": "r_old_tape",
+   "name": "旧录像带",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "雪花电视"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "shield",
+   "text": "我方钻过雪花电视出来，获得 1 点护盾。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "tv_shield",
+     "value": 1
+    }
+   ],
+   "source": "策划案 31 §9"
+  },
+  {
+   "id": "r_big_blades",
+   "name": "大号扇叶",
+   "rarity": "common",
+   "element": [
+    "风"
+   ],
+   "keywords": [
+    "落地扇"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "pinwheel",
+   "text": "落地扇把敌人多吹 1 格（撞上东西照样撞）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "fan_push",
+     "value": 1
+    }
+   ],
+   "source": "策划案 31 §9"
+  },
+  {
+   "id": "r_static_snow",
+   "name": "雪花屏",
+   "rarity": "rare",
+   "element": [
+    "电"
+   ],
+   "keywords": [
+    "雪花电视"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "tv",
+   "text": "敌人钻过雪花电视出来，挨 1 点电。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "tv_zap",
+     "value": 1
+    }
+   ],
+   "source": "策划案 31 §9"
+  },
+  {
+   "id": "r_extension_cord",
+   "name": "延长线",
+   "rarity": "rare",
+   "element": [
+    "电"
+   ],
+   "keywords": [
+    "电线"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "wire",
+   "text": "我方放的电打到站在电线上的敌人，伤害 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "wire_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 31 §9"
+  },
+  {
+   "id": "r_tv_cabinet",
+   "name": "电视柜",
+   "rarity": "rare",
+   "element": [],
+   "keywords": [
+    "雪花电视"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "wall",
+   "text": "雪花电视不再自己挪动，出口格好算了。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "tv_still",
+     "value": 1
+    }
+   ],
+   "source": "策划案 31 §9"
+  },
+  {
+   "id": "r_universal_remote",
+   "name": "万能遥控器",
+   "rarity": "legendary",
+   "element": [],
+   "keywords": [
+    "雪花电视"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "remote",
+   "text": "敌人钻进出口被堵的电视：精英也直接没了，首领受双倍撞击伤害。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "tv_crush",
+     "value": 1
+    }
+   ],
+   "source": "策划案 31 §9"
   }
  ]
 }

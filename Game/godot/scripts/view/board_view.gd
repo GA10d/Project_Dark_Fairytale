@@ -99,6 +99,8 @@ func _make_ground(gname: String, c: Vector2i) -> Node3D:
 		"火炉": return _stove()
 		"锅炉": return _boiler()
 		"灶火": return _stove_fire()
+		"电线": return _wire(c)
+		"插线板": return _strip()
 	if Rules.terrain(gname).get("unquenchable", false): return _stove_fire()
 	# 地形批次 A（P4-B）：白模。方向变体（水流→、玩具轨道↑……）按本体画，箭头读规则表的 conveyor
 	var dv = Rules.terrain(gname).get("conveyor", [0, 1])
@@ -472,6 +474,198 @@ func _stove() -> Node3D:
 	l.light_color = Color(1.0, 0.42, 0.14); l.light_energy = 0.9; l.omni_range = 1.8
 	l.position = Vector3(0, 0.4, 0.6)
 	n.add_child(l)
+	return n
+
+## 一根软管：沿 pts 的圆管网格（电线用）
+static func _tube(pts: Array, r: float, sides := 6) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := []
+	for i in pts.size():
+		var a: Vector3 = pts[maxi(i - 1, 0)]
+		var b: Vector3 = pts[mini(i + 1, pts.size() - 1)]
+		var tg := (b - a).normalized()
+		var side := tg.cross(Vector3.UP).normalized()
+		if side.length() < 0.01: side = Vector3.RIGHT
+		var up := side.cross(tg).normalized()
+		var ring := []
+		for k in sides:
+			var ang := TAU * k / sides
+			ring.append(pts[i] + (side * cos(ang) + up * sin(ang)) * r)
+		rings.append(ring)
+	for i in rings.size() - 1:
+		for k in sides:
+			var k2 := (k + 1) % sides
+			for v in [rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k], rings[i + 1][k2], rings[i][k2]]:
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
+## 电线（客厅）：一根松垮的黑色电源线蜿蜒穿过这一格（导电、能烧）。从这一格的一条边进、另一条边出：
+## 邻格也是电线就朝它接过去，否则按格子奇偶横着或竖着走；中间一段绝缘皮破了露出铜丝，
+## 时不时有一小点蓝白的电光顺着线溜过去
+func _wire(c: Vector2i) -> Node3D:
+	var n := Node3D.new()
+	var dirs := []
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if str(s.ground.get(c + d, "")) == "电线": dirs.append(d)
+	if dirs.size() == 0:
+		dirs = [Vector2i(1, 0), Vector2i(-1, 0)] if (c.x + c.y) % 2 == 0 else [Vector2i(0, 1), Vector2i(0, -1)]
+	elif dirs.size() == 1:
+		dirs.append(-dirs[0])
+	var a := Vector3(dirs[0].x, 0, dirs[0].y) * 0.5
+	var b := Vector3(dirs[1].x, 0, dirs[1].y) * 0.5
+	var ax := (b - a).normalized()
+	var perp := Vector3(-ax.z, 0, ax.x) if (b - a).length() > 0.9 else (a + b).normalized() * -1.0
+	var pts := []
+	var N := 14
+	var ph := randf() * TAU
+	for i in N + 1:
+		var t := float(i) / N
+		var p: Vector3
+		if (b - a).length() > 0.9:     # 直穿：S 形蛇行
+			p = a.lerp(b, t) + perp * sin(t * TAU * 1.0 + ph) * 0.16 * sin(t * PI)
+		else:                          # 拐弯：经过格子中间附近的一条弧
+			p = a.lerp(Vector3.ZERO, t * 2.0) if t < 0.5 else Vector3.ZERO.lerp(b, t * 2.0 - 1.0)
+			p += perp * 0.12 * sin(t * PI)
+		p.y = 0.04 + 0.014 * sin(t * 9.0 + ph) * sin(t * PI)
+		pts.append(p)
+	var cable := MeshInstance3D.new()
+	cable.mesh = _tube(pts, 0.04, 8)
+	var rubber := _mat(Color(0.05, 0.05, 0.06), 0.3)
+	rubber.rim_enabled = true; rubber.rim = 0.7; rubber.rim_tint = 0.1
+	cable.material_override = rubber
+	n.add_child(cable)
+	# 线底下地板上一道淡淡的蓝色电晕，慢慢一明一暗（一眼看出这是带电的线）
+	var halo := MeshInstance3D.new()
+	var hs := SurfaceTool.new()
+	hs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in pts.size() - 1:
+		var q := []
+		for pi in [i, i + 1]:
+			var a2: Vector3 = pts[maxi(pi - 1, 0)]
+			var b2: Vector3 = pts[mini(pi + 1, pts.size() - 1)]
+			var sd := (b2 - a2).cross(Vector3.UP).normalized() * 0.11
+			var p0: Vector3 = pts[pi]; p0.y = 0.012
+			q.append([p0 - sd, p0, p0 + sd])
+		for k in 2:
+			var tri := [[q[0][k], 0.0 if k == 0 else 1.0], [q[1][k], 0.0 if k == 0 else 1.0], [q[1][k + 1], 1.0 if k == 0 else 0.0],
+				[q[0][k], 0.0 if k == 0 else 1.0], [q[1][k + 1], 1.0 if k == 0 else 0.0], [q[0][k + 1], 1.0 if k == 0 else 0.0]]
+			for v in tri:
+				hs.set_color(Color(1, 1, 1, v[1]))
+				hs.add_vertex(v[0])
+	halo.mesh = hs.commit()
+	var hm := StandardMaterial3D.new()
+	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	hm.vertex_color_use_as_albedo = true
+	hm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	hm.albedo_color = Color(0.3, 0.55, 1.0, 0.3)
+	halo.material_override = hm
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(halo)
+	var htw := halo.create_tween().set_loops()
+	htw.tween_property(hm, "albedo_color:a", 0.45, randf_range(0.9, 1.4)).set_trans(Tween.TRANS_SINE)
+	htw.tween_property(hm, "albedo_color:a", 0.15, randf_range(0.9, 1.4)).set_trans(Tween.TRANS_SINE)
+	# 绝缘皮裂开、露出铜丝的一小段
+	var j := 6 + randi() % 3
+	var cu := MeshInstance3D.new()
+	cu.mesh = _tube([pts[j].lerp(pts[j + 1], 0.1), pts[j].lerp(pts[j + 1], 0.9)], 0.046, 8)
+	var copper := _mat(Color(0.75, 0.42, 0.18), 0.3, 0.8)
+	copper.emission_enabled = true; copper.emission = Color(0.9, 0.45, 0.15); copper.emission_energy_multiplier = 0.25
+	cu.material_override = copper
+	n.add_child(cu)
+	# 一小团电光顺着线溜过去，隔一阵一次
+	var spark := MeshInstance3D.new()
+	var qm := QuadMesh.new(); qm.size = Vector2(0.12, 0.12)
+	spark.mesh = qm
+	spark.material_override = FX.glow_mat(Color(0.6, 0.85, 1.0), 3.0)
+	spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spark.scale = Vector3.ZERO
+	n.add_child(spark)
+	var tw := spark.create_tween().set_loops()
+	tw.tween_interval(randf_range(1.0, 3.5))
+	tw.tween_callback(func(): spark.scale = Vector3.ONE)
+	tw.tween_method(func(v: float):
+		var f := v * (pts.size() - 1)
+		var i0 := mini(int(f), pts.size() - 2)
+		spark.position = (pts[i0] as Vector3).lerp(pts[i0 + 1], f - i0) + Vector3(0, 0.03, 0)
+		spark.scale = Vector3.ONE * (0.6 + 0.6 * randf()), 0.0, 1.0, 0.45)
+	tw.tween_callback(func(): spark.scale = Vector3.ZERO)
+	return n
+
+## 插线板（客厅）：挡路的一大块插线板趴在地上，插满了胖胖的插头、电线往外拖；一头的红色开关亮着，
+## 插口里时不时噼啪冒一下蓝白的火花
+func _strip() -> Node3D:
+	var n := Node3D.new()
+	var shell := _mat(Color(0.72, 0.69, 0.62), 0.45)
+	var shade := _mat(Color(0.45, 0.43, 0.39), 0.5)
+	var dark := _mat(Color(0.05, 0.05, 0.055), 0.5)
+	var cord := _mat(Color(0.035, 0.035, 0.04), 0.35)
+	var brass := _mat(Color(0.72, 0.56, 0.28), 0.35, 0.8)
+	var ang := 0.35 if randi() % 2 else -0.35
+	var body := Node3D.new()
+	body.rotation.y = ang
+	body.scale = Vector3(1.08, 1.35, 1.2)
+	n.add_child(body)
+	body.add_child(_box(Vector3(0.86, 0.16, 0.34), Vector3(0, 0.08, 0), shell))
+	body.add_child(_box(Vector3(0.88, 0.03, 0.36), Vector3(0, 0.015, 0), shade))
+	# 插口：一排 5 个，三个插着东西
+	var plugs := [0, 2, 3]
+	for k in 5:
+		var x := -0.3 + 0.15 * k
+		var face := MeshInstance3D.new()
+		var cm := CylinderMesh.new(); cm.top_radius = 0.055; cm.bottom_radius = 0.055; cm.height = 0.01; cm.radial_segments = 12
+		face.mesh = cm; face.material_override = shade; face.position = Vector3(x, 0.165, 0)
+		body.add_child(face)
+		if k in plugs:
+			var h := 0.16 + 0.06 * (k % 2)
+			body.add_child(_box(Vector3(0.11, h, 0.13), Vector3(x, 0.17 + h / 2, 0), dark if k == 3 else shell))
+			body.add_child(_box(Vector3(0.09, 0.02, 0.11), Vector3(x, 0.17 + h + 0.01, 0), shade if k != 3 else cord))
+			# 插头后面拖出的电线，弯到地上再出格
+			var z0 := -1.0 if k % 2 else 1.0
+			var cpts := [Vector3(x, 0.17 + h * 0.6, 0.065 * z0), Vector3(x, 0.12, 0.2 * z0), Vector3(x + 0.04, 0.03, 0.32 * z0),
+				Vector3(x + 0.1 * z0, 0.025, 0.46 * z0)]
+			var cm2 := MeshInstance3D.new()
+			cm2.mesh = _tube(cpts, 0.018, 6)
+			cm2.material_override = cord
+			body.add_child(cm2)
+		else:
+			for sx in [-1, 1]:
+				body.add_child(_box(Vector3(0.012, 0.012, 0.035), Vector3(x + 0.02 * sx, 0.172, 0), dark))
+	# 开关：红色的翘板灯
+	var sw := _box(Vector3(0.1, 0.05, 0.12), Vector3(0.38, 0.185, 0), _mat(Color(0.3, 0.04, 0.03), 0.4))
+	sw.rotation.z = 0.25
+	body.add_child(sw)
+	var lamp_mat := _mat(Color(1.0, 0.3, 0.15), 0.4)
+	lamp_mat.emission_enabled = true; lamp_mat.emission = Color(1.0, 0.25, 0.1); lamp_mat.emission_energy_multiplier = 6.0
+	var lamp := _box(Vector3(0.085, 0.03, 0.11), Vector3(0.38, 0.21, 0), lamp_mat)
+	lamp.rotation.z = 0.25
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.add_child(lamp)
+	# 自己的电源线：从另一头拖出格
+	var own := MeshInstance3D.new()
+	own.mesh = _tube([Vector3(-0.43, 0.06, 0), Vector3(-0.52, 0.03, 0.05), Vector3(-0.62, 0.025, 0.02)], 0.022, 6)
+	own.material_override = cord
+	body.add_child(own)
+	body.add_child(_box(Vector3(0.012, 0.03, 0.3), Vector3(-0.2, 0.161, 0), brass))   # 一道黄铜压条
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.35, 0.18); l.light_energy = 0.35; l.omni_range = 0.9
+	l.position = Vector3(0.38, 0.35, 0)
+	body.add_child(l)
+	# 火花：插口里隔一阵噼啪一下（短闪电 + 一点亮光）
+	var tm := Timer.new()
+	tm.wait_time = randf_range(1.2, 2.6)
+	tm.autostart = true
+	n.add_child(tm)
+	tm.timeout.connect(func():
+		if not n.is_inside_tree(): return
+		tm.wait_time = randf_range(1.2, 3.2)
+		var k: int = plugs[randi() % plugs.size()]
+		var base := body.to_global(Vector3(-0.3 + 0.15 * k + 0.07, 0.2, 0.0))
+		FX.bolt(self, base, base + Vector3(randf_range(-0.12, 0.12), randf_range(0.08, 0.18), randf_range(-0.12, 0.12)), Color(0.65, 0.85, 1.0), 0.14, 0.04, 0.012)
+		FX.flash_light(self, base + Vector3(0, 0.1, 0), Color(0.6, 0.8, 1.0), 1.6, 1.5, 0.15))
 	return n
 
 ## 锅炉（地下室，27 §2）：挡路的老式铸铁锅炉，矮胖的圆罐 + 压力表 + 往上走的管子，炉门一条红缝。

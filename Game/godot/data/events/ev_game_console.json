@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "id": "ev_game_console",
+ "title": "游戏机",
+ "rooms": [
+  "living"
+ ],
+ "room_weight": {},
+ "tags": [
+  "growth"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "电视柜底下的游戏机还连着两只手柄，线缠成一大团。屏幕上的小人在原地跳，好像在等人接着玩。",
+ "options": [
+  {
+   "id": "A",
+   "text": "玩一局",
+   "preview": "选 1 只怪物 +3 经验",
+   "effects": [
+    {
+     "op": "xp",
+     "target": "pick",
+     "v": 3
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "把手柄线拆下来",
+   "preview": "+20 金；下一场开局多 1 只有线鼠标",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "mouse",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "关机",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "给手柄充上电，打通关",
+   "preview": "选一只怪物 +5 经验",
+   "effects": [
+    {
+     "op": "xp",
+     "target": "pick",
+     "v": 5
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true,
+   "pick": "hero"
+  }
+ ]
+}
