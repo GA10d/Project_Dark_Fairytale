@@ -333,8 +333,8 @@ func explode(c: Vector2i) -> void:
 	for x in cells:
 		set_ground(x, "", "爆炸")
 		ev.append({"t": "explode", "cell": x})
-		var u = s.unit_at(x)
-		if u: damage(u, prm("explode_dmg"), "爆炸")
+		# 冲浪穿过别人时同一格可能站着两个单位，都要炸到
+		for u in s.units_at(x): damage(u, prm("explode_dmg"), "爆炸")
 
 # ---------------------------------------------------------------- 导电
 func is_conductor(c: Vector2i) -> bool:
@@ -714,6 +714,7 @@ func _surf(u, sk: Dictionary, dir: Vector2i) -> void:
 		if prev != null:
 			leave(u, prev)
 			if not u.alive: break
+		u.pos = c   # B1：结算这一格时单位已经在这一格（毒爆传给这一格的邻居、事件格指向这一格）
 		enter(u, c)
 		prev = c
 		if not u.alive: break
@@ -727,13 +728,13 @@ func _surf(u, sk: Dictionary, dir: Vector2i) -> void:
 				if s.unit_at(fc) == null: land = fc
 			else:
 				land = fc
-	if not u.alive:
-		u.pos = start; return
-	u.pos = land
+	if not u.alive: return   # 死在哪一格就留在哪一格
 	ev.append({"t": "surf_land", "uid": u.uid, "to": land})
 	if land != prev:
 		if prev != null: leave(u, prev)
+		u.pos = land
 		if u.alive: enter(u, land)
+	u.pos = land
 
 # ---------------------------------------------------------------- 回合
 func dot_phase() -> Array:
@@ -807,7 +808,7 @@ func execute_intent(e) -> Array:
 			ev.append({"t": "area", "cells": [c], "el": "", "center": c, "skill": sk, "uid": e.uid})
 			if t:
 				ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": "", "by": e.uid})
-				damage(t, 1, "物理")
+				damage(t, EnemyAI.dmg(sk), "物理")
 		"吐丝":
 			var cells := intent_cells(e)
 			var c: Vector2i = cells[0] if cells.size() else e.pos + d
@@ -815,7 +816,7 @@ func execute_intent(e) -> Array:
 			var t = s.unit_at(c)
 			if t:
 				ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": "", "by": e.uid})
-				damage(t, 1, "物理")
+				damage(t, EnemyAI.dmg(sk), "物理")
 		"滚撞":
 			var path := intent_path(e)
 			var from: Vector2i = e.pos
@@ -833,7 +834,7 @@ func execute_intent(e) -> Array:
 				var t = s.unit_at(e.pos + d)
 				if t:
 					ev.append({"t": "hit", "uid": t.uid, "cell": t.pos, "el": "", "by": e.uid})
-					damage(t, 2, "物理")
+					damage(t, EnemyAI.dmg(sk), "物理")
 		"抛灯":
 			var c: Vector2i = e.pos + e.intent["offset"]
 			ev.append({"t": "lob", "from": e.pos, "to": c, "uid": e.uid})
@@ -842,7 +843,7 @@ func execute_intent(e) -> Array:
 				var t = s.unit_at(c)
 				if t:
 					ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": "火", "by": e.uid})
-					damage(t, 1, "火")
+					damage(t, EnemyAI.dmg(sk), "火")
 					if t.alive: element_unit(t, "火")
 				element_ground(c, "火")
 	ev.append({"t": "end"})

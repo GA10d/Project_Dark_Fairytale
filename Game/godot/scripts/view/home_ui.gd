@@ -442,12 +442,10 @@ func _step_loadout(kinds: Array, idx: int) -> void:
 		var sid: String = cur[i] if i < cur.size() else ""
 		slots.add_child(_slot_card(kinds, kind, i, sid))
 	right.add_child(slots)
-	var att := []
 	for sid in cur:
-		for a in Profile.attached_of(kind, sid):
-			att.append(Profile.skill_info(kind, a).get("name", ""))
-	if not att.is_empty():
-		right.add_child(UIKit.label("附属：%s（跟着%s，不占槽）" % ["、".join(att), Profile.skill_info(kind, "s_003").get("name", "")], 14, UIKit.DIM))
+		var att: Array = Profile.attached_of(kind, sid).map(func(a): return Profile.skill_info(kind, a).get("name", ""))
+		if not att.is_empty():
+			right.add_child(UIKit.label("附属：%s（跟着%s，不占槽）" % ["、".join(att), Profile.skill_info(kind, sid).get("name", "")], 14, UIKit.DIM))
 	var fl := UIKit.hbox(6)
 	for f in ["", "普攻", "主动", "被动"]:
 		var fb := UIKit.button("全部" if f == "" else f)
