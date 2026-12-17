@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "id": "ev_heating_off",
+ "title": "暖气停了",
+ "rooms": [
+  "basement"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "管子里咚咚响了两声，然后安静下来。暖气片一点一点凉透，墙角开始结霜。",
+ "options": [
+  {
+   "id": "A",
+   "text": "抱在一起取暖",
+   "preview": "+1 安稳度；下一场开局全队冰冷",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "chill",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "跺着脚往前走",
+   "preview": "下一场开局 6 格空地变成冰面",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "冰面",
+       "n": 6,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把暖气片烧热",
+   "preview": "下一场开局敌人一侧 4 格空地变成冰面，我方全队护盾 1",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "冰面",
+       "n": 4,
+       "where": "enemy_half"
+      },
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

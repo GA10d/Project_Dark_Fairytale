@@ -1,0 +1,76 @@
+{
+ "schema": 1,
+ "id": "ev_pickle_jars",
+ "title": "架子上的坛子",
+ "rooms": [
+  "basement"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "储藏架上摆着一排腌菜坛子，标签上写着年份，最早的一坛比孩子还大。有一坛的盖子在轻轻地跳。",
+ "options": [
+  {
+   "id": "A",
+   "text": "打开跳的那一坛",
+   "preview": "+35 金；下一场开局多 1 只敌人",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 35
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把坛子都压紧",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "往坛子里吐毒",
+   "preview": "下一场敌人开局全部中毒 2 层",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "poison",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "毒"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

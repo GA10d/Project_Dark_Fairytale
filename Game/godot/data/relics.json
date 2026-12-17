@@ -3952,6 +3952,220 @@
     }
    ],
    "source": "策划案 22 §4.6"
+  },
+  {
+   "id": "r_mop",
+   "name": "拖把",
+   "rarity": "common",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "水攻",
+    "冰面"
+   ],
+   "role": "util",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "wet",
+   "text": "水攻打中冰面，把冰化成水洼（敌我都算）。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "row": {
+      "el": "水",
+      "ground": "冰面",
+      "to": "水洼",
+      "why": "化开",
+      "react": "融化"
+     }
+    }
+   ],
+   "source": "策划案 25 §8"
+  },
+  {
+   "id": "r_bucket",
+   "name": "水桶",
+   "rarity": "common",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "水洼"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "drip",
+   "text": "每场开始时，4 格空地变成水洼（位置由种子决定，开战前就看得到）。",
+   "ops": [
+    {
+     "op": "add_trigger",
+     "on": "battle_start",
+     "do": {
+      "ground": "水洼",
+      "count": 4
+     }
+    }
+   ],
+   "source": "策划案 25 §8"
+  },
+  {
+   "id": "r_hot_water_bottle",
+   "name": "热水袋",
+   "rarity": "common",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "寒潮",
+    "冻结"
+   ],
+   "role": "defense",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "fire",
+   "text": "寒潮不会冻住、冻冷我方（脚下的水照样结冰）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "cold_guard",
+     "value": 1
+    }
+   ],
+   "source": "策划案 25 §8"
+  },
+  {
+   "id": "r_draft_stopper",
+   "name": "门缝条",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "寒潮"
+   ],
+   "role": "defense",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "wall",
+   "text": "寒潮隔得更久：每 4 轮一次（原来 3 轮）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "cold_slow",
+     "value": 1
+    }
+   ],
+   "source": "策划案 25 §8"
+  },
+  {
+   "id": "r_ice_axe",
+   "name": "冰镐",
+   "rarity": "rare",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "冰刺"
+   ],
+   "role": "attack",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "spike",
+   "text": "冰刺伤害 +1（敌我都算）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "spike_dmg",
+     "value": 1
+    }
+   ],
+   "source": "策划案 25 §8"
+  },
+  {
+   "id": "r_boiler_key",
+   "name": "锅炉房钥匙",
+   "rarity": "rare",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "锅炉",
+    "寒潮"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "door",
+   "text": "锅炉暖得更远：周围 2 圈（24 格）的冰每轮融回水，寒潮冻不到。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "warm_range",
+     "value": 1
+    }
+   ],
+   "source": "策划案 25 §8"
+  },
+  {
+   "id": "r_frostbite",
+   "name": "冻裂",
+   "rarity": "rare",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "寒潮",
+    "冻结"
+   ],
+   "role": "attack",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "shatter",
+   "text": "寒潮冻住敌人时，先让它受 2 点伤害。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "cold_snap_dmg",
+     "value": 2
+    }
+   ],
+   "source": "策划案 25 §8"
+  },
+  {
+   "id": "r_deep_freeze",
+   "name": "速冻",
+   "rarity": "legendary",
+   "element": [
+    "霜",
+    "水"
+   ],
+   "keywords": [
+    "寒潮",
+    "潮湿",
+    "冻结"
+   ],
+   "role": "keystone",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "blizzard",
+   "text": "寒潮来的时候，场上所有潮湿的敌人一起冻住（不在水里也算）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "deep_freeze",
+     "value": 1
+    }
+   ],
+   "source": "策划案 25 §8"
   }
  ]
 }

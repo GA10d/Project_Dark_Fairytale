@@ -1,0 +1,90 @@
+{
+ "schema": 1,
+ "id": "ev_boiler_room",
+ "title": "锅炉房",
+ "rooms": [
+  "basement"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "锅炉在角落里轰轰地响，炉门缝里透出红光。压力表的指针在红区里抖个不停。",
+ "options": [
+  {
+   "id": "A",
+   "text": "凑过去烤烤手",
+   "preview": "治好所有伤痕；下一场开局全队燃烧 1 层",
+   "effects": [
+    {
+     "op": "heal_scars"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "burn",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "scar_any"
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拧开泄压阀",
+   "preview": "+20 金；下一场开局我方附近 4 格空地起雾（蒸汽）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 4,
+       "where": "near_deploy"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "喂它一口火",
+   "preview": "从 3 件和锅炉、寒潮有关的稀有遗物里选 1 件",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "锅炉",
+      "寒潮"
+     ],
+     "choices": 3
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

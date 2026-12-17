@@ -32,7 +32,7 @@
   "hail":      {"name": "冰雹", "icon": "ice", "col": [0.7, 0.9, 1.0], "on": "open",
                 "text": "冰雹下一轮场景回合砸下来：1 点伤害，再按霜攻结算（单位冰冷，水洼结冰）",
                 "resolve": [{"do": "hit", "el": "霜", "dmg": 1}]},
-  "cold_snap": {"name": "寒潮", "icon": "ice", "col": [0.62, 0.86, 1.0], "on": "water",
+  "cold_snap": {"name": "寒潮", "icon": "ice", "col": [0.62, 0.86, 1.0], "on": "water", "cold": true,
                 "text": "地下室的寒潮：标出场上所有的水（锅炉旁边 8 格除外），下一轮场景回合按霜攻结算 —— 水变冰面，站在水里的单位（潮湿）冻结",
                 "resolve": [{"do": "hit", "el": "霜", "dmg": 0}]},
   "lightning": {"name": "落雷", "icon": "thunder", "col": [1.0, 0.95, 0.45], "on": "open",
