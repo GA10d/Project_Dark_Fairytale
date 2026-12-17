@@ -1,0 +1,111 @@
+{
+ "schema": 2,
+ "id": "nur_04",
+ "room": "",
+ "room_type": "nursery",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "摇木马",
+ "sub": "",
+ "music_base": 1,
+ "map": [
+  "#..SS..#",
+  ".,....,.",
+  ".#.\"\".#.",
+  "...\"\"...",
+  ".,.%%.,.",
+  "..#..#..",
+  ".,....,.",
+  "#.PPPP.#"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   1,
+   0
+  ]
+ ],
+ "goal": "survive",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    2,
+    3
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

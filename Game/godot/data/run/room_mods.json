@@ -1,0 +1,24 @@
+{
+ "schema": 1,
+ "_doc": "房间修正（14 §2.4）和噩梦修正（§3.4）。对敌我都生效。ops 和遗物的 op 同一种格式（Relics._op）；start_ground = 开局生成地形（§2.4.1 的候选规则）；ready=false 的还不进池（写明依赖）。",
+ "room": {
+  "damp":       {"name": "潮湿", "text": "每场开局，3 格空地变成水洼", "start_ground": {"ground": "水洼", "n": 3}, "ready": true},
+  "dry":        {"name": "干燥", "text": "火焰持续 3 轮（原来 2 轮）", "ops": [{"op": "set_rule", "path": "terrain.火焰.duration", "value": 3}], "ready": true},
+  "draft":      {"name": "穿堂风", "text": "每个场景回合末，雾、毒雾、乌云顺风移动 1 格", "ready": false, "needs": "风攻进引擎（B4b / P2）"},
+  "mold":       {"name": "霉菌", "text": "每场开局，4 格空地变成低草", "start_ground": {"ground": "低草", "n": 4}, "ready": true},
+  "nightlight": {"name": "夜灯", "text": "增援提前 1 轮显示；每场多一波增援", "ready": false, "needs": "两轮预告的出生标记"},
+  "lullaby":    {"name": "摇篮曲", "text": "每场第 1 轮，敌人只移动不攻击；常规战基础金 −5", "ops": [{"op": "add_param", "key": "opening_no_attack", "value": 1}], "gold_base_add": -5, "ready": true},
+  "seep":       {"name": "噩梦渗入", "text": "常规战多 1 只精英；常规战基础金 +10", "elite_add": 1, "gold_base_add": 10, "ready": true},
+  "echo":       {"name": "回声", "text": "每次增援最多 3 只（原来 2 只）", "spawn_max_add": 1, "ready": true},
+  "stingy":     {"name": "吝啬的房东", "text": "本房间商店价格 ×1.2；附加目标的金币奖励每个 +5", "shop_mult": 1.2, "bonus_gold_add": 5, "ready": false, "needs": "商店（S7）"},
+  "static":     {"name": "静电", "text": "电攻每段伤害 +1，敌我都算", "ready": false, "needs": "电攻加成参数"},
+  "thin_ice":   {"name": "薄冰", "text": "每场开局，3 格空地变成冰面", "ready": false, "needs": "P4-B"},
+  "wax_drip":   {"name": "蜡泪", "text": "每场开局，2 格空地变成熔蜡", "ready": false, "needs": "P4-B"}
+ },
+ "nightmare": {
+  "nm_eyes":      {"name": "黑暗里的眼睛", "text": "地图上多开 1 个出生点", "extra_spawns": true, "ready": true},
+  "nm_sleepless": {"name": "无眠", "text": "多一波增援", "wave_add": 1, "ready": true},
+  "nm_shell":     {"name": "硬壳", "text": "所有非精英敌人 +1 血", "hp_add": 1, "ready": true},
+  "nm_lord":      {"name": "梦魇之主", "text": "开局一只敌人换成 Alpha 版", "ready": false, "needs": "Alpha 版敌人"}
+ }
+}

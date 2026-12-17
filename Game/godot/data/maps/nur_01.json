@@ -1,0 +1,105 @@
+{
+ "schema": 2,
+ "id": "nur_01",
+ "room": "",
+ "room_type": "nursery",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "积木城堡",
+ "sub": "",
+ "music_base": 1,
+ "map": [
+  "##S..S##",
+  "#..,,..#",
+  ".,.##.,.",
+  "..\"..\"..",
+  ".\"\".#...",
+  "..,.%.,.",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    2,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   0,
+   4
+  ]
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    2,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    5,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    3
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ }
+}

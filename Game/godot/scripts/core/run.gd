@@ -1,7 +1,8 @@
 class_name RunState
 extends RefCounted
-## 一局（从第一个房间走到最后）的状态：种子、拿到的遗物、金钱、抽取记录。
-## 换房间会重新加载场景，所以当前这一局放在静态变量 current 里。
+## 一局（从安全屋出发到结算）的状态：种子、遗物、金钱、安稳度、走到了哪个房间的哪个节点。
+## 换场景（走廊 ↔ 战斗）会重新加载场景，所以当前这一局放在静态变量 current 里。
+## 局的流程规则在 Expedition（14 一局结构与经济）；这里只放数据，全部能写成 JSON（局内存档 S8）。
 
 static var current: RunState = null
 
@@ -10,8 +11,30 @@ var relics: Array = []         # 按获得顺序
 var gold := 0
 var seen := {}                 # 展示过但没拿的遗物（抽取权重减半）
 var no_legend := 0             # 连续几次提供没出现传说（保底）
-var draws := {}                # 每种抽取用过几次种子（派生出互不相关、可重现的随机数）
+var draws := {}                # 每种抽取用过几次种子（遗物抽取用；新代码用 RunSeed.derive 的无状态派生）
 var run_params := {"calm_cap": 0, "offer_slots": 0, "bonus_goal_gold": 0}
+
+# ---- 一局的结构（14 §7.2）。expedition = false 时是直接试玩（Demo 三关、--map），下面这些都不用
+var expedition := false
+var layout := "A0"
+var team: Array = []           # 这一局带来的怪物（出发顺序）
+var first_run := false         # 账号第一局（教学例外，14 §1.3）
+var calm := 5
+var calm_base_max := 7
+var phase := "doors"           # doors / node / cards / reward / end
+var room_index := -1           # 第几个房间（0 起）；-1 = 还没选第一扇门
+var node_index := 0            # 房间里的第几个节点
+var rooms: Array = []          # 走过的房间：{type, mod, bias, boss, downs, icon_plan, result}
+var door_offer: Array = []
+var card_offer: Array = []
+var card: Dictionary = {}      # 选中的任务卡（正在打 / 马上要打）
+var party: Array = []          # 上一场上场的三只（下一场默认还选它们）
+var pending: Array = []        # 战后还没处理的奖励：[{kind: relic / contract, ids, title, sub, skip_gold}]
+var last_report: Dictionary = {}   # 上一场的结算（走廊上显示）
+var used_maps: Array = []
+var flags := {}
+var result := ""               # clear / be / abandon
+var stats := {"battles": 0, "wins": 0, "downs": 0, "hand_kills": 0, "env_kills": 0, "gold_earned": 0, "calm_lost": 0, "calm_gained": 0}
 
 static func start(sd: int, start_relics := []) -> RunState:
 	var r := RunState.new()
@@ -29,8 +52,8 @@ func next_rng(stream: String) -> RandomNumberGenerator:
 	return rng
 
 ## 这一场战斗的种子
-func battle_seed(room_index: int) -> int:
-	return hash([seed_value, "battle", room_index])
+func battle_seed(room_i: int) -> int:
+	return hash([seed_value, "battle", room_i])
 
 func add(id: String) -> void:
 	if Relics.def(id).is_empty() or relics.has(id): return
@@ -39,6 +62,7 @@ func add(id: String) -> void:
 	for op in Relics.def(id).get("ops", []):
 		if op["op"] == "run_param":
 			run_params[op["key"]] = int(run_params.get(op["key"], 0)) + int(op["value"])
+	calm = mini(calm, calm_max())
 
 ## 战后遗物奖励的选项数（契约"空口袋"减 1）
 func offer_slot_count() -> int:
@@ -49,3 +73,10 @@ func reward_slots() -> Array:
 		1: return ["general"]
 		2: return ["general", "special"]
 	return ["general", "general", "special"]
+
+## 安稳度上限（契约"失眠" −1）
+func calm_max() -> int:
+	return maxi(1, calm_base_max + int(run_params.get("calm_cap", 0)))
+
+func room() -> Dictionary:
+	return rooms[room_index] if room_index >= 0 and room_index < rooms.size() else {}

@@ -40,10 +40,13 @@ static func color(id: String) -> Color:
 
 # ---------------------------------------------------------------- 应用到一场战斗
 ## 开战：把遗物逐件应用到 s。要在读地图、放单位之前调用（守护目标血量、敌人血量、地形持续时间要用改过的值）。
-static func apply(s: GState, ids: Array) -> void:
+## extra_ops：[[来源, op], ...]，房间修正、事件这类"世界规则"（14 §2.4），和遗物 op 同一种格式，在遗物之前应用
+static func apply(s: GState, ids: Array, extra_ops := []) -> void:
 	s.relics = ids.duplicate()
-	if ids.is_empty(): return
+	if ids.is_empty() and extra_ops.is_empty(): return
 	var rs: Dictionary = s.rs.duplicate(true)
+	for pair in extra_ops:
+		_op(s, rs, pair[1], str(pair[0]))
 	for id in ids:
 		for op in def(id).get("ops", []):
 			_op(s, rs, op, id)
@@ -211,7 +214,8 @@ static func roll_rarity(rng: RandomNumberGenerator, room: int, legend_bonus := 0
 
 ## 一次遗物提供（战后奖励 / 商店格）：返回遗物 id 列表，可能少于 slots（池子空了）。
 ## slots 里每一格是 "general"（掷稀有度）、"theme"（本房间元素加权）或 "special"（专属，没有就共鸣，再没有就当 general）。
-static func offer(run: RunState, room: int, party: Array, slots: Array, theme := "") -> Array:
+## at_least_rare：噩梦战的"稀有或以上"（13 §3.1），掷出普通时改成稀有
+static func offer(run: RunState, room: int, party: Array, slots: Array, theme := "", at_least_rare := false) -> Array:
 	var rng := run.next_rng("relic")
 	var out := []
 	var party_el := party_elems(party)
@@ -224,7 +228,8 @@ static func offer(run: RunState, room: int, party: Array, slots: Array, theme :=
 		if pool.is_empty():
 			var bonus := 3 * maxi(0, run.no_legend - 2)
 			var want := roll_rarity(rng, room, bonus)
-			var order := [want] + GENERAL.filter(func(x): return x != want)
+			if at_least_rare and want == "common": want = "rare"
+			var order := [want] + GENERAL.filter(func(x): return x != want and not (at_least_rare and x == "common"))
 			if want == "legendary": order = ["legendary", "rare", "common"]
 			for rar in order:
 				pool = all_ids().filter(func(id): return def(id)["rarity"] == rar and eligible(id, run.relics, party) and not out.has(id) \
@@ -236,7 +241,7 @@ static func offer(run: RunState, room: int, party: Array, slots: Array, theme :=
 	# 房间 1、2：至少 1 件和队伍元素无关（不过早锁死 build）
 	if room <= 2 and out.size() >= 2 and out.all(func(id): return _related(id, party_el)):
 		var pool := all_ids().filter(func(id): return def(id)["rarity"] in GENERAL and eligible(id, run.relics, party) \
-			and not out.has(id) and not _related(id, party_el))
+			and not out.has(id) and not _related(id, party_el) and not (at_least_rare and def(id)["rarity"] == "common"))
 		pool.sort()
 		var id := _pick(rng, pool, pool.map(func(x): return weight(x, run, party)))
 		if id != "": out[0] = id      # 第 1 格总是 general

@@ -1,0 +1,18 @@
+{
+ "schema": 1,
+ "_doc": "经济数值（14 §5）。都是起始值，待试玩。",
+ "gold_start": 30,
+ "gold_battle": 15,
+ "gold_bonus": 10,
+ "gold_nightmare": 30,
+ "gold_boss": 45,
+ "calm_start": 5,
+ "calm_max": 7,
+ "calm_overflow_gold": 15,
+ "calm_perfect_room": 1,
+ "bias_gold_add": 5,
+ "bonus_icons": {"gold": 60, "xp": 0},
+ "_bonus_icons_note": "经验（S9）上线前 xp 权重为 0",
+ "calm_icons_per_room": 2,
+ "calm_icons_bias": 3
+}

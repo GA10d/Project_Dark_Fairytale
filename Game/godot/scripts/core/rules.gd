@@ -308,6 +308,7 @@ func damage(u, amount: int, kind: String) -> void:
 		u.max_hp = maxi(0, u.max_hp - a)   # 燃烧烧掉的是血量上限
 	u.hp -= a
 	if u.hp > u.max_hp: u.hp = u.max_hp
+	if u.side == "hero" and a > 0: s.bump("hero_dmg", a)
 	ev.append({"t": "damage", "uid": u.uid, "amount": amount, "absorbed": absorbed, "kind": kind, "hp": u.hp, "max_hp": u.max_hp, "shield": u.shield})
 	if u.hp <= 0: kill(u)
 
@@ -319,6 +320,11 @@ func heal(u, amount: int) -> void:
 func kill(u) -> void:
 	if not u.alive: return
 	u.alive = false; u.hp = 0
+	if u.side == "enemy":
+		s.bump("hand_kills" if s.phase == "player" else "env_kills")
+		if u.burn > 0: s.bump("burning_kills")
+	elif u.side == "hero":
+		s.bump("hero_downs")
 	ev.append({"t": "death", "uid": u.uid, "kind": u.kind, "side": u.side, "cell": u.pos})
 	if u.side == "enemy" and u.burn > 0: _pass_lamp(u)
 	if u.uid == s.bounty_uid and s.bounty_gold > 0:
@@ -465,6 +471,7 @@ func element_ground(c: Vector2i, el: String) -> void:
 		return
 
 func explode(c: Vector2i) -> void:
+	s.bump("explosions")
 	var todo := [c]
 	var seen := {c: true}
 	var cells := []
@@ -1164,6 +1171,7 @@ func _drag_cloud(u, src: Vector2i, dir: Vector2i, dist: int) -> void:
 # ---------------------------------------------------------------- 回合
 func dot_phase() -> Array:
 	actor = null; ev = []
+	s.phase = "enemy"
 	for u in s.units.duplicate():
 		if not u.alive: continue
 		if u.burn > 0:
@@ -1280,6 +1288,7 @@ func execute_intent(e) -> Array:
 ## 场景回合：spread_fire（火焰蔓延和引爆）→ zap（乌云放电）→ 站立效果（stand）→ 持续时间（duration / expire_to）
 func scene_phase() -> Array:
 	actor = null; ev = []; elec_hit = {}
+	s.phase = "scene"
 	var spread := {}      # 本轮蔓延出来的格子 -> 地形（持续时间从下一轮开始算）
 	for pass_i in prm("fire_spread_times"):    # 燎原：蔓延 2 次
 		var fires := s.ground.keys().filter(func(c): return gscene(s.g(c), "spread_fire"))
@@ -1330,6 +1339,7 @@ func danger_cells() -> Dictionary:
 
 func start_player_turn() -> Array:
 	actor = null; ev = []
+	s.phase = "player"
 	s.turn_no += 1
 	s.heart = prm("heart_start") if s.turn_no == 1 else mini(prm("heart_cap"), s.heart + prm("heart_per_turn"))
 	s.heart_gain = 0

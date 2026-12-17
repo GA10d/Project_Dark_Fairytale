@@ -99,7 +99,8 @@ func execute(e) -> Array:
 	return ev
 
 # ---------------------------------------------------------------- 增援（06 §6）
-## 场景回合结束后，排好下一轮的增援，出生点会提前一回合显示
+## 场景回合结束后，排好下一轮的增援，出生点会提前一回合显示。
+## 波次里的一项可以是种类名，也可以是 {"kind", "elite"}（精英）。
 func schedule_spawns() -> void:
 	s.pending_spawns = []
 	var nxt := s.turn_no + 1
@@ -107,9 +108,9 @@ func schedule_spawns() -> void:
 	if not waves.has(nxt): return
 	var kinds: Array = waves[nxt]
 	if L.has("target_count"):
-		# 生存 / 守护关：补到目标数量，每轮最多 2 只
+		# 生存 / 守护关：补到目标数量，每轮最多 spawn_max 只（默认 2，房间修正"回声"+1）
 		var want: int = L["target_count"].get(nxt, 4)
-		var n := clampi(want - s.alive_units("enemy").size(), 0, 2)
+		var n := clampi(want - s.alive_units("enemy").size(), 0, int(L.get("spawn_max", 2)))
 		kinds = kinds.slice(0, n)
 	var pts: Array = s.spawn_points.duplicate()
 	if pts.is_empty(): return
@@ -119,7 +120,9 @@ func schedule_spawns() -> void:
 		var c: Vector2i = pts[(i + s.turn_no) % pts.size()]
 		if used.has(c): continue
 		used[c] = true
-		s.pending_spawns.append({"cell": c, "kind": kinds[i]})
+		var k = kinds[i]
+		if k is Dictionary: s.pending_spawns.append({"cell": c, "kind": str(k["kind"]), "elite": bool(k.get("elite", false))})
+		else: s.pending_spawns.append({"cell": c, "kind": str(k)})
 
 ## 一个出生点钻出敌人。被堵住时：这只取消，站着的单位受 1 点伤害。
 ## 返回 {ev, unit}，unit 为 null 表示被堵住。
@@ -128,11 +131,27 @@ func emerge_one(sp: Dictionary) -> Dictionary:
 	var c: Vector2i = sp["cell"]
 	var blocker := s.unit_at(c)
 	if blocker:
+		s.bump("blocks")
 		r.damage(blocker, r.prm("spawn_block_dmg"), "堵门")
 		return {"ev": r.ev, "unit": null}
-	var u := s.add_unit(sp["kind"], "enemy", c)
+	var u := place_enemy(s, sp["kind"], c, sp)
 	r.enter(u, c)
 	return {"ev": r.ev, "unit": u}
+
+## 放一只敌人。extra：{"elite": true}（血量 +elite_hp）/ {"boss": true, "hp": n}（首领，血量 +n）
+static func place_enemy(st: GState, kind: String, c: Vector2i, extra := {}) -> GState.GUnit:
+	var u := st.add_unit(kind, "enemy", c)
+	var bonus := 0
+	if extra.get("elite", false):
+		u.elite = true; bonus += ELITE_HP
+	if extra.get("boss", false):
+		u.boss = true; bonus += int(extra.get("hp", 0))
+	if extra.has("hp_add"): bonus += int(extra["hp_add"])
+	if bonus != 0:
+		u.max_hp = maxi(1, u.max_hp + bonus); u.hp = u.max_hp
+	return u
+
+const ELITE_HP := 2
 
 # ---------------------------------------------------------------- 场景回合
 ## 火焰蔓延、乌云落雷、站在危险地形上的效果、持续时间；然后狂怒倒计时
@@ -145,16 +164,48 @@ func scene_round() -> Array:
 	return ev
 
 # ---------------------------------------------------------------- 胜负
-## 随时可以检查的胜负："win" / "lose" / ""
+## 随时可以检查的胜负（14 §3.2.1 的"即时"）："win" / "lose" / ""
 func result() -> String:
 	if s.alive_units("hero").is_empty(): return "lose"
-	if L.get("goal") == "guard" and s.alive_units("target").is_empty(): return "lose"
-	if L.get("goal") == "sweep" and s.alive_units("enemy").is_empty() and s.pending_spawns.is_empty():
+	var goal: String = L.get("goal", "")
+	if goal == "guard" and s.alive_units("target").is_empty(): return "lose"
+	if goal == "sweep" and s.alive_units("enemy").is_empty() and s.pending_spawns.is_empty():
 		for r in L.get("waves", {}):
 			if r > s.turn_no: return ""
 		return "win"
+	if goal == "boss" and not s.units.any(func(u): return u.boss and u.alive): return "win"
 	return ""
 
-## 一轮（敌方 + 场景回合）结束后：生存 / 守护关撑满回合就赢
+## 一轮（敌方 + 场景回合）结束后的判定（14 §3.2.1 的"轮末"）："win" / "lose" / ""
+func round_end() -> String:
+	var goal: String = L.get("goal", "")
+	var last := s.turn_no >= rounds()
+	match goal:
+		"survive", "guard":
+			return "win" if last else ""
+		"terraform":
+			if terraform_done(): return "win"
+			return "lose" if last else ""
+		"sweep":
+			return "lose" if int(L.get("rounds", 0)) > 0 and last else ""
+	return ""
+
+## 生存 / 守护关撑满回合就赢（平衡报告用的旧接口）
 func rounds_done() -> bool:
-	return L.get("goal") in ["survive", "guard"] and s.turn_no >= rounds()
+	return round_end() == "win"
+
+## 地形改造（14 §3.2.2）：clear = 指定地面格数为 0；cover = zone 里指定地面 ≥ need
+func terraform_done() -> bool:
+	return terraform_count() == 0 if L.get("mode", "clear") == "clear" else terraform_count() >= int(L.get("need", 1))
+
+func terraform_count() -> int:
+	var grounds: Array = L.get("ground", [])
+	var cells: Array = L.get("zone_cells", [])
+	var n := 0
+	if cells.is_empty():
+		for c in s.ground:
+			if s.ground[c] in grounds: n += 1
+	else:
+		for c in cells:
+			if s.g(c) in grounds: n += 1
+	return n

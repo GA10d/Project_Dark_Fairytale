@@ -25,6 +25,10 @@ var test_mode := ""
 var over := false
 var pause_menu
 static var next_room := {}
+## 一局（14）里的这一场：由走廊上选的任务卡生成的关卡；空 = 直接试玩（Demo 三关、--map）
+var exp_L := {}
+var calm_charged := 0        # 这一场已经扣过安稳度的倒地次数
+var be := false              # 安稳度在这一场里归零了
 
 func _ready() -> void:
 	_build_world()
@@ -52,6 +56,15 @@ func _ready() -> void:
 	hud.hero_pressed.connect(func(uid): _select(uid))
 	hud.heroes_chosen.connect(func(k): hero_kinds = k; _start_level())
 	hud.result_closed.connect(_on_result)
+	var xrun := RunState.current
+	if Meta.in_run() and xrun != null and xrun.expedition and not xrun.card.is_empty():
+		# 一局里：走廊上选好的任务卡 → 这一场（默认带上一场的三只，第一场带队伍前 3 只）
+		exp_L = Expedition.level_of(xrun.card)
+		hero_kinds = xrun.party.duplicate() if xrun.party.size() else Meta.run["team"].slice(0, 3)
+		Audio.start_music()
+		Audio.set_intensity(0)
+		_begin_select()
+		return
 	if Meta.in_run() and next_room.is_empty():
 		# 从安全屋出发：第一个房间，默认带队伍里的前 3 只上场
 		level_i = 0
@@ -161,12 +174,16 @@ func _build_world() -> void:
 	beam.look_at(Vector3(0, 0, 0))
 
 # ---------------------------------------------------------------- 关卡
+func _level() -> Dictionary:
+	return exp_L if not exp_L.is_empty() else Levels.LIST[level_i]
+
 func _begin_select() -> void:
 	phase = "select"
 	over = false
-	var LL: Dictionary = Levels.LIST[level_i]
+	var LL: Dictionary = _level()
 	Audio.set_intensity(0)
 	var gt: String = HUD.GOAL_TEXT[LL["goal"]]
+	if not exp_L.is_empty(): gt = Expedition.goal_text(exp_L["card"]["goal"])
 	var delta := int(Relics.preview_params(RunState.current.relics).get("goal_rounds_delta", 0))
 	if "%d" in gt: gt = gt % maxi(1, int(LL["rounds"]) + delta)
 	hud.set_visible_hud(false)
@@ -176,9 +193,15 @@ func _begin_select() -> void:
 	hud.show_select("%s · %s" % [LL["title"], LL["sub"]], HUD.GOAL_ICON[LL["goal"]], gt, hero_kinds.filter(func(k): return pool.has(k)), pool, los)
 
 func _start_level() -> void:
-	L = Levels.LIST[level_i]
+	L = _level()
 	var run := RunState.current
-	s = Levels.build(level_i, hero_kinds, run.relics, run.battle_seed(level_i))
+	if exp_L.is_empty():
+		s = Levels.build(level_i, hero_kinds, run.relics, run.battle_seed(level_i))
+	else:
+		run.party = hero_kinds.duplicate()
+		s = Levels.build_from(L, hero_kinds, run.room_index, run.relics, run.battle_seed(run.room_index * 16 + run.node_index))
+	calm_charged = 0
+	be = false
 	for u in s.alive_units("hero"): u.loadout = Meta.battle_loadout(u.kind)
 	Meta.note_battle(hero_kinds)
 	flow = Flow.new(s, L)
@@ -193,7 +216,7 @@ func _start_level() -> void:
 	for u in s.units: _spawn_view(u)
 	rig.frame_board(s.w, s.h)
 	hud.set_level("%s" % L["title"], L["goal"], flow.rounds())
-	hud.set_relics(run.relics, run.gold)
+	_hud_relics()
 	_update_goal()
 	_hud_heart(s.heart)
 	phase = "busy"
@@ -217,6 +240,11 @@ func _start_level() -> void:
 		refresh_intents()
 	_schedule_spawns()
 	await _player_turn()
+
+func _hud_relics() -> void:
+	var run := RunState.current
+	if exp_L.is_empty(): hud.set_relics(run.relics, run.gold)
+	else: hud.set_relics(run.relics, run.gold, run.calm, run.calm_max())
 
 func _spawn_view(u) -> UnitView:
 	var v := UnitView.new()
@@ -244,6 +272,13 @@ func _update_goal() -> void:
 			var g := s.alive_units("target")
 			hud.set_goal("%d" % (g[0].hp if g.size() else 0), Color(0.7, 0.9, 1.0))
 			hud.set_round(maxi(1, s.turn_no), flow.rounds())
+		"terraform":
+			hud.set_goal("×%d" % flow.terraform_count(), Color(0.6, 1.0, 0.6))
+			hud.set_round(maxi(1, s.turn_no), flow.rounds())
+		"boss":
+			var bs := s.units.filter(func(u): return u.boss and u.alive)
+			hud.set_goal("%d" % (bs[0].hp if bs.size() else 0), Color(1.0, 0.7, 0.45))
+			hud.set_round(maxi(1, s.turn_no))
 
 # ---------------------------------------------------------------- 我方回合
 func _player_turn() -> void:
@@ -751,8 +786,9 @@ func _end_turn() -> void:
 	_sync_all()
 	refresh_intents()
 	if await _check_end(): return
-	if flow.rounds_done():
-		await _finish(true); return
+	var re := flow.round_end()
+	if re != "":
+		await _finish(re == "win"); return
 	_schedule_spawns()
 	refresh_intents()
 	await _player_turn()
@@ -765,10 +801,26 @@ func _enemy_plan_new() -> void:
 # ---------------------------------------------------------------- 胜负
 func _check_end() -> bool:
 	if over: return true
+	_charge_downs()
+	if be:
+		await _finish(false)
+		return true
 	var res := flow.result()
 	if res == "": return false
 	await _finish(res == "win")
 	return true
+
+## 一局里：怪物倒地一次扣 1 点安稳度，实时扣（D11）；归零立即 BE（D70）
+func _charge_downs() -> void:
+	if exp_L.is_empty() or s == null: return
+	var d := int(s.stats.get("hero_downs", 0)) - calm_charged
+	if d <= 0: return
+	calm_charged += d
+	var run := RunState.current
+	if Expedition.lose_calm(run, d): be = true
+	_hud_relics()
+	hud.pulse_calm(run.calm)
+	Audio.sfx("ui_deny")
 
 func _finish(win: bool) -> void:
 	print("FINISH win=", win, " turn=", s.turn_no, " heroes=", s.alive_units("hero").size(), " enemies=", s.alive_units("enemy").size())
@@ -785,7 +837,18 @@ func _finish(win: bool) -> void:
 	var downed := []
 	for u in s.units:
 		if u.side == "hero" and not u.alive: downed.append(u.kind)
-	Meta.note_battle_end(level_i, win, downed)
+	Meta.note_battle_end(level_i if exp_L.is_empty() else -1, win, downed)
+	if not exp_L.is_empty():
+		var run := RunState.current
+		run.gold += s.gold        # 碎镜子这类遗物在战斗里给的钱
+		var rep := Expedition.battle_done(run, {"win": win and not be, "all_down": s.alive_units("hero").is_empty(), "stats": s.stats,
+			"turn_no": s.turn_no, "party": hero_kinds})
+		if run.rooms.size() and run.rooms[0].get("result", "") == "clear": Meta.run["room1_cleared"] = true
+		pause_menu.room1_cleared = Meta.run["room1_cleared"]
+		_hud_relics()
+		await get_tree().create_timer(1.2, false).timeout
+		hud.show_run_result(win and not be, str(rep.get("title", "")), rep["lines"], rep["be"], rep["retry"])
+		return
 	if Meta.in_run(): pause_menu.room1_cleared = Meta.run["room1_cleared"]
 	await get_tree().create_timer(1.2, false).timeout
 	hud.show_result(win, level_i >= Levels.LIST.size() - 1, Meta.in_run())
@@ -795,6 +858,11 @@ func _finish(win: bool) -> void:
 func _on_result(action: String) -> void:
 	sfx.tint(Color(1, 1, 1, 0), 0.3)
 	sfx.desat(0.0, 0.3)
+	if action == "corridor":
+		Engine.time_scale = 1.0
+		get_tree().paused = false
+		get_tree().change_scene_to_file(Meta.RUN)
+		return
 	if action in ["clear", "be"]:
 		Meta.end_run(action)
 		return

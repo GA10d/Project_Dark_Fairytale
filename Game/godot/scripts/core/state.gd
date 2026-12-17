@@ -24,10 +24,12 @@ class GUnit:
 	var loadout: Array = []   # 这一局带上的占槽技能 id（D67）；空 = 全部技能都能用（敌人、测试）
 	var clock_used := false   # 发条：这回合已经多走过一次
 	var move_cap := -1        # 发条：这次补的移动最多几格（-1 = 不限）
+	var elite := false        # 精英（14 §2.5；词缀等敌人文档，现在只加血）
+	var boss := false         # 首领（Boss 战的目标）
 
 	func clone() -> GUnit:
 		var u := GUnit.new()
-		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap"]:
+		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss"]:
 			u.set(k, get(k))
 		u.intent = intent.duplicate(true)
 		u.loadout = loadout   # 一局里不变，共享即可
@@ -64,6 +66,11 @@ var battle_seed := 0                # 这一场的种子（遗物触发器选格
 var bounty_uid := -1           # 碎镜子：被标记的敌人
 var bounty_gold := 0
 var gold := 0                  # 这一场里遗物带来的金钱（战后并入一局的金钱）
+## 现在是谁的回合：player / enemy / scene（"" = 开战前）。区分亲手击杀和环境击杀（D18）
+var phase := ""
+## 附加目标和结算用的计数（14 §6.2 counters）：hand_kills、env_kills、burning_kills、hero_downs、
+## hero_dmg（扣掉护盾以后的掉血）、explosions、blocks（堵住出生的次数）。只计数，不影响结算。
+var stats := {}
 
 func clone() -> GState:
 	var s := GState.new()
@@ -77,7 +84,11 @@ func clone() -> GState:
 	s.params = params.duplicate(true)
 	s.rs = rs; s.relics = relics; s.battle_seed = battle_seed
 	s.bounty_uid = bounty_uid; s.bounty_gold = bounty_gold; s.gold = gold
+	s.phase = phase; s.stats = stats.duplicate()
 	return s
+
+func bump(key: String, n := 1) -> void:
+	stats[key] = int(stats.get(key, 0)) + n
 
 ## 地形定义（这一场的规则表）
 func tdef(gname: String) -> Dictionary:

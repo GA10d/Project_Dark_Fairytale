@@ -42,9 +42,24 @@ func run() -> void:
 	home.ui.close_modal(false)
 	home.ui.depart.emit(team, lo)
 	await tree.scene_changed
+	# 出发 → 梦的走廊（14）：第一次 2 扇门
+	var cor = tree.current_scene
+	await tree.process_frame
+	var run := RunState.current
+	if not check(Meta.in_run() and run.expedition and run.phase == "doors", "出发后进走廊选门"): return
+	if not check(run.door_offer.size() == 2 and run.calm == 5 and run.gold == 30, "第一次 2 扇门，安稳度 5，30 金"): return
+	if not check(run.first_run, "账号第一局"): return
+	Expedition.choose_door(run, 0)
+	cor.refresh()
+	await tree.process_frame
+	if not check(run.phase == "cards" and run.card_offer.size() == 1, "第一局第一场只有一张卡"): return
+	Expedition.choose_card(run, 0)
+	var card := run.card
+	cor._go_battle()
+	await tree.scene_changed
 	var game = tree.current_scene
-	if not check(Meta.in_run() and game.phase == "select", "出发后进入第一个房间的选人"): return
-	if not check(game.level_i == 0 and game.hero_kinds.size() == 3, "默认带前 3 只"): return
+	if not check(game.phase == "select" and game.exp_L.get("id", "") == card["map"], "选卡后进入这张卡的地图选人"): return
+	if not check(game.hero_kinds.size() == 3, "默认带前 3 只"): return
 	if not check(Meta.profile.preset("fire01")["skills"] == lo["fire01"], "出发时的配置存进预设"): return
 	game.hud.heroes_chosen.emit(["fire01", "water01", "elec01"])
 	await tree.process_frame
@@ -53,22 +68,30 @@ func run() -> void:
 	if not check(names == ["火蛾", "重击", "吸火", "恐惧"], "战斗里只能用配装里的技能：%s" % [names]): return
 	if not check(not Rules.unit_immune(fire, "爆炸"), "没带灯下：不免疫爆炸"): return
 	if not check(Meta.run["members"]["fire01"]["battles"] == 1 and Meta.run["members"]["poison01"]["battles"] == 0, "上场记一场"): return
-	# 打赢第一个房间（直接判定），然后在第二个房间输掉并回家
-	for e in game.s.alive_units("enemy"): e.alive = false
-	game.s.pending_spawns = []
+	if not check(game.s.alive_units("enemy").size() == card["enemies"].size(), "卡上的开局敌人都在"): return
+	# 一只怪物倒地：实时扣 1 点安稳度
+	var water = game.s.alive_units("hero").filter(func(u): return u.kind == "water01")[0]
+	Rules.new(game.s).damage(water, 99, "测试")
+	await game._check_end()
+	if not check(run.calm == 4, "倒地实时扣安稳度（%d）" % run.calm): return
+	# 直接判赢：基础金入账，往前走一个节点
+	var g0 := run.gold
 	await game._finish(true)
-	if not check(Meta.run["room1_cleared"], "打赢第 1 个房间记下来"): return
+	if not check(run.gold >= g0 + 15 and run.node_index == 1 and run.phase == "cards", "赢了：15 金起，下一个节点选卡"): return
+	if not check(not Meta.run["room1_cleared"], "第 1 个房间还没打完"): return
 	game.hud.clear_overlay()
-	game._on_result("next")
-	# 打赢房间先弹遗物三选一（13 §3.1）：选第一件带走
-	if not check(game.hud.last_offer.size() > 0, "打赢房间后弹出遗物三选一"): return
-	var picked: String = game.hud.last_offer[0]
-	game.hud.clear_overlay()
-	game.hud.relic_chosen.emit(picked)
+	game._on_result("corridor")
+	await tree.scene_changed
+	cor = tree.current_scene
 	await tree.process_frame
-	if not check(RunState.current.relics == [picked], "拿到的遗物记进这一局"): return
-	if not check(game.level_i == 1 and game.phase == "select", "下一夜"): return
-	game._on_result("be")
+	if not check(cor.run == run and run.card_offer.size() == 2, "回到走廊，第二场两张卡"): return
+	if not check(run.party == ["fire01", "water01", "elec01"], "记住上一场上场的三只"): return
+	# 安稳度归零：BE → 结算页 → 回家
+	Expedition.lose_calm(run, 99)
+	cor.refresh()
+	await tree.process_frame
+	if not check(run.phase == "end" and run.result == "be", "安稳度归零 = BE，显示结算"): return
+	Meta.end_run(run.result)
 	await tree.scene_changed
 	home = tree.current_scene
 	await tree.create_timer(0.3).timeout

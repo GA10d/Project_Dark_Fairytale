@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "_doc": "难度按\"第几个房间\"缩放（14 §2.5），下标 0~3 = 房间 1~4。8×8 地图的值；更大的地图 target_count +1。精英 = 血量 +2（词缀等敌人文档）。",
+ "start_enemies": [3, 3, 4, 4],
+ "target_count": [[4, 4, 4, 4], [4, 4, 5, 5], [4, 5, 5, 5], [5, 5, 5, 5]],
+ "spawn_max": 2,
+ "wave_last_round": [3, 4, 4, 4],
+ "sweep_waves": [[1, 1], [1, 2], [2, 2], [2, 2]],
+ "elites": [[0, 0, 0], [0, 0, 1], [1, 1, 1], [1, 1, 1]],
+ "nightmare_elites": [1, 2, 2, 3],
+ "nightmare_target_add": 1,
+ "enemy_pool_size": [2, 3, 4, 4],
+ "boss_elite_from_room": 3,
+ "boss_hp_per_room": 1,
+ "boss_target_count": [[3, 3, 3, 3], [3, 3, 4, 4], [4, 4, 4, 4], [4, 4, 5, 5]],
+ "bonus_count": [1, 1, 2, 2]
+}

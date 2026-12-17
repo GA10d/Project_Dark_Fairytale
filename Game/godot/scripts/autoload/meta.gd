@@ -1,12 +1,13 @@
 extends Node
 ## 局外进度（Profile）和正在进行的这一局。换场景时保留。
 ##
-## 一局 = campaign.json 里的一串房间（现在是 Demo 三关）。安全屋点门 → 出征三步 → start_run →
-## 进第一个房间；通关最后一个房间、或在失败 / 暂停菜单里选择回家 → end_run 结算 → 回安全屋（破晓）。
+## 一局 = 14 的结构（Expedition）：安全屋点门 → 出征三步 → start_run → 梦的走廊（选门、任务卡）⇄ 战斗 ……
+## 通关、安稳度归零、或在暂停菜单里放弃 → end_run 结算 → 回安全屋（破晓）。
 ## 命令行 --profile=<路径> 换存档位置（测试用，不碰玩家的存档）。
 
 const SAFEHOUSE := "res://scenes/safehouse.tscn"
 const BATTLE := "res://scenes/main.tscn"
+const RUN := "res://scenes/run.tscn"
 
 var profile: Profile
 ## 进行中的一局：{team, loadouts: {kind: [id]}, members: {kind: {battles, downs, hand_kills}}, room1_cleared}
@@ -32,7 +33,8 @@ func start_run(team: Array, loadouts: Dictionary) -> void:
 	for k in team: profile.set_loadout(k, loadouts[k])
 	last_settle = {}
 	profile.save()
-	RunState.start(randi())     # 这一局的遗物、金钱、抽取种子（13）
+	var first := profile.runs_done == 0
+	Expedition.begin(RunState.start(randi()), team, first)     # 这一局的种子、遗物、金钱、安稳度、门（13、14）
 
 ## 战斗里用的配装（含附属技能）；不在一局里时返回空 = 全部技能（开发用的直接试玩）
 func battle_loadout(kind: String) -> Array:
@@ -55,6 +57,8 @@ func note_battle_end(room_index: int, win: bool, downed: Array) -> void:
 ## 结算并回安全屋。result：clear / be / abandon
 func end_run(result: String) -> void:
 	if in_run():
+		var rs := RunState.current
+		if rs and rs.expedition and rs.rooms.size() > 0 and rs.rooms[0].get("result", "") == "clear": run["room1_cleared"] = true
 		last_settle = {"result": result, "room1_cleared": run["room1_cleared"], "members": profile.settle(run, result)}
 		profile.save()
 	run = {}
