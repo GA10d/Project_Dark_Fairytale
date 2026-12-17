@@ -1,0 +1,87 @@
+{
+ "schema": 2,
+ "id": "fr_2d",
+ "room": "",
+ "room_type": "bathroom",
+ "kind": "battle",
+ "script": "first_run",
+ "_note": "账号第一局的写死关卡（策划案 36）：只在第一局的固定流程里出现，不进随机池",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 0,
+ "title": "下水道口",
+ "sub": "下水道里的东西一波一波冒出来。撑过去。",
+ "music_base": 1,
+ "map": [
+  "##S..S##",
+  "#..~~..#",
+  "..~~~~..",
+  ".~.##.~.",
+  "S~....~S",
+  ".~~~~~~.",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "fixed",
+ "nightmare_ok": false,
+ "enemies": [
+  {
+   "kind": "bubbler",
+   "pos": [
+    3,
+    0
+   ]
+  },
+  {
+   "kind": "sparker",
+   "pos": [
+    2,
+    2
+   ]
+  },
+  {
+   "kind": "sparker",
+   "pos": [
+    5,
+    2
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    4,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "bubbler",
+   "sparker"
+  ],
+  "2": [
+   "sparker"
+  ],
+  "3": [
+   "bubbler",
+   "sparker"
+  ],
+  "4": [
+   "sparker"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 5,
+  "3": 5,
+  "4": 5
+ }
+}

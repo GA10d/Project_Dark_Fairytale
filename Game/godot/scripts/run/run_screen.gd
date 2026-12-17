@@ -26,7 +26,7 @@ func _ready() -> void:
 	mat.shader = preload("res://night/dusk.gdshader")
 	bg.material = mat
 	add_child(bg)
-	var dust := Control.new()     # 夜灯下慢慢飘的光尘（36）
+	var dust := Control.new()     # 夜灯下慢慢飘的光尘（37）
 	dust.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dust.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dust)
@@ -109,10 +109,11 @@ func _onboard() -> void:
 		"cards": TipLayer.tip("cards")
 		"event": TipLayer.tip("event")
 		"shop": TipLayer.tip("shop")
+	if run.phase == "cards" and run.room_index >= 1 and not Expedition.script_room(run).is_empty(): TipLayer.tip("wall")     # 第一局写死的第 2 个房间（36）：敌人用元素反应打你们
 	if not run.scars.is_empty(): TipLayer.tip("scar")
 	if run.bonds.size(): TipLayer.tip("bond")
 
-# ================================================================ 顶栏（策划案 36 §2：纸标签）
+# ================================================================ 顶栏（策划案 37 §3：纸标签）
 func _tab(tone := "brass") -> PanelContainer:
 	var p := UIKit.paper_panel(tone, "tab", 10)
 	p.custom_minimum_size.y = 50
@@ -415,7 +416,7 @@ func _door_card(d: Dictionary, i: int) -> Control:
 		tw.tween_callback(func(): nm.text = "unfinished_room.tscn")
 		tw.tween_interval(0.06)
 		tw.tween_callback(func(): nm.text = real)
-	var line := UIKit.label("“%s”" % rd.get("line", ""), 15, Color("a9b1c2"), true)
+	var line := UIKit.label("“%s”" % d.get("line", rd.get("line", "")), 15, Color("a9b1c2"), true)     # 第一局写死的门（36）有自己的话
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cv.add_child(line)
 	cv.add_child(UIKit.divider(200, c.lerp(UIKit.BRASS, 0.5)))

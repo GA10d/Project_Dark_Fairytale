@@ -71,7 +71,7 @@ func go() -> void:
 	run.mods_next = []
 	cor.refresh()
 	await shot("e8_fireworks")
-	# 遗物三选一（36 §4）、升级、招募
+	# 遗物三选一（37 §3）、升级、招募
 	run.pending = [{"kind": "relic", "ids": ["r_ember", "r_tooth_coin", "r_matchbox"], "title": "选一件遗物", "sub": "也可以跳过"}]
 	run.relics = ["r_tooth_coin"]
 	cor.refresh()

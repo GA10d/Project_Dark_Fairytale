@@ -28,6 +28,8 @@ static var DIFF: Dictionary = _read(DIR + "difficulty.json")
 static var ECON: Dictionary = _read(DIR + "economy.json")
 static var BONUS: Dictionary = _read(DIR + "bonus.json").get("bonus", {})
 static var TEMPLATES: Dictionary = _load_templates()
+## 账号第一局的写死流程（策划案 36）：data/run/first_run.json
+static var FIRST: Dictionary = _read(DIR + "first_run.json")
 
 static func _read(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -94,9 +96,30 @@ static func calm_start(meta_info := {}) -> int:
 	var bonus := mini(int(meta_info.get("houses_beaten", 0)) * int(cm.get("per_house", 0)), int(cm.get("max", 0)))
 	return int(ECON.get("calm_start", 5)) + bonus
 
+## 账号第一局写死的第 ri 个房间（下标从 0 起，默认当前房间）；不是第一局、没写、关掉了 = {}
+static func script_room(run: RunState, ri := -99) -> Dictionary:
+	if not run.first_run or not bool(FIRST.get("enabled", false)): return {}
+	if ri == -99: ri = run.room_index
+	var rooms: Array = FIRST.get("rooms", [])
+	if ri < 0 or ri >= rooms.size(): return {}
+	var sr: Dictionary = rooms[ri]
+	if not ROOMS.has(str(sr.get("type", ""))): return {}
+	# 已经进了这个房间、却不是写死的那栋（更新前开始的第一局存档）：这个房间照常随机
+	if ri < run.rooms.size() and str(run.rooms[ri].get("type", "")) != str(sr["type"]): return {}
+	return sr
+
 # ================================================================ 选门（14 §2.1、§2.2）
 static func offer_doors(run: RunState) -> void:
 	var ri := run.room_index + 1
+	var sr := script_room(run, ri)
+	if not sr.is_empty():
+		# 第一局写死的房间（36）：只开这一扇门
+		var bid := str(sr.get("boss", ""))
+		if boss_of(str(sr["type"]), bid).is_empty(): bid = pick_boss(run, str(sr["type"]), ri)
+		run.door_offer = [{"type": str(sr["type"]), "mod": str(sr.get("mod", "")), "bias": str(sr.get("bias", "calm")), "boss": bid, "script": true}]
+		if str(sr.get("line", "")) != "": run.door_offer[0]["line"] = str(sr["line"])
+		run.phase = "doors"
+		return
 	var r := RunSeed.rng(run.seed_value, "doors/%d" % ri)
 	var used := run.rooms.map(func(x): return x["type"])
 	# 终局池（final，22 §1，D90）：离开家的地方（后院、屋顶、门外的路……）。前三个房间的门里不出现；
@@ -251,7 +274,8 @@ static func enter_node(run: RunState) -> void:
 			run.card = boss_card(run)
 			run.phase = "node"
 		"event":
-			run.event = RunEvents.draw(run)
+			var se := str(script_room(run).get("event", ""))
+			run.event = se if RunEvents.DB.has(se) else RunEvents.draw(run)     # 第一局写死的事件（36）
 			if run.event == "":
 				advance(run)       # 池子空了（不该发生）：跳过这个节点
 				return
@@ -350,6 +374,8 @@ static func draw_cards(run: RunState) -> Array:
 	var ni := run.node_index
 	var r := RunSeed.rng(run.seed_value, "cards/%d/%d" % [ri, ni])
 	var nightmare := node_type(run) == "battle_nm"
+	var scripted := _script_cards(run)
+	if scripted.size(): return scripted
 	var single := run.first_run and ri == 0 and ni == 0 and bool(LAYOUT.get("tutorial_single_card", true))
 	var cards := []
 	var prev_goal := ""
@@ -375,6 +401,19 @@ static func draw_cards(run: RunState) -> Array:
 		cards.append(build_card(run, tid, goal, slot, nm))
 	return cards
 
+## 第一局写死的任务卡（36）：first_run.json 的 cards[节点序号]；没写 = []（照常随机）
+static func _script_cards(run: RunState) -> Array:
+	var list: Array = script_room(run).get("cards", {}).get(str(run.node_index), [])
+	var cards := []
+	for e in list:
+		var tid := str(e.get("map", ""))
+		if not TEMPLATES.has(tid): continue
+		var goals: Array = TEMPLATES[tid].get("goals", [])
+		if goals.is_empty(): continue
+		run.used_maps.append(tid)
+		cards.append(build_card(run, tid, goals[clampi(int(e.get("goal", 0)), 0, goals.size() - 1)], cards.size(), bool(e.get("nightmare", false))))
+	return cards
+
 static func _pool(run: RunState, cards: Array, nightmare: bool, allow_used := false, gate := true) -> Array:
 	var ri := run.room_index
 	var rt: String = run.room()["type"]
@@ -382,7 +421,7 @@ static func _pool(run: RunState, cards: Array, nightmare: bool, allow_used := fa
 	var out := []
 	for id in TEMPLATES:
 		var m: Dictionary = TEMPLATES[id]
-		if m.get("kind", "battle") != "battle": continue
+		if m.get("kind", "battle") != "battle" or m.has("script"): continue     # 写死流程的地图（36）不进随机池
 		if m["room_type"] != rt and (m["room_type"] != "any" or rt == Glitch.ROOM): continue     # 故障房只用自己的测试关卡
 		var tiers: Array = m.get("tiers", [1, 4])
 		if ri + 1 < int(tiers[0]) or ri + 1 > int(tiers[1]): continue
@@ -463,6 +502,10 @@ static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: St
 		card["enemies"] = m.get("enemies", []).duplicate(true)
 		card["waves"] = m.get("waves", {}).duplicate(true)
 		if m.has("target_count"): card["target_count"] = m["target_count"].duplicate(true)
+		if m.has("script"):
+			# 第一局写死的地图（36）：敌人是写死的，血量照样吃这个房间的 enemy_hp_add（增援也算）
+			for w in card["waves"]: card["waves"][w] = card["waves"][w].map(func(k): return k if k is Dictionary else {"kind": str(k)})
+			_room_hp(card["enemies"], card["waves"], ri, Ascension.of(run, "enemy_hp_add"))
 		return
 	var r := RunSeed.rng(run.seed_value, "enemies/" + key)
 	var pool: Array = room_enemies(run).slice(0, int(DIFF["enemy_pool_size"][ri]))
@@ -895,7 +938,7 @@ static func boss_card(run: RunState) -> Dictionary:
 	var r := RunSeed.rng(run.seed_value, "enemies/%d/boss" % ri)
 	var pool: Array = room_enemies(run).slice(0, int(DIFF["enemy_pool_size"][ri]))
 	var bp: Array = m.get("boss_pos", [3, 1])
-	var hp := boss_hp(run, b)
+	var hp := boss_hp(run, b) + int(script_room(run).get("boss_hp_add", 0))     # 第一局写死的首领加血（36）
 	var elite := boss_elite(run)
 	var enemies := [{"kind": b.get("kind", "crawler"), "pos": bp, "boss": true, "hp": hp, "name": b.get("name", "首领"), "elite": elite}]
 	if b.get("flee", false): enemies[0]["flee"] = true      # Boss 本身是逃跑者（阁楼鼠王，19 §2）
@@ -906,16 +949,23 @@ static func boss_card(run: RunState) -> Dictionary:
 	for a in m.get("boss_adds", []): enemies.append({"kind": str(a["kind"]), "pos": a["pos"]})   # Boss 图自带的小怪（稻草人的乌鸦）
 	var slots: Array = m.get("enemy_slots", [])
 	var cap := {}
-	for i in mini(int(DIFF["boss_start_adds"][ri]) + Ascension.of(run, "boss_adds_add"), slots.size()):
-		enemies.append({"kind": _pick_kind(r, pool, cap), "pos": slots[i]["pos"]})
+	var sr := script_room(run)      # 第一局写死的首领战小怪（36）
+	var s_adds: Array = sr.get("boss_adds", [])
+	var s_waves: Dictionary = sr.get("boss_waves", {})
+	var n_adds := s_adds.size() if s_adds.size() else int(DIFF["boss_start_adds"][ri]) + Ascension.of(run, "boss_adds_add")
+	for i in mini(n_adds, slots.size()):
+		enemies.append({"kind": str(s_adds[i]) if s_adds.size() else _pick_kind(r, pool, cap), "pos": slots[i]["pos"]})
 	var waves := {}
 	var tc := {}
 	var row: Array = DIFF["boss_target_count"][ri]
 	for w in range(1, 5):
 		var list := []
-		for j in _per_room_row(DIFF.get("spawn_max", 2), ri): list.append({"kind": _pick_kind(r, pool, cap)})
+		if s_waves.size():
+			for k in s_waves.get(str(w), []): list.append({"kind": str(k)})
+		else:
+			for j in _per_room_row(DIFF.get("spawn_max", 2), ri): list.append({"kind": _pick_kind(r, pool, cap)})
 		waves[str(w)] = list
-		tc[str(w)] = maxi(1, int(row[w - 1]) + int(m.get("boss_target_add", 0)) + Ascension.of(run, "target_add"))   # 多阶段 Boss 换阶段自己带援兵，地图可以少补一只（18 §11）
+		tc[str(w)] = maxi(1, int(row[w - 1]) + int(m.get("boss_target_add", 0)) + int(sr.get("boss_target_add", 0)) + Ascension.of(run, "target_add"))   # 多阶段 Boss 换阶段自己带援兵，地图可以少补一只（18 §11）
 	_room_hp(enemies, waves, ri, Ascension.of(run, "enemy_hp_add"))
 	var mod := mod_def(run.room().get("mod", ""))
 	var card := {"slot": 0, "map": tid, "title": b.get("name", m.get("title", "")), "goal": {"type": "boss"}, "nightmare": false, "boss": true, "boss_id": str(b.get("id", "")),

@@ -1055,7 +1055,7 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 	refresh.call()
 
 ## 遗物 / 契约三选一（可以跳过）。选完发 relic_chosen(id)，跳过发 relic_chosen("")
-## 策划案 36 §4：三张像塔罗牌一样的卡发下来，圆章里的图标浮着；和队伍合拍的卡角上贴一颗"共鸣"星
+## 策划案 37 §3：三张像塔罗牌一样的卡发下来，圆章里的图标浮着；和队伍合拍的卡角上贴一颗"共鸣"星
 func show_relic_reward(title: String, sub: String, ids: Array, owned: Array, party: Array) -> void:
 	last_offer = ids.duplicate()
 	var o := _overlay_base(0.9)

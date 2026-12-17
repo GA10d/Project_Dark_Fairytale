@@ -1,0 +1,86 @@
+{
+ "schema": 2,
+ "id": "fr_2e",
+ "room": "",
+ "room_type": "bathroom",
+ "kind": "battle",
+ "script": "first_run",
+ "_note": "账号第一局的写死关卡（策划案 36）：只在第一局的固定流程里出现，不进随机池",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 0,
+ "title": "满地的水",
+ "sub": "水已经漫到门口了。把它们全打掉。",
+ "music_base": 1,
+ "map": [
+  "#S.~~.S#",
+  ".~~..~~.",
+  "~..~~..~",
+  ".~.##.~.",
+  "~..~~..~",
+  ".~~..~~.",
+  "#~....~#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "fixed",
+ "nightmare_ok": false,
+ "enemies": [
+  {
+   "kind": "bubbler",
+   "pos": [
+    2,
+    0
+   ]
+  },
+  {
+   "kind": "bubbler",
+   "pos": [
+    5,
+    0
+   ]
+  },
+  {
+   "kind": "sparker",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "sparker",
+   "pos": [
+    6,
+    1
+   ]
+  },
+  {
+   "kind": "sparker",
+   "pos": [
+    3,
+    2
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "sparker",
+   "bubbler"
+  ],
+  "2": [
+   "sparker"
+  ]
+ },
+ "target_count": {
+  "1": 5,
+  "2": 6,
+  "3": 6,
+  "4": 6
+ }
+}

@@ -453,7 +453,7 @@ static func shop_mod_text(e: Dictionary) -> String:
 	if e.has("slot_remove"): return "%s少 %d 个遗物格" % [where, int(e["slot_remove"])]
 	return where
 
-## 选项的结果符号（策划案 36 §3）：从效果积木推出一排小图标，给界面在文字之前先看到"得什么、丢什么"
+## 选项的结果符号（策划案 37 §3）：从效果积木推出一排小图标，给界面在文字之前先看到"得什么、丢什么"
 ## 返回 [[图标, 字, 色调], ...]，色调见 UIKit.GLYPH_COL
 static func option_glyphs(o: Dictionary) -> Array:
 	var out := []

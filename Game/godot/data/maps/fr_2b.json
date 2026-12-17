@@ -1,0 +1,89 @@
+{
+ "schema": 2,
+ "id": "fr_2b",
+ "room": "",
+ "room_type": "bathroom",
+ "kind": "battle",
+ "script": "first_run",
+ "_note": "账号第一局的写死关卡（策划案 36）：只在第一局的固定流程里出现，不进随机池",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 0,
+ "title": "淋浴间",
+ "sub": "淋浴头还在滴水。先打掉泡泡，不然你们迟早都是湿的。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  "..~~~~..",
+  ".~.##.~.",
+  ".~....~.",
+  "..~~~~..",
+  ".~....~.",
+  "#~....~#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "fixed",
+ "nightmare_ok": false,
+ "enemies": [
+  {
+   "kind": "bubbler",
+   "pos": [
+    2,
+    0
+   ]
+  },
+  {
+   "kind": "bubbler",
+   "pos": [
+    5,
+    0
+   ]
+  },
+  {
+   "kind": "sparker",
+   "pos": [
+    1,
+    3
+   ]
+  },
+  {
+   "kind": "sparker",
+   "pos": [
+    6,
+    3
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    3
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "sparker"
+  ],
+  "2": [
+   "bubbler",
+   "sparker"
+  ],
+  "3": [
+   "sparker"
+  ]
+ },
+ "target_count": {
+  "1": 5,
+  "2": 5,
+  "3": 5,
+  "4": 5
+ }
+}

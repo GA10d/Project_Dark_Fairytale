@@ -1,4 +1,4 @@
-"""剪纸风界面贴图（策划案 36）：纸片、卡、小标签、缎带、胶带、价签、圆章。
+"""剪纸风界面贴图（策划案 37）：纸片、卡、小标签、缎带、胶带、价签、圆章。
 
 运行：python3 Game/godot/tools/ui/paper_ui.py  → Game/godot/assets/ui/*.png
 全部是九宫格贴图，边距写在 UIKit.PAPER_MARGIN 里（改这里的尺寸要一起改那边）。
