@@ -17,6 +17,8 @@ const ELEM_COL := {
 	"oak": Color(0.62, 0.7, 0.22), "oak2": Color(0.7, 0.66, 0.2), "oak3": Color(0.86, 0.6, 0.18),
 	"pigeon": Color(0.7, 0.78, 0.9), "icicle": Color(0.6, 0.85, 1.0), "snowman": Color(0.8, 0.9, 1.0), "snowball": Color(0.78, 0.86, 0.95),
 	"vane": Color(0.45, 0.85, 0.75), "vane2": Color(0.62, 0.9, 1.0), "snowking": Color(0.7, 0.88, 1.0), "blackcat": Color(0.82, 1.0, 0.3),
+	"tv": Color(0.72, 0.86, 1.0), "fan": Color(0.85, 0.93, 1.0), "remote": Color(1.0, 0.35, 0.3), "mouse": Color(1.0, 0.42, 0.36), "roomba": Color(0.4, 1.0, 0.85),
+	"crt": Color(0.7, 0.85, 1.0), "octoplug": Color(1.0, 0.55, 0.25), "plug": Color(1.0, 0.92, 0.45), "sofa": Color(1.0, 0.82, 0.35),
 }
 const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "frost01": 1.2, "wax01": 1.18, "grass01": 1.0, "wind01": 1.3, "train01": 0.95, "bubble01": 1.0, "tooth01": 1.0, "doll01": 1.0, "decoy": 0.72, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85, "cocoon": 0.95,
 	"puffball": 0.95, "windup": 1.05, "moldbear": 0.9, "bubbler": 1.0, "sparker": 0.5, "soapbug": 0.6, "bedbeast": 0.6, "drainer": 0.75,
@@ -25,7 +27,8 @@ const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.
 	"shade": 1.65, "kite": 1.35, "bigbubble": 0.88, "midbubble": 0.62, "faucet_cold": 0.82, "faucet_hot": 0.82, "salt": 0.6, "pepper": 0.68,
 	"cooker": 0.7, "trunk": 0.7, "ratking": 0.48, "spiderqueen": 0.75, "eggsac": 0.9, "crow": 0.5,
 	"scarecrow": 1.77, "scarecrow2": 1.8, "shroom": 1.06, "shroom2": 1.2,
-	"pigeon": 0.6, "icicle": 0.62, "snowman": 0.7, "snowball": 0.46, "vane": 1.75, "vane2": 1.65, "snowking": 1.65, "blackcat": 1.52}
+	"pigeon": 0.6, "icicle": 0.62, "snowman": 0.7, "snowball": 0.46, "vane": 1.75, "vane2": 1.65, "snowking": 1.65, "blackcat": 1.52,
+	"tv": 0.9, "fan": 1.05, "remote": 0.3, "mouse": 0.3, "roomba": 0.22, "crt": 1.2, "octoplug": 0.85, "plug": 0.6, "sofa": 0.8}
 ## 夜景里太暗、看不清轮廓的单位：[边光颜色, 边光强度, 底亮, 边光宽窄（越大越细）]（shaders/rim）
 ## 影子只描一圈细边、身体保持黑，还是"一团影子"
 const RIM := {"crow": [Color(0.62, 0.74, 1.0), 0.9, 0.1, 2.4], "shade": [Color(0.7, 0.55, 1.0), 1.1, 0.02, 3.2],
@@ -59,6 +62,8 @@ var rest := {}   # 部件的初始变换
 var affix := ""  # 精英词缀（15 §6）：星标旁边加词缀图标
 var clock := 0   # Boss 时钟（15 §7）：还有几轮放大招；0 = 没有时钟
 var rank := ""   # boss（首领：放大、王冠）/ elite（精英：略大、星标）
+var glow: OmniLight3D       # 电视屏幕 / 鼠标肚皮的光（待机时闪）
+var screen_mat: ShaderMaterial
 
 func setup(u, camera: Camera3D) -> void:
 	uid = u.uid; kind = u.kind; side = u.side
@@ -70,7 +75,7 @@ func setup(u, camera: Camera3D) -> void:
 	rank = "boss" if u.boss else ("flee" if u.flee else ("elite" if u.elite else ""))
 	affix = u.affix; clock = u.clock
 	if rank != "": model.scale = Vector3.ONE * (1.4 if rank == "boss" else 1.12)
-	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Seeds", "Stem", "Core", "Orbit", "Spark", "EyeL", "EyeR", "Hat", "Spout", "Drip", "Steam", "Lid", "Nozzle", "Apron", "Ladle", "Pot", "Whip", "JawU", "JawL", "Petals", "LeafL", "LeafR", "Crown", "Root_1", "Root_2", "Scarf", "Wick", "Sprout", "Wheel", "Tail", "Leg_1", "Leg_2", "Leg_3", "Leg_4", "Leg_5", "Leg_6", "Leg_7", "Leg_8", "WingL", "WingR", "Lance", "LegFL", "LegFR", "LegBL", "LegBR", "Chimney", "Soldier", "Wand", "Wheel_1", "Wheel_2", "Wheel_3", "Wheel_4"]:
+	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Seeds", "Stem", "Core", "Orbit", "Spark", "EyeL", "EyeR", "Hat", "Spout", "Drip", "Steam", "Lid", "Nozzle", "Apron", "Ladle", "Pot", "Whip", "JawU", "JawL", "Petals", "LeafL", "LeafR", "Crown", "Root_1", "Root_2", "Scarf", "Wick", "Sprout", "Wheel", "Tail", "Leg_1", "Leg_2", "Leg_3", "Leg_4", "Leg_5", "Leg_6", "Leg_7", "Leg_8", "WingL", "WingR", "Lance", "LegFL", "LegFR", "LegBL", "LegBR", "Chimney", "Soldier", "Wand", "Wheel_1", "Wheel_2", "Wheel_3", "Wheel_4", "Screen", "Antenna", "Blades", "Light", "Brush_1", "Brush_2", "Cord"]:
 		var n := Models.part(model, p)
 		if n: rest[p] = n.transform
 	flash_mat = StandardMaterial3D.new()
@@ -92,6 +97,7 @@ func setup(u, camera: Camera3D) -> void:
 			spill.light_energy = .24 if kind == "globe" else .12
 			spill.omni_range = .85
 			socket.add_child(spill)
+	_device_glow()
 	var footprint := MeshInstance3D.new()
 	var flat := PlaneMesh.new()
 	flat.size = Vector2(1.055,1.11)
@@ -116,6 +122,38 @@ func setup(u, camera: Camera3D) -> void:
 
 func part(p: String) -> Node3D:
 	return Models.part(model, p)
+
+## 客厅的电器：电视屏幕画雪花（night/static.gdshader）并朝前打一盏冷光；鼠标肚皮下一点红光
+func _device_glow() -> void:
+	if kind in ["tv", "crt"]:
+		var scr := part("Screen")
+		if scr == null: return
+		screen_mat = ShaderMaterial.new()
+		screen_mat.shader = preload("res://night/static.gdshader")
+		screen_mat.set_shader_parameter("size", Vector2(0.38, 0.3) if kind == "tv" else Vector2(0.56, 0.4))
+		screen_mat.set_shader_parameter("eyes", 0.22 if kind == "tv" else 1.0)
+		screen_mat.set_shader_parameter("energy", 4.0)
+		if scr is MeshInstance3D: (scr as MeshInstance3D).material_override = screen_mat
+		glow = OmniLight3D.new()
+		glow.light_color = Color(0.68, 0.8, 1.0)
+		glow.light_energy = 1.2 if kind == "tv" else 1.6
+		glow.omni_range = 2.0 if kind == "tv" else 2.8
+		glow.position = Vector3(0, 0, 0.3)
+		scr.add_child(glow)
+	elif kind == "mouse":
+		glow = OmniLight3D.new()
+		glow.light_color = Color(1.0, 0.18, 0.15)
+		glow.light_energy = 0.35
+		glow.omni_range = 0.45
+		glow.position = Vector3(0, 0.03, 0.02)
+		model.add_child(glow)
+
+## 屏幕闪：雪花亮度一跳一跳，偶尔整屏暗一下
+func _screen_flicker() -> void:
+	var f := 0.82 + 0.18 * sin(t * 37.0) * sin(t * 13.3)
+	if fmod(t, 4.3) < 0.07: f = 0.35
+	if screen_mat: screen_mat.set_shader_parameter("flicker", f)
+	if glow: glow.light_energy = (1.2 if kind == "tv" else 1.6) * f
 
 func top() -> Vector3:
 	return global_position + Vector3(0, HEIGHT.get(kind, 1.0), 0)
@@ -399,6 +437,62 @@ func _process(delta: float) -> void:
 			_sway("Tail", Vector3(sin(t * 0.9) * 0.1, sin(t * 0.6) * 0.3, sin(t * 1.1) * 0.12))
 			var tw := sin(t * 40.0) * 0.06 if fmod(t, 2.9) < 0.15 else 0.0
 			_sway("Head", Vector3(sin(t * 0.5) * 0.06, sin(t * 0.3) * 0.35, tw))
+		"tv":
+			# 雪花电视：屏幕一闪一闪，天线偶尔抖一下
+			_screen_flicker()
+			var jt := sin(t * 33.0) * 0.05 if fmod(t, 3.3) < 0.2 else 0.0
+			_sway("Antenna", Vector3(sin(t * 0.7) * 0.03 + jt, sin(t * 0.4) * 0.08, jt))
+		"fan":
+			# 落地扇：扇叶一直转，扇头慢慢左右摇
+			var bl := Models.part(model, "Blades")
+			if bl and rest.has("Blades"): bl.transform = rest["Blades"].rotated_local(Vector3.FORWARD, t * 16.0)
+			_sway("Head", Vector3(sin(t * 0.9) * 0.03, sin(t * 0.45) * 0.55, 0))
+		"remote":
+			# 遥控器：腿一抽一抽，鼻子（红外灯）抬起来嗅
+			for i in 4:
+				_sway("Leg_%d" % (i + 1), Vector3(0, sin(t * 5.0 + i * 1.7) * 0.12, 0))
+			_sway("Body", Vector3(-0.06 + sin(t * 1.3) * 0.05, sin(t * 0.7) * 0.1, 0))
+		"mouse":
+			# 有线鼠标：滚轮一下一下地滚，线尾巴甩，肚皮红光呼吸
+			var wh2 := Models.part(model, "Wheel")
+			if wh2 and rest.has("Wheel"): wh2.transform = rest["Wheel"].rotated_local(Vector3.RIGHT, -t * 3.0 if fmod(t, 2.0) < 0.6 else 0.0)
+			_sway("Tail", Vector3(0, sin(t * 1.2) * 0.12, sin(t * 2.1) * 0.03))
+			_breathe(b, 0.02)
+			if glow: glow.light_energy = 0.28 + 0.1 * sin(t * 2.0)
+		"roomba":
+			# 扫地机器人：状态灯一闪一闪，边刷慢慢转，原地挪一挪
+			var lt := Models.part(model, "Light")
+			if lt and rest.has("Light"): lt.transform = rest["Light"].scaled_local(Vector3.ONE * (1.0 if fmod(t, 1.6) < 0.9 else 0.25))
+			for i in 2:
+				var br := Models.part(model, "Brush_%d" % (i + 1))
+				if br and rest.has("Brush_%d" % (i + 1)): br.transform = rest["Brush_%d" % (i + 1)].rotated_local(Vector3.UP, t * (2.0 if i == 0 else -2.0))
+			_sway("Body", Vector3(0, sin(t * 0.5) * 0.06, 0))
+		"crt":
+			# 深夜没关的电视：雪花闪，天线角晃，电线胳膊慢慢动
+			_screen_flicker()
+			_sway("Crown", Vector3(sin(t * 0.6) * 0.04, sin(t * 0.35) * 0.06, sin(t * 0.8) * 0.04))
+			_sway("ArmL", Vector3(sin(t * 0.8) * 0.06, sin(t * 0.5) * 0.08, 0))
+			_sway("ArmR", Vector3(sin(t * 0.7 + 1.3) * 0.06, -sin(t * 0.55) * 0.08, 0))
+			if b and rest.has("Body"):
+				b.transform = rest["Body"] * Transform3D(Basis.from_euler(Vector3(sin(t * 0.5) * 0.015, 0, sin(t * 0.4) * 0.02)), Vector3.ZERO)
+		"octoplug":
+			# 插线板章鱼：电线触手一波一波地扭
+			for i in 8:
+				_sway("Leg_%d" % (i + 1), Vector3(sin(t * 1.4 + i * 0.8) * 0.12, sin(t * 0.9 + i * 1.1) * 0.1, 0))
+			_breathe(b, 0.02)
+		"plug":
+			# 插头：插脚缝里噼啪冒火花，电线轻轻晃
+			var sp2 := Models.part(model, "Spark")
+			if sp2: sp2.scale = Vector3.ONE * ((0.6 + 0.6 * abs(sin(t * 17.0))) if fmod(t, 1.3) < 0.45 else 0.05)
+			_sway("Cord", Vector3(sin(t * 0.8) * 0.02, 0, sin(t * 0.6) * 0.02))
+		"sofa":
+			# 沙发里的大家伙：坐垫嘴慢慢张合，爪子扒一扒
+			var bite := fmod(t, 4.2)
+			var o := 0.12 * sin(t * 0.9) + (0.25 * sin(bite / 0.5 * PI) if bite < 0.5 else 0.0)
+			_sway("JawU", Vector3(-o, 0, 0))
+			_sway("ArmL", Vector3(sin(t * 0.7) * 0.04, 0, 0))
+			_sway("ArmR", Vector3(sin(t * 0.7 + 2.0) * 0.04, 0, 0))
+			_breathe(b, 0.015)
 		"cocoon":
 			var sac := Models.part(model, "Sac")
 			if sac: sac.rotation.z = sin(t * 2.3) * 0.06 + sin(t * 7.1) * 0.015
@@ -440,8 +534,35 @@ func walk(points: Array, step_time := 0.17) -> void:
 			var p := a.lerp(b, k)
 			var step := sin(k * PI)
 			var stride := step * (-1. if i%2==0 else 1.)
-			p.y = step * (.023 if kind in ["crawler","spitter","poison01","water01","sparker","soapbug","bubbler","cook","vine","oak2","oak3","icicle","snowman","blackcat"] else (.16 if kind in ["flytrap","pigeon"] else (0.0 if kind in ["snowking","snowball"] else (.09 if kind == "vane2" else .046))))
+			p.y = step * (.023 if kind in ["crawler","spitter","poison01","water01","sparker","soapbug","bubbler","cook","vine","oak2","oak3","icicle","snowman","blackcat","remote","octoplug","sofa"] else (.16 if kind in ["flytrap","pigeon"] else (0.0 if kind in ["snowking","snowball","roomba","mouse"] else (.09 if kind == "vane2" else .046))))
 			match kind:
+				"remote":
+					for leg in 4:
+						var gait := stride * (-1. if leg%2==0 else 1.)
+						_sway("Leg_%d"%(leg+1),Vector3(0,gait*.35,gait*.2))
+				"mouse":
+					_sway("Tail",Vector3(0.,stride*.35,0.))
+					_sway("Body",Vector3(step*.06,0.,0.))
+				"roomba":
+					for br in 2:
+						var bn := "Brush_%d"%(br+1)
+						var bp := Models.part(model, bn)
+						if bp and rest.has(bn): bp.transform = rest[bn].rotated_local(Vector3.UP, (i - 1 + k) * (9.0 if br == 0 else -9.0))
+				"tv","fan":
+					_sway("Body",Vector3(step*.08,0.,stride*.05))
+				"crt":
+					_sway("Body",Vector3(step*.06,0.,stride*.05))
+					_sway("ArmL",Vector3(-stride*.25,0.,0.))
+					_sway("ArmR",Vector3(stride*.25,0.,0.))
+					_sway("Crown",Vector3(step*.1,0.,stride*.06))
+				"octoplug":
+					for leg in 8:
+						_sway("Leg_%d"%(leg+1),Vector3(stride*(.2 if leg%2==0 else -.2),0.,step*.1))
+				"sofa":
+					_sway("Body",Vector3(step*.04,0.,stride*.04))
+					_sway("ArmL",Vector3(stride*.3,0.,0.))
+					_sway("ArmR",Vector3(-stride*.3,0.,0.))
+					_sway("JawU",Vector3(-step*.15,0.,0.))
 				"icicle":
 					for leg in 4:
 						var gait := stride * (-1. if leg%2==0 else 1.)
@@ -531,7 +652,7 @@ func walk(points: Array, step_time := 0.17) -> void:
 					_sway("Pot",Vector3(stride*.2,0.,0.))
 					_sway("Apron",Vector3(step*.08,0.,0.))
 			global_position = p, 0.0, 1.0, step_time)
-		Audio.sfx("step_heavy" if kind in ["poison01", "roller", "cook", "oak", "oak2", "oak3", "vane2", "snowking"] else "step_light", -10.0, 0.15)
+		Audio.sfx("step_heavy" if kind in ["poison01", "roller", "cook", "oak", "oak2", "oak3", "vane2", "snowking", "crt", "sofa", "octoplug"] else "step_light", -10.0, 0.15)
 		await tw.finished
 	busy = false
 
@@ -609,6 +730,7 @@ func bump(dir: Vector3) -> void:
 
 func die() -> void:
 	dead = true
+	if glow: glow.visible = false
 	status_root.visible = false
 	fx["ring"].visible = false
 	_clear_status_fx()
