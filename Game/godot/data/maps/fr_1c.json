@@ -1,0 +1,72 @@
+{
+ "schema": 2,
+ "id": "fr_1c",
+ "room": "",
+ "room_type": "master",
+ "kind": "battle",
+ "script": "first_run",
+ "_note": "账号第一局的写死关卡（策划案 36）：只在第一局的固定流程里出现，不进随机池",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 0,
+ "title": "衣柜门缝",
+ "sub": "衣柜门关不上，里面一直有东西往外爬。撑到天快亮。",
+ "music_base": 1,
+ "map": [
+  "#S..#.S#",
+  "...~~...",
+  ".%.~~.%.",
+  "....#...",
+  ".~......",
+  ".~...#..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 4
+  }
+ ],
+ "scaling": "fixed",
+ "nightmare_ok": false,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    2,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    5,
+    1
+   ]
+  },
+  {
+   "kind": "spitter",
+   "pos": [
+    6,
+    3
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "crawler"
+  ]
+ },
+ "target_count": {
+  "1": 3,
+  "2": 3,
+  "3": 3,
+  "4": 3
+ }
+}

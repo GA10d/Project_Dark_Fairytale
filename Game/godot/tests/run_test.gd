@@ -89,10 +89,77 @@ func test_seed() -> void:
 	# 第一局：房间 1 战斗 1 只有一张卡，地图带水洼或雾
 	var f := RunState.start(11)
 	Expedition.begin(f, HEROES, true)
-	check(f.door_offer.size() == 2, "第一次选门 2 扇")
+	check(f.door_offer.size() == (1 if not Expedition.script_room(f, 0).is_empty() else 2), "第一次选门：写死的流程 1 扇，否则 2 扇")
 	Expedition.choose_door(f, 0)
 	check(f.card_offer.size() == 1, "账号第一局的第一场只有 1 张卡")
 	check(Expedition._has_any(Expedition.TEMPLATES[f.card_offer[0]["map"]], ["~", "%"]), "第一局的地图带水洼或雾")
+	test_first_script()
+
+## 账号第一局的写死流程（36）：门、任务卡、事件、首领战小怪都按 first_run.json；写死的地图不进随机池；房间 3 以后照常随机
+func test_first_script() -> void:
+	var F: Dictionary = Expedition.FIRST
+	if not bool(F.get("enabled", false)): return
+	var rooms: Array = F.get("rooms", [])
+	check(rooms.size() >= 2, "第一局至少写死 2 个房间")
+	for sr in rooms:
+		check(Expedition.ROOMS.has(sr["type"]), "写死的房子 %s 存在" % sr["type"])
+		check(not Expedition.boss_of(sr["type"], sr.get("boss", "")).is_empty(), "写死的首领 %s 存在" % sr.get("boss", ""))
+		check(sr.get("mod", "") == "" or Expedition.MODS["room"].get(sr["mod"], {}).get("ready", false), "写死的房间修正 %s 能用" % sr.get("mod", ""))
+		check(RunEvents.DB.has(sr.get("event", "")), "写死的事件 %s 存在" % sr.get("event", ""))
+		for ni in sr.get("cards", {}):
+			check(str(Expedition.LAYOUT["layouts"][Expedition.LAYOUT["active"]][int(ni)]).begins_with("battle"), "%s 节点 %s 是战斗节点" % [sr["type"], ni])
+			for e in sr["cards"][ni]:
+				var m: Dictionary = Expedition.TEMPLATES.get(e["map"], {})
+				check(m.get("script", "") == "first_run" and m.get("room_type", "") == sr["type"], "写死的地图 %s 属于 %s、标了 script" % [e["map"], sr["type"]])
+		for k in sr.get("boss_adds", []) + sr.get("boss_waves", {}).values().reduce(func(a, b): return a + b, []):
+			check(not Data.unit_def(k).is_empty(), "首领战小怪 %s 有数据" % k)
+	var hit := {}
+	for sd in 20:
+		var run := RunState.start(700 + sd)
+		Expedition.begin(run, HEROES, true)
+		var nodes := Expedition.layout_nodes(run)
+		for ri in Expedition.rooms_per_run():
+			if run.phase != "doors": break
+			var sr := Expedition.script_room(run, ri)
+			if sr.is_empty():
+				check(run.door_offer.size() >= 2, "写死的房间之后照常有好几扇门")
+				Expedition.choose_door(run, 0)
+			else:
+				check(run.door_offer.size() == 1 and run.door_offer[0]["type"] == sr["type"] and run.door_offer[0]["boss"] == sr["boss"], "第 %d 个房间只有写死的门" % (ri + 1))
+				Expedition.choose_door(run, 0)
+			for ni in nodes.size():
+				match run.phase:
+					"cards":
+						var want: Array = sr.get("cards", {}).get(str(ni), [])
+						if want.size(): check(run.card_offer.map(func(c): return c["map"]) == want.map(func(e): return e["map"]), "房间 %d 节点 %d 的卡是写死的" % [ri + 1, ni + 1])
+						for c in run.card_offer: hit[c["map"]] = true
+						Expedition.choose_card(run, 0)
+						Expedition.battle_done(run, {"win": true, "stats": {}})
+						while run.pending.size(): Expedition.take_pending(run, run.pending[0]["ids"][0])
+					"event":
+						if sr.has("event"): check(run.event == sr["event"], "房间 %d 的事件是写死的 %s（%s）" % [ri + 1, sr["event"], run.event])
+						RunEvents.choose(run, run.event, RunEvents.def(run.event)["options"].filter(func(o): return RunEvents.option_ok(run, o))[0]["id"], "")
+						while run.pending.size(): Expedition.take_pending(run, run.pending[0]["ids"][0])
+						if run.phase == "event": Expedition.advance(run)
+					"shop":
+						RunShop.leave(run)
+					"node":
+						if run.card.get("boss", false) and sr.has("boss_adds"):
+							var adds: Array = run.card["enemies"].filter(func(e): return not e.get("boss", false)).map(func(e): return e["kind"])
+							check(adds == sr["boss_adds"].slice(0, adds.size()) and adds.size() > 0, "首领战开场小怪是写死的（%s）" % [adds])
+							check(run.card["waves"]["1"].map(func(e): return e["kind"]) == sr["boss_waves"]["1"], "首领战增援是写死的")
+						Expedition.battle_done(run, {"win": true, "stats": {}})
+						while run.pending.size(): Expedition.take_pending(run, run.pending[0]["ids"][0])
+	for sr in rooms:
+		for ni in sr.get("cards", {}):
+			for e in sr["cards"][ni]: check(hit.has(e["map"]), "写死的地图 %s 真的出现了" % e["map"])
+	# 不是第一局：写死的地图永远不出现
+	for sd in 30:
+		var run := RunState.start(900 + sd)
+		Expedition.begin(run, HEROES, false)
+		check(run.door_offer.size() >= 2, "不是第一局：照常 2 扇门")
+		Expedition.choose_door(run, 0)
+		for c in run.card_offer: check(not Expedition.TEMPLATES[c["map"]].has("script"), "不是第一局不出写死的地图（%s）" % c["map"])
 
 # ---------------------------------------------------------------- 规则点
 func test_rules() -> void:
@@ -230,7 +297,9 @@ func sim_quick(runs: int) -> void:
 					var last := run.room_index + 1 == Expedition.rooms_per_run() - 1
 					var left := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("mvp", false) and not Expedition.ROOMS[t].get("final", false)).size() - run.rooms.filter(func(r): return r["type"] != Glitch.ROOM).size()     # 故障房（26）不占普通房子
 					var finals := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("mvp", false) and Expedition.ROOMS[t].get("final", false)).size()
-					check(run.door_offer.size() == (mini(finals, int(Expedition.LAYOUT.get("doors_final", 2))) if last else mini(left, 2 if run.room_index < 0 else 3)), "门的数量（%d）" % run.door_offer.size())
+					var want_n := mini(finals, int(Expedition.LAYOUT.get("doors_final", 2))) if last else mini(left, 2 if run.room_index < 0 else 3)
+					if not Expedition.script_room(run, run.room_index + 1).is_empty(): want_n = 1     # 第一局写死的房间（36）只有 1 扇门
+					check(run.door_offer.size() == want_n, "门的数量（%d）" % run.door_offer.size())
 					check(run.door_offer.all(func(d): return bool(Expedition.ROOMS[d["type"]].get("final", false)) == last), "最后一个房间只有终局池里的房子，前面没有")
 					if last: final_seen[run.door_offer.map(func(d): return d["type"])] = true
 					Expedition.choose_door(run, rng.randi_range(0, run.door_offer.size() - 1))
@@ -334,7 +403,7 @@ func sim_bot(runs: int, calm_start := -1, seed_off := 0, asc := -1, nights := -1
 		var run := RunState.start(5000 + seed_off + i)
 		var info := {} if asc < 0 else {"ascension": asc, "houses_beaten": 5, "asc_top": Ascension.max_level()}
 		if nights >= 0: info["mechs"] = Progression.open_for(nights, HEROES)     # 渐进解锁（34）：按新存档第 nights 夜开放的机制
-		Expedition.begin(run, HEROES, false, info)
+		Expedition.begin(run, HEROES, nights == 0, info)     # 新存档第 0 夜 = 账号第一局（教学例外：第一场一张卡等）
 		if calm_start >= 0: run.calm = mini(calm_start, run.calm_max())
 		var rc := []
 		var turn := 0

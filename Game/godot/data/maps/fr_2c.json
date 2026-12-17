@@ -1,0 +1,91 @@
+{
+ "schema": 2,
+ "id": "fr_2c",
+ "room": "",
+ "room_type": "bathroom",
+ "kind": "battle",
+ "script": "first_run",
+ "_note": "账号第一局的写死关卡（策划案 36）：只在第一局的固定流程里出现，不进随机池",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 0,
+ "title": "浴缸边的玻璃球",
+ "sub": "玻璃球泡在一圈水里。电会顺着水绕过来。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  "........",
+  ".~~~~~~.",
+  ".~.##.~.",
+  ".~..G.~.",
+  ".~~..~~.",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "guard",
+   "rounds": 4
+  }
+ ],
+ "scaling": "fixed",
+ "nightmare_ok": false,
+ "enemies": [
+  {
+   "kind": "bubbler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "bubbler",
+   "pos": [
+    6,
+    1
+   ]
+  },
+  {
+   "kind": "sparker",
+   "pos": [
+    3,
+    1
+   ]
+  },
+  {
+   "kind": "sparker",
+   "pos": [
+    4,
+    0
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    2,
+    3
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "sparker",
+   "bubbler"
+  ],
+  "2": [
+   "bubbler",
+   "sparker"
+  ],
+  "3": [
+   "sparker"
+  ]
+ },
+ "target_count": {
+  "1": 5,
+  "2": 5,
+  "3": 5,
+  "4": 5
+ }
+}
