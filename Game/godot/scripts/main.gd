@@ -27,6 +27,9 @@ var pause_menu
 static var next_room := {}
 ## 一局（14）里的这一场：由走廊上选的任务卡生成的关卡；空 = 直接试玩（Demo 三关、--map）
 var exp_L := {}
+var battle_log: Array = []      # 这一场的玩家操作（局内存档，RunSave）
+var battle_info := {}           # 这一场怎么开的：{heroes, loadouts, seed, seed_i}
+var battle_run := {}            # 开打那一刻的局状态（存档用；安稳度在战斗里实时扣，读档时回放重新扣）
 var calm_charged := 0        # 这一场已经扣过安稳度的倒地次数
 var be := false              # 安稳度在这一场里归零了
 
@@ -60,6 +63,12 @@ func _ready() -> void:
 	if Meta.in_run() and xrun != null and xrun.expedition and not xrun.card.is_empty():
 		# 一局里：走廊上选好的任务卡 → 这一场（默认带上一场的三只，第一场带队伍前 3 只）
 		exp_L = Expedition.level_of(xrun.card, xrun)
+		if not Meta.resume_battle.is_empty():
+			var b: Dictionary = Meta.resume_battle
+			Meta.resume_battle = {}
+			Audio.start_music()
+			_resume_battle(b)
+			return
 		# 暂时不能上场的（事件）不进默认阵容；可上场的不足 3 只就全部上场（14 §1.3）
 		var field := RunEvents.fieldable(xrun)
 		hero_kinds = (xrun.party if xrun.party.size() else xrun.team).filter(func(k): return field.has(k)).slice(0, 3)
@@ -205,11 +214,19 @@ func _start_level() -> void:
 		s = Levels.build(level_i, hero_kinds, run.relics, run.battle_seed(level_i))
 	else:
 		run.party = hero_kinds.duplicate()
-		s = Levels.build_from(L, hero_kinds, run.room_index, run.relics, run.battle_seed(run.room_index * 16 + run.node_index))
+		var bseed := run.battle_seed(run.room_index * 16 + run.node_index)
+		s = Levels.build_from(L, hero_kinds, run.room_index, run.relics, bseed)
+		var los := {}
+		for k in hero_kinds: los[k] = Meta.battle_loadout(k)
+		battle_info = {"heroes": hero_kinds.duplicate(), "loadouts": los, "seed": bseed, "seed_i": run.room_index}
 	calm_charged = 0
 	be = false
 	for u in s.alive_units("hero"): u.loadout = Meta.battle_loadout(u.kind)
 	Meta.note_battle(hero_kinds)
+	if not exp_L.is_empty():
+		battle_log = []
+		battle_run = run.to_dict()
+		_save_battle()
 	flow = Flow.new(s, L)
 	# 遗物的开战触发器：在搭棋盘之前结算，地形和状态直接画出来；遗物图标等开场以后再闪
 	var open_ev := flow.battle_start()
@@ -631,6 +648,7 @@ func _do_move(u, path: Array) -> void:
 	r.actor = u
 	r.walk(u, path)
 	u.moved = true
+	_log({"t": "move", "u": u.uid, "path": path})
 	await show.perform(r.ev)
 	_after_action()
 
@@ -647,6 +665,7 @@ func _do_skill(t: Dictionary) -> void:
 	pend_src = null
 	hud.set_skills([])
 	var ev := Rules.new(s).cast(u, sk, t["cell"], t["dir"], extra)
+	_log({"t": "cast", "u": u.uid, "skill": sk["id"], "cell": t["cell"], "dir": t["dir"], "extra": extra})
 	await show.perform(ev)
 	_after_action()
 
@@ -758,6 +777,7 @@ func _emerge() -> void:
 func _end_turn() -> void:
 	if phase != "player": return
 	phase = "busy"
+	_log({"t": "end"})
 	Audio.sfx("ui_confirm")
 	sel_skill = {}
 	for l in ["move", "target", "preview", "hover", "sel", "terrain"]: board.clear_marks(l)
@@ -798,6 +818,64 @@ func _end_turn() -> void:
 	_schedule_spawns()
 	refresh_intents()
 	await _player_turn()
+
+# ---------------------------------------------------------------- 局内存档（14 §6.1）
+func _save_battle() -> void:
+	var b := battle_info.duplicate(true)
+	b["log"] = battle_log
+	RunSave.save(battle_run, Meta.run, b)
+
+## 记一条玩家操作并存档（读档时 BattleSim.apply 按顺序回放）
+func _log(a: Dictionary) -> void:
+	if exp_L.is_empty() or over: return
+	battle_log.append(a)
+	_save_battle()
+
+## 读档：从开局回放这一场的操作，回到最后一次操作之后的我方回合
+func _resume_battle(b: Dictionary) -> void:
+	var run := RunState.current
+	L = _level()
+	hero_kinds = Array(b["heroes"])
+	battle_info = {"heroes": hero_kinds.duplicate(), "loadouts": b.get("loadouts", {}), "seed": int(b["seed"]), "seed_i": int(b.get("seed_i", 0))}
+	battle_run = run.to_dict()
+	var bs := BattleSim.new(L, hero_kinds, run.relics, int(b["seed"]), b.get("loadouts", {}), int(b.get("seed_i", 0)))
+	bs.open()
+	battle_log = []
+	for a in b.get("log", []):
+		if not bs.apply(a):
+			push_warning("读档回放停在第 %d 条操作" % battle_log.size())
+			break
+		battle_log.append(a)
+	s = bs.s
+	flow = bs.flow
+	calm_charged = 0
+	be = false
+	over = false
+	board.setup(s)
+	for v in views.values(): v.queue_free()
+	views.clear()
+	for u in s.units:
+		if u.alive: _spawn_view(u)
+	rig.frame_board(s.w, s.h)
+	hud.set_level("%s" % L["title"], L["goal"], flow.rounds())
+	hud.set_visible_hud(true)
+	_charge_downs()
+	_hud_relics()
+	_update_goal()
+	_hud_heart(s.heart)
+	Audio.set_intensity(L["music_base"])
+	if be or bs.result != "":
+		await _finish(bs.result == "win" and not be)
+		return
+	phase = "player"
+	sel_uid = -1
+	for h in s.alive_units("hero"):
+		if not (h.acted and h.moved):
+			_select(h.uid); break
+	refresh_intents()
+	refresh_marks()
+	_refresh_hud()
+	hud.show_banner("接着打", "moon", Color(0.75, 0.85, 1.0), "回到了上次离开的地方", 1.2)
 
 ## 新钻出来的敌人：原地宣告
 func _enemy_plan_new() -> void:
@@ -850,6 +928,8 @@ func _finish(win: bool) -> void:
 		var rep := Expedition.battle_done(run, {"win": win and not be, "all_down": s.alive_units("hero").is_empty(), "stats": s.stats,
 			"turn_no": s.turn_no, "party": hero_kinds})
 		if run.rooms.size() and run.rooms[0].get("result", "") == "clear": Meta.run["room1_cleared"] = true
+		battle_log = []
+		if run.phase != "end": RunSave.save(run.to_dict(), Meta.run)      # 这一场结束：存结算后的局状态，不再带战斗
 		pause_menu.room1_cleared = Meta.run["room1_cleared"]
 		_hud_relics()
 		await get_tree().create_timer(1.2, false).timeout

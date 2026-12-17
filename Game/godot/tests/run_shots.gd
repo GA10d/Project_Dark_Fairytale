@@ -20,6 +20,7 @@ func go() -> void:
 	dir = ProjectSettings.globalize_path("res://").path_join("../_shots")
 	DirAccess.make_dir_recursive_absolute(dir)
 	var tree := get_tree()
+	RunSave.path = "user://shots_run.json"
 	Meta.profile = Profile.create(SAVE)
 	Meta.profile.runs_done = 3
 	var team: Array = Meta.profile.kinds()
@@ -112,5 +113,15 @@ func go() -> void:
 	run.pending = []
 	cor.refresh()
 	await shot("10_end")
+	# 退出游戏以后回到安全屋：问要不要继续
+	run.phase = "doors"
+	RunSave.save(run.to_dict(), Meta.run)
+	Meta.run = {}
+	RunState.current = null
+	tree.change_scene_to_file(Meta.SAFEHOUSE)
+	await tree.scene_changed
+	await get_tree().create_timer(1.0).timeout
+	await shot("11_resume")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	RunSave.clear()
 	tree.quit()

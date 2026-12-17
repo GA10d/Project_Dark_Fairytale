@@ -7,10 +7,13 @@ var s: GState
 var flow: Flow
 var L: Dictionary
 var result := ""          # win / lose / ""（还在打）
+var recording := false    # 记下操作（测试局内存档的回放用，格式同 main.gd 的 _log）
+var actions: Array = []
 
-func _init(level: Dictionary, heroes: Array, relics := [], battle_seed := 0, loadouts := {}) -> void:
+## seed_i：Levels.build_from 的第 3 个参数（障碍外观），读档回放时要和当时一样
+func _init(level: Dictionary, heroes: Array, relics := [], battle_seed := 0, loadouts := {}, seed_i := 0) -> void:
 	L = level
-	s = Levels.build_from(L, heroes, 0, relics, battle_seed)
+	s = Levels.build_from(L, heroes, seed_i, relics, battle_seed)
 	for u in s.alive_units("hero"):
 		if loadouts.has(u.kind): u.loadout = loadouts[u.kind]
 	flow = Flow.new(s, L)
@@ -39,16 +42,43 @@ func move(h, path: Array) -> void:
 	r.actor = h
 	r.walk(h, path)
 	h.moved = true
+	if recording: actions.append({"t": "move", "u": h.uid, "path": path.duplicate()})
 	_check()
 
 func cast(h, sk: Dictionary, t: Dictionary) -> void:
 	if result != "": return
-	Rules.new(s).cast(h, sk, t["cell"], t["dir"], Bot.extra_for(sk, t))
+	var ex := Bot.extra_for(sk, t)
+	if recording: actions.append({"t": "cast", "u": h.uid, "skill": sk["id"], "cell": t["cell"], "dir": t["dir"], "extra": ex})
+	Rules.new(s).cast(h, sk, t["cell"], t["dir"], ex)
 	_check()
+
+## 按存档里的一条操作推进（RunSave 的 log；格式见 main.gd 的 _log）。返回能不能执行
+func apply(a: Dictionary) -> bool:
+	if result != "": return false
+	match a.get("t", ""):
+		"move":
+			var h := s.unit(int(a["u"]))
+			if h == null or not h.alive or h.moved: return false
+			move(h, a["path"])
+		"cast":
+			var h := s.unit(int(a["u"]))
+			if h == null or not h.alive or h.acted: return false
+			var sk := {}
+			for x in Data.skills_of(h.kind):
+				if x["id"] == a["skill"]: sk = x
+			if sk.is_empty(): return false
+			Rules.new(s).cast(h, sk, a["cell"], a["dir"], a.get("extra", {}))
+			_check()
+		"end":
+			end_turn()
+		_:
+			return false
+	return true
 
 ## 结束我方回合：DoT → 执行宣告 → 移动并宣告 → 增援 → 新敌人宣告 → 场景回合 → 轮末判定 → 排增援 → 下一个我方回合
 func end_turn() -> void:
 	if result != "": return
+	if recording: actions.append({"t": "end"})
 	Rules.new(s).dot_phase()
 	if _check(): return
 	for e in flow.enemies_in_order():

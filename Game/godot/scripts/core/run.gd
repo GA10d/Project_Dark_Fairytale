@@ -56,6 +56,36 @@ static func start(sd: int, start_relics := []) -> RunState:
 	current = r
 	return r
 
+## 存档（RunSave）：全部字段写成 JSON 能存的字典。种子写成字符串（JSON 数字只有 53 位）
+func to_dict() -> Dictionary:
+	var d := {}
+	for p in get_property_list():
+		if not p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE: continue
+		var v = get(p["name"])
+		d[p["name"]] = v.duplicate(true) if (v is Array or v is Dictionary) else v
+	d["seed_value"] = str(seed_value)
+	return d
+
+static func from_dict(d: Dictionary) -> RunState:
+	var r := RunState.new()
+	for p in r.get_property_list():
+		if not p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE or not d.has(p["name"]): continue
+		var cur = r.get(p["name"])
+		var v = d[p["name"]]
+		if cur is Dictionary and v is Dictionary:
+			if p["name"] == "stats" or p["name"] == "run_params":
+				for k in v: cur[k] = v[k]       # 新版本加的计数保留默认值
+				continue
+			r.set(p["name"], v)
+		elif cur is Array and v is Array: r.set(p["name"], v)
+		elif cur is bool: r.set(p["name"], bool(v))
+		elif cur is int: r.set(p["name"], int(v))
+		elif cur is String: r.set(p["name"], str(v))
+		elif cur is float: r.set(p["name"], float(v))
+	r.seed_value = int(str(d.get("seed_value", "0")))
+	current = r
+	return r
+
 ## 从本局种子派生一个随机数发生器：同样的种子、同样的抽取次序，结果一样
 func next_rng(stream: String) -> RandomNumberGenerator:
 	var n := int(draws.get(stream, 0))
