@@ -1,0 +1,88 @@
+{
+ "schema": 1,
+ "id": "ev_washing_machine",
+ "title": "洗衣机里的袜子",
+ "rooms": [
+  "basement"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "洗衣机还在转，圆门后面的水一圈一圈地晃。里面只有一只袜子 —— 另一只不知道去哪了。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把手伸进去捞",
+   "preview": "得到 1 件稀有遗物；挑一只怪物受 1 道伤痕",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "水攻",
+      "冰面"
+     ],
+     "choices": 1
+    },
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "等它甩干",
+   "preview": "+15 金；下一场开局全队潮湿",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "wet",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "拔掉插头",
+   "preview": "下一场敌人开局全部冰冷（被推时一路滑）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "chill",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

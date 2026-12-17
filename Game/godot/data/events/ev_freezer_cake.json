@@ -3,7 +3,8 @@
  "id": "ev_freezer_cake",
  "title": "冰柜里的生日蛋糕",
  "rooms": [
-  "kitchen"
+  "kitchen",
+  "basement"
  ],
  "room_weight": {},
  "tags": [],

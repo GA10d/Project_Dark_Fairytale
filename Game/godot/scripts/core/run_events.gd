@@ -433,6 +433,8 @@ static func hazard_text(m: Dictionary) -> String:
 	var every := int(m.get("every", 1))
 	if every > 1: when = "每 %d 轮" % every
 	if int(m.get("from", 1)) > 1: when = "从第 %d 轮起%s" % [int(m["from"]), when]
+	if str(d.get("on", "")) == "water":
+		return "%s：%s冻住场上所有的水（锅炉旁边除外，提前一轮标出来）" % [d.get("name", m.get("id", "")), when]
 	return "%s：%s落下 %d 处（提前一轮标出来）" % [d.get("name", m.get("id", "")), when, int(m.get("n", 1))]
 
 static func shop_mod_text(e: Dictionary) -> String:

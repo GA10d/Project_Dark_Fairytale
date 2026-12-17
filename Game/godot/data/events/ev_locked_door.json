@@ -1,0 +1,124 @@
+{
+ "schema": 1,
+ "id": "ev_locked_door",
+ "title": "门只能从外面开",
+ "rooms": [
+  "basement"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "楼梯顶上的门关着。拧了拧把手，锁住了 —— 是从外面锁上的。门缝底下透进来一条走廊的光。",
+ "options": [
+  {
+   "id": "A",
+   "text": "使劲拍门喊人",
+   "preview": "+1 安稳度；下一场开局多 1 只敌人（有东西听见了）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "从门缝底下塞钱出去",
+   "preview": "−25 金；下一场没有附加目标，开局全队护盾 1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -25
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "no_bonus"
+      },
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 25
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "坐在台阶上等",
+   "preview": "下一场开局心力 +2；敌人每个敌方回合开始回 1 血",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 2
+      },
+      {
+       "op": "param",
+       "key": "enemy_regen",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "把门锁冻脆，一脚踹开",
+   "preview": "+15 金；下一场敌人开局全部冰冷（被推时一路滑）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "chill",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "霜"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}
