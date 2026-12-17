@@ -5,6 +5,7 @@ extends Node3D
 const ELEM_COL := {
 	"fire01": Color(1.0, 0.45, 0.12), "poison01": Color(0.6, 0.9, 0.2), "water01": Color(0.3, 0.7, 1.0), "elec01": Color(1.0, 0.92, 0.35),
 	"frost01": Color(0.62, 0.88, 1.0), "wax01": Color(1.0, 0.78, 0.5), "grass01": Color(0.55, 0.9, 0.4), "wind01": Color(0.85, 0.93, 1.0),
+	"train01": Color(0.95, 0.4, 0.3), "bubble01": Color(0.8, 0.92, 1.0),
 	"crawler": Color(0.9, 0.2, 0.15), "spitter": Color(0.55, 0.95, 0.5), "roller": Color(0.85, 0.6, 0.25), "lamplighter": Color(1.0, 0.55, 0.15),
 	"globe": Color(0.75, 0.9, 1.0), "cocoon": Color(0.85, 0.82, 0.76),
 	"puffball": Color(0.85, 0.95, 0.55), "windup": Color(0.95, 0.75, 0.35), "moldbear": Color(0.55, 0.8, 0.35),
@@ -14,7 +15,7 @@ const ELEM_COL := {
 	"vine": Color(0.5, 0.85, 0.3), "flytrap": Color(0.62, 0.9, 0.32), "sunflower": Color(0.8, 0.9, 0.3),
 	"oak": Color(0.62, 0.7, 0.22), "oak2": Color(0.7, 0.66, 0.2), "oak3": Color(0.86, 0.6, 0.18),
 }
-const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "frost01": 1.2, "wax01": 1.18, "grass01": 1.0, "wind01": 1.3, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85, "cocoon": 0.95,
+const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "frost01": 1.2, "wax01": 1.18, "grass01": 1.0, "wind01": 1.3, "train01": 0.95, "bubble01": 1.0, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85, "cocoon": 0.95,
 	"puffball": 0.95, "windup": 1.05, "moldbear": 0.9, "bubbler": 1.0, "sparker": 0.5, "soapbug": 0.6, "bedbeast": 0.6, "drainer": 0.75,
 	"oilcan": 0.6, "kettle": 0.55, "bellows": 0.68, "cook": 1.45,
 	"vine": 0.62, "flytrap": 0.78, "sunflower": 1.15, "oak": 2.0, "oak2": 2.05, "oak3": 2.05,
@@ -38,6 +39,7 @@ var poison := 0
 var wet := false
 var chill := 0
 var frozen := 0
+var bubbled := false      # 困泡：冻结画成泡泡
 var rooted := 0
 var rage := 0
 var dead := false
@@ -55,7 +57,7 @@ var rank := ""   # boss（首领：放大、王冠）/ elite（精英：略大�
 
 func setup(u, camera: Camera3D) -> void:
 	uid = u.uid; kind = u.kind; side = u.side
-	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage; chill = u.chill; frozen = u.frozen; rooted = u.rooted
+	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage; chill = u.chill; frozen = u.frozen; bubbled = u.bubbled; rooted = u.rooted
 	cam = camera
 	t = randf() * 10.0
 	model = Models.make(kind)
@@ -63,7 +65,7 @@ func setup(u, camera: Camera3D) -> void:
 	rank = "boss" if u.boss else ("flee" if u.flee else ("elite" if u.elite else ""))
 	affix = u.affix; clock = u.clock
 	if rank != "": model.scale = Vector3.ONE * (1.4 if rank == "boss" else 1.12)
-	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Seeds", "Stem", "Core", "Orbit", "Spark", "EyeL", "EyeR", "Hat", "Spout", "Drip", "Steam", "Lid", "Nozzle", "Apron", "Ladle", "Pot", "Whip", "JawU", "JawL", "Petals", "LeafL", "LeafR", "Crown", "Root_1", "Root_2", "Scarf", "Wick", "Sprout", "Wheel", "Tail", "Leg_1","Leg_2","Leg_3","Leg_4","Leg_5","Leg_6","Leg_7","Leg_8"]:
+	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Seeds", "Stem", "Core", "Orbit", "Spark", "EyeL", "EyeR", "Hat", "Spout", "Drip", "Steam", "Lid", "Nozzle", "Apron", "Ladle", "Pot", "Whip", "JawU", "JawL", "Petals", "LeafL", "LeafR", "Crown", "Root_1", "Root_2", "Scarf", "Wick", "Sprout", "Wheel", "Tail", "Chimney", "Soldier", "Wand", "Wheel_1", "Wheel_2", "Wheel_3", "Wheel_4", "Leg_1","Leg_2","Leg_3","Leg_4","Leg_5","Leg_6","Leg_7","Leg_8"]:
 		var n := Models.part(model, p)
 		if n: rest[p] = n.transform
 	flash_mat = StandardMaterial3D.new()
@@ -190,6 +192,22 @@ func _process(delta: float) -> void:
 			_sway("Tail", Vector3(sin(t * 2.6) * 0.2, sin(t * 1.9) * 0.15, 0))
 			_sway("ArmL", Vector3(0, 0, sin(t * 2.0) * 0.12))
 			_sway("ArmR", Vector3(0, 0, -sin(t * 2.2) * 0.12))
+		"train01":
+			# 铁皮小火车：发条钥匙转，烟囱一鼓一鼓，锡兵探头，车轮慢慢滚
+			var ky := Models.part(model, "Key")
+			if ky and rest.has("Key"): ky.transform = rest["Key"].rotated_local(Vector3.BACK, t * 2.5)
+			var ch := Models.part(model, "Chimney")
+			if ch: ch.scale = Vector3(1.0, 1.0 + 0.08 * abs(sin(t * 3.0)), 1.0)
+			_sway("Soldier", Vector3(0, sin(t * 0.8) * 0.4, sin(t * 1.3) * 0.05))
+			for i in 4:
+				var wl := Models.part(model, "Wheel_%d" % (i + 1))
+				if wl and rest.has("Wheel_%d" % (i + 1)): wl.transform = rest["Wheel_%d" % (i + 1)].rotated_local(Vector3.RIGHT, sin(t * 1.2) * 0.6)
+		"bubble01":
+			# 泡泡：飘着，一鼓一缩，泡泡棒晃，小泡泡绕着转
+			model.position.y = 0.1 + sin(t * 1.3) * 0.07
+			if b: b.scale = Vector3(1.0 + 0.03 * sin(t * 2.1), 1.0 - 0.03 * sin(t * 2.1), 1.0 + 0.03 * sin(t * 2.1))
+			_sway("Wand", Vector3(sin(t * 1.5) * 0.12, 0, sin(t * 1.1) * 0.1))
+			_sway("Orbit", Vector3(0, t * 0.9, 0))
 		"crawler":
 			for i in 6:
 				_sway("Leg_%d" % (i + 1), Vector3(0, sin(t * 6.0 + i * 1.7) * 0.15, 0))
@@ -574,7 +592,7 @@ func refresh_status() -> void:
 	if poison > 0: icons.append(["poison", Color(0.6, 0.95, 0.2), poison])
 	if wet: icons.append(["wet", Color(0.4, 0.75, 1.0), 0])
 	if rage > 0: icons.append(["rage", Color(1, 0.4, 0.1), rage])
-	if frozen > 0: icons.append(["ice", Color(0.6, 0.85, 1.0), frozen])
+	if frozen > 0: icons.append(["bubble" if bubbled else "ice", Color(0.6, 0.85, 1.0), frozen])
 	elif chill > 0: icons.append(["slide", Color(0.7, 0.9, 1.0), 0])
 	if rooted > 0: icons.append(["wax", Color(1.0, 0.88, 0.62), 0])
 	var ix0 := -(icons.size() - 1) * 0.2 * 0.5
@@ -599,11 +617,12 @@ func apply(ev: Dictionary) -> void:
 	if ev.get("t", "") == "status":
 		# 状态事件只在有霜、蜡状态时才带这三个键；没带 = 都是 0
 		chill = int(ev.get("chill", 0)); frozen = int(ev.get("frozen", 0)); rooted = int(ev.get("rooted", 0))
+		bubbled = bool(ev.get("bubbled", false))
 	refresh_status()
 	refresh_fx()
 
 func sync(u) -> void:
-	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage; chill = u.chill; frozen = u.frozen; rooted = u.rooted; clock = u.clock
+	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage; chill = u.chill; frozen = u.frozen; bubbled = u.bubbled; rooted = u.rooted; clock = u.clock
 	refresh_status(); refresh_fx()
 
 ## Boss 时钟变了就重画（每轮宣告后由 main 调）
@@ -614,7 +633,7 @@ func set_clock(n: int) -> void:
 
 # ---------------------------------------------------------------- 状态特效
 func _clear_status_fx() -> void:
-	for k in ["burn", "wet", "poison", "shield", "frozen", "rooted"]:
+	for k in ["burn", "wet", "poison", "shield", "frozen", "bubble", "rooted"]:
 		if fx.has(k) and is_instance_valid(fx[k]): fx[k].queue_free()
 		fx.erase(k)
 
@@ -642,7 +661,20 @@ func refresh_fx() -> void:
 			"colors": [Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)], "mat": FX.glow_mat(Color(0.55, 0.95, 0.2), 2.0)})
 		b.position.y = h * 0.45
 		return b)
-	_toggle("frozen", frozen > 0, func():
+	_toggle("bubble", frozen > 0 and bubbled, func():
+		# 困泡：一个半透明的大泡泡把它包起来
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new(); sm.radius = 0.48; sm.height = maxf(0.96, h * 1.1); sm.radial_segments = 24; sm.rings = 12
+		mi.mesh = sm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.85, 0.93, 1.0, 0.28); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = 0.02; m.metallic = 0.3; m.rim_enabled = true; m.rim = 1.0
+		m.emission_enabled = true; m.emission = Color(0.95, 0.6, 0.9); m.emission_energy_multiplier = 0.15
+		mi.material_override = m
+		mi.position.y = h * 0.5
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return mi)
+	_toggle("frozen", frozen > 0 and not bubbled, func():
 		# 冻结：一层半透明的冰壳
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new(); bm.size = Vector3(0.7, h * 1.05, 0.7)

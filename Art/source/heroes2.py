@@ -648,3 +648,131 @@ HEROES2_PARTS.update({
 })
 MODELS.update(HEROES2)
 REQUIRED.update(HEROES2_PARTS)
+
+
+# ============================================================================
+# train01 - 铁皮小火车 the wind-up tin train (batch C)
+# ============================================================================
+def m_train01():
+    TIN = mat('TinRed', '#c8463c', rough=0.45)
+    TIND = mat('TinRedDark', '#8e2c27', rough=0.5)
+    BLUE = mat('TinBlue', '#3f6fb3', rough=0.45)
+    BRASS = mat('TinBrass', '#d6b04e', rough=0.3)
+    BLACK = mat('TinBlack', '#2a2a30', rough=0.5)
+    FACE = mat('TinFace', '#f1e7d0', rough=0.6)
+    INK = mat('TinInk', '#22212a')
+    CHEEK = mat('TinCheek', '#e98a8a', rough=0.6)
+    SOLD = mat('TinSoldierRed', '#b8333a', rough=0.5)
+    SKIN = mat('TinSoldierSkin', '#f0c9a0', rough=0.6)
+    HAT = mat('TinSoldierHat', '#24242c', rough=0.5)
+
+    body = Part('Body', (0, 0, 0.12), None, jit=0.002)
+    # chassis + footplate
+    body.box(V(0, 0.02, 0.13), (0.34, 0.74, 0.07), BLACK, j=0.0)
+    body.box(V(0, 0.02, 0.18), (0.38, 0.78, 0.03), TIND, j=0.0)
+    # boiler (along -Y) with brass bands
+    body.loft([V(0, -0.36, 0.34), V(0, -0.12, 0.34), V(0, 0.12, 0.34)], [0.15, 0.155, 0.15], TIN, sides=12, phase=pi / 12)
+    for y in (-0.3, -0.12, 0.06):
+        body.loft([V(0, y - 0.012, 0.34), V(0, y + 0.012, 0.34)], [0.163, 0.163], BRASS, sides=12, phase=pi / 12, j=0.0)
+    # dome on top of the boiler
+    body.lathe([(0.47, 0.055), (0.52, 0.05), (0.55, 0.03), (0.565, 0.0)], BRASS, sides=8, center=(0, -0.05, 0))
+    # cab
+    body.box(V(0, 0.24, 0.38), (0.34, 0.26, 0.4), BLUE, j=0.0)
+    body.box(V(0, 0.24, 0.6), (0.4, 0.32, 0.04), TIND, j=0.0)
+    for sx in (1, -1):
+        body.box(V(0.172 * sx, 0.24, 0.45), (0.01, 0.14, 0.12), BLACK, j=0.0)     # cab windows
+    # cowcatcher
+    body.rings([[V(-0.15, -0.4, 0.17), V(0.15, -0.4, 0.17)], [V(-0.12, -0.5, 0.1), V(0.12, -0.5, 0.1)]], BRASS, closed=False, j=0.0)
+    body.rings([[V(0.12, -0.5, 0.1), V(-0.12, -0.5, 0.1)], [V(0.15, -0.4, 0.17), V(-0.15, -0.4, 0.17)]], BRASS, closed=False, j=0.0)
+    # face on the smokebox door
+    body.disc(V(0, -0.365, 0.34), V(0, -1, 0), 0.13, FACE, sides=12, j=0.0)
+    for sx in (1, -1):
+        body.ico(V(0.045 * sx, -0.372, 0.37), (0.018, 0.008, 0.026), INK, sub=1, j=0.0)
+        body.disc(V(0.085 * sx, -0.368, 0.31), V(0, -1, 0), 0.016, CHEEK, sides=6, j=0.0)
+    body.bar(V(-0.03, -0.372, 0.3), V(0.03, -0.372, 0.3), 0.006, INK, sides=3, j=0.0)
+    body.ico(V(0, -0.38, 0.235), 0.02, BRASS, sub=1, j=0.0)     # headlamp
+
+    # chimney (puffs when idle)
+    ch = Part('Chimney', (0, -0.25, 0.48), body, jit=0.002)
+    ch.lathe([(0.46, 0.045), (0.56, 0.04), (0.62, 0.065), (0.66, 0.07), (0.665, 0.0)], BLACK, sides=8, center=(0, -0.25, 0))
+    ch.lathe([(0.66, 0.06), (0.661, 0.0)], TIND, sides=8, center=(0, -0.25, 0))
+
+    # wind-up key at the back of the cab (turns about the Y axis)
+    K = V(0, 0.38, 0.42)
+    key = Part('Key', K, body, jit=0.002)
+    key.loft([V(0, 0.36, 0.42), V(0, 0.44, 0.42)], [0.015, 0.015], BRASS, sides=6)
+    for sx in (1, -1):
+        key.torus(V(0.06 * sx, 0.45, 0.42), 0.05, 0.012, BRASS, axis='Y', segs=10, sides=4)
+
+    # four wheels (each spins about X)
+    i = 0
+    for y in (-0.22, 0.2):
+        for sx in (1, -1):
+            i += 1
+            c = V(0.18 * sx, y, 0.1)
+            w = Part('Wheel_%d' % i, c, body, jit=0.0)
+            w.loft([c + V(-0.025, 0, 0), c + V(0.025, 0, 0)], [0.1, 0.1], TIND, sides=10)
+            w.disc(c + V(0.027 * sx, 0, 0), V(sx, 0, 0), 0.06, BRASS, sides=8, j=0.0)
+            w.box(c + V(0.03 * sx, 0, 0.05), (0.012, 0.02, 0.1), BLACK, j=0.0)      # spoke shows the spin
+
+    # a tin soldier in the cab, peeking out (bobs)
+    S = V(0, 0.24, 0.62)
+    so = Part('Soldier', S, body, jit=0.002)
+    so.loft([V(0, 0.24, 0.58), V(0, 0.24, 0.68)], [0.045, 0.04], SOLD, sides=8)
+    so.ico(V(0, 0.24, 0.72), 0.04, SKIN, sub=1, j=0.0)
+    so.loft([V(0, 0.24, 0.75), V(0, 0.24, 0.84)], [0.038, 0.034], HAT, sides=8)
+    for sx in (1, -1):
+        so.ico(V(0.015 * sx, 0.2, 0.725), 0.006, INK, sub=1, j=0.0)
+
+
+# ============================================================================
+# bubble01 - 泡泡 the biggest soap bubble (batch C)
+# ============================================================================
+def m_bubble01():
+    FILM = mat('BubbleFilm', '#cfeaff', alpha=0.42, rough=0.05)
+    PINK = mat('BubblePink', '#f7b6dc', alpha=0.5, rough=0.05)
+    GOLD = mat('BubbleGold', '#ffe79a', alpha=0.5, rough=0.05)
+    SHINE = mat('BubbleShine', '#ffffff', emit=0.8)
+    INK = mat('BubbleInk', '#26304a')
+    WAND = mat('WandPink', '#ea6aa8', rough=0.4)
+    CAP = mat('BottleCap', '#5fb7e6', rough=0.4)
+
+    C = V(0, 0, 0.5)
+    body = Part('Body', C, None, jit=0.0)
+    vs = body.ico(C, 0.32, FILM, sub=2, j=0.0)
+    # iridescent swirls: pink on the upper left, gold on the lower right
+    shade(body, vs, PINK, lambda n, c: n.z > 0.45 and n.x < 0.2)
+    shade(body, vs, GOLD, lambda n, c: n.z < -0.2 and n.x > 0.1)
+    body.disc(C + V(-0.15, -0.25, 0.14), V(-0.45, -1, 0.45), (0.045, 0.025), SHINE, sides=8, j=0.0)
+    body.disc(C + V(-0.06, -0.28, 0.2), V(-0.2, -1, 0.5), 0.015, SHINE, sides=6, j=0.0)
+    # face just inside the front of the film
+    for sx in (1, -1):
+        body.ico(C + V(0.08 * sx, -0.31, 0.04), (0.028, 0.014, 0.04), INK, sub=1, j=0.0)
+        body.disc(C + V(0.135 * sx, -0.295, -0.04), V(0.35 * sx, -1, -0.1), 0.022, PINK, sides=6, j=0.0)
+    body.rings([[C + V(-0.04, -0.318, -0.06), C + V(0, -0.322, -0.085), C + V(0.04, -0.318, -0.06)],
+                [C + V(-0.04, -0.33, -0.065), C + V(0, -0.334, -0.095), C + V(0.04, -0.33, -0.065)]], INK, closed=False, j=0.0)
+    # the lost bottle cap it wears like a little hat
+    body.lathe([(0.8, 0.07), (0.84, 0.075), (0.86, 0.06), (0.865, 0.0)], CAP, sides=10, center=(0.06, 0.02, 0))
+
+    # the bubble wand it holds out on the right (sways)
+    W = V(-0.3, -0.05, 0.42)
+    wd = Part('Wand', W, body, jit=0.0)
+    wd.loft([W, W + V(-0.12, -0.02, 0.2)], [0.012, 0.012], WAND, sides=5)
+    wd.torus(W + V(-0.15, -0.025, 0.29), 0.075, 0.013, WAND, axis='Y', segs=12, sides=4)
+    wd.disc(W + V(-0.15, -0.025, 0.29), V(0, -1, 0), 0.062, FILM, sides=10, j=0.0)
+
+    # three little bubbles circling it
+    orb = Part('Orbit', C, body, jit=0.0)
+    for k, (r, z) in enumerate(((0.07, 0.2), (0.05, -0.1), (0.04, 0.05))):
+        a = 2 * pi * k / 3 + 0.4
+        orb.ico(C + V(math.cos(a) * 0.45, math.sin(a) * 0.45, z), r, FILM, sub=1, j=0.0)
+        orb.disc(C + V(math.cos(a) * 0.45 - r * 0.4, math.sin(a) * 0.45 - r * 0.9, z + r * 0.4), V(0, -1, 0.4), r * 0.25, SHINE, sides=5, j=0.0)
+
+
+HEROES2.update({'train01': m_train01, 'bubble01': m_bubble01})
+HEROES2_PARTS.update({
+    'train01': ['Body', 'Chimney', 'Key', 'Wheel_1', 'Wheel_2', 'Wheel_3', 'Wheel_4', 'Soldier'],
+    'bubble01': ['Body', 'Wand', 'Orbit'],
+})
+MODELS.update(HEROES2)
+REQUIRED.update(HEROES2_PARTS)

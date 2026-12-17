@@ -1,0 +1,80 @@
+{
+ "schema": 1,
+ "id": "ev_foam_flood",
+ "title": "满浴室的泡泡",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "门缝底下挤出来一团一团的泡泡，越堆越高。地板滑得站不住，空气里全是香皂味。",
+ "options": [
+  {
+   "id": "A",
+   "text": "踩着泡泡往前走",
+   "preview": "下一场：8 格空地变成泡沫（滑、导电、走进去潮湿）；+40 金",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "泡沫",
+       "n": 8
+      }
+     ]
+    },
+    {
+     "op": "gold",
+     "v": 40
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拿毛巾把地擦干",
+   "preview": "下一场开局：我方全部 +1 护盾",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "【蓝】泡泡在泡沫里玩得很开心",
+   "preview": "队伍里有泡泡：得到它的一件专属遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "pool": "exclusive",
+     "unit": "bubble01"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "bubble01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

@@ -39,6 +39,8 @@ class GUnit:
 	var dmg_up := 0           # 攻击直接打中敌人时多打的伤害（恋人、请战"憋着一口气"，21）
 	var extra_acts := 0       # 还能多出手几次（请战"抢着上"）：出手以后不算行动过，不能再走
 	var boost := 0            # 这回合额外的移动（新鞋子：每场第 1 回合），回合开始时重算
+	var tin := 0              # 铁皮（20 §4.5）：这一轮已经挡过几次伤害，我方回合开始时清零
+	var bubbled := false      # 困泡（20 §4.6）：身上的冻结其实是泡泡（画面画泡泡；破掉时触发浮起、连泡）
 
 	## 下一个血量关卡（没有 = 0）
 	func next_gate() -> int:
@@ -46,7 +48,7 @@ class GUnit:
 
 	func clone() -> GUnit:
 		var u := GUnit.new()
-		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock", "phase", "shifting", "cyc", "boost", "dmg_up", "extra_acts"]:
+		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock", "phase", "shifting", "cyc", "boost", "dmg_up", "extra_acts", "tin", "bubbled"]:
 			u.set(k, get(k))
 		u.gates = gates.duplicate()
 		u.intent = intent.duplicate(true)

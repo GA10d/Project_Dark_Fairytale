@@ -9,8 +9,8 @@ signal heroes_chosen(kinds: Array)
 signal result_closed(action: String)   # next / retry / clear / be
 signal relic_chosen(id: String)       # 遗物 / 契约三选一；跳过时 id = ""
 
-const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap", "frost01": "ice", "wax01": "wax", "grass01": "seed", "wind01": "pinwheel"}
-const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔", "frost01":"冰柜雪人", "wax01":"烛泪", "grass01":"种子娃娃", "wind01":"纸风车"}
+const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap", "frost01": "ice", "wax01": "wax", "grass01": "seed", "wind01": "pinwheel", "train01": "track", "bubble01": "bubble"}
+const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔", "frost01":"冰柜雪人", "wax01":"烛泪", "grass01":"种子娃娃", "wind01":"纸风车", "train01":"铁皮小火车", "bubble01":"泡泡"}
 const GOAL_ICON := {"sweep": "skull", "survive": "hourglass", "guard": "globe", "terraform": "grass", "boss": "crown", "destroy": "chrysalis", "assassinate": "move"}
 const GOAL_TEXT := {"sweep": "消灭所有敌人", "survive": "存活 %d 回合", "guard": "守护玻璃球 %d 回合", "terraform": "%d 回合内改造地形", "boss": "击败首领",
 	"destroy": "%d 回合内摧毁目标物", "assassinate": "%d 回合内击杀逃跑者，别让它跑到出口"}
@@ -603,7 +603,9 @@ const IMMUNE := {"fire01": [["fire", "flare"], "免疫火焰和爆炸伤害，�
 	"frost01": [["ice"], "免疫霜和冰刺，不会被冻住；站在冰面上不打滑；怕火（火伤害 +1）"],
 	"wax01": [["wax"], "免疫蜡；火攻不会让它燃烧，反而回 1 血"],
 	"grass01": [["thorns", "grass"], "不受荆棘和草攻的伤害；回合开始站在草上回 1 血"],
-	"wind01": [["pit", "pinwheel"], "会飞，不掉坑；不吃地面效果，不受风攻伤害；怕火（多 1 层燃烧）"]}
+	"wind01": [["pit", "pinwheel"], "会飞，不掉坑；不吃地面效果，不受风攻伤害；怕火（多 1 层燃烧）"],
+	"train01": [["wall"], "铁皮：每轮第一次受伤 −1，推不动（坐玩具轨道照样走）"],
+	"bubble01": [["bubble", "wet"], "不受水伤害；在泡沫上不滑；倒下时留一片泡沫"]}
 
 ## extra: hidden, blind, intent{icon,dmg,name,effect,target}, incoming, lethal
 func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {}) -> void:
@@ -649,7 +651,8 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 		if unit.burn > 0: _row([["burn", C_FIRE], str(unit.burn)], "燃烧：每回合 -1 血，并烧掉 1 点血量上限；层数每回合 -1；进水洼可扑灭")
 		if unit.poison > 0: _row([["poison", C_POISON], "%d/5" % unit.poison], "中毒：每回合 -1 血，并传给相邻单位 1 层；满 5 层毒爆 -3 血")
 		if unit.wet: _row([["wet", C_WATER]], "潮湿：受到的电伤害翻倍；下次着火只会被烘干")
-		if unit.frozen > 0: _row([["ice", Color(0.6, 0.85, 1.0)], str(unit.frozen)], "冻结：不能移动、不能行动，宣告的攻击取消；下一次受伤被冰挡掉；被推会一直滑到撞上；绝缘；中毒暂停")
+		if unit.frozen > 0 and unit.bubbled: _row([["bubble", Color(0.6, 0.85, 1.0)], str(unit.frozen)], "困泡：被泡泡困住，规则同冻结：不能移动、不能行动，宣告的攻击取消；下一次受伤泡泡破掉、挡掉这一下；被推会一直滑到撞上")
+		elif unit.frozen > 0: _row([["ice", Color(0.6, 0.85, 1.0)], str(unit.frozen)], "冻结：不能移动、不能行动，宣告的攻击取消；下一次受伤被冰挡掉；被推会一直滑到撞上；绝缘；中毒暂停")
 		elif unit.chill > 0: _row([["slide", Color(0.7, 0.9, 1.0)]], "冰冷：被推时会一直滑；再吃一次霜攻或水攻就冻结")
 		if unit.rooted > 0: _row([["wax", Color(1.0, 0.88, 0.62)]], "定身：不能移动，可以攻击；被推、被火攻打中时解除（火攻多烧 2 层）；绝缘")
 		if unit.rage > 0: _row([["rage", Color(1, 0.4, 0.1)], str(unit.rage)], "狂怒：还剩 %d 回合；每回合开始火翼灼烧周围 8 格" % unit.rage)

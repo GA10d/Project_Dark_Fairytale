@@ -9,7 +9,7 @@
  "catchup_gap": 2,
  "epilogues": 3,
  "starters": ["fire01", "poison01", "water01", "elec01"],
- "names": {"fire01": "天蛾人", "poison01": "噤声婆", "water01": "溺水童灵", "elec01": "发条兔", "frost01": "冰柜雪人", "wax01": "烛泪", "grass01": "种子娃娃", "wind01": "纸风车"},
+ "names": {"fire01": "天蛾人", "poison01": "噤声婆", "water01": "溺水童灵", "elec01": "发条兔", "frost01": "冰柜雪人", "wax01": "烛泪", "grass01": "种子娃娃", "wind01": "纸风车", "train01": "铁皮小火车", "bubble01": "泡泡"},
  "units": {
   "fire01": {"skills": [
    {"id": "s_001", "tier": 0},
@@ -108,6 +108,30 @@
    {"id": "n_wind01_scatter", "tier": 2, "order": 1},
    {"id": "n_wind01_eye", "tier": 3, "order": 0},
    {"id": "n_wind01_kite", "tier": 3, "order": 1}
+  ]},
+  "train01": {"unlock": {"house": "nursery", "bosses": 2}, "skills": [
+   {"id": "n_train01_toot", "tier": 0},
+   {"id": "n_train01_tin", "tier": 0, "missing_warn": "铁皮小火车没带铁皮：会被推来推去，挨打也不减伤"},
+   {"id": "n_train01_dash", "tier": 0},
+   {"id": "n_train01_rail", "tier": 0},
+   {"id": "n_train01_flip", "tier": 1, "order": 0},
+   {"id": "n_train01_car", "tier": 1, "order": 1},
+   {"id": "n_train01_derail", "tier": 2, "order": 0},
+   {"id": "n_train01_speed", "tier": 2, "order": 1},
+   {"id": "n_train01_chain", "tier": 3, "order": 0},
+   {"id": "n_train01_whistle", "tier": 3, "order": 1}
+  ]},
+  "bubble01": {"unlock": {"house": "bathroom", "bosses": 1}, "skills": [
+   {"id": "n_bubble01_blow", "tier": 0},
+   {"id": "n_bubble01_body", "tier": 0, "missing_warn": "泡泡没带泡身：踩上自己吹的泡沫会一路滑走"},
+   {"id": "n_bubble01_shield", "tier": 0},
+   {"id": "n_bubble01_trap", "tier": 0},
+   {"id": "n_bubble01_bath", "tier": 1, "order": 0},
+   {"id": "n_bubble01_float", "tier": 1, "order": 1},
+   {"id": "n_bubble01_soap", "tier": 2, "order": 0},
+   {"id": "n_bubble01_big", "tier": 2, "order": 1},
+   {"id": "n_bubble01_static", "tier": 3, "order": 0},
+   {"id": "n_bubble01_chain", "tier": 3, "order": 1}
   ]}
  }
 }
