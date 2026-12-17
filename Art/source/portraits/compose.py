@@ -44,7 +44,7 @@ def vignette(im):
     m = m.filter(ImageFilter.GaussianBlur(18)).resize((W, W))
     dark = Image.new("RGB", (W, W), (5, 4, 8))
     return Image.composite(im, dark, m)
-CROP = {"bubble01": 1.12}
+CROP = {"bubble01": 1.12, "tooth01": 1.1}
 def make(kind, col, seed):
     raw = Image.open(f"/tmp/work/portrait/{kind}_raw.png").convert("RGBA")
     l, t, r, b = raw.getbbox()
@@ -64,6 +64,7 @@ def make(kind, col, seed):
     out = vignette(bg.convert("RGB"))
     out.save(f"{OUT}/{kind}.png")
 COLORS = {"frost01": ((110, 190, 255), 3), "wax01": ((255, 170, 80), 5), "grass01": ((120, 220, 100), 7),
-          "wind01": ((200, 225, 255), 9), "train01": ((240, 110, 90), 11), "bubble01": ((210, 170, 255), 13)}
+          "wind01": ((200, 225, 255), 9), "train01": ((240, 110, 90), 11), "bubble01": ((210, 170, 255), 13),
+          "tooth01": ((250, 230, 160), 17), "doll01": ((230, 90, 110), 19)}
 for k in (sys.argv[1:] or COLORS):
     make(k, *COLORS[k])

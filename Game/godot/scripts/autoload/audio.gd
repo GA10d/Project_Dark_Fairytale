@@ -7,7 +7,7 @@ extends Node
 const MUSIC_DIR := "res://assets/audio/music/"
 const SFX_DIR := "res://assets/audio/sfx/"
 const LOOPS := ["m_lullaby", "m_pad", "m_pulse", "m_bass", "m_strings", "m_drums", "h_fire", "h_poison", "h_water", "h_elec"]
-const HERO_LAYER := {"fire01": "h_fire", "poison01": "h_poison", "water01": "h_water", "elec01": "h_elec", "frost01": "h_water", "wax01": "h_fire", "grass01": "h_poison", "wind01": "h_elec", "train01": "h_fire", "bubble01": "h_water"}
+const HERO_LAYER := {"fire01": "h_fire", "poison01": "h_poison", "water01": "h_water", "elec01": "h_elec", "frost01": "h_water", "wax01": "h_fire", "grass01": "h_poison", "wind01": "h_elec", "train01": "h_fire", "bubble01": "h_water", "tooth01": "h_elec", "doll01": "h_poison"}
 const LEVELS := [
 	{"m_lullaby": 1.0, "m_pad": 0.75},
 	{"m_lullaby": 0.85, "m_pad": 0.9, "m_pulse": 0.7},

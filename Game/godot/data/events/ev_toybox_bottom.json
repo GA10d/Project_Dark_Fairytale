@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "id": "ev_toybox_bottom",
+ "title": "玩具箱底下",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "relic"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "玩具箱最底下压着一层棉絮和断掉的线头。再往下摸，指尖碰到了什么硬硬的东西。",
+ "options": [
+  {
+   "id": "A",
+   "text": "拿棉絮塞住伤口",
+   "preview": "所有伤痕消失",
+   "effects": [
+    {
+     "op": "heal_scars"
+    }
+   ],
+   "requires": [
+    {
+     "k": "scar_any"
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把手伸到最底下",
+   "preview": "得到一件普通遗物；下一场开局多 1 只爬行者（它被吵醒了）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "crawler",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "盖上箱子",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "【蓝】缝线布偶认得这些线头",
+   "preview": "队伍里有缝线布偶：得到它的一件专属遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "pool": "exclusive",
+     "unit": "doll01"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "doll01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

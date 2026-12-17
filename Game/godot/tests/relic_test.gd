@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 119, "遗物池应为 119 件（20 的专属 32 件 + 22 屋顶 8 件进池以后），实际 %d" % ids.size())
-	var want := {"common": 33, "rare": 29, "legendary": 11, "contract": 6, "resonance": 4, "exclusive": 32, "event": 4}
+	ok(ids.size() == 135, "遗物池应为 135 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件进池以后），实际 %d" % ids.size())
+	var want := {"common": 37, "rare": 33, "legendary": 11, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -1068,3 +1068,101 @@ func test_bubble01_relics() -> void:
 	ok(s4.heart == Rules.new(rb()).prm("heart_start") + 1, "瓶盖：第 1 回合心力 +1，实际 %d" % s4.heart)
 	ok(Relics.eligible("r_bottle_cap", [], ["bubble01"]), "专属：带了泡泡就出现")
 	Rules._rule_cache.clear()
+
+func test_tooth01_relics() -> void:
+	var s := rb(["r_floss"])
+	var t := s.add_unit("tooth01", "hero", Vector2i(1, 1))
+	Rules.new(s).cast(t, sk("tooth01", "撬地板"), Vector2i(4, 4), Vector2i.ZERO)
+	ok(s.g(Vector2i(5, 5)) == "裂地板" and s.g(Vector2i(3, 3)) == "裂地板", "牙线：撬地板 3×3")
+	var s2 := rb(["r_milk_tooth_jar"])
+	var t2 := s2.add_unit("tooth01", "hero", Vector2i(3, 4))
+	t2.loadout = ["n_tooth01_knock", "n_tooth01_collect"]; Rules._rule_cache.clear()
+	var e := tough(s2, "crawler", "enemy", Vector2i(3, 3))
+	Rules.new(s2).cast(t2, sk("tooth01", "敲牙"), e.pos, Vector2i.ZERO)
+	ok(e.hp == 10 - 2, "乳牙罐：开局 2 颗牙，敲牙 2 点，实际 %d" % (10 - e.hp))
+	var s3 := rb(["r_pillowcase"])
+	var t3 := s3.add_unit("tooth01", "hero", Vector2i(2, 2))
+	s3.ground[Vector2i(4, 4)] = "坑洞"
+	var ev := Rules.new(s3).cast(t3, sk("tooth01", "钻洞"), Vector2i(3, 4), Vector2i.ZERO)
+	ok(not t3.acted and has_ev(ev, "relic", "id", "r_pillowcase"), "枕套：钻洞后还能出手")
+	var s4 := rb(["r_gold_tooth"])
+	var t4 := s4.add_unit("tooth01", "hero", Vector2i(3, 4))
+	t4.loadout = ["n_tooth01_knock", "n_tooth01_coin"]; Rules._rule_cache.clear()
+	s4.phase = "player"
+	var f := s4.add_unit("crawler", "enemy", Vector2i(3, 3)); f.hp = 1
+	Rules.new(s4).cast(t4, sk("tooth01", "敲牙"), f.pos, Vector2i.ZERO)
+	ok(s4.gold == 10, "金牙：硬币 +10 金，实际 %d" % s4.gold)
+	ok(Relics.eligible("r_gold_tooth", [], ["tooth01"]) and not Relics.eligible("r_gold_tooth", [], ["fire01"]), "专属：只在带了牙仙时出现")
+	Rules._rule_cache.clear()
+
+func test_doll01_relics() -> void:
+	var s := rb(["r_button_eyes"])
+	var d := s.add_unit("doll01", "hero", Vector2i(3, 3))
+	for c in [Vector2i(3, 2), Vector2i(4, 3), Vector2i(2, 3)]:
+		d.acted = false
+		Rules.new(s).cast(d, sk("doll01", "替身"), c, Vector2i.ZERO)
+	ok(s.units.filter(func(o): return o.alive and o.kind == "decoy").size() == 3, "纽扣眼睛：最多 3 个替身")
+	var s2 := rb(["r_gunpowder_cotton"])
+	var d2 := s2.add_unit("doll01", "hero", Vector2i(0, 0))
+	Rules.new(s2).cast(d2, sk("doll01", "替身"), Vector2i(1, 0), Vector2i.ZERO)
+	var e := tough(s2, "crawler", "enemy", Vector2i(2, 1))
+	d2.acted = false
+	Rules.new(s2).cast(d2, sk("doll01", "爆棉"), Vector2i(1, 0), Vector2i.ZERO)
+	ok(e.hp == 10 - 3, "火药棉：爆棉 3 点，实际 %d" % (10 - e.hp))
+	var s3 := rb(["r_rainbow_thread"])
+	var d3 := s3.add_unit("doll01", "hero", Vector2i(3, 3))
+	var m := tough(s3, "water01", "hero", Vector2i(3, 4))
+	m.hp = 1
+	for i in 5:
+		d3.acted = false
+		Rules.new(s3).cast(d3, sk("doll01", "缝补"), m.pos, Vector2i.ZERO)
+	ok(m.hp == 6, "彩线：缝补次数不限，实际 %d" % m.hp)
+	var s4 := rb(["r_patch"])
+	var d4 := s4.add_unit("doll01", "hero", Vector2i(3, 3))
+	Rules.new(s4).cast(d4, sk("doll01", "替身"), Vector2i(3, 2), Vector2i.ZERO)
+	var r := Rules.new(s4)
+	r.damage(d4, 9, "物理")
+	ok(d4.alive and d4.hp == 1 and d4.pos == Vector2i(3, 2) and has_ev(r.ev, "relic", "id", "r_patch"), "补丁：倒下时换到替身那里 1 血站起来")
+	ok(s4.units.filter(func(o): return o.alive and o.kind == "decoy").is_empty(), "补丁：那个替身消失")
+	Rules._rule_cache.clear()
+
+func test_new_element_relics() -> void:
+	var s := rb(["r_fridge_magnet"])
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+	Rules.new(s).element_unit(e, "霜")
+	ok(e.chill == 2, "冰箱贴：冰冷 2 轮，实际 %d" % e.chill)
+	var s2 := rb(["r_frozen_pipe"])
+	s2.ground[Vector2i(2, 2)] = "水洼"
+	Relics.battle_start(s2)
+	ok(s2.g(Vector2i(2, 2)) == "冰面", "冻住的水管：开局水洼冻成冰面")
+	var s3 := rb(["r_ice_cleats"])
+	var h := tough(s3, "water01", "hero", Vector2i(1, 3))
+	for x in [2, 3, 4]: s3.ground[Vector2i(x, 3)] = "冰面"
+	Rules.new(s3).push(h, Vector2i(1, 0), 1)
+	ok(h.pos == Vector2i(2, 3), "冰爪：我方在冰面上不滑，实际 %s" % h.pos)
+	var s4 := rb(["r_crayon_box"])
+	Rules.new(s4).set_ground(Vector2i(2, 2), "熔蜡", "测试")
+	ok(int(s4.gtime[Vector2i(2, 2)]) == s4.dur("熔蜡") + 1, "蜡笔盒：熔蜡多 1 轮")
+	var s5 := rb(["r_wax_earplug"])
+	var x := tough(s5, "crawler", "enemy", Vector2i(3, 3))
+	var w := tough(s5, "water01", "hero", Vector2i(3, 4))
+	x.rooted = 1
+	x.intent = {"skill": "撕咬", "dir": Vector2i(0, 1), "offset": Vector2i(0, 1)}
+	s5.phase = "enemy"
+	var hp0 := w.hp
+	Rules.new(s5).execute_intent(x)
+	ok(hp0 - w.hp == EnemyAI.dmg("撕咬") - 1, "蜡耳塞：定身的敌人打我方 −1，实际 -%d" % (hp0 - w.hp))
+	var s6 := rb(["r_party_hat"])
+	var y := tough(s6, "crawler", "enemy", Vector2i(3, 3))
+	s6.ground[Vector2i(4, 3)] = "蜡块"
+	Rules.new(s6).push(y, Vector2i(1, 0), 1)
+	ok(y.hp == 10 - 2, "生日帽：敌人撞蜡块多 1 点，实际 -%d" % (10 - y.hp))
+	var s7 := rb(["r_wildflower"])
+	Rules.new(s7).element_ground(Vector2i(2, 2), "草")
+	ok(s7.g(Vector2i(2, 2)) == "高草", "野花种：草攻打空地长高草")
+	var s8 := rb(["r_wind_chime"])
+	var f := s8.add_unit("wind01", "hero", Vector2i(3, 6))
+	var z := tough(s8, "crawler", "enemy", Vector2i(3, 3))
+	Rules.new(s8).cast(f, sk("wind01", "一口气"), z.pos, Vector2i(0, -1))
+	ok(z.pos == Vector2i(3, 1), "风铃：风攻推 2 格，实际 %s" % z.pos)
+	ok(Relics.eligible("r_wind_chime", [], ["wind01"]), "风铃：带了风系怪物进池")

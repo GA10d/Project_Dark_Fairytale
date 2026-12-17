@@ -169,6 +169,26 @@
   "肥皂水": {"icon": "slide", "effects": [{"op": "soap"}]},
   "大泡泡": {"icon": "globe", "effects": [{"op": "team_shield", "cap": 2}]},
   "静电": {"icon": "zap"},
-  "连泡": {"icon": "web"}
+  "连泡": {"icon": "web"},
+  "敲牙": {"icon": "tooth", "effects": [{"op": "attack"}, {"op": "place_ground", "ground": "裂地板", "only_on": [""]}]},
+  "小翅膀": {"icon": "moth"},
+  "撬地板": {"icon": "crack", "effects": [{"op": "pry"}]},
+  "钻洞": {"icon": "pit", "target": "burrow", "effects": [{"op": "jump"}]},
+  "踩塌": {"icon": "pit", "target": "crack", "effects": [{"op": "collapse"}]},
+  "换位": {"icon": "dir", "target": "unit_other", "effects": [{"op": "swap"}]},
+  "收牙": {"icon": "tooth"},
+  "枕头下": {"icon": "moon", "effects": [{"op": "pillow"}]},
+  "地陷": {"icon": "pit"},
+  "硬币": {"icon": "coin"},
+  "拉线头": {"icon": "needle"},
+  "棉花": {"icon": "teddy"},
+  "替身": {"icon": "teddy", "target": "adjacent_free", "effects": [{"op": "decoy"}]},
+  "缝补": {"icon": "needle", "target": "ally_other", "effects": [{"op": "mend"}]},
+  "爆棉": {"icon": "bomb", "target": "decoy", "effects": [{"op": "burst_decoy"}]},
+  "线连": {"icon": "thread", "target": "ally_other", "effects": [{"op": "link"}]},
+  "填充物": {"icon": "teddy"},
+  "火绒": {"icon": "fire"},
+  "针脚": {"icon": "thread"},
+  "傀儡": {"icon": "fear", "target": "enemy_intent", "effects": [{"op": "puppet"}]}
  }
 }

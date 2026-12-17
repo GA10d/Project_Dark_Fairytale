@@ -9,7 +9,7 @@
  "catchup_gap": 2,
  "epilogues": 3,
  "starters": ["fire01", "poison01", "water01", "elec01"],
- "names": {"fire01": "天蛾人", "poison01": "噤声婆", "water01": "溺水童灵", "elec01": "发条兔", "frost01": "冰柜雪人", "wax01": "烛泪", "grass01": "种子娃娃", "wind01": "纸风车", "train01": "铁皮小火车", "bubble01": "泡泡"},
+ "names": {"fire01": "天蛾人", "poison01": "噤声婆", "water01": "溺水童灵", "elec01": "发条兔", "frost01": "冰柜雪人", "wax01": "烛泪", "grass01": "种子娃娃", "wind01": "纸风车", "train01": "铁皮小火车", "bubble01": "泡泡", "tooth01": "牙仙", "doll01": "缝线布偶"},
  "units": {
   "fire01": {"skills": [
    {"id": "s_001", "tier": 0},
@@ -132,6 +132,30 @@
    {"id": "n_bubble01_big", "tier": 2, "order": 1},
    {"id": "n_bubble01_static", "tier": 3, "order": 0},
    {"id": "n_bubble01_chain", "tier": 3, "order": 1}
+  ]},
+  "tooth01": {"unlock": {"house": "bathroom", "bosses": 2}, "skills": [
+   {"id": "n_tooth01_knock", "tier": 0},
+   {"id": "n_tooth01_wings", "tier": 0, "missing_warn": "牙仙没带小翅膀：会掉进自己挖的坑，走上裂地板也会踩塌"},
+   {"id": "n_tooth01_pry", "tier": 0},
+   {"id": "n_tooth01_burrow", "tier": 0},
+   {"id": "n_tooth01_stomp", "tier": 1, "order": 0},
+   {"id": "n_tooth01_swap", "tier": 1, "order": 1},
+   {"id": "n_tooth01_collect", "tier": 2, "order": 0},
+   {"id": "n_tooth01_pillow", "tier": 2, "order": 1},
+   {"id": "n_tooth01_sink", "tier": 3, "order": 0},
+   {"id": "n_tooth01_coin", "tier": 3, "order": 1}
+  ]},
+  "doll01": {"unlock": {"house": "attic", "bosses": 2}, "skills": [
+   {"id": "n_doll01_tug", "tier": 0},
+   {"id": "n_doll01_cotton", "tier": 0, "missing_warn": "缝线布偶没带棉花：血量少 1，爆炸照常吃满"},
+   {"id": "n_doll01_decoy", "tier": 0},
+   {"id": "n_doll01_mend", "tier": 0},
+   {"id": "n_doll01_burst", "tier": 1, "order": 0},
+   {"id": "n_doll01_link", "tier": 1, "order": 1},
+   {"id": "n_doll01_stuff", "tier": 2, "order": 0},
+   {"id": "n_doll01_tinder", "tier": 2, "order": 1},
+   {"id": "n_doll01_stitch", "tier": 3, "order": 0},
+   {"id": "n_doll01_puppet", "tier": 3, "order": 1}
   ]}
  }
 }

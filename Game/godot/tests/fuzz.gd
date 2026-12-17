@@ -241,7 +241,9 @@ func _random_skill(h) -> bool:
 	var cost := int(sk.get("costAmount", 0)) if sk.get("cost") == "心力" else 0
 	if cost > heart_before:
 		return _fail("心力不够也放出来了：%s 需要 %d 只有 %d" % [sk["name"], cost, heart_before])
-	if not h.acted and h.alive:
+	# 枕套（20 §4.7）和"抢着上"（21）会把 acted 还回去：本回合还能再出手一次
+	var again := ev.any(func(x): return (x["t"] == "relic" and x["id"] == "r_pillowcase") or (x["t"] == "passive" and x["name"] == "抢着上"))
+	if not h.acted and h.alive and not again:
 		return _fail("放完技能后 acted 没有置为 true：%s" % sk["name"])
 	return _check("放技能 " + sk["name"])
 
@@ -287,7 +289,8 @@ func _check(where: String) -> bool:
 		if u.rage < 0 or u.rage > int(s.params["rage_turns"]): return _fail("%s：狂怒回合数不合法 %d" % [where, u.rage])
 		if u.burn > 0 and "火" in Rules.unit_rule(u).get("reaction_immune", []): return _fail("%s：%s 免疫燃烧（灯下）却身上有燃烧" % [where, u.kind])
 		if u.side == "target":
-			if u.burn > 0 or u.poison > 0 or u.wet: return _fail("%s：玻璃球吃到了状态（违反 D58）" % where)
+			# 目标物只吃 accept 里的元素（D58）：蛛丝茧、替身布偶（20 §4.8）会被点燃
+			if (u.burn > 0 and not Rules.obj_accepts(u, "火")) or u.poison > 0 or u.wet: return _fail("%s：玻璃球吃到了状态（违反 D58）" % where)
 			if globe_pos.get(u.uid, u.pos) != u.pos: return _fail("%s：玻璃球被移动了" % where)
 		if u.side != "hero" and u.rage > 0: return _fail("%s：非我方单位有狂怒" % where)
 	for u in s.units:
@@ -323,7 +326,8 @@ func _check_intents() -> bool:
 		if s.spawn_points.has(e.pos) and false: pass
 		var cells := r.intent_cells(e)
 		var t = s.unit_at(cells[0]) if cells.size() else null
-		if t and t.side == "target": on_target[t.uid] = on_target.get(t.uid, 0) + 1
+		# 替身布偶本来就是让敌人去打的，不算在守护目标的瞄准上限里
+		if t and t.side == "target" and Rules.OBJ.get(t.kind, {}).get("role", "") != "decoy": on_target[t.uid] = on_target.get(t.uid, 0) + 1
 	for k in on_target:
 		if on_target[k] > 2: return _fail("玻璃球同时被 %d 个敌人瞄准（上限 2）" % on_target[k])
 	return true

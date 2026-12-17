@@ -776,3 +776,177 @@ HEROES2_PARTS.update({
 })
 MODELS.update(HEROES2)
 REQUIRED.update(HEROES2_PARTS)
+
+
+# ============================================================================
+# tooth01 - 牙仙 the tooth fairy: a milk tooth with moth-paper wings (batch D)
+# ============================================================================
+def m_tooth01():
+    ENAMEL = mat('ToothEnamel', '#f4efe2', rough=0.35)
+    ROOT = mat('ToothRoot', '#e2cfa8', rough=0.6)
+    INK = mat('ToothInk', '#2a2530')
+    CHEEK = mat('ToothCheek', '#f2a1a6', rough=0.6)
+    WING = mat('ToothWing', '#bfe4ff', alpha=0.55, rough=0.1)
+    VEIN = mat('ToothWingVein', '#7fb3e0', rough=0.4)
+    SACK = mat('ToothSack', '#6a4f8f', rough=0.8)
+    COIN = mat('ToothCoin', '#e9c75a', rough=0.3)
+    WAND = mat('ToothWand', '#c9b6e8', rough=0.4)
+    STAR = mat('ToothStar', '#fff2a8', emit=0.9)
+
+    C = V(0, 0, 0.55)
+    body = Part('Body', C, None, jit=0.003)
+    # crown: a squat rounded block with four cusps on top
+    vs = body.lathe([(0.36, 0.0), (0.37, 0.12), (0.42, 0.2), (0.52, 0.23), (0.64, 0.22), (0.72, 0.19), (0.75, 0.12), (0.76, 0.0)],
+                    ENAMEL, sides=12, phase=pi / 12)
+    lumpy(body, vs, C + V(0, 0, 0.1), 0.03)
+    for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        body.ico(V(0.09 * sx, 0.08 * sy, 0.75), (0.085, 0.085, 0.055), ENAMEL, sub=1)
+    # two roots below, like little legs (it floats, so they dangle)
+    for sx in (1, -1):
+        body.loft([V(0.1 * sx, 0, 0.42), V(0.12 * sx, 0.0, 0.3), V(0.1 * sx, 0.02, 0.2)], [0.085, 0.06, 0.0], ROOT, sides=7)
+    # face
+    for sx in (1, -1):
+        body.ico(V(0.075 * sx, -0.215, 0.6), (0.022, 0.01, 0.034), INK, sub=1, j=0.0)
+        body.disc(V(0.135 * sx, -0.195, 0.54), V(0.4 * sx, -1, 0), 0.025, CHEEK, sides=6, j=0.0)
+    # a gap-tooth grin: dark mouth with one missing tooth
+    body.rings([[V(-0.05, -0.222, 0.52), V(0, -0.226, 0.505), V(0.05, -0.222, 0.52)],
+                [V(-0.045, -0.234, 0.505), V(0, -0.238, 0.485), V(0.045, -0.234, 0.505)]], INK, closed=False, j=0.0)
+    # coin sack on a strap (tooth money)
+    body.loft([V(0.18, 0.14, 0.62), V(0.2, 0.16, 0.5), V(0.2, 0.16, 0.38)], [0.012, 0.012, 0.012], SACK, sides=4)
+    sv = body.ico(V(0.21, 0.16, 0.34), (0.08, 0.07, 0.085), SACK, sub=1)
+    lumpy(body, sv, V(0.21, 0.16, 0.34), 0.08)
+    body.loft([V(0.21, 0.16, 0.41), V(0.21, 0.16, 0.45)], [0.035, 0.045], SACK, sides=6)
+    body.disc(V(0.24, 0.1, 0.44), V(0.3, -1, 0.6), 0.03, COIN, sides=8, j=0.0)
+
+    # wings (flap about the body's back)
+    for nm, sx in (('WingR', -1), ('WingL', 1)):
+        P = V(0.07 * sx, 0.2, 0.66)
+        w = Part(nm, P, body, jit=0.0)
+        tip = P + V(0.32 * sx, 0.12, 0.2)
+        low = P + V(0.26 * sx, 0.1, -0.14)
+        w.rings([[P, P + V(0.16 * sx, 0.06, 0.18), tip, P + V(0.34 * sx, 0.14, 0.04), low, P + V(0.08 * sx, 0.04, -0.1)]], WING, cap1=True, j=0.0)
+        w.rings([[P + V(0.08 * sx, 0.04, -0.1), low, P + V(0.34 * sx, 0.14, 0.04), tip, P + V(0.16 * sx, 0.06, 0.18), P]], WING, cap1=True, j=0.0)
+        w.bar(P, tip, 0.006, VEIN, sides=3, j=0.0)
+        w.bar(P, low, 0.006, VEIN, sides=3, j=0.0)
+
+    # little arms; the right one holds a star wand
+    for nm, sx in (('ArmL', 1), ('ArmR', -1)):
+        A = V(0.22 * sx, -0.02, 0.6)
+        a = Part(nm, A, body, jit=0.002)
+        hand = A + V(0.1 * sx, -0.06, -0.1)
+        a.loft([A, hand], [0.025, 0.022], ENAMEL, sides=5)
+        a.ico(hand, 0.03, ENAMEL, sub=1)
+        if sx < 0:
+            top = hand + V(-0.02, -0.04, 0.26)
+            a.bar(hand, top, 0.01, WAND, sides=4)
+            sp = [top + V(math.cos(pi / 2 + k * pi / 5) * (0.06 if k % 2 == 0 else 0.026), 0, math.sin(pi / 2 + k * pi / 5) * (0.06 if k % 2 == 0 else 0.026)) for k in range(10)]
+            a.rings([sp, [p + V(0, -0.015, 0) for p in sp]], STAR, cap0=True, cap1=True, j=0.0)
+
+
+# ============================================================================
+# doll01 - 缝线布偶 the stitched rag doll (batch D)
+# ============================================================================
+def m_doll01():
+    CLOTH = mat('DollCloth', '#d9b38c', rough=0.95)
+    PATCH = mat('DollPatch', '#6e9a6a', rough=0.95)
+    DRESS = mat('DollDress', '#b8455a', rough=0.95)
+    HAIR = mat('DollHair', '#3b2a4a', rough=0.95)
+    BUTTON = mat('DollButton', '#2a2a36', rough=0.4)
+    BTN2 = mat('DollButton2', '#e0c048', rough=0.4)
+    STITCH = mat('DollStitch', '#2b2430', rough=0.9)
+    COTTON = mat('DollCotton', '#f7f4ec', rough=1.0)
+    STEEL = mat('DollNeedle', '#cfd5dc', rough=0.2)
+    THREAD = mat('DollThread', '#d84a5c', rough=0.8)
+
+    body = Part('Body', (0, 0, 0.3), None, jit=0.004)
+    # sack-shaped dress
+    body.lathe([(0.12, 0.0), (0.12, 0.2), (0.2, 0.2), (0.32, 0.17), (0.44, 0.13), (0.52, 0.1), (0.54, 0.0)], DRESS, sides=9)
+    body.box(V(0.07, -0.19, 0.3), (0.09, 0.02, 0.09), PATCH, rot=(0, 0, 0.1))
+    for k in range(4):     # cross stitches around the patch
+        x = 0.025 + k * 0.03
+        body.bar(V(x, -0.205, 0.25), V(x + 0.02, -0.205, 0.27), 0.004, STITCH, sides=3, j=0.0)
+    # a burst seam on the side with cotton poking out
+    body.ico(V(-0.17, -0.08, 0.38), (0.05, 0.04, 0.05), COTTON, sub=1)
+    body.ico(V(-0.19, -0.04, 0.42), 0.035, COTTON, sub=1)
+
+    head = Part('Head', (0, 0, 0.55), body, jit=0.004)
+    hv = head.ico(V(0, 0, 0.72), (0.2, 0.18, 0.19), CLOTH, sub=2)
+    lumpy(head, hv, V(0, 0, 0.72), 0.03)
+    # yarn hair: two lumpy bunches + fringe
+    for sx in (1, -1):
+        head.loft([V(0.15 * sx, 0.04, 0.84), V(0.24 * sx, 0.06, 0.74), V(0.25 * sx, 0.07, 0.6)], [0.06, 0.055, 0.03], HAIR, sides=6)
+    head.lathe([(0.8, 0.19, 0.17, 0.02), (0.87, 0.15, 0.14, 0.02), (0.92, 0.0)], HAIR, sides=10)
+    # mismatched button eyes (one black, one yellow) with cross stitches
+    for sx, m in ((1, BUTTON), (-1, BTN2)):
+        e = V(0.075 * sx, -0.175, 0.73)
+        head.disc(e, V(0.25 * sx, -1, 0.05), 0.04, m, sides=8, j=0.0)
+        head.bar(e + V(-0.015, -0.006, -0.015), e + V(0.015, -0.006, 0.015), 0.004, STITCH, sides=3, j=0.0)
+        head.bar(e + V(-0.015, -0.006, 0.015), e + V(0.015, -0.006, -0.015), 0.004, STITCH, sides=3, j=0.0)
+    # stitched smile
+    pts = [V(-0.07 + 0.035 * k, -0.18, 0.65 - 0.012 * math.sin(pi * k / 4)) for k in range(5)]
+    for a, b in zip(pts, pts[1:]):
+        head.bar(a, b, 0.004, STITCH, sides=3, j=0.0)
+    for p in pts[1:-1]:
+        head.bar(p + V(0, 0, 0.015), p - V(0, 0, 0.015), 0.004, STITCH, sides=3, j=0.0)
+    # seam down the side of the head
+    head.bar(V(0.19, -0.03, 0.82), V(0.2, -0.05, 0.62), 0.005, STITCH, sides=3, j=0.0)
+
+    # floppy arms; the right hand holds a big needle trailing red thread
+    for nm, sx in (('ArmL', 1), ('ArmR', -1)):
+        A = V(0.17 * sx, 0, 0.5)
+        a = Part(nm, A, body, jit=0.003)
+        hand = A + V(0.1 * sx, -0.04, -0.2)
+        a.loft([A, A + V(0.06 * sx, -0.02, -0.1), hand], [0.045, 0.04, 0.045], CLOTH, sides=6)
+        if sx < 0:
+            n0 = hand + V(0.0, -0.02, -0.06)
+            n1 = hand + V(-0.06, -0.1, 0.36)
+            a.loft([n0, n1], [0.012, 0.0], STEEL, sides=5)
+            a.torus(n0 + (n1 - n0) * 0.12, 0.016, 0.005, STEEL, axis='X', segs=8, sides=3)
+            th = [n0 + (n1 - n0) * 0.12, n0 + V(-0.04, 0.05, -0.04), n0 + V(-0.02, 0.12, -0.12), n0 + V(0.04, 0.2, -0.17)]
+            a.loft(th, [0.007] * 4, THREAD, sides=4)
+    for nm, sx in (('LegL', 1), ('LegR', -1)):
+        L = V(0.08 * sx, 0, 0.14)
+        lg = Part(nm, L, body, jit=0.003)
+        lg.loft([L, V(0.09 * sx, -0.02, 0.03)], [0.045, 0.05], CLOTH, sides=6)
+        lg.ico(V(0.09 * sx, -0.04, 0.03), (0.05, 0.06, 0.03), STITCH, sub=1)
+
+
+# ============================================================================
+# decoy - 替身布偶 the stand-in doll the rag doll leaves behind (object, batch D)
+# ============================================================================
+def m_decoy():
+    SACK = mat('DecoySack', '#c9ae86', rough=1.0)
+    STITCH = mat('DollStitch', '#2b2430', rough=0.9)
+    THREAD = mat('DollThread', '#d84a5c', rough=0.8)
+    COTTON = mat('DollCotton', '#f7f4ec', rough=1.0)
+    BUTTON = mat('DollButton', '#2a2a36', rough=0.4)
+
+    body = Part('Body', (0, 0, 0.2), None, jit=0.006)
+    vs = body.lathe([(0.0, 0.0), (0.01, 0.16), (0.12, 0.2), (0.28, 0.17), (0.38, 0.1), (0.4, 0.0)], SACK, sides=9)
+    lumpy(body, vs, V(0, 0, 0.2), 0.05)
+    body.loft([V(-0.2, 0, 0.26), V(-0.3, -0.02, 0.18)], [0.05, 0.04], SACK, sides=5)
+    body.loft([V(0.2, 0, 0.26), V(0.3, -0.02, 0.18)], [0.05, 0.04], SACK, sides=5)
+    # red thread wound around the waist (it is tied to the doll)
+    body.torus(V(0, 0, 0.2), 0.205, 0.012, THREAD, axis='Z', segs=12, sides=3)
+    body.ico(V(0.12, -0.13, 0.3), 0.04, COTTON, sub=1)
+
+    head = Part('Head', (0, 0, 0.4), body, jit=0.006)
+    hv = head.ico(V(0, 0, 0.52), (0.15, 0.14, 0.14), SACK, sub=1)
+    lumpy(head, hv, V(0, 0, 0.52), 0.05)
+    # a big X for one eye, a button for the other
+    e = V(0.055, -0.135, 0.55)
+    head.bar(e + V(-0.03, 0, -0.03), e + V(0.03, 0, 0.03), 0.007, STITCH, sides=3, j=0.0)
+    head.bar(e + V(-0.03, 0, 0.03), e + V(0.03, 0, -0.03), 0.007, STITCH, sides=3, j=0.0)
+    head.disc(V(-0.055, -0.135, 0.55), V(-0.2, -1, 0), 0.03, BUTTON, sides=8, j=0.0)
+    head.bar(V(-0.05, -0.14, 0.47), V(0.05, -0.14, 0.47), 0.005, STITCH, sides=3, j=0.0)
+    head.loft([V(0, 0, 0.65), V(0.02, 0.02, 0.72)], [0.02, 0.012], THREAD, sides=4)
+
+
+HEROES2.update({'tooth01': m_tooth01, 'doll01': m_doll01, 'decoy': m_decoy})
+HEROES2_PARTS.update({
+    'tooth01': ['Body', 'WingL', 'WingR', 'ArmL', 'ArmR'],
+    'doll01': ['Body', 'Head', 'ArmL', 'ArmR', 'LegL', 'LegR'],
+    'decoy': ['Body', 'Head'],
+})
+MODELS.update(HEROES2)
+REQUIRED.update(HEROES2_PARTS)

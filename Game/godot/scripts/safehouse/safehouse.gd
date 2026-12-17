@@ -474,6 +474,26 @@ func fidget(kind: String) -> void:
 			await tw.finished
 			_puff(mi.position, Color(0.85, 0.93, 1.0))
 			mi.queue_free()
+		"peek_pillow":
+			# 牙仙：飞到床头掀一下枕头角，看看底下有没有牙，掉出一点金光（策划案 20 §3）
+			v.face_point(tgt)
+			var home := v.position
+			var tw := create_tween()
+			tw.tween_property(v, "position", home.lerp(tgt, 0.55) + Vector3(0, 0.35, 0), 0.6).set_trans(Tween.TRANS_SINE)
+			await tw.finished
+			await v.cast_pose(0.2)
+			_puff(cell_pos(n["target"], 0.7), Color(1.0, 0.85, 0.4))
+			await get_tree().create_timer(0.4).timeout
+			var tw2 := create_tween()
+			tw2.tween_property(v, "position", home, 0.6).set_trans(Tween.TRANS_SINE)
+			await tw2.finished
+		"pull_stuffing":
+			# 缝线布偶：从玩具箱缝里扯出一团棉花，塞回自己身上的破口
+			v.face_point(tgt)
+			await v.cast_pose(0.3)
+			_puff(cell_pos(n["target"], 0.45), Color(0.95, 0.93, 0.88))
+			await get_tree().create_timer(0.5).timeout
+			_puff(v.position + Vector3(0, 0.45, 0), Color(0.95, 0.93, 0.88))
 		_:
 			await v.cast_pose(0.3)
 	await get_tree().create_timer(0.6).timeout
