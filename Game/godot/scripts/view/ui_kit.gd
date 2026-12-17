@@ -109,6 +109,97 @@ static func button(txt: String, primary := false, size := 20) -> Button:
 	b.mouse_entered.connect(func(): if not b.disabled: Audio.sfx("ui_hover", -10.0, 0.03))
 	return b
 
+# ---------------------------------------------------------------- 卡片、分隔线、小药丸（出征检查、回家结算，策划案 35）
+## 一张卡：深色底、细边、顶上一道主题色、可选的同色外发光
+static func card_style(accent: Color, glow := 0.0, radius := 12) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.055, 0.08, 0.96)
+	sb.set_corner_radius_all(radius)
+	sb.border_color = Color(accent.r, accent.g, accent.b, 0.45)
+	sb.set_border_width_all(1)
+	sb.border_width_top = 3
+	sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 12; sb.content_margin_bottom = 12
+	sb.shadow_color = Color(accent.r, accent.g, accent.b, glow) if glow > 0.0 else Color(0, 0, 0, 0.45)
+	sb.shadow_size = 18 if glow > 0.0 else 10
+	return sb
+
+## 标题下的分隔线：两段细线夹一个小菱形
+static func divider(w := 360, col := BRASS) -> HBoxContainer:
+	var h := hbox(10, BoxContainer.ALIGNMENT_CENTER)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in 2:
+		var line := ColorRect.new()
+		line.color = Color(col.r, col.g, col.b, 0.45)
+		line.custom_minimum_size = Vector2(w / 2.0 - 14, 1)
+		line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(line)
+		if i == 0: h.add_child(label("◆", 12, col))
+	return h
+
+## 圆角小药丸：图标（可空）+ 字
+static func pill(txt: String, col: Color, icon_name := "", size := 15, filled := false) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := box(Color(col.r, col.g, col.b, 0.22) if filled else Color(0.04, 0.05, 0.07, 0.85), Color(col.r, col.g, col.b, 0.75), 14, 1)
+	sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 3; sb.content_margin_bottom = 3
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var h := hbox(5, BoxContainer.ALIGNMENT_CENTER)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if icon_name != "": h.add_child(icon(icon_name, size + 2, col))
+	h.add_child(label(txt, size, col.lerp(Color.WHITE, 0.25)))
+	p.add_child(h)
+	return p
+
+## 次级按钮做成小药丸（点开二级信息）
+static func chip_button(txt: String, col: Color, icon_name := "") -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 40)
+	b.add_theme_stylebox_override("normal", box(Color(0.04, 0.05, 0.07, 0.88), Color(col.r, col.g, col.b, 0.45), 20, 1))
+	b.add_theme_stylebox_override("hover", box(Color(0.08, 0.09, 0.12, 0.95), Color(col.r, col.g, col.b, 0.95), 20, 1))
+	b.add_theme_stylebox_override("pressed", box(Color(col.r, col.g, col.b, 0.2), col, 20, 1))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var h := hbox(6, BoxContainer.ALIGNMENT_CENTER)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 14; h.offset_right = -14
+	if icon_name != "": h.add_child(icon(icon_name, 20, col))
+	h.add_child(label(txt, 16, col.lerp(Color.WHITE, 0.35)))
+	b.add_child(h)
+	var w := 0
+	for ch in txt: w += 9 if ch.unicode_at(0) < 0x2000 else 16
+	b.custom_minimum_size.x = 44 + (26 if icon_name != "" else 0) + w
+	b.pressed.connect(func(): Audio.sfx("ui_click", -6.0))
+	return b
+
+## 发光的圆：中间一个大图标（新机制登场）
+static func orb(icon_name: String, col: Color, size := 150) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(col.r * 0.25, col.g * 0.25, col.b * 0.3, 0.95)
+	sb.set_corner_radius_all(size / 2)
+	sb.border_color = col
+	sb.set_border_width_all(2)
+	sb.shadow_color = Color(col.r, col.g, col.b, 0.55)
+	sb.shadow_size = 28
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(size, size)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var c := CenterContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(icon(icon_name, int(size * 0.55), col.lerp(Color.WHITE, 0.3)))
+	p.add_child(c)
+	return p
+
+## 一组控件依次淡入
+static func fade_in(nodes: Array, step := 0.08, dur := 0.35) -> void:
+	for i in nodes.size():
+		var n: CanvasItem = nodes[i]
+		n.modulate.a = 0.0
+		var tw := n.create_tween()
+		tw.tween_interval(step * i)
+		tw.tween_property(n, "modulate:a", 1.0, dur)
+
 static func hbox(sep := 8, align := BoxContainer.ALIGNMENT_BEGIN) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", sep)

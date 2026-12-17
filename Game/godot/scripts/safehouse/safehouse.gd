@@ -701,6 +701,12 @@ func _run_test() -> void:
 				_refresh_bubbles()
 			"hover":
 				ui._hover_skill(a[1], a[2]); await get_tree().create_timer(0.2).timeout
+			"chip":
+				# 按名字点一个控件（出征检查的小药丸按钮：chip_heart / chip_react / chip_warn / chip_dream）
+				var n := ui.root.find_child(a[1], true, false)
+				if n is BaseButton: n.pressed.emit()
+				else: push_error("找不到控件 " + a[1])
+				await get_tree().create_timer(0.4).timeout
 			"press":
 				# 按界面上第一个文字等于 a[1] 的按钮
 				var b := _find_button(ui.root, a[1])
