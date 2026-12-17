@@ -55,6 +55,7 @@ var h := 8
 var ground := {}      # Vector2i -> 地面名
 var gtime := {}       # Vector2i -> 剩余轮数
 var props := {}       # Vector2i -> 障碍模型名
+var room_type := ""   # 房子种类（nursery、bathroom……）：只决定场景和家具长什么样
 var units: Array = [] # GUnit
 var heart := 2
 var heart_gain := 0
@@ -81,7 +82,7 @@ var stats := {}
 func clone() -> GState:
 	var s := GState.new()
 	s.w = w; s.h = h
-	s.ground = ground.duplicate(); s.gtime = gtime.duplicate(); s.props = props.duplicate()
+	s.ground = ground.duplicate(); s.gtime = gtime.duplicate(); s.props = props.duplicate(); s.room_type = room_type
 	for u in units:
 		s.units.append(u.clone())
 	s.heart = heart; s.heart_gain = heart_gain; s.turn_no = turn_no

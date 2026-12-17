@@ -69,8 +69,10 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 	var rows: Array = L["map"]
 	var lg: Dictionary = legend
 	var ground: Dictionary = lg.get("ground", {})
-	var props: Array = lg.get("props", ["prop_wardrobe"])
 	var s := GState.new()
+	s.room_type = str(L.get("room_type", ""))
+	# 障碍格放什么家具：按房子种类挑（map_legend 的 props_by_room），没有就用儿童房的
+	var props: Array = lg.get("props_by_room", {}).get(s.room_type, lg.get("props", ["prop_wardrobe"]))
 	s.battle_seed = battle_seed
 	Relics.apply(s, relics, L.get("ops", []))
 	s.h = rows.size(); s.w = str(rows[0]).length()

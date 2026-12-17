@@ -15,11 +15,18 @@ func spill(p: Vector3, c: Color, radius: float, power: float) -> OmniLight3D:
 	add_child(l)
 	return l
 
-func build(width: int) -> void:
+## 房子种类 -> 场景（nursery 8 宽、bath 9 宽、orbit 10 宽）。没写的房子按棋盘宽度选（旧的三关演示）
+const SCENE_OF := {"nursery": 0, "bathroom": 1, "attic": 2}
+
+func build(width: int, room_type := "") -> void:
 	board_width = float(width)
-	var index := clampi(width - 8, 0, 2)
+	var index: int = SCENE_OF.get(room_type, clampi(width - 8, 0, 2))
 	var h := board_width * 0.5
 	var room := (load("res://night/%s.glb" % ["nursery","bath","orbit"][index]) as PackedScene).instantiate()
+	# 场景按自己的宽度做的：棋盘宽度不一样时只缩放水平方向，墙高不变
+	var native := 8.0 + index
+	if not is_equal_approx(native, board_width):
+		room.scale = Vector3(board_width / native, 1.0, board_width / native)
 	add_child(room)
 	for tag in ["West","North","East","South"]:
 		var wall := room.find_child(tag,true,false) as MeshInstance3D
