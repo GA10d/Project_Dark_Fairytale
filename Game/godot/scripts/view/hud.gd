@@ -583,7 +583,11 @@ func _row(items: Array, caption: String) -> void:
 	info_box.add_child(line)
 
 const UNIT_NAME := {"crawler": "爬行者", "spitter": "吐丝者", "roller": "滚动者", "lamplighter": "点灯者", "globe": "玻璃球", "cocoon": "蛛丝茧",
-	"puffball": "蒲公英", "windup": "发条兵", "moldbear": "霉熊", "bubbler": "泡泡", "sparker": "火花虫", "soapbug": "肥皂虫"}
+	"puffball": "蒲公英", "windup": "发条兵", "moldbear": "霉熊", "bubbler": "泡泡", "sparker": "火花虫", "soapbug": "肥皂虫",
+	"bedbeast": "床底的大家伙", "drainer": "排水口里的东西"}
+## Boss 的被动（15 §7）：图标 + 一句话
+const BOSS_TRAIT := {"bedbeast": [["burn"], "厚被子：不会燃烧（火伤害照吃）"],
+	"drainer": [["wet", "pool"], "一直潮湿、不受水伤害；电伤害翻倍"]}
 const IMMUNE := {"fire01": [["fire", "flare"], "免疫火焰和爆炸伤害，自己不会燃烧"], "water01": [["wet"], "免疫水伤害；被点燃会立刻变潮湿"],
 	"elec01": [["zap"], "免疫电伤害"], "poison01": [["poison"], "中毒不扣它的血；毒爆反而回 1 血"]}
 
@@ -643,6 +647,19 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 			for ic in im[0]: items.append([ic, Color(0.75, 0.75, 0.8)])
 			items.append("✕")
 			_row(items, im[1])
+		if unit.side == "enemy" and unit.affix != "":
+			var ad: Dictionary = Rules.AFFIX.get(unit.affix, {})
+			_row([["star", Color(0.85, 0.55, 1.0)], [str(ad.get("icon", "star")), Color(0.85, 0.55, 1.0)]], "精英 · %s：%s" % [ad.get("name", unit.affix), ad.get("text", "")])
+		if unit.side == "enemy" and BOSS_TRAIT.has(unit.kind):
+			var bt: Array = BOSS_TRAIT[unit.kind]
+			var items := []
+			for ic in bt[0]: items.append([ic, Color(1.0, 0.8, 0.35)])
+			_row(items, bt[1])
+		if unit.side == "enemy" and unit.clock > 0:
+			var ck: Dictionary = EnemyAI.clock_of(unit.kind)
+			var big := str(ck.get("skill", ""))
+			var txt := "这一轮宣告的就是「%s」" % big if unit.clock == 1 else "再过 %d 轮宣告「%s」" % [unit.clock - 1, big]
+			_row([["hourglass", Color(1.0, 0.85, 0.5)], str(unit.clock)], "时钟：%s；每 %d 轮一次。%s" % [txt, int(ck.get("every", 3)), str(EnemyAI.skill_data(big).get("effect", ""))])
 		if unit.side == "enemy" and unit.flee:
 			_row([["move", Color(1.0, 0.8, 0.4)]], "逃跑者：不攻击，每回合往出口跑；跑到出口就输。挡住它的路，或者在它跑掉之前打倒它")
 		if unit.side == "target" and Rules.obj_role(unit) == "destroy":

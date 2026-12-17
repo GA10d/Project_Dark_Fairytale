@@ -1008,3 +1008,65 @@ func test_burst_and_hook_shapes() -> void:
 	ok(h.pos == Vector2i(3, 5), "hook 把人拉到面前，实际 %s" % h.pos)
 	ok(h.wet, "拉到的那一格是水洼：照常结算进入（潮湿）")
 	Rules.FX.erase("__burst"); Rules.FX.erase("__hook")
+
+# ---------------------------------------------------------------- 15 §6-7：精英词缀和 Boss
+func test_affix_merges_rule() -> void:
+	var s := board()
+	var e := Flow.place_enemy(s, "crawler", Vector2i(2, 2), {"elite": true, "affix": "charged"})
+	ok(e.affix == "charged" and e.elite, "精英带上词缀")
+	ok(Rules.unit_has_prop(e, "conductor"), "带电：本身导电")
+	var hp0 := e.hp
+	Rules.new(s).damage(e, 2, "电")
+	ok(e.hp == hp0, "带电：不受电伤害")
+	var s2 := board()
+	var w := Flow.place_enemy(s2, "crawler", Vector2i(2, 2), {"elite": true, "affix": "soaked"})
+	ok(w.wet, "湿透：一出场就潮湿")
+	w.wet = false
+	Rules.new(s2).dot_phase()
+	ok(w.wet, "湿透：每个敌方回合开始重新变湿")
+
+func test_affix_moss_trail() -> void:
+	var s := board()
+	var e := Flow.place_enemy(s, "crawler", Vector2i(1, 1), {"elite": true, "affix": "moss"})
+	Rules.new(s).walk(e, [Vector2i(2, 1), Vector2i(3, 1)])
+	ok(s.g(Vector2i(1, 1)) == "低草", "苔藓：走过留低草")
+
+func test_affix_sac_on_death() -> void:
+	var s := board()
+	var e := Flow.place_enemy(s, "crawler", Vector2i(3, 3), {"elite": true, "affix": "sac"})
+	Rules.new(s).damage(e, 99, "")
+	ok(not e.alive and s.g(Vector2i(3, 3)) == "毒池", "毒囊：死了留毒池")
+
+func test_boss_clock_declares_special() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 2))
+	var b := Flow.place_enemy(s, "bedbeast", Vector2i(3, 4), {"boss": true})
+	ok(b.clock == 3, "Boss 时钟从 3 开始")
+	var res := EnemyAI.plan(s, b, {}, {}, {}, false)
+	ok(res["intent"].get("skill", "") == "抓脚踝", "时钟没到：宣告普攻，实际 %s" % str(res["intent"]))
+	Rules.new(s).end_enemy_round()
+	Rules.new(s).end_enemy_round()
+	ok(b.clock == 1, "两轮后时钟到 1，实际 %d" % b.clock)
+	res = EnemyAI.plan(s, b, {}, {}, {}, false)
+	ok(res["intent"].get("skill", "") == "翻身", "时钟到 1：宣告翻身（没打到人也宣告），实际 %s" % str(res["intent"]))
+
+func test_bosses_hit() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 1))
+	var d := Flow.place_enemy(s, "drainer", Vector2i(3, 5), {"boss": true})
+	ok(d.wet, "排水口：一直潮湿")
+	var hp0 := d.hp
+	Rules.new(s).damage(d, 2, "水")
+	ok(d.hp == hp0, "排水口：不受水伤害")
+	d.intent = EnemyAI.plan(s, d, {}, {}, {}, false)["intent"]
+	ok(d.intent.get("skill", "") == "吸", "排水口宣告吸，实际 %s" % str(d.intent))
+	Rules.new(s).execute_intent(d)
+	ok(h.pos == Vector2i(3, 4), "吸：把人拉到面前，实际 %s" % h.pos)
+	var s2 := board()
+	var m := s2.add_unit("elec01", "hero", Vector2i(4, 3))
+	var bear := s2.add_unit("moldbear", "enemy", Vector2i(3, 3))
+	bear.intent = EnemyAI.plan(s2, bear, {}, {}, {}, false)["intent"]
+	ok(bear.intent.get("skill", "") == "拍", "霉熊宣告拍，实际 %s" % str(bear.intent))
+	var b := Flow.place_enemy(s2, "bedbeast", Vector2i(5, 5), {"boss": true})
+	Rules.new(s2).element_unit(b, "火")
+	ok(b.burn == 0, "床底的大家伙：厚被子不叠燃烧，实际 %d" % b.burn)

@@ -30,10 +30,12 @@ class GUnit:
 	var chill := 0            # 冰冷（霜，R5 §3.1）：剩余轮数。被推时滑行
 	var frozen := 0           # 冻结：剩余轮数。不能动、不能行动、意图取消；下一次受伤被冰挡掉；绝缘；中毒不结算
 	var rooted := 0           # 定身（蜡）：剩余轮数。不能移动，可以攻击；被推、被火攻打中解除
+	var affix := ""           # 精英词缀（15 §6，units.json 的 affixes）："" = 没有
+	var clock := 0            # Boss 时钟（15 §7）：还剩几轮放大招；0 = 没有时钟
 
 	func clone() -> GUnit:
 		var u := GUnit.new()
-		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted"]:
+		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock"]:
 			u.set(k, get(k))
 		u.intent = intent.duplicate(true)
 		u.loadout = loadout   # 一局里不变，共享即可

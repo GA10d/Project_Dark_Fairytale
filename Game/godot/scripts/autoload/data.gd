@@ -59,10 +59,13 @@ func unit_def(kind: String) -> Dictionary:
 func skills_of(kind: String) -> Array:
 	return unit_def(kind).get("skills", [])
 
-func skill(kind: String, sname: String) -> Dictionary:
+## 先找同名技能，没有再按前缀找（旧调用写的是简称）
+func skill(kind: String, sname: String, exact := false) -> Dictionary:
 	for s in skills_of(kind):
-		if s["name"] == sname or str(s["name"]).begins_with(sname):
-			return s
+		if s["name"] == sname: return s
+	if exact: return {}
+	for s in skills_of(kind):
+		if str(s["name"]).begins_with(sname): return s
 	return {}
 
 func hits_of(s: Dictionary) -> Array:

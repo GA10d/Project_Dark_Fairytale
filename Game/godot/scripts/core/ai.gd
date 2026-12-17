@@ -21,9 +21,13 @@ static var _data_cache := {}
 static func skill_data(skill: String) -> Dictionary:
 	if not _data_cache.has(skill):
 		var found := {}
-		for kind in Data.units:
-			var d: Dictionary = Data.skill(kind, skill)
+		for kind in Data.units:     # 先全表找同名（「拍」不能找成别人的「拍打」），再退回前缀
+			var d: Dictionary = Data.skill(kind, skill, true)
 			if not d.is_empty(): found = d; break
+		if found.is_empty():
+			for kind in Data.units:
+				var d: Dictionary = Data.skill(kind, skill)
+				if not d.is_empty(): found = d; break
 		_data_cache[skill] = found
 	return _data_cache[skill]
 
@@ -76,8 +80,18 @@ static func dmg_on(t, skill: String) -> int:
 	if el != "" and Rules.unit_immune(t, el): return 0
 	return dmg(skill)
 
+## Boss 时钟（15 §7）：enemy_ai.json 的 units.<种类>.clock = {every, skill}；没有 = {}
+static func clock_of(kind: String) -> Dictionary:
+	return DB.get("units", {}).get(kind, {}).get("clock", {})
+
+## 这一次宣告该用的技能：时钟到 1 就是大招，否则是普攻
+static func skill_now(e) -> String:
+	var ck := clock_of(e.kind)
+	if not ck.is_empty() and e.clock == 1: return str(ck.get("skill", ""))
+	return skill_of(e.kind)
+
 static func options(e) -> Array:
-	var sk := skill_of(e.kind)
+	var sk := skill_now(e)
 	var out := []
 	if sk == "": return out
 	match intent_shape(sk):
@@ -120,6 +134,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 	var home: Vector2i = e.pos
 	var home_intent: Dictionary = e.intent
 	var w := weights(e.kind)
+	var special: bool = not clock_of(e.kind).is_empty() and e.clock == 1
 	for c in cells:
 		# 06 §5：危险格、会被友军打到的格、出生点直接排除。原地也一样，只有无处可去时才留在原地
 		var vetoed: bool = (danger.has(c) and int(w["avoid_danger"]) > 0) or claimed.has(c) or s.spawn_points.has(c)
@@ -131,7 +146,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 		var near := 999
 		for t in targets: near = mini(near, Rules.manhattan(c, t.pos))
 		e.pos = c
-		for opt in options(e) + [{}]:
+		for opt in options(e) + ([] if special else [{}]):
 			var score := 0
 			var victim = null
 			var vids := []     # 范围攻击打中的我方单位（登记已计划伤害用）
@@ -160,7 +175,8 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 					score += int(sc)
 					if t.side != "enemy" and victim == null: victim = t
 					if burst and t.side != "enemy": vids.append(t.uid)
-				if skip or score <= 0: continue
+				if skip: continue
+				if score <= 0 and not special: continue     # 大招没打到人也照样宣告（时钟到了）
 			else:
 				score = 0
 			var dist_to_victim := Rules.manhattan(c, victim.pos) if victim else 0

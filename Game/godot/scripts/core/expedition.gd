@@ -392,6 +392,7 @@ static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: St
 				if enemies.size(): enemies[mini(1, enemies.size() - 1)]["elite"] = true
 			2:
 				if waves.has("2") and waves["2"].size(): waves["2"][0]["elite"] = true
+	_give_affixes(run, enemies, waves, "affix/" + key)
 	var hp_add := int(MODS["nightmare"].get(nm_mod, {}).get("hp_add", 0))
 	if hp_add > 0:
 		for e in enemies:
@@ -403,6 +404,19 @@ static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: St
 		card["extra_spawns"] = m.get("nightmare_spawns", []).slice(0, 1)
 	card["enemies"] = enemies
 	card["waves"] = waves
+
+## 精英词缀（15 §6）：给开局和增援里的精英（逃跑者除外）从房间的 elite_affixes 里抽一个
+static func _give_affixes(run: RunState, enemies: Array, waves: Dictionary, key: String) -> void:
+	var pool: Array = room_def(run).get("elite_affixes", [])
+	if pool.is_empty(): return
+	var r := RunSeed.rng(run.seed_value, key)
+	var all := enemies.duplicate()
+	var wk := waves.keys()
+	wk.sort()
+	for w in wk: all.append_array(waves[w])
+	for e in all:
+		if e is Dictionary and e.get("elite", false) and not e.get("flee", false) and not e.has("affix"):
+			e["affix"] = str(pool[r.randi_range(0, pool.size() - 1)])
 
 ## 从池子里抽一种敌人；enemy_ai.json 写了 max 的（光环敌人）一场里超过上限就换成池子里第一种没有上限的（15 §4）
 static func _pick_kind(r: RandomNumberGenerator, pool: Array, cap: Dictionary) -> String:
@@ -618,7 +632,10 @@ static func _mod_enemy_add(run: RunState, card: Dictionary, m: Dictionary, md: D
 		var pool: Array = room_def(run).get("enemies", ["crawler"]).slice(0, int(DIFF["enemy_pool_size"][clampi(run.room_index, 0, 3)]))
 		kind = pool[r.randi_range(0, pool.size() - 1)]
 	var e := {"kind": kind}
-	if md.get("elite", false): e["elite"] = true
+	if md.get("elite", false):
+		e["elite"] = true
+		var ap: Array = room_def(run).get("elite_affixes", [])
+		if ap.size(): e["affix"] = str(ap[r.randi_range(0, ap.size() - 1)])
 	if md.get("when", "start") == "wave1":
 		var waves: Dictionary = card.get("waves", {})
 		var w: Array = waves.get("1", [])
@@ -732,7 +749,7 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 	var es := []
 	for e in card.get("enemies", []):
 		var ex := {}
-		for k in ["elite", "boss", "hp", "hp_add", "flee"]:
+		for k in ["elite", "boss", "hp", "hp_add", "flee", "affix"]:
 			if e.has(k): ex[k] = e[k]
 		if ex.is_empty(): es.append([str(e["kind"]), Vector2i(int(e["pos"][0]), int(e["pos"][1]))])
 		else: es.append([str(e["kind"]), Vector2i(int(e["pos"][0]), int(e["pos"][1])), ex])

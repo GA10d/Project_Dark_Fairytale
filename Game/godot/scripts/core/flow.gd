@@ -147,7 +147,10 @@ func plan_new() -> void:
 ## 执行一个敌人宣告的攻击，执行后清掉意图
 func execute(e) -> Array:
 	if not e.alive or e.intent.is_empty(): return []
+	var was: String = str(e.intent.get("skill", ""))
 	var ev := Rules.new(s).execute_intent(e)
+	if was != "" and was == str(EnemyAI.clock_of(e.kind).get("skill", "")):
+		e.clock = int(EnemyAI.clock_of(e.kind).get("every", 3))    # 放完大招，时钟重新开始
 	e.intent = {}
 	return ev
 
@@ -191,7 +194,10 @@ func _schedule_waves() -> void:
 		if used.has(c): continue
 		used[c] = true
 		var k = kinds[i]
-		if k is Dictionary: s.pending_spawns.append({"cell": c, "kind": str(k["kind"]), "elite": bool(k.get("elite", false))})
+		if k is Dictionary:
+			var sp := {"cell": c, "kind": str(k["kind"]), "elite": bool(k.get("elite", false))}
+			if k.has("affix"): sp["affix"] = str(k["affix"])
+			s.pending_spawns.append(sp)
 		else: s.pending_spawns.append({"cell": c, "kind": str(k)})
 
 ## 一个出生点钻出敌人。被堵住时：这只取消，站着的单位受 1 点伤害。
@@ -227,6 +233,11 @@ static func place_enemy(st: GState, kind: String, c: Vector2i, extra := {}) -> G
 		u.boss = true; bonus += int(extra.get("hp", 0))
 	if extra.has("hp_add"): bonus += int(extra["hp_add"])
 	if extra.get("flee", false): u.flee = true
+	var afx := str(extra.get("affix", ""))
+	if afx != "" and Rules.AFFIX.has(afx): u.affix = afx
+	if Rules.unit_has_prop(u, "always_wet"): u.wet = true
+	var ck: Dictionary = EnemyAI.clock_of(kind)
+	if not ck.is_empty(): u.clock = int(ck.get("every", 3))
 	if bonus != 0:
 		u.max_hp = maxi(1, u.max_hp + bonus); u.hp = u.max_hp
 	return u
