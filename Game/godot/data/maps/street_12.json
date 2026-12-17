@@ -1,0 +1,118 @@
+{
+ "schema": 2,
+ "id": "street_12",
+ "room": "",
+ "room_type": "street",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "十字路口",
+ "sub": "四条路在这里交汇。玻璃球掉在路口正中，车灯从两边扫过来。",
+ "music_base": 2,
+ "formation": "center",
+ "map": [
+  "##.S..##",
+  "#......#",
+  "...#....",
+  "S..PPP..",
+  "...PGP.S",
+  "...PPP..",
+  "#...#..#",
+  "##..S.##"
+ ],
+ "goals": [
+  {
+   "type": "guard",
+   "rounds": 5
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    2,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    7
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "guard",
+ "rounds": 5,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "hazards": [
+  {
+   "id": "car",
+   "n": 1,
+   "from": 2,
+   "every": 2,
+   "lanes": [
+    {
+     "col": 1,
+     "side": -1
+    },
+    {
+     "col": 6,
+     "side": 1
+    }
+   ]
+  }
+ ]
+}
