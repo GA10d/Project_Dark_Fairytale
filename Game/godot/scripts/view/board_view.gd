@@ -307,34 +307,47 @@ func _fire() -> Node3D:
 		n.tree_exiting.connect(func(): fire_sounds -= 1)
 	return n
 
-## 火炉（厨房）：嵌在地上的铸铁灶面，四个炉圈烧得发红，热气往上冒
+## 火炉（厨房）：挡路的铸铁灶台，齐腰高；四个炉圈烧得发红，炉门透火光（规则：不能走上去，撞上去额外燃烧，每个场景回合在旁边点一格灶火）
 func _stove() -> Node3D:
 	var n := Node3D.new()
 	var iron := _mat(Color(0.07, 0.065, 0.07), 0.45, 0.6)
 	var rim := _mat(Color(0.16, 0.14, 0.14), 0.4, 0.7)
-	n.add_child(_box(Vector3(0.94, 0.06, 0.94), Vector3(0, 0.03, 0), iron))
+	var hot := FX.glow_mat(Color(1.0, 0.36, 0.08), 2.4)
+	var top := 0.72
+	n.add_child(_box(Vector3(0.84, top - 0.08, 0.8), Vector3(0, (top - 0.08) / 2 + 0.08, 0), iron))
+	n.add_child(_box(Vector3(0.9, 0.05, 0.86), Vector3(0, top, 0), rim))
+	for sx in [-1, 1]:
+		for sz in [-1, 1]:
+			n.add_child(_box(Vector3(0.08, 0.1, 0.08), Vector3(0.36 * sx, 0.05, 0.34 * sz), rim))
+	# 炉门：两扇小窗透出火光，外面一根黄铜横杆
+	for sx in [-1, 1]:
+		n.add_child(_box(Vector3(0.32, 0.3, 0.02), Vector3(0.2 * sx, 0.36, 0.405), rim))
+		var w := _box(Vector3(0.2, 0.12, 0.02), Vector3(0.2 * sx, 0.36, 0.415), hot)
+		w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(w)
+	n.add_child(_box(Vector3(0.6, 0.025, 0.025), Vector3(0, 0.56, 0.44), _mat(Color(0.76, 0.55, 0.27), 0.35, 0.8)))
 	for k in 4:
-		var e := 0.47 * (1 if k < 2 else -1)
-		n.add_child(_box(Vector3(0.96, 0.075, 0.03) if k % 2 == 0 else Vector3(0.03, 0.075, 0.96), Vector3(0, 0.035, e) if k % 2 == 0 else Vector3(e, 0.035, 0), rim))
-	var heat := FX.glow_mat(Color(1.0, 0.32, 0.06), 2.8)
-	for k in 4:
-		var c := Vector3(0.22 * (1 if k % 2 else -1), 0.062, 0.22 * (1 if k < 2 else -1))
+		var c := Vector3(0.2 * (1 if k % 2 else -1), top + 0.03, 0.19 * (1 if k < 2 else -1))
 		var ring := MeshInstance3D.new()
-		var tm := TorusMesh.new(); tm.inner_radius = 0.1; tm.outer_radius = 0.15; tm.rings = 16; tm.ring_segments = 6
+		var tm := TorusMesh.new(); tm.inner_radius = 0.09; tm.outer_radius = 0.13; tm.rings = 16; tm.ring_segments = 6
 		ring.mesh = tm; ring.material_override = rim; ring.position = c
 		n.add_child(ring)
 		var glow := MeshInstance3D.new()
-		var cm := CylinderMesh.new(); cm.top_radius = 0.1; cm.bottom_radius = 0.1; cm.height = 0.01; cm.radial_segments = 14
-		glow.mesh = cm; glow.material_override = heat; glow.position = c + Vector3(0, 0.002, 0)
+		var cm := CylinderMesh.new(); cm.top_radius = 0.09; cm.bottom_radius = 0.09; cm.height = 0.01; cm.radial_segments = 14
+		glow.mesh = cm; glow.material_override = hot; glow.position = c
 		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(glow)
-		for b in 3:
-			var bar := _box(Vector3(0.26, 0.02, 0.025), c + Vector3(0, 0.012, 0), rim, b * PI / 3)
-			n.add_child(bar)
-	n.add_child(FX.embers(6, Vector3(0.3, 0.05, 0.3)))
+	# 烟囱
+	var pipe := MeshInstance3D.new()
+	var pm := CylinderMesh.new(); pm.top_radius = 0.06; pm.bottom_radius = 0.06; pm.height = 0.6; pm.radial_segments = 10
+	pipe.mesh = pm; pipe.material_override = iron; pipe.position = Vector3(0, top + 0.3, -0.33)
+	n.add_child(pipe)
+	var em := FX.embers(8, Vector3(0.3, 0.05, 0.3))
+	em.position.y = top
+	n.add_child(em)
 	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.42, 0.14); l.light_energy = 0.6; l.omni_range = 1.6
-	l.position.y = 0.3
+	l.light_color = Color(1.0, 0.42, 0.14); l.light_energy = 0.9; l.omni_range = 1.8
+	l.position = Vector3(0, 0.4, 0.6)
 	n.add_child(l)
 	return n
 
