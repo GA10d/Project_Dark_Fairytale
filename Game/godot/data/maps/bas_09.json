@@ -1,0 +1,144 @@
+{
+ "schema": 2,
+ "id": "bas_09",
+ "room": "",
+ "room_type": "basement",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "旧三轮车",
+ "sub": "地板被水泡烂了，踩上去会塌。茧子藏在破地板中间。",
+ "music_base": 1,
+ "map": [
+  "##S..S##",
+  "#.x..x.#",
+  ".x~##~x.",
+  "..x..x..",
+  ".~.xx.~.",
+  "..~..~..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "destroy",
+   "need": 2,
+   "rounds": 5,
+   "object": "cocoon"
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   0,
+   4
+  ]
+ ],
+ "goal": "destroy",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    3
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "hazards": [
+  {
+   "id": "cold_snap",
+   "n": 99,
+   "from": 2,
+   "every": 3
+  }
+ ],
+ "objects": [
+  {
+   "kind": "cocoon",
+   "pos": [
+    3,
+    1
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    4,
+    3
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    0,
+    2
+   ]
+  }
+ ]
+}

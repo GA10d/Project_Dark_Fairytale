@@ -57,6 +57,9 @@
   "火炉": {"ui": {"icon": "fire", "col": [0.35, 0.33, 0.36]}, "props": ["block"],
    "bump": [{"apply": "火", "n": 2, "event": "stove_burn"}],
    "scene": ["stove"]},
+  "锅炉": {"ui": {"icon": "fire", "col": [0.62, 0.38, 0.26], "notes": [["ice", "旁边 8 格：冰、雪每轮融回水洼，寒潮冻不到"]]}, "props": ["block", "warm"],
+   "bump": [{"apply": "火", "n": 1, "event": "boiler_burn"}],
+   "scene": ["thaw"]},
   "水洼": {"props": ["conductor", "liquid"],
    "enter": [
     {"when": "burning", "set": {"burn": 0}, "react": "灭火"},

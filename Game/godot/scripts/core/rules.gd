@@ -7,6 +7,7 @@ extends RefCounted
 ## 字段说明见 文本/策划案/11_规则数据层.md 第 5 节。
 
 const D4 := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+const D8 := [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
 const DG := [Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1)]
 const RULES_PATH := "res://data/rules.json"
 const UNITS_PATH := "res://data/units.json"
@@ -2842,6 +2843,23 @@ func _stove_phase(spread: Dictionary) -> void:
 			set_ground(n, "灶火", "灶火")
 			spread[n] = "灶火"      # 持续时间从下一轮开始算
 
+## 锅炉（地下室，25 §2）：每个场景回合把四周 8 格的冰、雪融回水（毒冰融成毒池）
+const THAW := {"冰面": "水洼", "冰刺": "水洼", "积雪": "水洼", "毒冰": "毒池"}
+func _thaw_phase() -> void:
+	var src: Array = s.ground.keys().filter(func(c): return gscene(s.g(c), "thaw"))
+	src.sort()
+	for c in src:
+		for d in D8:
+			var n: Vector2i = c + d
+			if THAW.has(s.g(n)): set_ground(n, THAW[s.g(n)], "融化")
+
+## 寒潮落得到的格子（25 §2）：水洼、水流、泡沫，并且四周 8 格没有 warm 地形（锅炉）
+func cold_cell(c: Vector2i) -> bool:
+	if not Rules.base_name(s.g(c)) in ["水洼", "水流", "泡沫"]: return false
+	for d in D8:
+		if gprop(s.g(c + d), "warm"): return false
+	return true
+
 ## 场景回合：spread_fire（火焰蔓延和引爆）→ zap（乌云放电）→ 站立效果（stand）→ 持续时间（duration / expire_to）
 func scene_phase() -> Array:
 	actor = null; ev = []; elec_hit = {}
@@ -2865,6 +2883,7 @@ func scene_phase() -> Array:
 				set_ground(n, to_ignite[n], "蔓延")
 				spread[n] = to_ignite[n]
 	_stove_phase(spread)
+	_thaw_phase()
 	elec_hit = {}   # 一个场景回合里，每个单位最多被乌云电一次
 	# 避雷针：发条兔站在乌云里时，乌云放电不伤我方
 	if s.rs["filters"].has("cloud_zap_if_elec01"):
@@ -3040,6 +3059,7 @@ func drop_hazards(round_no: int) -> Array:
 				var c := Vector2i(x, y)
 				if s.blocked(c) or gprop(s.g(c), "fall") or c in s.spawn_points or s.hazard_at(c).size(): continue
 				if d.get("on", "open") == "floor" and (s.g(c) != "" or s.unit_at(c) != null): continue
+				if d.get("on", "open") == "water" and not cold_cell(c): continue     # 寒潮：只落在水上
 				cand.append(c)
 		var r := RunSeed.rng(s.battle_seed, "hazard/%s/%d" % [id, round_no])
 		RunSeed.shuffle(r, cand)
