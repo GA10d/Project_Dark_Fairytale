@@ -13,7 +13,7 @@ const COND_TEXT := {
 	"fieldable": "能上场的怪物 %s %d 只", "relic_count": "遗物 %s %d 件", "roster_spare": "名册里没带来的怪物 %s %d 只",
 	"relic_tradeable": "能交换的遗物 %s %d 件",
 }
-const STATUS_NAME := {"shield": "护盾", "burn": "燃烧", "wet": "潮湿", "poison": "中毒"}
+const STATUS_NAME := {"shield": "护盾", "burn": "燃烧", "wet": "潮湿", "poison": "中毒", "chill": "冰冷", "frozen": "冻结", "rooted": "定身"}
 ## 可以拿去交换、可以卖的遗物档位（契约、专属、事件给的不行）
 const TRADEABLE := ["common", "rare", "legendary", "resonance"]
 const TIER_UP := {"common": "rare", "rare": "legendary", "legendary": "legendary", "resonance": "legendary"}

@@ -413,6 +413,140 @@
           ]
         }
       ]
+    },
+    {
+      "id": "e_frost1",
+      "name": "霜",
+      "color": "#b8e4ff",
+      "description": "凝固、滑行、冻结；冰绝缘（D65，R5 §3.1）",
+      "tags": [
+        {
+          "id": "t_mgtq1c",
+          "name": "霜攻",
+          "category": "攻击",
+          "effects": [],
+          "props": []
+        },
+        {
+          "id": "t_jzm4y8",
+          "name": "冰冷",
+          "category": "单位状态",
+          "effects": [
+            {
+              "id": "fx_aplw1v",
+              "type": "note",
+              "text": "被推动时像在冰面上一样滑行，持续 1 轮"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_0llxxd",
+          "name": "冻结",
+          "category": "单位状态",
+          "effects": [
+            {
+              "id": "fx_ngmj3s",
+              "type": "note",
+              "text": "不能移动、不能行动，宣告的攻击取消；下一次受伤被冰挡掉并解冻；被推一直滑到撞上；中毒不结算不传染；绝缘；持续 2 轮"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_j7qk6y",
+          "name": "冰面",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_f6ah3x",
+              "type": "note",
+              "text": "易滑、易碎、绝缘"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_o1f00m",
+          "name": "冰刺",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_iaxu89",
+              "type": "note",
+              "text": "停步；进入受 1 伤"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_th96dn",
+          "name": "毒冰",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_zkabg2",
+              "type": "note",
+              "text": "易滑、易碎、绝缘；火攻 → 毒池（不爆炸）"
+            }
+          ],
+          "props": []
+        }
+      ]
+    },
+    {
+      "id": "e_wax001",
+      "name": "蜡",
+      "color": "#f3dfae",
+      "description": "造障碍、封毒池、可燃燃料；绝缘（D65，R5 §3.2）",
+      "tags": [
+        {
+          "id": "t_0iftm2",
+          "name": "蜡攻",
+          "category": "攻击",
+          "effects": [],
+          "props": []
+        },
+        {
+          "id": "t_36z1ie",
+          "name": "定身",
+          "category": "单位状态",
+          "effects": [
+            {
+              "id": "fx_in14p4",
+              "type": "note",
+              "text": "不能移动，可以攻击；被推动或被火攻打中时解除（火攻再 +2 层燃烧）；持续 1 轮"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_hfnbtu",
+          "name": "熔蜡",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_ojutog",
+              "type": "note",
+              "text": "液体、可燃；场景回合结束凝固成蜡块，上面站着人时保持熔蜡并让他定身"
+            }
+          ],
+          "props": []
+        },
+        {
+          "id": "t_4jfbza",
+          "name": "蜡块",
+          "category": "地面效果",
+          "effects": [
+            {
+              "id": "fx_5cvzoy",
+              "type": "note",
+              "text": "阻挡移动和射击；被撞 2 次碎掉；火攻 → 熔蜡"
+            }
+          ],
+          "props": []
+        }
+      ]
     }
   ],
   "reactions": [
@@ -811,5 +945,5 @@
       "note": ""
     }
   ],
-  "rev": 12
+  "rev": 13
 }

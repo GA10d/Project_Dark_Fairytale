@@ -51,6 +51,7 @@ func enemies_in_order() -> Array:
 func plan_one(e, can_move: bool) -> Array:
 	if not e.alive: return []
 	e.intent = {}
+	if e.frozen > 0: return []      # 冻结：不移动、不宣告
 	if e.flee: return _flee(e, can_move)
 	if can_move and s.gprop(s.g(e.pos), "snare"):
 		can_move = false      # 缠足：站在荆棘上的敌人不能移动，只能原地宣告
@@ -206,7 +207,13 @@ func emerge_one(sp: Dictionary) -> Dictionary:
 		s.bump("blocks")
 		r.damage(blocker, r.prm("spawn_block_dmg"), "堵门")
 		return {"ev": r.ev, "unit": null}
+	if s.blocked(c):
+		# 出生点被阻挡地形（蜡块）封住：这只出不来
+		s.bump("blocks")
+		r.ev.append({"t": "spawn_sealed", "cell": c})
+		return {"ev": r.ev, "unit": null}
 	var u := place_enemy(s, sp["kind"], c, sp)
+	if r._land_check(u, c): return {"ev": r.ev, "unit": u}    # 出生点是坑：刚钻出来就掉下去
 	r.enter(u, c)
 	return {"ev": r.ev, "unit": u}
 

@@ -49,6 +49,8 @@ func elem_of(id) -> String:
 		"电攻": return "电"
 		"风攻": return "风"
 		"草攻": return "草"
+		"霜攻": return "霜"
+		"蜡攻": return "蜡"
 	return ""
 
 func unit_def(kind: String) -> Dictionary:

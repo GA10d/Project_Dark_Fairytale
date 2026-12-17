@@ -16,6 +16,7 @@ const SKILL_ICON := {
 	"触电": "zap", "积雨云": "cloud", "雷暴": "storm", "放电": "discharge", "引雷": "thunder",
 	"垂灯": "droplamp", "趋光": "phototaxis", "吐息": "breath", "传话": "pass", "咽下": "swallow",
 	"触须": "tentacle", "雨幕": "curtain", "啸叫": "screech", "牵云": "dragcloud",
+	"冻雨": "ice", "封口": "wax",
 }
 const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap"}
 const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔"}
@@ -534,7 +535,7 @@ func _terrain_card(ground: String, turns: int) -> void:
 		line.add_child(cap)
 		info_box.add_child(line)
 
-const EL_ICON := {"火": ["fire", C_FIRE], "水": ["wet", C_WATER], "毒": ["poison", C_POISON], "电": ["zap", C_ELEC]}
+const EL_ICON := {"火": ["fire", C_FIRE], "水": ["wet", C_WATER], "毒": ["poison", C_POISON], "电": ["zap", C_ELEC], "霜": ["ice", Color(0.7, 0.9, 1.0)], "蜡": ["wax", Color(1.0, 0.88, 0.62)]}
 
 ## 地形卡自动生成（P4-B）：TERRAIN 里没写的地形，按规则表的 ui / 属性 / 效果行 / 地面反应拼出来。加新地形只填数据
 static func auto_terrain(ground: String) -> Dictionary:
@@ -638,6 +639,9 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 		if unit.burn > 0: _row([["burn", C_FIRE], str(unit.burn)], "燃烧：每回合 -1 血，并烧掉 1 点血量上限；层数每回合 -1；进水洼可扑灭")
 		if unit.poison > 0: _row([["poison", C_POISON], "%d/5" % unit.poison], "中毒：每回合 -1 血，并传给相邻单位 1 层；满 5 层毒爆 -3 血")
 		if unit.wet: _row([["wet", C_WATER]], "潮湿：受到的电伤害翻倍；下次着火只会被烘干")
+		if unit.frozen > 0: _row([["ice", Color(0.6, 0.85, 1.0)], str(unit.frozen)], "冻结：不能移动、不能行动，宣告的攻击取消；下一次受伤被冰挡掉；被推会一直滑到撞上；绝缘；中毒暂停")
+		elif unit.chill > 0: _row([["slide", Color(0.7, 0.9, 1.0)]], "冰冷：被推时会一直滑；再吃一次霜攻或水攻就冻结")
+		if unit.rooted > 0: _row([["wax", Color(1.0, 0.88, 0.62)]], "定身：不能移动，可以攻击；被推、被火攻打中时解除（火攻多烧 2 层）；绝缘")
 		if unit.rage > 0: _row([["rage", Color(1, 0.4, 0.1)], str(unit.rage)], "狂怒：还剩 %d 回合；每回合开始火翼灼烧周围 8 格" % unit.rage)
 		if extra.get("hidden", false): _row([["eye", Color(0.7, 0.9, 0.6)], ["shot", C_BAD], ["lob", C_BAD], "✕"], "藏在高草里：不会被射击、抛射选中")
 		if extra.get("blind", false): _row([["fog", Color(0.85, 0.85, 0.9)], ["shot", C_BAD], ["lob", C_BAD], "✕"], "在雾里：不能射击、抛射")

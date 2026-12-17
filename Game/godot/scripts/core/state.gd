@@ -27,10 +27,13 @@ class GUnit:
 	var elite := false        # 精英（14 §2.5；词缀等敌人文档，现在只加血）
 	var boss := false         # 首领（Boss 战的目标）
 	var flee := false         # 逃跑者（主目标"击杀逃跑者"，14 §3.2.2）：不攻击，往出口跑
+	var chill := 0            # 冰冷（霜，R5 §3.1）：剩余轮数。被推时滑行
+	var frozen := 0           # 冻结：剩余轮数。不能动、不能行动、意图取消；下一次受伤被冰挡掉；绝缘；中毒不结算
+	var rooted := 0           # 定身（蜡）：剩余轮数。不能移动，可以攻击；被推、被火攻打中解除
 
 	func clone() -> GUnit:
 		var u := GUnit.new()
-		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee"]:
+		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted"]:
 			u.set(k, get(k))
 		u.intent = intent.duplicate(true)
 		u.loadout = loadout   # 一局里不变，共享即可

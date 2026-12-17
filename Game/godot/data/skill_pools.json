@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "_doc": "技能池（策划案 12 第 3 节、第 4.2 节）。每只我方怪物 10 个占槽技能：tier 0 = 起始 4 个；1~3 = 可解锁的三层，每层 2 个，order 是层内顺序（候选按 tier、order 取最前面 2 个）。attached = 附属技能（不占槽、不进池，母技能装上就带上）。requires 里的开关不在 features 里时，这个技能不进池（画本里显示为'还没想起来'的剪影）。（2026-12-17：12 §3.7 的技能全部实现，现在没有关着的。）name/kind/cost/effect 只给工具里还没有的新技能用；已有技能的数值一律读技能配置。missing_warn：没带这个被动时第 ③ 步的警告。",
- "features": [],
+ "_doc": "技能池（策划案 12 第 3 节、第 4.2 节）。每只我方怪物 10 个占槽技能：tier 0 = 起始 4 个；1~3 = 可解锁的三层，每层 2 个，order 是层内顺序（候选按 tier、order 取最前面 2 个）。attached = 附属技能（不占槽、不进池，母技能装上就带上）。requires 里的开关不在 features 里时，这个技能不进池（画本里显示为'还没想起来'的剪影）。（2026-12-17：12 §3.7 的技能全部实现；P4-B 完成，§3.9 的冻雨、封口作为第 11 个技能打开。）name/kind/cost/effect 只给工具里还没有的新技能用；已有技能的数值一律读技能配置。missing_warn：没带这个被动时第 ③ 步的警告。",
+ "features": ["P4-B"],
  "team_min": 4,
  "team_max": 5,
  "slots": 4,
@@ -33,7 +33,8 @@
    {"id": "s_006", "tier": 2, "order": 0},
    {"id": "n_poison01_swallow", "tier": 2, "order": 1},
    {"id": "n_poison01_skirt", "tier": 3, "order": 0},
-   {"id": "n_poison01_family", "tier": 3, "order": 1}
+   {"id": "n_poison01_family", "tier": 3, "order": 1},
+   {"id": "n_poison01_seal", "tier": 3, "order": 2, "requires": ["P4-B"]}
   ]},
   "water01": {"skills": [
    {"id": "s_008", "tier": 0},
@@ -45,7 +46,8 @@
    {"id": "s_g12z88", "tier": 2, "order": 0},
    {"id": "n_water01_curtain", "tier": 2, "order": 1},
    {"id": "n_water01_ripple", "tier": 3, "order": 0},
-   {"id": "n_water01_leftover", "tier": 3, "order": 1}
+   {"id": "n_water01_leftover", "tier": 3, "order": 1},
+   {"id": "n_water01_sleet", "tier": 3, "order": 2, "requires": ["P4-B"]}
   ]},
   "elec01": {"skills": [
    {"id": "s_011", "tier": 0},
