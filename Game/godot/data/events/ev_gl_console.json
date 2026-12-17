@@ -1,0 +1,82 @@
+{
+ "schema": 1,
+ "id": "ev_gl_console",
+ "title": "控制台",
+ "rooms": [
+  "glitch"
+ ],
+ "tags": [
+  "glitch"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "屏幕左上角掉下来一个黑框。光标一闪一闪，在等你输入。\n\n> _",
+ "options": [
+  {
+   "id": "A",
+   "text": "> give relic",
+   "preview": "得到 1 件故障遗物；−2 安稳度",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "glitch"
+    },
+    {
+     "op": "calm",
+     "v": -2
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "> set calm max",
+   "preview": "安稳度回满",
+   "effects": [
+    {
+     "op": "calm_set",
+     "v": 99
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "> exit",
+   "preview": "什么都不发生",
+   "effects": [],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "> sudo give relic",
+   "preview": "得到 2 件故障遗物；安稳度 −3",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "glitch"
+    },
+    {
+     "op": "relic",
+     "tier": "glitch"
+    },
+    {
+     "op": "calm",
+     "v": -3
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  }
+ ],
+ "_note": "故障房（策划案 26 §7）"
+}

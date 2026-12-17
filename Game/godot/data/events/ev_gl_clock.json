@@ -1,0 +1,71 @@
+{
+ "schema": 1,
+ "id": "ev_gl_clock",
+ "title": "现在是 {real_time}",
+ "rooms": [
+  "glitch"
+ ],
+ "tags": [
+  "glitch"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "墙上没有钟。可是它知道现在几点：{real_time}。\n\n这个时间，孩子早该睡了。你呢？",
+ "options": [
+  {
+   "id": "A",
+   "text": "去睡觉",
+   "preview": "安稳度回满；得到 1 件故障遗物",
+   "effects": [
+    {
+     "op": "calm_set",
+     "v": 99
+    },
+    {
+     "op": "relic",
+     "tier": "glitch"
+    }
+   ],
+   "requires": [
+    {
+     "k": "real_hour",
+     "v": 0,
+     "to": 5
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "B",
+   "text": "再玩一会儿",
+   "preview": "+30 金",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把时钟拨回去",
+   "preview": "+15 金；安稳度 +1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ],
+ "_note": "故障房（策划案 26 §7）"
+}

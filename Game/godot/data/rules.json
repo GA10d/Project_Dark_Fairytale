@@ -39,7 +39,8 @@
   "grass_armor": 0, "wind_anchor": 0, "push_clears_gas": 0, "fuse": 0, "elec_guard": 0,
   "explode_heal": 0, "hero_regen": 0, "enemy_regen": 0, "stove_every": 1, "stove_extra": 0, "root_guard": 0, "pit_guard": 0, "phase_heal": 0, "grass_regen": 0,
   "hero_hp_bonus": 0, "hero_move_bonus": 0, "hero_shield_start": 0, "first_turn_move": 0, "first_turn_dmg": 0, "big_foe_dmg": 0, "hero_dmg_bonus": 0, "turn2_shield": 0, "revive": 0, "freeze_bonus": 0, "snow_scarf": 0, "shatter_bonus": 2, "wax_fire_dur": 0, "seal_dmg": 0, "wax_tears": 0, "photo_bonus": 0, "entangle_bonus": 0, "sweep_bonus": 0, "swirl_bonus": 0, "paper_star": 0, "draft": 0, "slope_guard": 0, "chill_bump": 0, "foe_chill": 0, "tin_bonus": 0, "dash_bonus": 0, "carriage_bonus": 0, "trap_bonus": 0, "bubble_shield_bonus": 0, "teeth": 0, "coin_bonus": 0, "burrow_act": 0, "decoy_max": 2, "burst_dmg": 2, "mend_max": 3, "chill_bonus": 0, "pipe_freeze": 0, "ice_grip": 0, "wax_melt_bonus": 0, "rooted_weak": 0, "wax_hat": 0, "wild_seed": 0, "wind_chime": 0, "doll_revive": 0, "hero_bump_guard": 0, "foe_bump_dmg": 0, "env_gold": 0, "car_guard": 0, "hero_lantern": 0, "foe_lamp_off": 0, "hero_wet_guard": 0, "rush_hour": 0,
-  "fan_reach": 3, "fan_guard": 0, "mains_dmg": 1, "mains_guard": 0, "tv_zap": 0, "tv_shield": 0, "wire_bonus": 0, "tv_crush": 0, "tv_still": 0, "fan_push": 0
+  "fan_reach": 3, "fan_guard": 0, "mains_dmg": 1, "mains_guard": 0, "tv_zap": 0, "tv_shield": 0, "wire_bonus": 0, "tv_crush": 0, "tv_still": 0, "fan_push": 0,
+  "god_turns": 0, "noclip": 0, "enemy_miss_every": 0, "console_hp1": 0, "lag_every": 0
  },
  "explode": {"to": ""},
  "terrain": {

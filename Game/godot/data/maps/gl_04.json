@@ -1,0 +1,96 @@
+{
+ "schema": 2,
+ "id": "gl_04",
+ "room": "",
+ "room_type": "glitch",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "test_all_terrain.tscn",
+ "sub": "每种地面一格，像调色板。最后一个版本忘了删。",
+ "music_base": 2,
+ "map": [
+  "#S....S#",
+  ".~g,%ci.",
+  "........",
+  ".=mbusx.",
+  "........",
+  ".\"^~gf,.",
+  "........",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "terraform",
+   "rounds": 5,
+   "mode": "clear",
+   "ground": [
+    "油渍",
+    "毒池"
+   ],
+   "label": "删掉测试用的油和毒"
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    6
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "terraform",
+ "rounds": 5,
+ "waves": {
+  "1": [
+   "glitch"
+  ],
+  "2": [
+   "glitch"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

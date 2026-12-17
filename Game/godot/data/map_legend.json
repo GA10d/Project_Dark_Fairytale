@@ -64,6 +64,7 @@
   "treehouse": ["tree_crates", "tree_fort", "tree_lantern", "tree_branch", "tree_chest", "telescope"],
   "roof": ["roof_chimney", "roof_antenna", "roof_skylight", "roof_vent", "roof_snowdrift", "roof_nest"],
   "street": ["str_lamp", "str_stop", "str_manhole", "str_mailbox", "str_cones", "str_bike"],
-  "living": ["liv_sofa", "liv_bookshelf", "liv_tvstand", "liv_armchair", "liv_lamp", "liv_plant"]
+  "living": ["liv_sofa", "liv_bookshelf", "liv_tvstand", "liv_armchair", "liv_lamp", "liv_plant"],
+  "glitch": ["wb_cube", "wb_tall", "wb_cyl", "wb_ramp", "wb_stack", "wb_missing"]
  }
 }

@@ -210,7 +210,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 					m.hud.float_text(screen(v.top()), "0", Color(0.7, 0.7, 0.75), 26)
 				else:
 					# 机制 Boss 打不动（19 §1）：说清楚为什么
-					m.hud.float_text(screen(v.top()), {"ward": "有护符", "dark": _lit_word(int(e["uid"])), "lit": "在灯底下", "ground": "站在草上", "fur": "打不疼"}.get(why, "0"), Color(1.0, 0.85, 0.5), 28)
+					m.hud.float_text(screen(v.top()), {"ward": "有护符", "dark": _lit_word(int(e["uid"])), "lit": "在灯底下", "ground": "站在草上", "fur": "打不疼", "god": "上帝模式"}.get(why, "0"), Color(1.0, 0.85, 0.5), 28)
 					Audio.sfx("shield", -6.0, 0.05, 0.4)
 		"summon":
 			# 分裂 / 叫来小怪 / 产卵（19 §3）
@@ -234,6 +234,27 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			if cv: m.hud.float_text(screen(cv.top()), str(e.get("name", "")), Color(1.0, 0.85, 0.5), 30)
 			Audio.sfx("whoosh")
 			await wait(0.4)
+		"morph":
+			# 故障体变形 / 复制者换装（26 §3、§4）：洋红青的碎屑、一下震屏，按现在的样子重建模型
+			var mu = m.s.unit(int(e["uid"]))
+			var mc: Vector2i = e.get("cell", mu.pos if mu else Vector2i.ZERO)
+			var mp := P(mc, 0.6)
+			FX.one_shot(m.board, FX.sparks(Color(1.0, 0.0, 1.0), 30, 3.2, 0.45, -3.0, 0.04), mp, 1.0)
+			FX.one_shot(m.board, FX.sparks(Color(0.0, 1.0, 1.0), 30, 3.2, 0.45, -3.0, 0.04), mp + Vector3(0.08, 0, 0), 1.0)
+			Audio.sfx("teleport", -4.0, 0.2, 1.6)
+			Audio.sfx("zap", -10.0, 0.2, 1.8)
+			m.rig.shake(0.25, 0.15)
+			var old := view(int(e["uid"]))
+			if old: old.flash(Color(1.0, 0.0, 1.0), 0.1, 1.0)
+			await wait(0.08)
+			_respawn(int(e["uid"]), Color(0.0, 1.0, 1.0))
+			var nv := view(int(e["uid"]))
+			if nv:
+				nv.flash(Color(0.0, 1.0, 1.0), 0.25, 0.9)
+				var to := str(e.get("to", ""))
+				var nm := HUD.unit_name(to) if to != "" else ""
+				m.hud.float_text(screen(nv.top()), "▓%s▒" % nm if nm != "" and not to.begins_with("glitch") else "▓变形▒", Color(1.0, 0.3, 1.0), 28)
+			await wait(0.3)
 		"kindle":
 			# 草身（草系敌人被点着，脚下也烧起来）：火星从身上落到地上
 			var kv := view(int(e["uid"]))
@@ -454,7 +475,9 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			var fv := view(e["uid"])
 			if fv:
 				var cell: Vector2i = m.s.unit(e["uid"]).pos if m.s.unit(e["uid"]) else Vector2i.ZERO
-				m.hud.float_text(screen(P(cell, 1.6)), "哑火（潮湿）" if e.get("why", "") == "wet" else "打不出去", Color(0.8, 0.88, 1.0), 26)
+				var why := str(e.get("why", ""))
+				var ftxt: String = {"wet": "哑火（潮湿）", "lag": "卡顿", "hitbox": "打空了"}.get(why, "打不出去")
+				m.hud.float_text(screen(P(cell, 1.6)), ftxt, Color(1.0, 0.4, 1.0) if why in ["lag", "hitbox"] else Color(0.8, 0.88, 1.0), 26)
 				FX.one_shot(m.board, FX.smoke(14, Vector3(0.3, 0.1, 0.3), Color(0.9, 0.92, 1.0, 0.55), 0.9, 1.0), P(cell, 0.8), 2.0)
 				await wait(0.4)
 		"steam":

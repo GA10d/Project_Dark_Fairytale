@@ -55,7 +55,7 @@ func start_run(team: Array, loadouts: Dictionary) -> void:
 	var first := profile.runs_done == 0
 	RunSave.clear()
 	var spare := profile.kinds().filter(func(k): return not team.has(k))
-	Expedition.begin(RunState.start(randi()), team, first, {"spare": spare, "last_run": profile.last_result})     # 这一局的种子、遗物、金钱、安稳度、门（13、14）
+	Expedition.begin(RunState.start(randi()), team, first, {"spare": spare, "last_run": profile.last_result, "runs_done": profile.runs_done})     # 这一局的种子、遗物、金钱、安稳度、门（13、14）
 	RunState.current.loadouts = loadouts.duplicate(true)     # 升级卡从携带的技能里抽（24）
 
 ## 一局中途加入的怪物（事件招募）：用它的当前预设

@@ -436,7 +436,7 @@ func atk_bonus(src, t, base: int) -> int:
 	if src == null or t == null or base <= 0 or src.side != "hero" or t.side != "enemy": return 0
 	var b := 0
 	if prm("hero_dmg_bonus") > 0:
-		b += prm("hero_dmg_bonus"); relic_ev("r_wooden_sword", t.pos)
+		b += prm("hero_dmg_bonus"); relic_ev("r_wooden_sword", t.pos); relic_ev("r_gl_overflow", t.pos)
 	if prm("first_turn_dmg") > 0 and s.turn_no == 1 and s.phase == "player":
 		b += prm("first_turn_dmg"); relic_ev("r_grumpy", t.pos)
 	if prm("big_foe_dmg") > 0 and (t.elite or t.boss):
@@ -469,6 +469,11 @@ func damage(u, amount: int, kind: String) -> void:
 	if ho.size() and not kind in ho:
 		# 屋顶上的黑猫（22 §3）：打不疼它，只有撞上东西、掉下屋檐才受伤
 		ev.append({"t": "immune", "uid": u.uid, "kind": kind, "why": "fur", "cell": u.pos})
+		return
+	if u.side == "hero" and s.turn_no >= 1 and s.turn_no <= prm("god_turns"):
+		# 上帝模式（26 §6）：每场前几轮我方不受伤害
+		relic_ev("r_gl_god", u.pos)
+		ev.append({"t": "immune", "uid": u.uid, "kind": kind, "why": "god", "cell": u.pos})
 		return
 	var why := guard_why(u)
 	if why != "":
@@ -555,6 +560,7 @@ func damage(u, amount: int, kind: String) -> void:
 		u.max_hp = maxi(1, u.max_hp); u.hp = 1
 		ev.append({"t": "heal", "uid": u.uid, "amount": 1, "hp": u.hp, "max_hp": u.max_hp, "cell": u.pos})
 		relic_ev("r_old_teddy", u.pos)
+		relic_ev("r_gl_undo", u.pos)
 		return
 	if u.hp <= 0: kill(u)
 
@@ -1462,12 +1468,19 @@ func reachable(u) -> Dictionary:
 	var steps := 0
 	var rng: int = u.move_range()
 	var parent := {u.pos: null}
+	var noclip: bool = u.side == "hero" and prm("noclip") > 0     # 穿模（26 §6）：穿过单位、家具和墙，不能停在上面
 	while frontier.size() > 0 and steps < rng:
 		var nxt := []
 		for c in frontier:
 			for d in D4:
 				var n: Vector2i = c + d
-				if parent.has(n) or s.blocked(n): continue
+				if parent.has(n) or not s.in_bounds(n): continue
+				if noclip:
+					if gprop(s.g(n), "fall") and not unit_has_prop(u, "flying"): continue
+					parent[n] = c
+					nxt.append(n)
+					continue
+				if s.blocked(n): continue
 				if gprop(s.g(n), "fall") and not unit_has_prop(u, "flying"): continue   # 不会自己走进坑
 				var o = s.unit_at(n)
 				if o != null and obj_role(o) == "device":
@@ -1487,6 +1500,7 @@ func reachable(u) -> Dictionary:
 	var out := {}
 	for c in parent.keys():
 		if c != u.pos and s.unit_at(c) != null: continue
+		if noclip and c != u.pos and s.blocked(c): continue
 		var path := []
 		var x = c
 		while x != null and x != u.pos:
@@ -2762,6 +2776,7 @@ func intent_cells(e) -> Array:
 	if e.intent.has("puppet"):
 		var pt = s.unit(int(e.intent["puppet"]))     # 傀儡（20 §4.8）：改打另一个敌人
 		return [pt.pos] if pt != null and pt.alive else []
+	if e.intent.get("mimic", false): return Glitch.intent_cells(self, e)     # 复制我方的技能（26 §4）
 	var d: Vector2i = e.intent["dir"]
 	match EnemyAI.intent_shape(e.intent["skill"]):
 		"self":
@@ -2868,6 +2883,7 @@ func intent_path(e) -> Array:
 func execute_intent(e) -> Array:
 	actor = e; ev = []; elec_hit = {}; reacted = {}
 	if e.intent.is_empty() or not e.alive: return ev
+	if e.intent.get("mimic", false): return Glitch.execute(self, e)     # 复制我方的技能（26 §4）：照我方的放法放
 	var sk: String = e.intent["skill"]
 	var d: Vector2i = e.intent["dir"]
 	e.facing = d if d != Vector2i.ZERO else e.facing

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "房间类型（14 §2.3）。enemies 按登场顺序（15 §4.3：3 种专属 + 4 种通用，专属的第一种排第 2 位）；intro_late 的敌人在房间 1 只出现在增援里。bosses：Boss 池（19 §1，D86）：选门时按种子抽一个，门上写名字。每行 id、name、kind、hp（血量加成）、map（Boss 战地图）、type（stat 拼血 / mechanic 机制怪）；partners = 同时上场的另一只 Boss（放在地图的 boss_pos2）；flee = Boss 本身是逃跑者（地图 zones.exit）；from_room = 第几个房间起才出现（默认 1）。elite_affixes：这个房间的精英从这几个词缀里抽（15 §6）。final：终局池（22 §1）：离开家的地方，前面的门里不出现，最后一个房间只从终局池里抽门（layout 的 doors_final）。ending：打赢以后的结局 {title, sub}，Boss 上写的优先。first_run_ok：账号第一局的房间 1 只从带水洼或雾的模板里抽（D69）。",
+ "_doc": "房间类型（14 §2.3）。enemies 按登场顺序（15 §4.3：3 种专属 + 4 种通用，专属的第一种排第 2 位）；intro_late 的敌人在房间 1 只出现在增援里。bosses：Boss 池（19 §1，D86）：选门时按种子抽一个，门上写名字。每行 id、name、kind、hp（血量加成）、map（Boss 战地图）、type（stat 拼血 / mechanic 机制怪）；partners = 同时上场的另一只 Boss（放在地图的 boss_pos2）；flee = Boss 本身是逃跑者（地图 zones.exit）；from_room = 第几个房间起才出现（默认 1）。elite_affixes：这个房间的精英从这几个词缀里抽（15 §6）。secret：故障房（26），不进普通门池，只由 Glitch.patch_doors 换进来。final：终局池（22 §1）：离开家的地方，前面的门里不出现，最后一个房间只从终局池里抽门（layout 的 doors_final）。ending：打赢以后的结局 {title, sub}，Boss 上写的优先。first_run_ok：账号第一局的房间 1 只从带水洼或雾的模板里抽（D69）。",
  "rooms": [
   {"id": "nursery", "name": "儿童房", "element": "草", "element2": "风", "color": "7fbf6a", "icon": "grass", "mvp": true,
    "line": "孩子最熟悉、也最先变形的地方",
@@ -87,7 +87,10 @@
     {"id": "boss_rat", "name": "阁楼鼠王", "kind": "ratking", "hp": 2, "map": "boss_rat", "type": "mechanic", "flee": true},
     {"id": "boss_spider", "name": "结网的蛛后", "kind": "spiderqueen", "hp": 2, "map": "boss_spider", "type": "mechanic"}]},
   {"id": "master", "name": "主卧", "element": "雾", "element2": "梦", "color": "b8a6ff", "icon": "fog", "mvp": false,
-   "line": "深处。孩子很少进去", "enemies": ["crawler", "spitter", "roller", "lamplighter"], "mods": [], "bosses": []}
+   "line": "深处。孩子很少进去", "enemies": ["crawler", "spitter", "roller", "lamplighter"], "mods": [], "bosses": []},
+  {"id": "glitch", "name": "未完成的房间", "element": "电", "element2": "雾", "color": "ff00ff", "icon": "glitch", "mvp": false, "secret": true,
+   "line": "这个房间本来不该被看见", "sub": "▒▓█ 0x0000 █▓▒", "enemies": ["glitch"], "mods": [], "elite_affixes": ["charged", "greasy", "frosty", "moss"],
+   "bosses": [{"id": "boss_glitch", "name": "未命名.glb", "kind": "glitch_boss", "hp": 12, "map": "boss_glitch", "type": "mechanic"}]}
  ],
  "intro_late": ["lamplighter"],
  "legacy_room": {"儿童房": "nursery", "浴室": "bathroom", "梦的中心": "master"}

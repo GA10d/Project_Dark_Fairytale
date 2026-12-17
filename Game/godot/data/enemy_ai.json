@@ -88,6 +88,10 @@
   "roomba": {"tags": []},
   "crt": {"tags": ["hunter_wet"], "clock": {"every": 3, "skill": "全频道"}},
   "octoplug": {"tags": [], "clock": {"every": 3, "skill": "过载"}},
-  "sofa": {"tags": [], "clock": {"every": 3, "skill": "弹起来"}}
+  "sofa": {"tags": [], "clock": {"every": 3, "skill": "弹起来"}},
+  "glitch": {"tags": [], "forms_per_turn": 4, "_doc": "故障体（26 §3）：每次移动宣告前试 现在的形态 + forms_per_turn 种（按种子从形态池抽），取 AI 打分最高的"},
+  "glitch_boss": {"tags": [], "mimic_skills": 6, "mimic_cells": 6, "phase": {"at": 0.5, "to": "glitch_boss2", "name": "复制粘贴", "text": "它把你们每一只都复制了一份。回声站在你们旁边，用的是你们的技能"}, "_doc": "复制（26 §4）：每回合从我方带的技能里抽 mimic_skills 个，在离我方最近的 mimic_cells 格上逐个试放"},
+  "glitch_boss2": {"tags": [], "mimic_skills": 6, "mimic_cells": 6, "echo": "glitch_echo"},
+  "glitch_echo": {"tags": [], "mimic_skills": 4, "mimic_cells": 5}
  }
 }
