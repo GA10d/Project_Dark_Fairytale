@@ -3,12 +3,15 @@ config_version=5
 
 [application]
 
-config/name="暗黑童话 · 白模 Demo"
+config/name="天亮以前 · Before the Light"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="BeforeTheLight"
 run/main_scene="res://scenes/safehouse.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [autoload]
 
+UserDir="*res://scripts/autoload/user_dir.gd"
 Data="*res://scripts/autoload/data.gd"
 Audio="*res://scripts/autoload/audio.gd"
 Settings="*res://scripts/autoload/settings.gd"
