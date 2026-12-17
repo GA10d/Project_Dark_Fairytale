@@ -7,6 +7,7 @@ extends RefCounted
 ## 字段说明见 文本/策划案/11_规则数据层.md 第 5 节。
 
 const D4 := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+const D8 := [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
 const DG := [Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1)]
 const RULES_PATH := "res://data/rules.json"
 const UNITS_PATH := "res://data/units.json"
@@ -3135,6 +3136,32 @@ func _stove_phase(spread: Dictionary) -> void:
 			set_ground(n, "灶火", "灶火")
 			spread[n] = "灶火"      # 持续时间从下一轮开始算
 
+## 锅炉（地下室，27 §2）：每个场景回合把四周 8 格的冰、雪融回水（毒冰融成毒池）
+const THAW := {"冰面": "水洼", "冰刺": "水洼", "积雪": "水洼", "毒冰": "毒池"}
+func _thaw_phase() -> void:
+	var src: Array = s.ground.keys().filter(func(c): return gscene(s.g(c), "thaw"))
+	src.sort()
+	for c in src:
+		for d in _warm_ring():
+			var n: Vector2i = c + d
+			if THAW.has(s.g(n)): set_ground(n, THAW[s.g(n)], "融化")
+
+## 锅炉暖得到的范围：四周 8 格；锅炉房钥匙（warm_range）每级再往外一圈
+func _warm_ring() -> Array:
+	var r := 1 + prm("warm_range")
+	var out := []
+	for y in range(-r, r + 1):
+		for x in range(-r, r + 1):
+			if x != 0 or y != 0: out.append(Vector2i(x, y))
+	return out
+
+## 寒潮落得到的格子（27 §1）：水洼、水流、泡沫，并且四周 8 格没有 warm 地形（锅炉）
+func cold_cell(c: Vector2i) -> bool:
+	if not Rules.base_name(s.g(c)) in ["水洼", "水流", "泡沫"]: return false
+	for d in _warm_ring():
+		if gprop(s.g(c + d), "warm"): return false
+	return true
+
 ## 场景回合：spread_fire（火焰蔓延和引爆）→ zap（乌云放电）→ 站立效果（stand）→ 持续时间（duration / expire_to）
 func scene_phase() -> Array:
 	actor = null; ev = []; elec_hit = {}
@@ -3158,6 +3185,7 @@ func scene_phase() -> Array:
 				set_ground(n, to_ignite[n], "蔓延")
 				spread[n] = to_ignite[n]
 	_stove_phase(spread)
+	_thaw_phase()
 	elec_hit = {}   # 一个场景回合里，每个单位最多被乌云电一次
 	# 避雷针：发条兔站在乌云里时，乌云放电不伤我方
 	if s.rs["filters"].has("cloud_zap_if_elec01"):
@@ -3292,8 +3320,17 @@ func fire_wings(u) -> void:
 func hazard_phase() -> Array:
 	actor = null; ev = []; elec_hit = {}
 	s.phase = "scene"
+	var cold := false
 	for hz in s.hazards.duplicate():
-		if s.hazards.has(hz): resolve_hazard(hz)
+		if s.hazards.has(hz):
+			cold = cold or hazard_def(str(hz["id"])).get("cold", false)
+			resolve_hazard(hz)
+	if cold and prm("deep_freeze") > 0:
+		# 速冻（27 §6）：寒潮来的时候，场上所有潮湿的敌人一起冻住（不在水里也算）
+		for e in s.alive_units("enemy"):
+			if e.wet and e.frozen <= 0:
+				element_unit(e, "霜")
+				relic_ev("r_deep_freeze", e.pos)
 	return ev
 
 ## 结算一格灾害（到时间了、被火攻引爆、被旁边的爆炸带着）。先从列表里拿掉，连环炸不会重复
@@ -3312,6 +3349,14 @@ func resolve_hazard(hz: Dictionary) -> void:
 				var el: String = o.get("el", "")
 				if u and u.side != "target" and int(o.get("dmg", 0)) > 0: damage(u, int(o["dmg"]), el)
 				u = s.unit_at(c)
+				if u and d.get("cold", false):
+					if u.side == "hero" and prm("cold_guard") > 0:
+						relic_ev("r_hot_water_bottle", c)       # 热水袋：寒潮不冻我方
+						u = null
+					elif u.side == "enemy" and prm("cold_snap_dmg") > 0 and (u.wet or u.chill > 0) and u.frozen <= 0:
+						relic_ev("r_frostbite", c)              # 冻裂：寒潮冻住的敌人先挨几点
+						damage(u, prm("cold_snap_dmg"), el)
+						u = s.unit_at(c)
 				if u: element_unit(u, el)
 				element_ground(c, el)
 			"zap":
@@ -3339,6 +3384,7 @@ func drop_hazards(round_no: int) -> Array:
 	for rule in s.hazard_rules:
 		var from := int(rule.get("from", 1))
 		var every := 1 if prm("rush_hour") > 0 and hazard_def(str(rule["id"])).get("on", "") == "lane" else maxi(1, int(rule.get("every", 1)))
+		if hazard_def(str(rule["id"])).get("cold", false): every += prm("cold_slow")     # 门缝条：寒潮隔得更久
 		if round_no < from or (round_no - from) % every != 0: continue
 		var id: String = rule["id"]
 		var d := hazard_def(id)
@@ -3358,6 +3404,7 @@ func drop_hazards(round_no: int) -> Array:
 				var c := Vector2i(x, y)
 				if s.blocked(c) or gprop(s.g(c), "fall") or c in s.spawn_points or s.hazard_at(c).size(): continue
 				if d.get("on", "open") == "floor" and (s.g(c) != "" or s.unit_at(c) != null): continue
+				if d.get("on", "open") == "water" and not cold_cell(c): continue     # 寒潮：只落在水上
 				cand.append(c)
 		var r := RunSeed.rng(s.battle_seed, "hazard/%s/%d" % [id, round_no])
 		RunSeed.shuffle(r, cand)

@@ -25,7 +25,8 @@
   "hunter_wet": {"_note": "专打潮湿的（电系敌人）", "prefer": {"wet": 4}},
   "hunter_burning": {"_note": "专打燃烧的", "prefer": {"burning": 4}},
   "bully": {"_note": "专打血少的：目标每少 1 点血 +1", "prefer": {"low_hp": 1}},
-  "grass_lover": {"_note": "更想站在草上（蘑菇王，19 §2）", "stand_on": {"ground": ["低草", "高草", "荆棘"], "w": 6}}
+  "grass_lover": {"_note": "更想站在草上（蘑菇王，19 §2）", "stand_on": {"ground": ["低草", "高草", "荆棘"], "w": 6}},
+  "ice_lover": {"_note": "更想站在冰上（冰柜里的东西，27 §3）", "stand_on": {"ground": ["冰面", "冰刺", "毒冰"], "w": 6}}
  },
  "units": {
   "crawler": {"tags": []},
@@ -75,6 +76,13 @@
   "snowking": {"tags": [], "clock": {"every": 3, "skill": "塌雪"}},
   "snowball": {"tags": []},
   "blackcat": {"tags": ["finisher"], "clock": {"every": 3, "skill": "炸毛"}},
+  "slug": {"tags": ["hunter_wet"]},
+  "leakpipe": {"tags": ["sniper"]},
+  "freezer": {"tags": ["hunter_wet"], "max": 1},
+  "furnace": {"tags": ["fireproof"], "clock": {"every": 3, "skill": "泄压"}},
+  "icebox": {"tags": ["ice_lover", "hunter_wet"], "clock": {"every": 3, "skill": "冻气"}},
+  "washer": {"tags": [], "cycle": {"every": 2, "to": "washer2", "name": "甩干", "dry": "yes"}},
+  "washer2": {"tags": [], "cycle": {"every": 2, "to": "washer", "name": "洗涤"}},
   "stray": {"tags": ["finisher"]},
   "lamppost": {"tags": ["sniper"], "max": 2},
   "umbrella": {"tags": []},

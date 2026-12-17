@@ -1,0 +1,119 @@
+{
+ "schema": 2,
+ "id": "bas_07",
+ "room": "",
+ "room_type": "basement",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "冰柜旁边",
+ "sub": "冰柜门没关严，冷气一直往外冒。冰刺扎脚。",
+ "music_base": 1,
+ "map": [
+  "##S..S##",
+  "#.i!!i.#",
+  ".i.##.i.",
+  "..i..i..",
+  ".!.G..!.",
+  "..i..i..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "guard",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   0,
+   5
+  ]
+ ],
+ "goal": "guard",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    2
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "hazards": [
+  {
+   "id": "cold_snap",
+   "n": 99,
+   "from": 2,
+   "every": 3
+  }
+ ]
+}

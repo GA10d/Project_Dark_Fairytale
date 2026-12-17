@@ -2653,6 +2653,23 @@ def ev_static_tv(sc=None):
 	sc.fore('<g fill="#03050c">%s</g>' % child_sitting(520, H - 18, 1.75))
 	sc.add(cord("M730 %d q60 30 40 90 q-30 60 60 80 q50 10 140 -10" % (FLOOR - 10), 7))
 	party(sc, 70, FLOOR + 175, 0.42, ("moth", "rabbit"), 120)
+# ===================================================================== 地下室（策划案 25）
+def puddles(sc, n, x0, x1, y0, y1, col="#3a6a8c"):
+	for i in range(n):
+		px = sc.rng.uniform(x0, x1); py = sc.rng.uniform(y0, y1)
+		sc.add('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s" opacity="0.55"/>' % (_f(px), _f(py), _f(sc.rng.uniform(40, 110)), _f(sc.rng.uniform(8, 16)), col))
+
+
+@scene
+def ev_basement_flood(sc=None):
+	sc = Scene("basement", 81, light=(520, 470), light_r=380, light_col="#bfe2ff")
+	sc.add_far(stairs(860, FLOOR + 20, 1.1, 8))
+	sc.add('<rect x="0" y="%d" width="960" height="180" fill="#1c3b52" opacity="0.75"/>' % (FLOOR + 10))
+	for k in range(6):
+		sc.fore('<path d="M%d %d q40 -10 80 0 t80 0" stroke="#bfe2ff" stroke-opacity="0.25" stroke-width="4" fill="none"/>' % (60 + k * 150, FLOOR + 60 + (k % 3) * 30))
+	sc.add(lamp(520, FLOOR + 70, 0.5)); sc.glow(520, FLOOR + 20, 130, "#ffe0a0", 0.8)
+	sc.add(g(path("M-40 0q0 -20 30 -20h40q20 0 20 20z"), 330, FLOOR + 100, 1.0))
+	party(sc, 120, FLOOR + 170, 0.45, ("ghost", "moth"), 120)
 	return sc
 
 
@@ -2682,6 +2699,14 @@ def ev_lost_remote(sc=None):
 	sc.glow(470, 540, 140, "#cfe2ff", 0.35)
 	party(sc, 70, FLOOR + 175, 0.4, ("hag",), 0)
 	party(sc, 880, FLOOR + 175, 0.4, ("ghost",), 0)
+def ev_boiler_room(sc=None):
+	sc = Scene("basement", 82, light=(480, 420), light_r=420, light_col="#ff9a60")
+	sc.add(boiler(480, FLOOR + 90, 1.1))
+	sc.shadow(480, FLOOR + 90, 160)
+	sc.glow(480, FLOOR - 20, 200, "#ff6a30", 0.75)
+	for k in range(3):
+		sc.fore('<path d="M%d 200 q-20 -30 0 -60 q20 -30 0 -60" stroke="#f4f0e8" stroke-opacity="%s" stroke-width="10" fill="none" filter="url(#blur6)"/>' % (600 + k * 26, _f(0.35 - k * 0.08)))
+	party(sc, 110, FLOOR + 170, 0.48, ("moth", "rabbit"), 130)
 	return sc
 
 
@@ -2707,6 +2732,14 @@ def ev_late_ads(sc=None):
 	sc.add(rabbit(712, H - 70, 0.8, key=False))
 	sc.add(phone_rotary(820, FLOOR + 40, 0.8))
 	sc.add(side_table(820, FLOOR + 190, 0.9, 120))
+def ev_locked_door(sc=None):
+	sc = Scene("basement", 83, light=(560, 160), light_r=300, light_col="#ffd88a")
+	sc.add_far(stairs(700, FLOOR + 20, 1.2, 9))
+	sc.add_far(door(560, 160, 0.7, 0.0))
+	sc.beam([(500, 156), (620, 156), (760, FLOOR + 40), (380, FLOOR + 40)], 0.16, "#ffd88a")
+	sc.fore('<rect x="506" y="150" width="108" height="6" fill="#ffd88a"/>')
+	sc.glow(560, 154, 90, "#ffd88a", 0.8)
+	party(sc, 140, FLOOR + 170, 0.46, ("ghost", "hag", "rabbit"), 110)
 	return sc
 
 
@@ -2740,6 +2773,13 @@ def ev_fish_tank(sc=None):
 	sc.wall('<rect x="860" y="%d" width="40" height="56" rx="6" fill="#2a3450"/>' % (FLOOR - 40))
 	sc.add(plug_sil(880, FLOOR - 20, 0.8))
 	party(sc, 80, FLOOR + 175, 0.42, ("bubble", "ghost"), 110)
+def ev_washing_machine(sc=None):
+	sc = Scene("basement", 84, light=(480, 380), light_r=360, light_col="#bfe6ff")
+	sc.add(washer(480, FLOOR + 90, 1.15))
+	sc.shadow(480, FLOOR + 90, 170)
+	sc.glow(480, FLOOR - 60, 180, "#7ac8ff", 0.7)
+	sc.fore(g(path("M-20 0q-6 -40 10 -60h24q8 30 -4 60z"), 470, FLOOR - 70, 1.0, extra='fill="#d8c8b8"'))
+	party(sc, 120, FLOOR + 170, 0.46, ("hag", "moth"), 130)
 	return sc
 
 
@@ -2780,6 +2820,15 @@ def ev_sofa_coins(sc=None):
 	sc.add(rabbit(850, H - 10, 0.8, flip=True, key=False))
 	sc.add(g(rr(-44, -11, 64, 22, 6), 812, 598, 1.0, rot=-4))
 	sc.glow(772, 596, 60, "#fff2c0", 0.9)
+def ev_pickle_jars(sc=None):
+	sc = Scene("basement", 85, light=(480, 300), light_r=380, light_col="#d8e8a0")
+	for yy in (220, 360):
+		sc.add_far(shelf(480, yy, 620, 1.0, ()))
+		for k in range(6):
+			sc.add_far(jar(220 + k * 104, yy - 8, 0.7))
+	sc.glow(532, 330, 80, "#c8ff7a", 0.6)
+	eyes_glow(sc, 532, 300, 16, 4, "#c8ff7a")
+	party(sc, 160, FLOOR + 170, 0.46, ("rabbit", "ghost"), 120)
 	return sc
 
 
@@ -2809,6 +2858,15 @@ def ev_game_console(sc=None):
 		sc.add(g(path("M-46 0 q-10 -30 20 -34 h52 q30 4 20 34 q-14 12 -28 -2 h-36 q-14 14 -28 2z"), cx, FLOOR + 190, 1.0, rot=rot_))
 	party(sc, 80, FLOOR + 170, 0.4, ("train",), 0)
 	party(sc, 860, FLOOR + 170, 0.4, ("doll",), 0)
+def ev_heating_off(sc=None):
+	sc = Scene("basement", 86, light=(480, 300), light_r=420, light_col="#cfe8ff")
+	sc.add_far('<g fill="#0a1016">%s</g>' % "".join(rr(330 + k * 34, 260, 22, 170, 8) for k in range(9)))
+	sc.add_far(rr(300, 250, 330, 12, 4) + rr(300, 430, 330, 12, 4))
+	for k in range(26):
+		px = sc.rng.uniform(0, 960); py = sc.rng.uniform(0, 160)
+		sc.fore('<path d="M%s %s l6 14 l6 -14z" fill="#e8f4ff" opacity="0.6"/>' % (_f(px), _f(py)))
+	snowfall(sc, 60)
+	party(sc, 300, FLOOR + 170, 0.46, ("moth", "hag", "ghost", "rabbit"), 100)
 	return sc
 
 
@@ -2867,4 +2925,11 @@ def ev_power_strip(sc=None):
 	sc.glow(480, FLOOR + 110, 260, "#ff8a3a", 0.5)
 	party(sc, 90, FLOOR + 175, 0.42, ("rabbit",), 0)
 	party(sc, 850, FLOOR + 175, 0.42, ("hag",), 0)
+def ev_old_tricycle(sc=None):
+	sc = Scene("basement", 87, light=(470, 360), light_r=380, light_col="#e8d8b0")
+	sc.add(tricycle(470, FLOOR + 100, 1.2))
+	sc.shadow(500, FLOOR + 100, 170)
+	sc.fore('<circle cx="430" cy="%d" r="14" fill="#e8d070"/>' % (FLOOR - 140))
+	sc.glow(430, FLOOR - 140, 60, "#ffe080", 0.8)
+	party(sc, 760, FLOOR + 170, 0.46, ("rabbit",), 0)
 	return sc

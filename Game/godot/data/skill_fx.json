@@ -212,6 +212,15 @@
   "乱码": {"icon": "claw", "intent": "cell"},
   "空指针": {"icon": "claw", "intent": "cell"},
   "越界访问": {"icon": "claw", "intent": "cell"},
-  "回声": {"icon": "claw", "intent": "cell"}
+  "回声": {"icon": "claw", "intent": "cell"},
+  "黏液": {"icon": "drip", "intent": "cell"},
+  "滋水": {"icon": "wave", "intent": "line", "push": "forward", "ground": "水洼"},
+  "冷气": {"icon": "snowflake", "intent": "burst"},
+  "炉火": {"icon": "fire", "intent": "line"},
+  "泄压": {"icon": "steam", "intent": "burst", "ground": "雾", "fizzle_if": "wet"},
+  "封冻": {"icon": "ice", "intent": "burst"},
+  "冻气": {"icon": "blizzard", "intent": "burst"},
+  "灌水": {"icon": "wave", "intent": "burst", "ground": "水洼"},
+  "甩干": {"icon": "sweep", "intent": "burst", "push": "away"}
  }
 }

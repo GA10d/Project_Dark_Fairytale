@@ -17,6 +17,7 @@ PAL = {
 	"kitchen":  {"top": "#24130e", "bot": "#6e3b20", "floor": "#25150e", "glow": "#ffb65e", "sil": "#110906", "mid": "#43261a", "accent": "#ff7a3c", "paper": "check"},
 	"garden":   {"top": "#0e1a14", "bot": "#3b5a35", "floor": "#121a0d", "glow": "#eaf6a0", "sil": "#080d06", "mid": "#20361d", "accent": "#b6ea5a", "paper": "none"},
 	"attic":    {"top": "#191324", "bot": "#4b3d5c", "floor": "#1d1622", "glow": "#ffe17a", "sil": "#0d0a13", "mid": "#2e2540", "accent": "#ffe066", "paper": "plank"},
+	"basement": {"top": "#0b1118", "bot": "#2c3f4d", "floor": "#0f151b", "glow": "#bfe2ff", "sil": "#05080c", "mid": "#1a2733", "accent": "#8fd0ff", "paper": "brick"},
 	"any":      {"top": "#171126", "bot": "#47375f", "floor": "#19121f", "glow": "#f6d5a6", "sil": "#0c0912", "mid": "#2b2142", "accent": "#c9a8ff", "paper": "damask"},
 }
 
@@ -162,6 +163,8 @@ class Scene:
 			return '<pattern id="paper" width="160" height="40" patternUnits="userSpaceOnUse"><path d="M0 39.5H160M110 0V40" stroke="%s" stroke-opacity="0.07" stroke-width="2"/></pattern>' % c
 		if kind == "stripe":
 			return '<pattern id="paper" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="9" height="40" fill="%s" opacity="0.06"/><rect x="18" width="3" height="40" fill="%s" opacity="0.05"/></pattern>' % (c, c)
+		if kind == "brick":
+			return '<pattern id="paper" width="80" height="40" patternUnits="userSpaceOnUse"><path d="M0 19.5H80M0 39.5H80M40 0V20M0 20V40M80 20V40" stroke="%s" stroke-opacity="0.08" stroke-width="2"/></pattern>' % c
 		if kind == "damask":
 			return '<pattern id="paper" width="70" height="90" patternUnits="userSpaceOnUse"><path d="M35 10c10 12 10 24 0 34c-10-10-10-22 0-34zM35 50c6 8 6 16 0 22c-6-6-6-14 0-22z" fill="%s" opacity="0.06"/></pattern>' % c
 		return '<pattern id="paper" width="10" height="10" patternUnits="userSpaceOnUse"></pattern>'
@@ -1007,3 +1010,31 @@ def vine(scene, x0, y0, x1, y1, col=None):
 		ly = y0 + (y1 - y0) * t + math.sin(t * 6) * 20
 		leaves += '<ellipse cx="%s" cy="%s" rx="14" ry="6" transform="rotate(%s %s %s)"/>' % (_f(lx), _f(ly), _f(i * 40), _f(lx), _f(ly))
 	return '<path d="%s" fill="none" stroke="%s" stroke-width="6"/>' % (d, col) + leaves
+
+
+# ================================================================ 地下室（策划案 25）
+def boiler(x, y=FLOOR + 30, s=1.0, fire="#ff5a2a"):
+	"""老锅炉：矮胖的铁罐 + 压力表 + 往上走的管子，炉门一条红缝"""
+	b = rr(-110, -300, 220, 300, 40) + ell(0, -300, 110, 34)
+	b += rr(-18, -520, 36, 230, 6) + rr(-18, -540, 160, 36, 8)
+	b += '<rect x="-60" y="-120" width="120" height="40" rx="6" fill="%s"/>' % fire
+	b += '<circle cx="50" cy="-220" r="30" fill="#e8e2d2"/><line x1="50" y1="-220" x2="70" y2="-238" stroke="#b02020" stroke-width="5"/>'
+	b += path("M-120 0h240v14h-240z")
+	return g(b, x, y, s)
+
+
+def washer(x, y=FLOOR + 30, s=1.0, water="#5ab4ff"):
+	"""滚筒洗衣机：方箱子 + 圆门里一圈一圈的水"""
+	b = rr(-120, -300, 240, 300, 16) + rr(-120, -300, 240, 50, 10)
+	b += '<circle cx="0" cy="-130" r="86" fill="#0a0e13"/><circle cx="0" cy="-130" r="70" fill="%s"/>' % water
+	b += '<path d="M-60 -120q30 -30 60 0t60 0" stroke="#e6f4ff" stroke-width="8" fill="none" opacity="0.8"/>'
+	b += '<circle cx="80" cy="-275" r="10" fill="#e6f4ff" opacity="0.7"/>'
+	return g(b, x, y, s)
+
+
+def tricycle(x, y=FLOOR + 30, s=1.0):
+	b = '<circle cx="-90" cy="-50" r="50" fill="none" stroke="#000" stroke-width="12"/>'
+	b += '<circle cx="80" cy="-30" r="30" fill="none" stroke="#000" stroke-width="10"/><circle cx="140" cy="-30" r="30" fill="none" stroke="#000" stroke-width="10"/>'
+	b += path("M-90 -50l60 -110h40l60 130h70", 'stroke="#000" stroke-width="12" fill="none"')
+	b += rr(-60, -190, 60, 16, 6) + rr(60, -110, 110, 60, 8)
+	return g(b, x, y, s)

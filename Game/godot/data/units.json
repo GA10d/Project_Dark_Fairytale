@@ -53,6 +53,12 @@
   "snowking": {"lit_only": true, "lit_word": "冻得太硬", "reaction_immune": ["霜"], "on_death": {"split": {"kind": "snowball", "n": 2}}, "trait": {"icons": ["fire", "snowball"], "text": "冻得太硬打不动：它燃烧着、周围 8 格有火或燃烧的单位、或者天蛾人（提着灯）贴着它时才受伤。倒下碎成 2 个雪球（也要打完）"}},
   "snowball": {"reaction_immune": ["霜"], "on_death": {"ground": "积雪"}},
   "blackcat": {"hurt_only": ["坠落", "撞击", "爆炸"], "trait": {"icons": ["cat", "pit"], "text": "打不疼它：只有撞上东西（1 点）、被推下屋檐（3 点，再爬回来）、被炸到才受伤。它自己不会往坑里走；每 3 轮炸毛，把身边的人掀开"}},
+  "slug": {"trail": ["水洼"]},
+  "freezer": {"immune": ["霜"], "reaction_immune": ["霜"]},
+  "furnace": {"immune": ["火"], "reaction_immune": ["火"], "trait": {"icons": ["fire", "wet"], "text": "浑身是火：不受火伤害、不会燃烧。潮湿时泄压哑火；冻住它，它就宣告不了"}},
+  "icebox": {"immune_on": ["冰面", "冰刺", "毒冰"], "immune": ["霜"], "reaction_immune": ["霜"], "trail": ["冰面"], "trait": {"icons": ["ice", "shield"], "text": "站在冰面、冰刺、毒冰上时不受伤：用火把它脚下的冰化掉，引到锅炉旁边，或者把它推下冰面。离开的空地结冰"}},
+  "washer": {"immune": ["水"], "props": ["always_wet"], "trait": {"icons": ["wet", "zap"], "text": "洗涤：一直潮湿（电 ×2），不受水伤害；周围 8 格灌水。每 2 轮换成甩干"}},
+  "washer2": {"immune": ["霜"], "reaction_immune": ["霜"], "trait": {"icons": ["sweep", "ice"], "text": "甩干：转得飞快，冻不住、不受霜伤害；把周围 8 格的单位甩开，2 点。每 2 轮换回洗涤"}},
   "lamppost": {"props": ["lantern", "conductor"]},
   "umbrella": {"props": ["flying"]},
   "tv": {"props": ["conductor", "ai_sim"]},
@@ -85,6 +91,7 @@
   "thorny":  {"name": "带刺", "text": "离开的空地长荆棘", "icon": "thorns", "trail": ["荆棘"]},
   "frosty": {"name": "结霜", "text": "不受霜伤害，离开的空地结冰", "icon": "ice", "immune": ["霜"], "reaction_immune": ["霜"], "trail": ["冰面"]},
   "feathered": {"name": "长羽毛", "text": "会飞：不掉坑，推下屋檐也掉不下去", "icon": "feather", "props": ["flying"]},
+  "leaky": {"name": "漏水", "text": "离开的空地变成水洼", "icon": "drip", "trail": ["水洼"]},
   "foggy": {"name": "起雾", "text": "离开的空地起雾", "icon": "fog", "trail": ["雾"]},
   "wired": {"name": "拖线", "text": "离开的空地留下电线", "icon": "wire", "trail": ["电线"]}
  }
