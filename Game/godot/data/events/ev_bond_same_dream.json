@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "id": "ev_bond_same_dream",
+ "title": "同一个噩梦",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "bond",
+  "lovers",
+  "rivals"
+ ],
+ "weight": 2,
+ "appear": [
+  {
+   "k": "bondable",
+   "v": 2
+  },
+  {
+   "k": "room_index",
+   "v": 1
+  }
+ ],
+ "ready": true,
+ "pair": "free",
+ "_doc": "羁绊事件（策划案 21 §3）：{a}{b}和 $a $b 是 Bonds.pair_for_event 定下的那一对",
+ "text": "{a}和{b}同时惊醒。它们做了同一个噩梦：这个家空空荡荡，连床都不见了。黑暗里，两只怪物互相看着。",
+ "options": [
+  {
+   "id": "A",
+   "text": "互相安慰",
+   "preview": "{a}和{b}成为恋人（两只同时上场时，攻击伤害各 +1）；后半夜谁也没睡着，−1 安稳度",
+   "effects": [
+    {
+     "op": "bond",
+     "type": "lovers"
+    },
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "互相埋怨",
+   "preview": "{a}和{b}成为仇人（两只同时上场时，同一回合里不能攻击对方已经打过的敌人）；吵醒的时候踢翻了玩具箱：得到一件稀有遗物",
+   "effects": [
+    {
+     "op": "bond",
+     "type": "rivals"
+    },
+    {
+     "op": "relic",
+     "tier": "rare"
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让溺水童灵把梦洇在纸上",
+   "preview": "梦变成了一张湿漉漉的画：{a}、{b}各 +4 经验，不结成羁绊",
+   "effects": [
+    {
+     "op": "xp",
+     "target": "$a",
+     "v": 4
+    },
+    {
+     "op": "xp",
+     "target": "$b",
+     "v": 4
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "水"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

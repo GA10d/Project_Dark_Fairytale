@@ -209,7 +209,12 @@ func _begin_select() -> void:
 	if not exp_L.is_empty(): pool = RunEvents.fieldable(RunState.current)
 	var los := {}
 	for k in pool: los[k] = Meta.battle_loadout(k)
-	hud.show_select("%s · %s" % [LL["title"], LL["sub"]], HUD.GOAL_ICON[LL["goal"]], gt, hero_kinds.filter(func(k): return pool.has(k)), pool, los)
+	# 请战、羁绊、等级（21）：挑人界面上显示
+	var extras := {}
+	if not exp_L.is_empty():
+		var xrun := RunState.current
+		extras = {"volunteer": exp_L.get("volunteer", {}), "bonds": xrun.bonds, "levels": xrun.level, "hero_mods": exp_L.get("hero_mods", {})}
+	hud.show_select("%s · %s" % [LL["title"], LL["sub"]], HUD.GOAL_ICON[LL["goal"]], gt, hero_kinds.filter(func(k): return pool.has(k)), pool, los, extras)
 
 func _start_level() -> void:
 	L = _level()
@@ -1033,7 +1038,7 @@ func _finish(win: bool) -> void:
 		var run := RunState.current
 		run.gold += s.gold        # 碎镜子这类遗物在战斗里给的钱
 		var rep := Expedition.battle_done(run, {"win": win and not be, "all_down": s.alive_units("hero").is_empty(), "stats": s.stats,
-			"turn_no": s.turn_no, "party": hero_kinds})
+			"turn_no": s.turn_no, "party": hero_kinds, "kills_by": s.kills_by, "downed": downed})
 		for k in Meta.note_bosses():      # 打败 Boss：新怪物入住安全屋（策划案 20 §2）
 			rep["lines"].append(["star", "新伙伴：%s 会在安全屋等你" % Profile.display_name(k), "good"])
 		if run.rooms.size() and run.rooms[0].get("result", "") == "clear": Meta.run["room1_cleared"] = true

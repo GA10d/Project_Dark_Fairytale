@@ -128,12 +128,15 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 			var d: Dictionary = hm.get(key, {})
 			if d.is_empty(): continue
 			if d.has("max_hp"):
+				var full: bool = u.hp >= u.max_hp
 				u.max_hp = maxi(1, u.max_hp + int(d["max_hp"]))
-				u.hp = mini(u.hp, u.max_hp)
+				u.hp = u.max_hp if full else mini(u.hp, u.max_hp)     # 升级加的血量上限开场是满的
 			if d.has("hp"): u.hp = clampi(u.hp + int(d["hp"]), 1, u.max_hp)
-			for st in ["shield", "burn", "poison", "chill", "frozen", "rooted"]:
+			for st in ["shield", "burn", "poison", "chill", "frozen", "rooted", "move", "dmg_up", "extra_acts"]:
 				if d.has(st): u.set(st, int(u.get(st)) + int(d[st]))
 			if int(d.get("wet", 0)) > 0: u.wet = true
+	# 羁绊（21）：两只都上场才生效
+	if L.has("bonds"): Bonds.apply_battle(s, L["bonds"])
 	# 事件给的灾害（16 §3）：{id, n, from, every}
 	for hz in L.get("hazards", []):
 		if not Rules.hazard_def(str(hz.get("id", ""))).is_empty(): s.hazard_rules.append(hz)
