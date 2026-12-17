@@ -1055,41 +1055,41 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 	refresh.call()
 
 ## 遗物 / 契约三选一（可以跳过）。选完发 relic_chosen(id)，跳过发 relic_chosen("")
+## 策划案 36 §4：三张像塔罗牌一样的卡发下来，圆章里的图标浮着；和队伍合拍的卡角上贴一颗"共鸣"星
 func show_relic_reward(title: String, sub: String, ids: Array, owned: Array, party: Array) -> void:
 	last_offer = ids.duplicate()
 	var o := _overlay_base(0.9)
+	var dust := Control.new()
+	dust.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dust.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	o.add_child(dust)
+	UIKit.motes(dust, 30, Color(0.85, 0.7, 1.0))
 	var v := VBoxContainer.new()
-	v.set_anchors_preset(Control.PRESET_CENTER)
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 24)
-	v.position = Vector2(-560, -300)
-	v.custom_minimum_size = Vector2(1120, 600)
+	v.add_theme_constant_override("separation", 26)
 	o.add_child(v)
-	var head := _label(title, 42, Color("faedda"))
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(head)
-	var hint := _label(sub, 19, Color("b2becc"))
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(hint)
+	v.add_child(UIKit.heading(title, sub, "moon" if not title.contains("契约") else "ember", 36))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 24)
+	row.add_theme_constant_override("separation", 34)
 	v.add_child(row)
-	# 和已有遗物、队伍元素重合的，卡角标"共鸣"
+	# 和已有遗物、队伍元素重合的，卡角贴"共鸣"
 	var mine := Relics.party_elems(party)
 	for oid in owned:
 		for el in Relics.elems(oid):
 			if not mine.has(el): mine.append(el)
+	var cards := []
 	for id in ids:
-		row.add_child(_relic_card(id, Relics.elems(id).any(func(el): return mine.has(el))))
-	var skip := Button.new()
-	skip.text = "跳过"
-	skip.add_theme_font_size_override("font_size", 20)
-	skip.custom_minimum_size = Vector2(160, 56)
-	skip.add_theme_stylebox_override("normal", _round_style(Color(0.1, 0.09, 0.12, 0.9), Color("475367"), 28))
-	skip.add_theme_stylebox_override("hover", _round_style(Color(0.16, 0.14, 0.2, 1), Color.WHITE, 28))
+		var c := _relic_card(id, Relics.elems(id).any(func(el): return mine.has(el)))
+		row.add_child(c)
+		cards.append(c)
+		UIKit.lift(c, [-2.5, 0.0, 2.5][(cards.size() - 1) % 3] if ids.size() == 3 else 0.0, 1.05)
+	UIKit.deal(cards, 0.12, 0.5)
+	var skip := UIKit.paper_button("跳过", "ash", 18)
+	skip.custom_minimum_size = Vector2(140, 48)
+	skip.tooltip_text = "什么都不拿"
 	skip.pressed.connect(func():
-		Audio.sfx("ui_click", -4.0)
 		clear_overlay()
 		relic_chosen.emit(""))
 	var sr := HBoxContainer.new()
@@ -1097,68 +1097,73 @@ func show_relic_reward(title: String, sub: String, ids: Array, owned: Array, par
 	sr.add_child(skip)
 	v.add_child(sr)
 
+const RARITY_TONE := {"common": "ash", "rare": "moon", "legendary": "brass", "contract": "ember", "resonance": "jade", "exclusive": "plum", "event": "plum", "glitch": "glitch"}
+
 func _relic_card(id: String, synergy: bool) -> Button:
 	var d := Relics.def(id)
 	var rc := Relics.color(id)
 	var els: Array = d.get("element", [])
 	var ec: Color = Relics.ELEM_COL.get(els[0], rc) if els.size() else rc
+	var tone: String = RARITY_TONE.get(str(d.get("rarity", "")), "brass")
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(300, 350)
-	b.add_theme_stylebox_override("normal", _round_style(Color(0.06, 0.055, 0.08, 0.96), rc.darkened(0.25), 22))
-	b.add_theme_stylebox_override("hover", _round_style(Color(0.11, 0.1, 0.14, 0.98), rc, 22))
-	b.add_theme_stylebox_override("pressed", _round_style(Color(0.12, 0.1, 0.14, 1), Color.WHITE, 22))
+	b.custom_minimum_size = Vector2(290, 370)
+	b.add_theme_stylebox_override("normal", UIKit.paper(tone, "card"))
+	var hs: StyleBox = UIKit.paper(tone, "card")
+	if hs is StyleBoxTexture: hs.modulate_color = Color(1.25, 1.2, 1.15)
+	b.add_theme_stylebox_override("hover", hs)
+	b.add_theme_stylebox_override("pressed", hs)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	var cv := VBoxContainer.new()
 	cv.set_anchors_preset(Control.PRESET_FULL_RECT)
-	cv.offset_left = 18; cv.offset_right = -18; cv.offset_top = 22; cv.offset_bottom = -18
+	cv.offset_left = 22; cv.offset_right = -22; cv.offset_top = 26; cv.offset_bottom = -22
 	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cv.add_theme_constant_override("separation", 10)
 	b.add_child(cv)
-	# 图标：外圈是稀有度颜色的光环
-	var ring := PanelContainer.new()
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var rsb := _round_style(Color(ec.r, ec.g, ec.b, 0.12), rc, 48)
-	rsb.set_border_width_all(3)
-	ring.add_theme_stylebox_override("panel", rsb)
-	ring.custom_minimum_size = Vector2(96, 96)
-	ring.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var ic := _icon(str(d.get("icon", "act")), 60, ec)
-	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ring.add_child(ic)
-	cv.add_child(ring)
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(120, 120)
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := UIKit.medal(str(d.get("icon", "act")), ec, 120, rc)
+	holder.add_child(m)
+	UIKit.bob(m, 4.0, 2.6)
+	cv.add_child(holder)
 	var nl := _label(d["name"], 26, Color("f5e6ca"))
 	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cv.add_child(nl)
 	var meta := HBoxContainer.new()
 	meta.alignment = BoxContainer.ALIGNMENT_CENTER
-	meta.add_theme_constant_override("separation", 8)
+	meta.add_theme_constant_override("separation", 6)
 	meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	meta.add_child(_label(Relics.RARITY_NAME.get(d["rarity"], ""), 16, rc))
-	for el in els: meta.add_child(_label(el, 16, Relics.ELEM_COL.get(el, Color.WHITE)))
+	meta.add_child(UIKit.pill(Relics.RARITY_NAME.get(d["rarity"], ""), rc, "", 13, true))
+	for el in els: meta.add_child(UIKit.pill(el, Relics.ELEM_COL.get(el, Color.WHITE), "", 13))
 	cv.add_child(meta)
 	var tx := Label.new()
 	tx.text = d["text"]
 	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tx.custom_minimum_size = Vector2(264, 0)
-	tx.add_theme_font_size_override("font_size", 18)
-	tx.add_theme_color_override("font_color", Color(0.88, 0.86, 0.92))
+	tx.custom_minimum_size = Vector2(240, 0)
+	tx.add_theme_font_size_override("font_size", 17)
+	tx.add_theme_color_override("font_color", Color(0.9, 0.88, 0.93))
 	tx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cv.add_child(tx)
-	var kw: Array = d.get("keywords", [])
-	if kw.size():
-		var kl := _label("  ·  ".join(kw), 14, Color(0.62, 0.6, 0.7))
-		kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cv.add_child(kl)
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	foot.add_theme_constant_override("separation", 10)
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	foot.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
-	if d.get("both_sides", false): foot.add_child(_label("敌我通用", 15, Color(1, 0.6, 0.5)))
-	if synergy: foot.add_child(_label("共鸣", 15, Color(0.5, 1.0, 0.8)))
-	if d.has("note"): foot.add_child(_label("（%s）" % d["note"], 13, Color(0.6, 0.6, 0.68)))
+	var kw: Array = d.get("keywords", [])
+	if kw.size(): foot.add_child(_label("  ·  ".join(kw), 13, Color(0.62, 0.6, 0.7)))
 	cv.add_child(foot)
+	if d.get("both_sides", false):
+		var bs := UIKit.pill("敌我通用", Color(1, 0.6, 0.5), "", 13)
+		bs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cv.add_child(bs)
+	if synergy:
+		# 角上贴一颗星：和队伍 / 已有遗物的元素合拍
+		var st := UIKit.pill("共鸣", Color(0.5, 1.0, 0.8), "star", 14, true)
+		st.position = Vector2(196, -14)
+		st.rotation_degrees = 8.0
+		b.add_child(st)
 	b.tooltip_text = relic_tip(id)
 	b.pressed.connect(func():
 		Audio.sfx("ui_confirm")

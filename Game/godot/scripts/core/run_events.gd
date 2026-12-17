@@ -452,3 +452,42 @@ static func shop_mod_text(e: Dictionary) -> String:
 	if e.has("service_add"): return "%s服务价格 +%d" % [where, int(e["service_add"])]
 	if e.has("slot_remove"): return "%s少 %d 个遗物格" % [where, int(e["slot_remove"])]
 	return where
+
+## 选项的结果符号（策划案 36 §3）：从效果积木推出一排小图标，给界面在文字之前先看到"得什么、丢什么"
+## 返回 [[图标, 字, 色调], ...]，色调见 UIKit.GLYPH_COL
+static func option_glyphs(o: Dictionary) -> Array:
+	var out := []
+	var seen := {}
+	for e in o.get("effects", []):
+		var g: Array = []
+		match str(e.get("op", "")):
+			"gold":
+				if e.has("per_run"): g = ["coin", "？", "gold"]
+				else:
+					var v := int(e.get("v", 0))
+					g = ["coin", "%+d" % v, "gold" if v > 0 else "bad"] if v != 0 else []
+			"calm":
+				var v := int(e.get("v", 0))
+				g = ["calm", "%+d" % v, "good" if v > 0 else "bad"]
+			"calm_set": g = ["calm", "=%d" % int(e.get("v", 0)), "good"]
+			"relic":
+				var tier := str(e.get("tier", ""))
+				var t := str(Relics.RARITY_NAME.get(tier, "遗物")) if tier != "" else "遗物"
+				if int(e.get("choices", 1)) > 1: t += " %d 选 1" % int(e["choices"])
+				g = ["chest", t, "plum"]
+			"relic_trade": g = ["chest", "以物换物", "plum"]
+			"scar": g = ["crack", "伤痕", "bad"]
+			"heal_scars": g = ["bandaid", "伤痕愈合", "good"]
+			"bench": g = ["stop", "缺阵", "bad"]
+			"next_battle": g = ["claw", "下一场有变", "dim"]
+			"boss_battle", "chain": g = ["crown", "首领战有变", "dim"]
+			"shop_mod": g = ["shop", "商店", "dim"]
+			"story": g = ["moon", "往事", "good"]
+			"bond": g = ["love", "羁绊", "good"]
+			"bond_change": g = ["rival", "关系改变", "dim"]
+			"xp": g = ["star", "+%d 经验" % int(e.get("v", 1)), "good"]
+			"recruit": g = ["volunteer", "新伙伴", "good"]
+		if g.is_empty() or seen.has(g[1]): continue
+		seen[g[1]] = true
+		out.append(g)
+	return out
