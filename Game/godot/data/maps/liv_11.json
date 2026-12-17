@@ -1,0 +1,118 @@
+{
+ "schema": 2,
+ "id": "liv_11",
+ "room": "",
+ "room_type": "living",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "茶几正中间",
+ "sub": "电视开着，雪花照亮了茶几。两台电视的屏幕都对着你们——从哪一台里都可能钻出东西来。",
+ "music_base": 1,
+ "formation": "center",
+ "map": [
+  "##.S..##",
+  "#......#",
+  "T......#",
+  "S..PP...",
+  "...PP..S",
+  "#......T",
+  "#......#",
+  "##..S.##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   5,
+   0
+  ]
+ ],
+ "goal": "survive",
+ "rounds": 5,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "devices": {
+  "0,2": {
+   "face": [
+    1,
+    0
+   ]
+  },
+  "7,5": {
+   "face": [
+    -1,
+    0
+   ]
+  }
+ }
+}
