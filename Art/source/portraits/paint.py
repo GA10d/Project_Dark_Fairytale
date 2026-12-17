@@ -6,6 +6,8 @@
   python3 Art/source/portraits/paint.py [kinds]        # 需要 pip install opencv-contrib-python-headless numpy pillow
 输出 Game/godot/assets/portraits/<kind>.png（627×627，和 guardians.png 的一格一样大）。--sheet <path> 另存一张对照图。
 同样的输入出同样的图（随机数按 kind 固定种子）。
+注意（2026-12-17）：这 8 只现在用的是店主给的新头像（原图在 Art/concept/guardians2/，游戏里是 640×640 缩小版），
+再跑这个脚本会覆盖它们；新怪物要用这个脚本时只跑它自己的 kind。
 """
 import sys, os, math, random
 import numpy as np
