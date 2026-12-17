@@ -49,7 +49,7 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 169, "遗物池应为 169 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 26 故障 10 件 + 27 地下室 8 件 + 28 客厅 8 件进池以后），实际 %d" % ids.size())
+	ok(ids.size() == 169, "遗物池应为 169 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 26 故障 10 件 + 27 地下室 8 件 + 29 客厅 8 件进池以后），实际 %d" % ids.size())
 	var want := {"common": 49, "rare": 42, "legendary": 14, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4, "glitch": 10}
 	var got := {}
 	for id in ids:
@@ -1231,7 +1231,7 @@ func test_new_element_relics() -> void:
 	ok(z.pos == Vector2i(3, 1), "风铃：风攻推 2 格，实际 %s" % z.pos)
 	ok(Relics.eligible("r_wind_chime", [], ["wind01"]), "风铃：带了风系怪物进池")
 
-# ---------------------------------------------------------------- 客厅（策划案 28 §9）
+# ---------------------------------------------------------------- 客厅（策划案 29 §9）
 func _tv_pair(s: GState, a: Vector2i, fa: Vector2i, b: Vector2i, fb: Vector2i) -> Array:
 	var t1 := s.add_unit("tv", "target", a); t1.facing = fa
 	var t2 := s.add_unit("tv", "target", b); t2.facing = fb

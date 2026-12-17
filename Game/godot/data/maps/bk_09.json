@@ -1,0 +1,100 @@
+{
+ "schema": 2,
+ "id": "bk_09",
+ "room": "",
+ "room_type": "backyard",
+ "scene": "backyard",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "晾衣架下",
+ "sub": "床单在风里鼓起来又落下。每一张后面都可能藏着东西。",
+ "music_base": 2,
+ "formation": "center",
+ "map": [
+  "##.S..##",
+  "#u.^^.u#",
+  ".^....^.",
+  "S..PP.u.",
+  ".u.PP..S",
+  ".^....^.",
+  "#u.^^.u#",
+  "##..S.##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 4
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    0
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    7
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

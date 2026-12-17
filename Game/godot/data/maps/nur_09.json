@@ -1,0 +1,104 @@
+{
+ "schema": 2,
+ "id": "nur_09",
+ "room": "",
+ "room_type": "nursery",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "地毯中间的圈",
+ "sub": "孩子用蜡笔在地毯正中画了一个圈，说圈里是安全的。东西从床底、衣柜、门缝一起爬出来。",
+ "music_base": 2,
+ "formation": "center",
+ "map": [
+  "#..S...#",
+  ".,\"..\",.",
+  ".\".,,.\".",
+  "S..PP..,",
+  ",..PP..S",
+  ".\".,,.\".",
+  ".,\"..\",.",
+  "#...S..#"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 4
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   5,
+   0
+  ]
+ ],
+ "goal": "survive",
+ "rounds": 4,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}
