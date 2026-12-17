@@ -26,6 +26,7 @@ func go() -> void:
 	test_replay()
 	test_files()
 	await test_resume_scene()
+	await test_resume_deploy()
 	RunSave.clear()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE))
 	print("RUN_SAVE_RESULT ", "FAIL %d" % fails if fails else "PASS")
@@ -164,6 +165,7 @@ func test_resume_scene() -> void:
 	var L := Expedition.level_of(run.card, run)
 	var sim := BattleSim.new(L, party, run.relics, bseed, los, run.room_index)
 	sim.recording = true
+	check(sim.deploy(Deploy.bot_plan(sim.s, L)), "开打前布阵（27）")
 	sim.open()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
@@ -172,7 +174,7 @@ func test_resume_scene() -> void:
 	sim.bot_turn(0.0, rng)
 	run.party = party
 	Meta.note_battle(party)
-	RunSave.save(run.to_dict(), Meta.run, {"heroes": party, "loadouts": los, "seed": bseed, "seed_i": run.room_index, "log": sim.actions})
+	RunSave.save(run.to_dict(), Meta.run, {"heroes": party, "loadouts": los, "seed": bseed, "seed_i": run.room_index, "deploy": sim.placed, "log": sim.actions})
 	# 退出游戏
 	Meta.run = {}
 	RunState.current = null
@@ -184,10 +186,56 @@ func test_resume_scene() -> void:
 	var game = tree.current_scene
 	check(game.s != null and _fp(game.s) == _fp(sim.s), "战斗场景回放到最后一次操作之后")
 	check(game.phase == "player" or game.over, "回到我方回合（%s）" % game.phase)
-	check(RunState.current.calm == 5 - int(sim.s.stats.get("hero_downs", 0)), "倒地的安稳度回放时重新扣（不多扣）")
+	# 这一场在回放里已经打完的（赢了 / 全倒），结算会再动安稳度，不比
+	check(sim.result != "" or RunState.current.calm == 5 - int(sim.s.stats.get("hero_downs", 0)), "倒地的安稳度回放时重新扣（不多扣）")
 	# 自动玩家可能在这两回合里就赢了（地图 / 敌人池换过以后），赢了以后的操作不再回放，日志会短一截
 	check(game.battle_log.size() == sim.actions.size() or sim.result != "", "继续记日志（%d / %d）" % [game.battle_log.size(), sim.actions.size()])
 	# 放弃：结算，删存档
 	Meta.end_run("abandon")
 	await tree.scene_changed
 	check(not RunSave.exists(), "放弃以后删掉局内存档")
+
+## 布阵摆到一半退出（存档里有这一场、没有站位、没有操作）：读档回到布阵；点开战以后站位存进存档（27）
+func test_resume_deploy() -> void:
+	var tree := get_tree()
+	Meta.profile = Profile.create(PROFILE)
+	Meta.profile.runs_done = 2
+	var team: Array = Meta.profile.kinds()
+	var lo := {}
+	for k in team: lo[k] = Meta.profile.loadout(k)
+	Meta.start_run(team, lo)
+	var run := RunState.current
+	Expedition.choose_door(run, 0)
+	Expedition.choose_card(run, 0)
+	var party: Array = team.slice(0, 3)
+	var los := {}
+	for k in party: los[k] = Meta.battle_loadout(k)
+	var bseed := run.battle_seed(run.room_index * 16 + run.node_index)
+	run.party = party
+	Meta.note_battle(party)
+	RunSave.save(run.to_dict(), Meta.run, {"heroes": party, "loadouts": los, "seed": bseed, "seed_i": run.room_index, "log": []})
+	Meta.run = {}
+	RunState.current = null
+	tree.current_scene = null
+	check(Meta.resume(), "读档成功（布阵中）")
+	await tree.scene_changed
+	var game = tree.current_scene
+	for i in 120:
+		if game.phase == "deploy": break
+		await tree.create_timer(0.1).timeout
+	check(game.phase == "deploy", "回到布阵（%s）" % game.phase)
+	check(Meta.run["members"][party[0]]["battles"] == 1, "回到布阵不重复记出场")
+	var h = game.s.alive_units("hero")[0]
+	var z: Array = game.deploy_zone
+	var dest: Vector2i = z.filter(func(c): return game.s.unit_at(c) == null)[0]
+	game._deploy_move(h, dest)
+	game._end_turn()
+	for i in 120:
+		if game.phase == "player" or game.over: break
+		await tree.create_timer(0.1).timeout
+	check(game.phase == "player", "开战以后到我方回合")
+	var d := RunSave.load_save()
+	var dep: Dictionary = d.get("battle", {}).get("deploy", {})
+	check(dep.get(h.kind, Vector2i(-1, -1)) == dest, "站位存进了存档：%s" % [dep])
+	Meta.end_run("abandon")
+	await tree.scene_changed

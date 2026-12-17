@@ -9,6 +9,7 @@ var L: Dictionary
 var result := ""          # win / lose / ""（还在打）
 var recording := false    # 记下操作（测试局内存档的回放用，格式同 main.gd 的 _log）
 var actions: Array = []
+var placed := {}          # 开打前摆好的站位 {种类: 格子}（27；空 = 地图默认 / 突袭打散）
 
 ## seed_i：Levels.build_from 的第 3 个参数（障碍外观），读档回放时要和当时一样
 func _init(level: Dictionary, heroes: Array, relics := [], battle_seed := 0, loadouts := {}, seed_i := 0) -> void:
@@ -17,6 +18,13 @@ func _init(level: Dictionary, heroes: Array, relics := [], battle_seed := 0, loa
 	for u in s.alive_units("hero"):
 		if loadouts.has(u.kind): u.loadout = loadouts[u.kind]
 	flow = Flow.new(s, L)
+
+## 开打前布阵（27）：按 {种类: 格子} 摆好；要在 open() 之前调用。不合法的整组不摆，返回 false
+func deploy(placement: Dictionary) -> bool:
+	if placement.is_empty(): return true
+	var ok := Deploy.apply(s, L, placement)
+	if ok: placed = Deploy.placement_of(s)
+	return ok
 
 ## 开场：遗物开战触发器 → 敌人原地宣告 → 开场之后 → 排第一波增援 → 第一个我方回合
 func open() -> void:
@@ -123,7 +131,9 @@ func _terraform_goal() -> Dictionary:
 	return {"mode": L.get("mode", "clear"), "ground": L.get("ground", []), "need": L.get("need", 1), "zone_cells": L.get("zone_cells", [])}
 
 ## 自动打完一整场（最多 max_rounds 轮，超时算输）
-func bot_play(noise := 0.0, rng: RandomNumberGenerator = null, max_rounds := 12) -> String:
+## 能布阵的战斗先按 Deploy.bot_plan 摆好（auto_deploy = false 时用地图默认站位）
+func bot_play(noise := 0.0, rng: RandomNumberGenerator = null, max_rounds := 12, auto_deploy := true) -> String:
+	if auto_deploy: deploy(Deploy.bot_plan(s, L))
 	open()
 	for i in max_rounds:
 		if result != "": break

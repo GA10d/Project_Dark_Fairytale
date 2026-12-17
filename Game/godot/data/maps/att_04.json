@@ -1,0 +1,104 @@
+{
+ "schema": 2,
+ "id": "att_04",
+ "room": "",
+ "room_type": "attic",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "旧床垫上",
+ "sub": "阁楼正中一张旧床垫，四周的纸箱后面都是眼睛。",
+ "music_base": 2,
+ "formation": "center",
+ "map": [
+  "#%.S..%#",
+  "%..#...%",
+  "..x..x..",
+  "S#.PP...",
+  "...PP.#S",
+  "..x..x..",
+  "%...#..%",
+  "#%..S.%#"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    5
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   5,
+   0
+  ]
+ ],
+ "goal": "survive",
+ "rounds": 5,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

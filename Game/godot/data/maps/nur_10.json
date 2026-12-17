@@ -1,0 +1,100 @@
+{
+ "schema": 2,
+ "id": "nur_10",
+ "room": "",
+ "room_type": "nursery",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "积木围城",
+ "sub": "玻璃球摆在积木城堡正中。怪物们围着它站一圈，敌人从四面八方来推城墙。",
+ "music_base": 2,
+ "formation": "center",
+ "map": [
+  "##.S..##",
+  "#.,..x.#",
+  "S.\"..\"..",
+  "..PPP.,.",
+  ".,PGP..S",
+  "..PPP.,.",
+  "#.x..\".#",
+  "##..S.##"
+ ],
+ "goals": [
+  {
+   "type": "guard",
+   "rounds": 5
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    7
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "guard",
+ "rounds": 5,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

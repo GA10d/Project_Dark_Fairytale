@@ -415,6 +415,8 @@ static func mod_text(m: Dictionary) -> String:
 			return "附加目标奖励 ×%d" % int(m.get("v", 2))
 		"boss_boost":
 			return "首领血量 +%d" % int(m.get("hp", 1))
+		"formation":
+			return Deploy.text(str(m.get("v", "line")))
 	return m["op"]
 
 ## 规则参数的一句话（data/battle_mods.json 的 params）

@@ -1,0 +1,99 @@
+{
+ "schema": 2,
+ "id": "kit_11",
+ "room": "",
+ "room_type": "kitchen",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "椅子腿森林",
+ "sub": "大家躲进餐桌底下。椅子腿之间全是缝，到处都能钻进来。",
+ "music_base": 2,
+ "formation": "center",
+ "map": [
+  "#.S..S.#",
+  "..#..#..",
+  ".#,,,,#.",
+  "S.,PPP,.",
+  "..,PPP,S",
+  ".#,,,,#.",
+  "..#..#..",
+  "#.S..S.#"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 4
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    0,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    6
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}
