@@ -362,8 +362,10 @@ func _show_move() -> void:
 		reach = Rules.new(s).reachable(u)
 		board.mark("move", reach.keys(), Color(0.35, 0.6, 1.0), 0, 0.7)
 
+## 战斗里显示和使用的技能：带上遗物、强化和升级改过的数值（Rules.mod_skill）
 func _skills_of(u) -> Array:
-	return Bot.skills_of(u)
+	var r := Rules.new(s)
+	return Bot.skills_of(u).map(func(x): return r.mod_skill(x))
 
 func _refresh_hud() -> void:
 	if s == null: return
@@ -377,8 +379,11 @@ func _refresh_hud() -> void:
 		for sk in _skills_of(u):
 			var cost := int(sk.get("costAmount", 0)) if sk.get("cost") == "心力" else 0
 			var dmg := "+".join(Data.hits_of(sk).map(func(x): return str(x)))
-			var tipt := "[b]%s[/b]   [color=#ff8899]%s[/color]\n[color=#aaaab8]%s[/color]" % [sk["name"], "◆".repeat(cost), sk.get("effect", "")]
-			list.append({"name": sk["name"], "icon": UIKit.skill_icon(sk) if UIKit.skill_icon(sk) != "self" else "area", "col": col, "cost": cost,
+			var badge := SkillUps.badge(sk)
+			var tipt := "[b]%s%s[/b]   [color=#ff8899]%s[/color]\n[color=#aaaab8]%s[/color]" % [sk["name"], badge, "◆".repeat(cost), sk.get("effect", "")]
+			var lvt := SkillUps.describe(u.kind, sk)
+			if lvt != "": tipt += "\n[color=#ffd27a]%s[/color]" % lvt
+			list.append({"name": sk["name"] + badge, "icon": UIKit.skill_icon(sk) if UIKit.skill_icon(sk) != "self" else "area", "col": col, "cost": cost,
 				"usable": phase == "player" and not u.acted and r.skill_usable(u, sk), "active": sel_skill.get("id") == sk.get("id"),
 				"basic": sk.get("kind") == "普攻", "tip": tipt})
 	hud.set_skills(list)

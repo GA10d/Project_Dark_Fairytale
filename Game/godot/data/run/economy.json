@@ -22,7 +22,7 @@
   "calm_price": 40,
   "calm_step": 20,
   "calm_per_shop": 2,
-  "bandage_price": 25,
+  "bandage_price": 25, "respec_price": 30,
   "refresh_price": 15,
   "refresh_step": 10,
   "sell": {"common": 15, "rare": 25, "legendary": 40, "exclusive": 25, "resonance": 30}

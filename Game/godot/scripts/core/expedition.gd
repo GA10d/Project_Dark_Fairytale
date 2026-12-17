@@ -812,6 +812,12 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 	if run != null:
 		L["bonds"] = run.bonds.duplicate(true)       # 羁绊、请战（21）：上场的怪物定了以后在 Levels.build_from 里生效
 		L["volunteer"] = Bonds.volunteer(run)
+		# 技能强化和升级（23）：和遗物改技能同一条路（patch_skill）
+		var ups := SkillUps.ops(run)
+		if ups.size():
+			var ops: Array = L["ops"].duplicate()
+			for op in ups: ops.append(["skill_up", op])
+			L["ops"] = ops
 	return L
 
 ## 每只怪物开局的改动：{kind 或 "*": {max_hp, hp, shield, burn, wet, poison}}

@@ -1,0 +1,658 @@
+{
+ "_doc": "技能强化和升级（14 §5.5、策划案 23、R17、D91）。按技能名（全游戏唯一）。boost = 升级三选一的'强化'卡：{mod, n, cap（一局最多强化几次，默认 boost_cap）, text（不写就按修饰词自动生成）}；写 {} = 这个技能不能强化。up = '升级'卡：{name（新形态名）, mods（修饰词 → 数值）, text}，每个技能一局 1 次。修饰词：dmg 伤害、hits 元素多叠层数、cost 心力减少、range 射程、fx_n 效果积木数值（n / poison / rooted / burn / chill）、push_dist 推更远、widen 两头加宽、broad 直线变 3 格宽、extend 往前延长、square 3×3、cross 落点十字、shield_self 出手后自己护盾、move_after 先走后打的打完还能走几格。表里没有的技能（新怪物）自动推一个强化（伤害 > 元素层数 > 心力 ≥ 2 > 效果数值），没有升级。被动不强化也不升级。数值都是粗调，等店主和朋友细调。",
+ "boost_cap": 2,
+ "skills": {
+  "火蛾": {
+   "boost": {
+    "mod": "hits",
+    "n": 1
+   },
+   "up": {
+    "name": "火蛾群",
+    "mods": {
+     "cross": 1
+    }
+   }
+  },
+  "吸火": {
+   "boost": {
+    "mod": "cost",
+    "n": 1
+   },
+   "up": {
+    "name": "饱餐",
+    "mods": {
+     "move_after": 2
+    }
+   }
+  },
+  "扑火": {
+   "boost": {
+    "mod": "dmg",
+    "n": 1
+   },
+   "up": {
+    "name": "火旋",
+    "mods": {
+     "shield_self": 1
+    }
+   }
+  },
+  "爆燃": {
+   "boost": {
+    "mod": "cost",
+    "n": 1
+   },
+   "up": {
+    "name": "烈焰",
+    "mods": {
+     "fx_n": 1
+    },
+    "text": "燃烧 ×3（原来 ×2）"
+   }
+  },
+  "重击": {
+   "boost": {
+    "mod": "dmg",
+    "n": 1
+   },
+   "up": {
+    "name": "一击脱离",
+    "mods": {
+     "move_after": 2
+    }
+   }
+  },
+  "恐惧": {
+   "boost": {},
+   "up": {
+    "name": "壮胆",
+    "mods": {
+     "shield_self": 1
+    }
+   }
+  },
+  "垂灯": {
+   "boost": {
+    "mod": "range",
+    "n": 1
+   },
+   "up": {
+    "name": "提灯走",
+    "mods": {
+     "move_after": 2
+    }
+   }
+  },
+  "趋光": {
+   "boost": {},
+   "up": {
+    "name": "飞蛾扑火",
+    "mods": {
+     "cost": 1
+    },
+    "text": "不再花心力"
+   }
+  },
+  "低语": {
+   "boost": {
+    "mod": "hits",
+    "n": 1
+   },
+   "up": {
+    "name": "窃窃私语",
+    "mods": {
+     "cross": 1
+    }
+   }
+  },
+  "众口": {
+   "boost": {},
+   "up": {
+    "name": "不用开口",
+    "mods": {
+     "cost": 1
+    },
+    "text": "不再花心力"
+   }
+  },
+  "众口同声": {
+   "boost": {
+    "mod": "cost",
+    "n": 1
+   },
+   "up": {
+    "name": "齐声",
+    "mods": {
+     "fx_n": 1
+    },
+    "text": "中毒的敌人各 +3 层（原来 +2）"
+   }
+  },
+  "毒气喷发": {
+   "boost": {
+    "mod": "hits",
+    "n": 1
+   },
+   "up": {
+    "name": "毒雾护身",
+    "mods": {
+     "shield_self": 1
+    }
+   }
+  },
+  "吐息": {
+   "boost": {
+    "mod": "range",
+    "n": 1
+   },
+   "up": {
+    "name": "边吐边走",
+    "mods": {
+     "move_after": 2
+    }
+   }
+  },
+  "传话": {
+   "boost": {},
+   "up": {
+    "name": "顺口一提",
+    "mods": {
+     "cost": 1
+    },
+    "text": "不再花心力"
+   }
+  },
+  "咽下": {
+   "boost": {},
+   "up": {
+    "name": "囫囵吞",
+    "mods": {
+     "cost": 1
+    },
+    "text": "不再花心力"
+   }
+  },
+  "封口": {
+   "boost": {
+    "mod": "range",
+    "n": 1
+   },
+   "up": {
+    "name": "封十字",
+    "mods": {
+     "cross": 1
+    }
+   }
+  },
+  "水弹": {
+   "boost": {
+    "mod": "dmg",
+    "n": 1
+   },
+   "up": {
+    "name": "水花",
+    "mods": {
+     "cross": 1
+    }
+   }
+  },
+  "泼洒": {
+   "boost": {
+    "mod": "dmg",
+    "n": 1
+   },
+   "up": {
+    "name": "泼一大片",
+    "mods": {
+     "broad": 1
+    }
+   }
+  },
+  "漩涡": {
+   "boost": {
+    "mod": "cost",
+    "n": 1
+   },
+   "up": {
+    "name": "深涡",
+    "mods": {
+     "dmg": 1
+    }
+   }
+  },
+  "冲浪": {
+   "boost": {
+    "mod": "dmg",
+    "n": 1
+   },
+   "up": {
+    "name": "回浪",
+    "mods": {
+     "move_after": 2
+    }
+   }
+  },
+  "拍打": {
+   "boost": {
+    "mod": "range",
+    "n": 1
+   },
+   "up": {
+    "name": "落地水盾",
+    "mods": {
+     "shield_self": 2
+    }
+   }
+  },
+  "触须": {
+   "boost": {
+    "mod": "range",
+    "n": 1
+   },
+   "up": {
+    "name": "缩回去",
+    "mods": {
+     "move_after": 2
+    }
+   }
+  },
+  "雨幕": {
+   "boost": {
+    "mod": "cost",
+    "n": 1
+   },
+   "up": {
+    "name": "大雨幕",
+    "mods": {
+     "broad": 1
+    }
+   }
+  },
+  "冻雨": {
+   "boost": {
+    "mod": "hits",
+    "n": 1
+   },
+   "up": {
+    "name": "细雨",
+    "mods": {
+     "cost": 1
+    },
+    "text": "不再花心力"
+   }
+  },
+  "触电": {
+   "boost": {
+    "mod": "dmg",
+    "n": 1
+   },
+   "up": {
+    "name": "电完就跑",
+    "mods": {
+     "move_after": 2
+    }
+   }
+  },
+  "积雨云": {
+   "boost": {
+    "mod": "range",
+    "n": 1
+   },
+   "up": {
+    "name": "满天乌云",
+    "mods": {
+     "square": 1
+    }
+   }
+  },
+  "雷暴": {
+   "boost": {
+    "mod": "cost",
+    "n": 1
+   },
+   "up": {
+    "name": "惊雷",
+    "mods": {
+     "dmg": 1
+    }
+   }
+  },
+  "放电": {
+   "boost": {
+    "mod": "dmg",
+    "n": 1
+   },
+   "up": {
+    "name": "绝缘外壳",
+    "mods": {
+     "shield_self": 1
+    }
+   }
+  },
+  "引雷": {
+   "boost": {
+    "mod": "dmg",
+    "n": 1
+   },
+   "up": {
+    "name": "雷落十字",
+    "mods": {
+     "cross": 1
+    }
+   }
+  },
+  "啸叫": {
+   "boost": {},
+   "up": {
+    "name": "尖叫逃跑",
+    "mods": {
+     "move_after": 2
+    }
+   }
+  },
+  "牵云": {
+   "boost": {},
+   "up": {
+    "name": "顺手一牵",
+    "mods": {
+     "cost": 1
+    },
+    "text": "不再花心力"
+   }
+  },
+  "飘雪": {
+   "boost": {
+    "mod": "hits",
+    "n": 1
+   },
+   "up": {
+    "name": "雪片",
+    "mods": {
+     "cross": 1
+    }
+   }
+  },
+  "冰锥": {
+   "boost": {
+    "mod": "dmg",
+    "n": 1
+   },
+   "up": {
+    "name": "冰柱",
+    "mods": {
+     "cost": 1
+    },
+    "text": "不再花心力"
+   }
+  },
+  "抖雪": {
+   "boost": {
+    "mod": "hits",
+    "n": 1
+   },
+   "up": {
+    "name": "雪壳",
+    "mods": {
+     "shield_self": 1
+    }
+   }
+  },
+  "碎冰": {
+   "boost": {
+    "mod": "dmg",
+    "n": 1
+   },
+   "up": {
+    "name": "滑开",
+    "mods": {
+     "move_after": 2
+    }
+   }
+  },
+  "冰道": {
+   "boost": {
+    "mod": "cost",
+    "n": 1
+   },
+   "up": {
+    "name": "长冰道",
+    "mods": {
+     "extend": 1
+    }
+   }
+  },
+  "寒潮": {
+   "boost": {
+    "mod": "cost",
+    "n": 1
+   },
+   "up": {
+    "name": "宽寒潮",
+    "mods": {
+     "broad": 1
+    }
+   }
+  },
+  "滴蜡": {
+   "boost": {
+    "mod": "hits",
+    "n": 1
+   },
+   "up": {
+    "name": "蜡雨",
+    "mods": {
+     "cross": 1
+    }
+   }
+  },
+  "蜡墙": {
+   "boost": {
+    "mod": "range",
+    "n": 1
+   },
+   "up": {
+    "name": "长蜡墙",
+    "mods": {
+     "widen": 1
+    }
+   }
+  },
+  "点芯": {
+   "boost": {
+    "mod": "range",
+    "n": 1
+   },
+   "up": {
+    "name": "点完就走",
+    "mods": {
+     "move_after": 2
+    }
+   }
+  },
+  "蜡封": {
+   "boost": {
+    "mod": "dmg",
+    "n": 1
+   },
+   "up": {
+    "name": "随手封",
+    "mods": {
+     "cost": 1
+    },
+    "text": "不再花心力"
+   }
+  },
+  "护蜡": {
+   "boost": {
+    "mod": "fx_n",
+    "n": 1,
+    "text": "护盾 +1"
+   },
+   "up": {
+    "name": "蜡衣",
+    "mods": {
+     "shield_self": 1
+    },
+    "text": "护完别人，自己也 +1 护盾"
+   }
+  },
+  "蜡河": {
+   "boost": {
+    "mod": "cost",
+    "n": 1
+   },
+   "up": {
+    "name": "长蜡河",
+    "mods": {
+     "extend": 1
+    }
+   }
+  },
+  "撒种": {
+   "boost": {
+    "mod": "dmg",
+    "n": 1
+   },
+   "up": {
+    "name": "撒一把",
+    "mods": {
+     "cross": 1
+    }
+   }
+  },
+  "藤鞭": {
+   "boost": {
+    "mod": "range",
+    "n": 1
+   },
+   "up": {
+    "name": "甩完就跑",
+    "mods": {
+     "move_after": 2
+    }
+   }
+  },
+  "荆棘丛": {
+   "boost": {
+    "mod": "range",
+    "n": 1
+   },
+   "up": {
+    "name": "荆棘方阵",
+    "mods": {
+     "square": 1
+    }
+   }
+  },
+  "疯长": {
+   "boost": {},
+   "up": {
+    "name": "一夜疯长",
+    "mods": {
+     "cost": 1
+    },
+    "text": "不再花心力"
+   }
+  },
+  "缠根": {
+   "boost": {
+    "mod": "fx_n",
+    "n": 1,
+    "text": "定身多 1 回合"
+   },
+   "up": {
+    "name": "随手一缠",
+    "mods": {
+     "cost": 1
+    },
+    "text": "不再花心力"
+   }
+  },
+  "结籽": {
+   "boost": {},
+   "up": {
+    "name": "籽壳",
+    "mods": {
+     "shield_self": 1
+    }
+   }
+  },
+  "一口气": {
+   "boost": {
+    "mod": "range",
+    "n": 1
+   },
+   "up": {
+    "name": "长长一口气",
+    "mods": {
+     "push_dist": 1
+    }
+   }
+  },
+  "旋风": {
+   "boost": {
+    "mod": "cost",
+    "n": 1
+   },
+   "up": {
+    "name": "大旋风",
+    "mods": {
+     "push_dist": 1
+    }
+   }
+  },
+  "顺风": {
+   "boost": {
+    "mod": "fx_n",
+    "n": 1,
+    "text": "多推 1 格"
+   },
+   "up": {
+    "name": "借风",
+    "mods": {
+     "shield_self": 1
+    }
+   }
+  },
+  "卷走": {
+   "boost": {
+    "mod": "fx_n",
+    "n": 1,
+    "text": "多卷 1 格"
+   },
+   "up": {
+    "name": "顺手卷",
+    "mods": {
+     "cost": 1
+    },
+    "text": "不再花心力"
+   }
+  },
+  "狂风": {
+   "boost": {
+    "mod": "cost",
+    "n": 1
+   },
+   "up": {
+    "name": "飓风",
+    "mods": {
+     "push_dist": 1
+    }
+   }
+  },
+  "吹散": {
+   "boost": {
+    "mod": "fx_n",
+    "n": 1,
+    "text": "多吹 1 格"
+   },
+   "up": {
+    "name": "吹完就飘",
+    "mods": {
+     "move_after": 2
+    }
+   }
+  }
+ }
+}

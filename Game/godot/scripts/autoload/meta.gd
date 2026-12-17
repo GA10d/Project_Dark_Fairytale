@@ -46,6 +46,7 @@ func start_run(team: Array, loadouts: Dictionary) -> void:
 	RunSave.clear()
 	var spare := profile.kinds().filter(func(k): return not team.has(k))
 	Expedition.begin(RunState.start(randi()), team, first, {"spare": spare, "last_run": profile.last_result})     # 这一局的种子、遗物、金钱、安稳度、门（13、14）
+	RunState.current.loadouts = loadouts.duplicate(true)     # 升级卡从携带的技能里抽（23）
 
 ## 一局中途加入的怪物（事件招募）：用它的当前预设
 func join_run(kind: String) -> void:
@@ -54,6 +55,7 @@ func join_run(kind: String) -> void:
 	var m := profile.member(kind)
 	var ps: Array = m.get("presets", [])
 	run["loadouts"][kind] = ps[int(m.get("active_preset", 0))]["skills"].duplicate() if ps.size() else Profile.starter_ids(kind)
+	if RunState.current: RunState.current.loadouts[kind] = run["loadouts"][kind].duplicate()
 	run["members"][kind] = {"battles": 0, "downs": 0, "hand_kills": 0}
 
 ## 有没有没走完的一局（安全屋里问要不要继续）

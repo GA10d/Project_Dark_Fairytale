@@ -234,13 +234,35 @@ static func add_xp(run: RunState, k: String, g: int) -> Array:
 	for lv in range(before + 1, after + 1):
 		run.level[k] = lv
 		lines.append(["star", "%s 升到 %d 级" % [_name(k), lv], "good"])
-		var ids := levelup_choices(run, k)
+		var ids := levelup_choices(run, k, lv)
 		if ids.size(): run.pending.append({"kind": "levelup", "unit": k, "ids": ids, "level": lv,
 			"title": "%s 升到 %d 级" % [_name(k), lv], "sub": "选一项，这一局一直有效"})
 	return lines
 
-## 升级可选的属性（没到上限的）。按 data 的顺序
-static func levelup_choices(run: RunState, kind: String) -> Array:
+## 升级三选一（14 §5.5、23）：强化卡（随机 1 个还能强化的携带技能）、升级卡（随机 1 个还没升级的携带技能，
+## 没有就换成第二张强化）、属性卡（随机 1 项没到上限的属性）。种子 levelup/{怪物}/{等级}，读档不变。
+## id：属性直接写属性名（hp / move / shield），技能写 boost:技能名 / up:技能名。一张都凑不出来就只给属性。
+static func levelup_choices(run: RunState, kind: String, lv := 0) -> Array:
+	var r := RunSeed.rng(run.seed_value, "levelup/%s/%d" % [kind, lv if lv > 0 else level(run, kind)])
+	var out := []
+	var boosts := SkillUps.boostable(run, kind)
+	var ups := SkillUps.upgradable(run, kind)
+	if boosts.size():
+		var i := r.randi_range(0, boosts.size() - 1)
+		out.append("boost:" + boosts[i])
+		boosts.remove_at(i)
+	if ups.size(): out.append("up:" + ups[r.randi_range(0, ups.size() - 1)])
+	elif boosts.size(): out.append("boost:" + boosts[r.randi_range(0, boosts.size() - 1)])
+	var stats := stat_choices(run, kind)
+	if stats.size():
+		if out.size() >= 2: out.append(stats[r.randi_range(0, stats.size() - 1)])
+		else:
+			RunSeed.shuffle(r, stats)
+			out.append_array(stats.slice(0, 3 - out.size()))
+	return out
+
+## 没到上限的属性（按数据的顺序）
+static func stat_choices(run: RunState, kind: String) -> Array:
 	var st: Dictionary = run.lv_stats.get(kind, {})
 	var out := []
 	for id in xp_cfg().get("stats", {}):
@@ -248,12 +270,53 @@ static func levelup_choices(run: RunState, kind: String) -> Array:
 		if int(st.get(id, 0)) < int(stat_def(id).get("cap", 1)): out.append(id)
 	return out
 
+## 升级卡的显示：{kind: stat / boost / up, name, text, skill}
+static func choice_info(id: String) -> Dictionary:
+	if id.begins_with("boost:") or id.begins_with("up:"):
+		var what := id.get_slice(":", 0)
+		var nm := id.substr(what.length() + 1)
+		var sk := _skill_by_name(nm)
+		if what == "boost":
+			var b := SkillUps.boost_of(sk)
+			return {"kind": "boost", "skill": nm, "name": "强化 · %s" % nm, "text": b.get("text", "")}
+		var u := SkillUps.up_of(sk)
+		return {"kind": "up", "skill": nm, "name": "升级 · %s" % nm, "sub": str(u.get("name", "")), "text": u.get("text", "")}
+	var sd := stat_def(id)
+	return {"kind": "stat", "name": sd.get("name", id), "text": sd.get("text", "")}
+
+static func _skill_by_name(nm: String) -> Dictionary:
+	for k in Data.units:
+		var s := Data.skill(k, nm, true)
+		if not s.is_empty(): return s
+	return {}
+
 static func take_levelup(run: RunState, p: Dictionary, id: String) -> void:
 	if id == "" or not p.get("ids", []).has(id): return
 	var k: String = p["unit"]
+	_apply_pick(run, k, id, 1)
+	run.lv_hist.append({"unit": k, "level": int(p.get("level", 0)), "ids": p["ids"].duplicate(), "pick": id,
+		"title": p.get("title", ""), "sub": p.get("sub", "")})
+
+static func _apply_pick(run: RunState, k: String, id: String, sign: int) -> void:
+	if id.begins_with("boost:") or id.begins_with("up:"):
+		var what := id.get_slice(":", 0)
+		var nm := id.substr(what.length() + 1)
+		if sign > 0: SkillUps.take(run, k, nm, what)
+		else: SkillUps.untake(run, k, nm, what)
+		return
 	var st: Dictionary = run.lv_stats.get(k, {})
-	st[id] = int(st.get(id, 0)) + 1
+	st[id] = int(st.get(id, 0)) + sign
+	if int(st[id]) <= 0: st.erase(id)
 	run.lv_stats[k] = st
+
+## 商店"重修"（14 §5.5）：撤销最近一次升级，同一组三张卡重新排进奖励（不重新抽）
+static func respec(run: RunState) -> bool:
+	if run.lv_hist.is_empty(): return false
+	var h: Dictionary = run.lv_hist.pop_back()
+	_apply_pick(run, str(h["unit"]), str(h["pick"]), -1)
+	run.pending.push_front({"kind": "levelup", "unit": h["unit"], "ids": h["ids"].duplicate(), "level": int(h.get("level", 0)),
+		"title": str(h.get("title", "重修")), "sub": "重修：同一组三张卡，重新选一张"})
+	return true
 
 # ================================================================ 战后（Expedition.battle_done 调用）
 ## 请战的战后效果（不服输：赢了伤痕全好）；记下这一场倒下的怪物（下一场"憋着一口气"用）
