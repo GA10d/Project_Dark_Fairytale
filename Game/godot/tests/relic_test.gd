@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 77, "遗物池应为 77 件（MVP 51 + 15 的 10 件 + 17 的 8 件 + 18 的 8 件），实际 %d" % ids.size())
-	var want := {"common": 25, "rare": 22, "legendary": 8, "contract": 6, "resonance": 4, "exclusive": 8, "event": 4}
+	ok(ids.size() == 87, "遗物池应为 87 件（MVP 51 + 15 的 10 件 + 17 的 8 件 + 18 的 8 件 + 通用属性 10 件），实际 %d" % ids.size())
+	var want := {"common": 29, "rare": 26, "legendary": 10, "contract": 6, "resonance": 4, "exclusive": 8, "event": 4}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -751,3 +751,100 @@ func test_backyard_treehouse_key() -> void:
 		s.ground[Vector2i(3, 3)] = "高草"
 		Rules.new(s).dot_phase()
 		ok(h.hp == pair[1] and h2.hp == 5, "树屋的钥匙 %s：高草里回到 %d，草外不回，实际 %d / %d" % [pair[0], pair[1], h.hp, h2.hp])
+
+# ---------------------------------------------------------------- 通用属性遗物（13 §6.9）
+func test_stat_hp_move_shield() -> void:
+	for t in [[[], 0, 0, 0], [["r_warm_milk"], 1, 0, 0], [["r_birthday_cake"], 2, 0, 0], [["r_warm_milk", "r_birthday_cake"], 3, 0, 0],
+			[["r_roller_skates"], 0, 1, 0], [["r_bandaid"], 0, 0, 1]]:
+		for id in t[0]: tested[id] = true
+		var s := Levels.build(0, ["fire01", "water01", "elec01"], t[0], 5)
+		for h in s.alive_units("hero"):
+			var d := Data.unit_def(h.kind)
+			ok(h.max_hp == int(d["hp"]) + t[1] and h.hp == h.max_hp, "%s：%s 血量 %d/%d，应为 %d" % [t[0], h.kind, h.hp, h.max_hp, int(d["hp"]) + t[1]])
+			ok(h.move == int(d["move"]) + t[2], "%s：%s 移动 %d，应为 %d" % [t[0], h.kind, h.move, int(d["move"]) + t[2]])
+			ok(h.shield == t[3], "%s：%s 开场护盾 %d，应为 %d" % [t[0], h.kind, h.shield, t[3]])
+		for e in s.alive_units("enemy"):
+			ok(e.max_hp == int(Data.unit_def(e.kind)["hp"]) or e.elite or e.boss, "%s：敌人血量不变" % [t[0]])
+			ok(e.shield == 0, "%s：敌人没有护盾" % [t[0]])
+
+func test_stat_new_shoes() -> void:
+	var s := rb(["r_new_shoes"])
+	var h := s.add_unit("water01", "hero", Vector2i(3, 3))
+	var e := s.add_unit("crawler", "enemy", Vector2i(6, 6))
+	var r := Rules.new(s)
+	var ev := r.start_player_turn()
+	ok(h.move_range() == 6 and e.move_range() == 3, "新鞋子：第 1 回合我方移动 4+2，敌人不变（%d / %d）" % [h.move_range(), e.move_range()])
+	ok(has_ev(ev, "relic", "id", "r_new_shoes"), "新鞋子发遗物事件")
+	ok(h.clone().move_range() == 6, "预览克隆也带着这回合的移动")
+	r.start_player_turn()
+	ok(h.move_range() == 4, "新鞋子：第 2 回合恢复 4，实际 %d" % h.move_range())
+
+func test_stat_wool_sweater() -> void:
+	var s := rb(["r_wool_sweater"])
+	var h := s.add_unit("water01", "hero", Vector2i(3, 3))
+	var e := s.add_unit("crawler", "enemy", Vector2i(6, 6))
+	var r := Rules.new(s)
+	r.start_player_turn()
+	ok(h.shield == 0, "毛衣：第 1 回合还没有护盾")
+	var ev := r.start_player_turn()
+	ok(h.shield == 2 and e.shield == 0, "毛衣：第 2 回合我方各得 2 护盾，敌人不得（%d / %d）" % [h.shield, e.shield])
+	ok(has_ev(ev, "relic", "id", "r_wool_sweater"), "毛衣发遗物事件")
+	r.start_player_turn()
+	ok(h.shield == 2, "毛衣：第 3 回合不再给")
+
+## 水弹 1 点打 10 血的敌人：不带 9，带遗物 8
+func _hit_with(ids: Array, turn := 0, elite := false, target_side := "enemy") -> GState.GUnit:
+	var s := rb(ids)
+	s.turn_no = turn; s.phase = "player"
+	var w := s.add_unit("water01", "hero", Vector2i(3, 6))
+	var e := tough(s, "crawler", target_side, Vector2i(3, 4))
+	e.elite = elite
+	Rules.new(s).cast(w, sk("water01", "水弹"), e.pos, Vector2i(0, -1))
+	return e
+
+func test_stat_damage() -> void:
+	ok(_hit_with([]).hp == 9, "基线：水弹 1 点")
+	ok(_hit_with(["r_wooden_sword"]).hp == 8, "木剑：水弹 1+1")
+	ok(_hit_with(["r_wooden_sword"], 0, false, "hero").hp == 9, "木剑：打到队友不加")
+	ok(_hit_with(["r_grumpy"], 1).hp == 8, "起床气：第 1 回合 +1")
+	ok(_hit_with(["r_grumpy"], 2).hp == 9, "起床气：第 2 回合不加")
+	ok(_hit_with(["r_tin_soldier"]).hp == 9, "锡兵：普通敌人不加")
+	ok(_hit_with(["r_tin_soldier"], 0, true).hp == 8, "锡兵：精英 +1")
+	ok(_hit_with(["r_wooden_sword", "r_grumpy", "r_tin_soldier"], 1, true).hp == 6, "三件叠加：1+3")
+	# 电：加在潮湿翻倍之前，只加给敌人，导电到队友不加
+	for pair in [[[], 8, 9], [["r_wooden_sword"], 6, 9]]:
+		var s := rb(pair[0])
+		var el := s.add_unit("elec01", "hero", Vector2i(3, 5))
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 4)); e.wet = true
+		var h := tough(s, "fire01", "hero", Vector2i(3, 3))
+		s.ground[Vector2i(3, 4)] = "水洼"; s.ground[Vector2i(3, 3)] = "水洼"
+		var r := Rules.new(s)
+		var ev := r.cast(el, sk("elec01", "触电"), e.pos, Vector2i(0, -1))
+		ok(e.hp == pair[1] and h.hp == pair[2], "木剑 %s：触电打潮湿敌人 hp %d（应 %d），导电到队友 hp %d（应 %d）" % [pair[0], e.hp, pair[1], h.hp, pair[2]])
+		if pair[0].size(): ok(has_ev(ev, "relic", "id", "r_wooden_sword"), "木剑发遗物事件")
+	# 0 伤害的技能不加
+	var s2 := rb(["r_wooden_sword", "r_grumpy"])
+	s2.turn_no = 1; s2.phase = "player"
+	var p := s2.add_unit("poison01", "hero", Vector2i(3, 6))
+	var e2 := tough(s2, "crawler", "enemy", Vector2i(3, 5))
+	Rules.new(s2).cast(p, sk("poison01", "吐息"), e2.pos, Vector2i(0, -1))
+	ok(e2.hp == 10, "木剑 / 起床气：没有伤害的技能不加（hp %d）" % e2.hp)
+
+func test_stat_old_teddy() -> void:
+	var s := rb(["r_old_teddy"])
+	var a := s.add_unit("water01", "hero", Vector2i(3, 3))
+	var b := s.add_unit("fire01", "hero", Vector2i(5, 5))
+	var r := Rules.new(s)
+	r.damage(a, 99, "物理")
+	ok(a.alive and a.hp == 1, "旧玩偶熊：第一次倒下留 1 血（hp %d）" % a.hp)
+	ok(has_ev(r.ev, "relic", "id", "r_old_teddy"), "旧玩偶熊发遗物事件")
+	r.damage(b, 99, "物理")
+	ok(not b.alive, "旧玩偶熊：每场只救一次")
+	var s2 := rb([])
+	var c := s2.add_unit("water01", "hero", Vector2i(3, 3))
+	Rules.new(s2).damage(c, 99, "物理")
+	ok(not c.alive, "不带遗物照常倒下")
+	var s3 := rb(["r_old_teddy"])
+	var e := s3.add_unit("crawler", "enemy", Vector2i(3, 3))
+	Rules.new(s3).damage(e, 99, "物理")
+	ok(not e.alive, "旧玩偶熊不救敌人")
