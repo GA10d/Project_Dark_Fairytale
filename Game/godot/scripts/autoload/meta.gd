@@ -14,12 +14,15 @@ var profile: Profile
 var run := {}
 ## 刚结算完的一局（安全屋破晓、结算栏用）：{result, members: {kind: {sortie, unlocks, epilogues}}}
 var last_settle := {}
+## 读档时正在打的那一场（RunSave 的 battle），战斗场景开场时取走
+var resume_battle := {}
 
 func _ready() -> void:
 	var save_path := Profile.SAVE_PATH
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--profile="): save_path = a.substr(10)
 	profile = Profile.load_or_create(save_path)
+	if save_path != Profile.SAVE_PATH: RunSave.path = save_path.get_basename() + "_run.json"
 
 func in_run() -> bool:
 	return not run.is_empty()
@@ -34,6 +37,7 @@ func start_run(team: Array, loadouts: Dictionary) -> void:
 	last_settle = {}
 	profile.save()
 	var first := profile.runs_done == 0
+	RunSave.clear()
 	var spare := profile.kinds().filter(func(k): return not team.has(k))
 	Expedition.begin(RunState.start(randi()), team, first, {"spare": spare, "last_run": profile.last_result})     # 这一局的种子、遗物、金钱、安稳度、门（13、14）
 
@@ -45,6 +49,30 @@ func join_run(kind: String) -> void:
 	var ps: Array = m.get("presets", [])
 	run["loadouts"][kind] = ps[int(m.get("active_preset", 0))]["skills"].duplicate() if ps.size() else Profile.starter_ids(kind)
 	run["members"][kind] = {"battles": 0, "downs": 0, "hand_kills": 0}
+
+## 有没有没走完的一局（安全屋里问要不要继续）
+func can_resume() -> bool:
+	return not in_run() and RunSave.exists()
+
+## 读局内存档继续：在打的那一场直接回到战斗（回放到最后一次操作之后），否则回到走廊
+func resume() -> bool:
+	var d := RunSave.load_save()
+	if d.is_empty(): return false
+	run = d["meta"]
+	for key in ["team", "loadouts", "members"]:
+		if not run.has(key): return false
+	run["room1_cleared"] = bool(run.get("room1_cleared", false))
+	last_settle = {}
+	resume_battle = d["battle"]
+	get_tree().change_scene_to_file(BATTLE if not resume_battle.is_empty() and not RunState.current.card.is_empty() else RUN)
+	return true
+
+## 放弃存档里的那一局：读回队伍和出场记录，再按"回家"结算（出征次数照算）
+func resume_for_abandon() -> bool:
+	var d := RunSave.load_save()
+	if d.is_empty() or not d["meta"].has("team"): return false
+	run = d["meta"]
+	return true
 
 ## 战斗里用的配装（含附属技能）；不在一局里时返回空 = 全部技能（开发用的直接试玩）
 func battle_loadout(kind: String) -> Array:
@@ -74,6 +102,7 @@ func end_run(result: String) -> void:
 		profile.save()
 	run = {}
 	RunState.current = null
+	RunSave.clear()
 	go_home()
 
 func go_home() -> void:

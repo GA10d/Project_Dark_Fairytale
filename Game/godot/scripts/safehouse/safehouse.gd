@@ -61,6 +61,45 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--test="): test_mode = a.substr(7)
 	if test_mode != "": _run_test.call_deferred()
+	elif Meta.can_resume(): _resume_prompt()
+
+## 上一局没走完（退出了游戏）：继续，或者放弃（按"回家"结算）
+func _resume_prompt() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.6)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.theme = UIKit.theme()
+	layer.add_child(shade)
+	var p := UIKit.panel(0.95, Color(0.85, 0.7, 0.45, 0.5))
+	p.set_anchors_preset(Control.PRESET_CENTER)
+	p.position = Vector2(-300, -110)
+	p.custom_minimum_size = Vector2(600, 220)
+	shade.add_child(p)
+	var v := UIKit.vbox(16, BoxContainer.ALIGNMENT_CENTER)
+	p.add_child(v)
+	var t := UIKit.label("上一夜还没结束", 30, Color("faedda"))
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var sub := UIKit.label("怪物们还在梦里。回到上次离开的地方，还是叫醒它们回家？", 17, UIKit.DIM, true)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sub)
+	var row := UIKit.hbox(20, BoxContainer.ALIGNMENT_CENTER)
+	var go := UIKit.button("继续这一局", true)
+	go.pressed.connect(func():
+		if not Meta.resume():
+			RunSave.clear()
+			layer.queue_free())
+	row.add_child(go)
+	var quit := UIKit.button("放弃，回家")
+	quit.pressed.connect(func():
+		if Meta.resume_for_abandon(): Meta.end_run("abandon")
+		else: RunSave.clear()
+		layer.queue_free())
+	row.add_child(quit)
+	v.add_child(row)
 
 # ---------------------------------------------------------------- 世界
 func _build_world() -> void:

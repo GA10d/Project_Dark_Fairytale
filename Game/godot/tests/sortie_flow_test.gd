@@ -19,6 +19,8 @@ func check(condition: bool, message: String) -> bool:
 func run() -> void:
 	var tree := get_tree()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	RunSave.path = "user://flow_test_run.json"     # 局内存档也不碰玩家的
+	RunSave.clear()
 	Meta.profile = Profile.create(SAVE)
 	Meta.run = {}
 	Meta.last_settle = {}
@@ -114,5 +116,6 @@ func run() -> void:
 	var q := Profile.load_or_create(SAVE)
 	if not check(q.member("fire01")["sorties"] == 1, "存档读回来一致"): return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	RunSave.clear()
 	print("SORTIE_FLOW_RESULT PASS")
 	tree.quit()

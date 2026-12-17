@@ -58,6 +58,7 @@ func _ready() -> void:
 
 # ================================================================ 刷新
 func refresh() -> void:
+	if run.phase != "end": RunSave.save(run.to_dict(), Meta.run)     # 每个节点（和每次买卖）都存（14 §6.1）
 	_top()
 	_track()
 	_team()
