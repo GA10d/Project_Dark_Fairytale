@@ -1,0 +1,113 @@
+{
+ "schema": 1,
+ "id": "ev_medicine_cabinet",
+ "title": "镜子后面的药柜",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [
+  "heal"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "镜子后面是药柜。瓶子上的标签都是手写的：“吃了就不怕”“吃了就不疼”“吃了就睡着”。最后一瓶写着“吃了就长大”，是满的。",
+ "options": [
+  {
+   "id": "A",
+   "text": "“不疼”",
+   "preview": "所有伤痕愈合；下一场：上场的怪物开局中毒 1",
+   "effects": [
+    {
+     "op": "heal_scars"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "poison",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "“不怕”",
+   "preview": "下一场：我方每回合开始回 1 血；开局心力 −1",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "hero_regen",
+       "add": 1
+      },
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": -1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让噤声婆尝尝“长大”",
+   "preview": "获得 1 件传说遗物；噤声婆得到 1 道伤痕",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "legendary"
+    },
+    {
+     "op": "scar",
+     "target": "poison01",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "poison01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "“睡着”",
+   "preview": "+2 安稳度；选 1 只怪物，它下一场不能上场",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "bench",
+     "target": "pick",
+     "until": "next_battle"
+    }
+   ],
+   "requires": [
+    {
+     "k": "fieldable",
+     "v": 4,
+     "op": ">="
+    }
+   ],
+   "blue": false,
+   "pick": "hero"
+  }
+ ]
+}

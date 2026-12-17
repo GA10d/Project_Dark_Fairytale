@@ -1,0 +1,124 @@
+{
+ "schema": 1,
+ "id": "ev_fridge",
+ "title": "冰箱里的小灯",
+ "rooms": [
+  "kitchen"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "冰箱门一开，小灯就亮。孩子怀疑过关上门以后灯还亮不亮，钻进去看过一次。现在门关着，灯亮着，里面有人在敲。",
+ "options": [
+  {
+   "id": "A",
+   "text": "打开门",
+   "preview": "从 3 件稀有遗物里选 1；下一场：冰雹每轮落下 3 处",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "hail",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "再关紧点",
+   "preview": "+1 安稳度；下一场：冰雹每 2 轮落下 2 处",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "hail",
+       "n": 2,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "装一兜冰块",
+   "preview": "−10 金；下一场：敌人一侧 4 格空地变成冰面",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "冰面",
+       "n": 4,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "水"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "拔掉插头",
+   "preview": "−15 金；下一场开局 4 格空地变成水洼（化了）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 4,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

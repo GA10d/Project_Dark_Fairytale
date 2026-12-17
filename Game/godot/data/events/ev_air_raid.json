@@ -1,0 +1,129 @@
+{
+ "schema": 1,
+ "id": "ev_air_raid",
+ "title": "纸箱司令部",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {
+  "nursery": 2
+ },
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "一只纸箱上用蜡笔写着“司令部”。玩具兵司令正对着一张地图咆哮：“敌军就在床底下！请求空中支援！”他的空军是一架挂着回形针的纸飞机。他的炸弹是真的——你们凑近看了两遍。",
+ "options": [
+  {
+   "id": "A",
+   "text": "请求空袭",
+   "preview": "下一场：炸弹雨，每轮落下 7 处（下一轮爆炸，敌我不分）；从 3 件稀有遗物里选 1（爆炸、推动类）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "bombs",
+       "n": 7,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "爆炸",
+      "推动"
+     ],
+     "choices": 3
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "偷走他的勋章",
+   "preview": "+35 金；本房间首领战：炸弹雨，每轮落下 3 处（司令部记仇）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 35
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "bombs",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让发条兔冒充无线电",
+   "preview": "下一场：炸弹雨从第 2 轮起、每 2 轮落下 6 处；获得 1 件稀有的电类遗物",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "bombs",
+       "n": 6,
+       "from": 2,
+       "every": 2
+      }
+     ]
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "电"
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "敬个礼，走开",
+   "preview": "下一场：炸弹雨，每轮落下 3 处（礼尚往来）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "bombs",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

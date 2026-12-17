@@ -509,6 +509,10 @@ static func apply_mods(run: RunState, card: Dictionary, m: Dictionary, mods: Arr
 				card["hero_mods"] = hm
 			"param":
 				card["ops"].append(["event", {"op": "add_param", "key": md["key"], "value": int(md.get("add", 0))}])
+			"hazard":
+				var hz: Array = card.get("hazards", [])
+				hz.append({"id": str(md["id"]), "n": int(md.get("n", 1)), "from": int(md.get("from", 1)), "every": int(md.get("every", 1))})
+				card["hazards"] = hz
 			"no_bonus":
 				card["bonus"] = []
 			"bonus_mult":
@@ -767,6 +771,7 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 		sg[Vector2i(int(p[0]), int(p[1]))] = card["start_ground"][k]
 	L["start_ground"] = sg
 	if card.has("enemy_status"): L["enemy_status"] = card["enemy_status"].duplicate()
+	if card.has("hazards"): L["hazards"] = card["hazards"].duplicate(true)
 	L["hero_mods"] = hero_mods(card, run)
 	return L
 

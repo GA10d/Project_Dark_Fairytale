@@ -1,0 +1,115 @@
+{
+ "schema": 1,
+ "id": "ev_greenhouse",
+ "title": "温室",
+ "rooms": [
+  "garden"
+ ],
+ "room_weight": {},
+ "tags": [
+  "heal",
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "温室的玻璃上全是雾气，里面热得像夏天。一株植物把藤蔓伸过来，轻轻搭在你们的伤口上。它闻起来像创可贴。",
+ "options": [
+  {
+   "id": "A",
+   "text": "让它治",
+   "preview": "所有伤痕愈合；下一场开局 5 格空地变成荆棘（它想把你们留下）",
+   "effects": [
+    {
+     "op": "heal_scars"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "荆棘",
+       "n": 5,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "摘一片叶子",
+   "preview": "−15 金（叶子是租的）；下一场：我方每回合开始回 1 血",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "hero_regen",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "给它浇点毒",
+   "preview": "−1 安稳度；从 3 件稀有遗物里选 1（荆棘、草类）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "荆棘",
+      "草",
+      "高草"
+     ],
+     "choices": 3
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "毒"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "开窗通风",
+   "preview": "下一场：蒲公英种子每轮落下 3 处",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "seeds",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

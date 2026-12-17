@@ -1,0 +1,124 @@
+{
+ "schema": 1,
+ "id": "ev_popcorn",
+ "title": "爆米花机",
+ "rooms": [
+  "kitchen"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule",
+  "heal"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "爆米花机在角落里噼啪作响，香得发腻。每一粒玉米炸开的时候都会小声尖叫一下，然后变得又白又软。“炸开就好了，”机器说，“炸开就不疼了。”",
+ "options": [
+  {
+   "id": "A",
+   "text": "吃一把",
+   "preview": "下一场：爆炸不再伤人，改成回血（敌我都回）；开局 4 格空地变成毒池（黄油）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "explode_heal",
+       "add": 1
+      },
+      {
+       "op": "ground_add",
+       "ground": "毒池",
+       "n": 4,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "开到最大档",
+   "preview": "从 3 件稀有遗物里选 1（火、爆炸类）；下一场：炸弹雨，每轮落下 5 处",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "火",
+      "爆炸"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "bombs",
+       "n": 5,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让天蛾人看锅",
+   "preview": "−10 金；下一场：爆炸改成回血；炸弹雨每轮落下 3 处",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "explode_heal",
+       "add": 1
+      },
+      {
+       "op": "hazard",
+       "id": "bombs",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "fire01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "拔掉电源",
+   "preview": "−15 金（它尖叫了一整晚）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

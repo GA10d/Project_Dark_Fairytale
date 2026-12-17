@@ -1,0 +1,124 @@
+{
+ "schema": 1,
+ "id": "ev_rubber_duck",
+ "title": "橡皮鸭舰队",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "浴缸里浮着二十只橡皮鸭，排成了战斗队形，旗舰的眼睛被人用红笔涂过。你们一进门，所有的鸭子一齐转过头来“嘎”了一声。只有一只没叫——它在水底下。",
+ "options": [
+  {
+   "id": "A",
+   "text": "检阅舰队",
+   "preview": "从 3 件稀有的水类遗物里选 1；下一场开局 6 格空地变成水洼",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "水",
+      "潮湿"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 6,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "捏一下旗舰",
+   "preview": "+25 金（它吐出了一枚硬币，和一颗牙）；下一场开局多 1 只泡泡",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "bubbler",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让溺水童灵去找水底那只",
+   "preview": "+1 安稳度；获得 1 件稀有的水类遗物；溺水童灵得到 1 道伤痕",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "水"
+     ]
+    },
+    {
+     "op": "scar",
+     "target": "water01",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "water01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "拔掉塞子",
+   "preview": "−10 金；下一场开局所有水洼变成空地",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "水洼"
+       ],
+       "to": ""
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

@@ -1,0 +1,105 @@
+{
+ "schema": 1,
+ "id": "ev_footprints",
+ "title": "灰尘里的脚印",
+ "rooms": [
+  "attic"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "地板上的灰积了一指厚，上面有一串小脚印，从楼梯口一直通到墙边，然后就没有了。墙上有一扇你们刚才没看见的小门。",
+ "options": [
+  {
+   "id": "A",
+   "text": "打开小门",
+   "preview": "从 3 件稀有遗物里选 1；下一场开局多 1 只精英（本房间的敌人）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start",
+       "elite": true
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "顺着脚印走回去",
+   "preview": "+1 安稳度；−20 金（路上掉了点东西）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "gold",
+     "v": -20,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "在灰上留下你们的脚印",
+   "preview": "获得 1 件普通遗物；下一场：开局心力 +1；没有附加目标",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 1
+      },
+      {
+       "op": "no_bonus"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "calm",
+     "v": 4,
+     "op": ">="
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "把灰扫掉",
+   "preview": "−10 金（扫帚是租的）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

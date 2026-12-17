@@ -1,0 +1,127 @@
+{
+ "schema": 1,
+ "id": "ev_sprinkler",
+ "title": "半夜的洒水器",
+ "rooms": [
+  "garden"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "洒水器每天半夜准时打开，一圈一圈地转，把月光洒得到处都是。它浇了这片花园十年。花园死了，它也没停。",
+ "options": [
+  {
+   "id": "A",
+   "text": "让它浇",
+   "preview": "+1 安稳度；下一场：漏水每轮落下 3 处（按水攻结算，空地变水洼）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "drips",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "掰弯喷头",
+   "preview": "−15 金；下一场：敌人一侧 5 格空地变成水洼",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 5,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把电线接到水管上",
+   "preview": "获得 1 件稀有的导电类遗物；下一场：漏水每轮 3 处，落雷每 2 轮 2 处",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "导电"
+     ]
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "drips",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      },
+      {
+       "op": "hazard",
+       "id": "lightning",
+       "n": 2,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "关掉阀门",
+   "preview": "下一场开局多 1 只霉熊（干裂的土里爬出来的）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "moldbear",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

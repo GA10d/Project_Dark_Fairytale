@@ -1,0 +1,112 @@
+{
+ "schema": 1,
+ "id": "ev_toothbrushes",
+ "title": "五把牙刷",
+ "rooms": [
+  "bathroom"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "牙刷杯里插着五把牙刷。这家只有四口人。第五把是湿的。",
+ "options": [
+  {
+   "id": "A",
+   "text": "扔掉第五把",
+   "preview": "+1 安稳度；本房间首领战：开局多 1 只精英爬行者（它要刷牙）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "crawler",
+       "when": "start",
+       "elite": true
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "查清楚是谁的",
+   "preview": "−1 安稳度；从 3 件稀有遗物里选 1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "choices": 3
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让噤声婆闻闻",
+   "preview": "−10 金；下一场开局敌人全部中毒 2",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "poison",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "poison01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "也用一下",
+   "preview": "+20 金（牙刷柄里塞着钱）；选 1 只怪物，它下一场开局中毒 2",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "pick",
+       "status": "poison",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  }
+ ]
+}

@@ -1,0 +1,136 @@
+{
+ "schema": 1,
+ "id": "ev_attic_storm",
+ "title": "天窗下的雷暴",
+ "rooms": [
+  "attic"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather",
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "阁楼的天窗破了个洞，雷声从洞里灌进来，在房梁之间滚来滚去。每打一次雷，墙角那堆旧玩具就亮一下，像在拍集体照。",
+ "options": [
+  {
+   "id": "A",
+   "text": "打开天窗",
+   "preview": "从 3 件稀有的电类遗物里选 1；下一场：落雷每轮 4 处",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "电",
+      "导电",
+      "乌云"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "lightning",
+       "n": 4,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拿旧毯子堵住",
+   "preview": "−15 金；下一场：落雷每 2 轮 1 处",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "lightning",
+       "n": 1,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让发条兔当避雷针",
+   "preview": "+1 安稳度；下一场：发条兔开局护盾 3；落雷每轮 3 处",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "elec01",
+       "status": "shield",
+       "n": 3
+      },
+      {
+       "op": "hazard",
+       "id": "lightning",
+       "n": 3,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "躲进箱子里",
+   "preview": "下一场：落雷每轮 2 处；没有附加目标",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "lightning",
+       "n": 2,
+       "from": 1,
+       "every": 1
+      },
+      {
+       "op": "no_bonus"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

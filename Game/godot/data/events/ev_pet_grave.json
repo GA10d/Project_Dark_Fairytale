@@ -1,0 +1,116 @@
+{
+ "schema": 1,
+ "id": "ev_pet_grave",
+ "title": "宠物墓地",
+ "rooms": [
+  "garden"
+ ],
+ "room_weight": {},
+ "tags": [
+  "heal"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "篱笆角落有一排小坟，插着冰棒棍做的十字架：“金鱼”“仓鼠”“小黄”“小黄二号”“小黄三号”。最后一根冰棒棍上，还没有写字。",
+ "options": [
+  {
+   "id": "A",
+   "text": "在最后一根上写名字",
+   "preview": "−1 安稳度；选 1 只怪物，它下一场开局护盾 3（被提前悼念过，它反而什么都不怕了）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "pick",
+       "status": "shield",
+       "n": 3
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "挖开",
+   "preview": "+40 金；下一场开局多 1 只精英爬行者",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 40
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "crawler",
+       "when": "start",
+       "elite": true
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把伤痕埋了",
+   "preview": "所有伤痕愈合；下一场开局多 1 只本房间的敌人",
+   "effects": [
+    {
+     "op": "heal_scars"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "scar_any"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "献一朵花",
+   "preview": "−10 金；+1 安稳度",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "v": 10,
+     "op": ">="
+    }
+   ],
+   "blue": false
+  }
+ ]
+}

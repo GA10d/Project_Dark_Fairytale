@@ -1,0 +1,118 @@
+{
+ "schema": 1,
+ "id": "ev_kettle",
+ "title": "尖叫的水壶",
+ "rooms": [
+  "kitchen"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "水壶一直在尖叫，没人去关火。叫声里能听出几个字：“谁——来——”。壶里的水早就烧干了，壶还在叫，叫的是它自己。",
+ "options": [
+  {
+   "id": "A",
+   "text": "关火",
+   "preview": "+1 安稳度；下一场开局多 1 只点灯者（灶台不高兴）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "lamplighter",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "倒掉",
+   "preview": "+20 金；下一场开局 5 格空地变成雾",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 5,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让溺水童灵喝一口",
+   "preview": "−10 金；下一场：溺水童灵开局护盾 2，开局 3 格空地变成水洼",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "water01",
+       "status": "shield",
+       "n": 2
+      },
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 3,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "water01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "捂住耳朵",
+   "preview": "下一场：开局心力 −1",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": -1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

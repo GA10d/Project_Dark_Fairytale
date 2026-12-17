@@ -1,0 +1,112 @@
+{
+ "schema": 1,
+ "id": "ev_dandelion",
+ "title": "窗台上的蒲公英",
+ "rooms": [
+  "nursery"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "窗台的花盆里长着一棵蒲公英，绒球比西瓜还大。孩子许愿的时候会吹它。愿望一个都没实现，种子倒是落满了一屋子。",
+ "options": [
+  {
+   "id": "A",
+   "text": "许个愿，吹",
+   "preview": "+1 安稳度；下一场：蒲公英种子每轮落下 4 处（空地长低草，低草长成高草）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "seeds",
+       "n": 4,
+       "from": 1,
+       "every": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拔了，扔出窗外",
+   "preview": "+15 金；下一场开局多 1 只蒲公英（它自己走回来了）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "puffball",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "点着它",
+   "preview": "−1 安稳度（许过的愿全烧了）；获得 1 件稀有的火类遗物",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "火"
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "关窗",
+   "preview": "下一场：蒲公英种子每 2 轮落下 2 处（门缝里还是飘进来了）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "seeds",
+       "n": 2,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}
