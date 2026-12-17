@@ -127,3 +127,13 @@ static func warnings(team: Dictionary, prof: Profile = null) -> Array:
 	if big >= 4: out.append("大招很多：每轮只回 %d 点心力" % Rules.param("heart_per_turn"))
 	if not coverage(team).any(func(r): return r["mark"] == 2): out.append("这支队伍自己做不出连锁反应")
 	return out
+
+## 一个技能会引发的反应名（按它的攻击元素和生成的地面）
+static func reactions_of(kind: String, s: Dictionary) -> Array:
+	var out := []
+	if s.is_empty(): return out
+	var team := {kind: [s.get("id", "")]}
+	for r in coverage(team):
+		if r["mark"] == 2 or (r["mark"] == 1 and r["el"] == Data.elem_of(s.get("tag", ""))):
+			if not out.has(r["name"]): out.append(r["name"])
+	return out
