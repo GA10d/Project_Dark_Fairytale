@@ -1,0 +1,90 @@
+{
+ "schema": 2,
+ "id": "gl_03",
+ "room": "",
+ "room_type": "glitch",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "test_navmesh.tscn",
+ "sub": "寻路测试。墙是随便摆的，摆完就没人管了。",
+ "music_base": 2,
+ "map": [
+  "S..#...S",
+  ".#.#.##.",
+  ".#...#..",
+  ".###.#.#",
+  "...#....",
+  ".#...##.",
+  ".#.#....",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    2,
+    0
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    0
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "waves": {
+  "1": [
+   "glitch"
+  ],
+  "2": [
+   "glitch"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

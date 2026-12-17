@@ -199,6 +199,10 @@
   "填充物": {"icon": "teddy"},
   "火绒": {"icon": "fire"},
   "针脚": {"icon": "thread"},
-  "傀儡": {"icon": "fear", "target": "enemy_intent", "effects": [{"op": "puppet"}]}
+  "傀儡": {"icon": "fear", "target": "enemy_intent", "effects": [{"op": "puppet"}]},
+  "乱码": {"icon": "claw", "intent": "cell"},
+  "空指针": {"icon": "claw", "intent": "cell"},
+  "越界访问": {"icon": "claw", "intent": "cell"},
+  "回声": {"icon": "claw", "intent": "cell"}
  }
 }

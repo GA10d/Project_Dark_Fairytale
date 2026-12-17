@@ -50,6 +50,9 @@ static func scene_of(room_type: String) -> String:
 
 func build(width: int, room_type := "") -> void:
 	board_width = float(width)
+	if room_type == "glitch":
+		_build_glitch()
+		return
 	if HOUSES.has(room_type):
 		_build_house(HOUSES[room_type], room_type)
 		return
@@ -235,6 +238,154 @@ func _readable(mat: ShaderMaterial, room_type: String) -> void:
 		env.tonemap_exposure *= float(r.get("exposure", 1.0))
 		env.ambient_light_energy *= float(r.get("ambient", 1.0))
 		env.adjustment_contrast = float(r.get("contrast", env.adjustment_contrast))
+
+## 故障房（策划案 26 §8）：没做完的白模场景。灰地面网格、灰方块墙、几块缺失贴图、悬浮的 TODO、坐标轴、平光
+const GRID_SHADER := """
+shader_type spatial;
+render_mode cull_back;
+uniform float offset = 0.0;
+uniform float width = 8.0;
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float line(vec2 p, float k, float w) {
+	vec2 g = abs(fract(p * k - 0.5) - 0.5) / fwidth(p * k);
+	return 1.0 - clamp(min(g.x, g.y) - w, 0.0, 1.0);
+}
+void fragment() {
+	vec2 p = wp.xz + vec2(offset);
+	float inside = step(abs(wp.x), width * 0.5) * step(abs(wp.z), width * 0.5);
+	vec3 c = mix(vec3(0.36, 0.365, 0.38), vec3(0.47, 0.47, 0.49), inside);
+	c = mix(c, c * 0.84, line(p, 4.0, 0.0) * 0.6);
+	c = mix(c, vec3(0.2, 0.2, 0.22), line(p, 1.0, 0.6) * (0.55 + 0.25 * inside));
+	// 原点的两条轴线：x 红、z 蓝（编辑器里那样）
+	float ax = 1.0 - clamp(abs(wp.z) / fwidth(wp.z) - 0.8, 0.0, 1.0);
+	float az = 1.0 - clamp(abs(wp.x) / fwidth(wp.x) - 0.8, 0.0, 1.0);
+	c = mix(c, vec3(0.75, 0.22, 0.22), ax * (1.0 - inside) * 0.9);
+	c = mix(c, vec3(0.25, 0.4, 0.85), az * (1.0 - inside) * 0.9);
+	ALBEDO = c;
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.1;
+}
+"""
+
+func _note(txt: String, pos: Vector3, col := Color(0.92, 0.92, 0.95), size := 40, rot := 0.0, billboard := false) -> Label3D:
+	var l := Label3D.new()
+	l.text = txt
+	l.font_size = size
+	l.pixel_size = 0.006
+	l.modulate = col
+	l.outline_modulate = Color(0, 0, 0, 0.85)
+	l.outline_size = 8
+	l.position = pos
+	l.rotation.y = rot
+	l.double_sided = true
+	l.shaded = false
+	if billboard: l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(l)
+	return l
+
+func _gbox(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+func _build_glitch() -> void:
+	var h := board_width * 0.5
+	var odd := 0.5 if int(board_width) % 2 == 1 else 0.0
+	# 地面：一大块编辑器网格（棋盘上亮一点）
+	var gs := Shader.new(); gs.code = GRID_SHADER
+	var gm := ShaderMaterial.new(); gm.shader = gs
+	gm.set_shader_parameter("offset", odd)
+	gm.set_shader_parameter("width", board_width)
+	var floor_mi := _gbox(self, Vector3(60, 0.42, 60), Vector3(0, -0.21, 0), gm)
+	floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 墙：没贴图的灰方块，西、北、东、南（顺序跟 directions 对上，靠镜头那面会藏起来）
+	var grey := StandardMaterial3D.new()
+	grey.albedo_color = Color(0.6, 0.6, 0.62); grey.roughness = 0.95
+	grey.uv1_triplanar = true; grey.uv1_world_triplanar = true
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.42, 0.42, 0.45); dark.roughness = 0.95
+	var miss := Models.missing_mat()
+	var d := h + 1.25
+	var wh := 2.7
+	for i in 4:
+		var wall := Node3D.new()
+		add_child(wall)
+		var along_x := i % 2 == 1
+		var sg := -1.0 if i < 2 else 1.0
+		var pos := Vector3(0, wh * 0.5, sg * d) if along_x else Vector3(sg * d, wh * 0.5, 0)
+		var size := Vector3(2.0 * d + 0.2, wh, 0.2) if along_x else Vector3(0.2, wh, 2.0 * d + 0.2)
+		var w := _gbox(wall, size, pos, grey)
+		w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# 踢脚线：一条深一点的方块
+		var skirt := size; skirt.y = 0.14
+		if along_x: skirt.z = 0.26
+		else: skirt.x = 0.26
+		_gbox(wall, skirt, Vector3(pos.x, 0.07, pos.z), dark)
+		walls.append(wall)
+	# 缺失贴图：北墙一块（本来是窗户和夜空），西墙一块，东墙一块小的
+	var win := _gbox(walls[1], Vector3(1.9, 1.0, 0.06), Vector3(1.2, 1.2, -d + 0.13), miss)
+	win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_gbox(walls[0], Vector3(0.06, 1.0, 1.3), Vector3(-d + 0.13, 1.1, -1.4), miss)
+	_gbox(walls[2], Vector3(0.06, 0.7, 0.7), Vector3(d - 0.13, 1.7, -2.2), miss)
+	# 悬浮的开发备注
+	var n1 := _note("MISSING: night_sky.png", Vector3(1.2, 1.9, -d + 0.2), Color(1.0, 0.35, 1.0), 40)
+	n1.reparent(walls[1])
+	var n2 := _note("TODO: 墙纸", Vector3(-d + 0.15, 2.2, 0.6), Color(1.0, 0.9, 0.35), 52, PI * 0.5)
+	n2.reparent(walls[0])
+	var n3 := _note("placeholder", Vector3(-d + 0.15, 1.75, -1.4), Color(0.85, 0.85, 0.9), 44, PI * 0.5)
+	n3.reparent(walls[0])
+	var n4 := _note("// 这里放一张床", Vector3(-d + 0.15, 0.9, 2.2), Color(0.45, 1.0, 0.55), 40, PI * 0.5)
+	n4.reparent(walls[0])
+	var n5 := _note("[ERROR] wall_E.mat not found", Vector3(d - 0.15, 2.25, -2.2), Color(1.0, 0.35, 0.3), 32, -PI * 0.5)
+	n5.reparent(walls[2])
+	# 坐标轴（西北角）：红 X、绿 Y、蓝 Z
+	var o := Vector3(d - 1.0, 0.02, -d + 0.6)
+	var axes := [[Vector3(0.7, 0.05, 0.05), Vector3(0.35, 0, 0), Color(1, 0.15, 0.15), "X", Vector3(0.85, 0.05, 0)],
+		[Vector3(0.05, 0.7, 0.05), Vector3(0, 0.35, 0), Color(0.2, 1, 0.25), "Y", Vector3(0, 0.85, 0)],
+		[Vector3(0.05, 0.05, 0.7), Vector3(0, 0, 0.35), Color(0.25, 0.45, 1), "Z", Vector3(0, 0.05, 0.85)]]
+	for ax in axes:
+		var am := StandardMaterial3D.new()
+		am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		am.albedo_color = ax[2]
+		_gbox(self, ax[0], o + ax[1] + Vector3(0, 0.03, 0), am)
+		_note(ax[3], o + ax[4] + Vector3(0, 0.03, 0), ax[2], 48, 0.0, true)
+	var om := StandardMaterial3D.new(); om.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; om.albedo_color = Color(0.95, 0.95, 0.95)
+	_gbox(self, Vector3(0.09, 0.09, 0.09), o + Vector3(0, 0.03, 0), om)
+	# 平光、灰背景（像编辑器的视口）
+	var world := get_parent().get_parent()
+	var env := world.get("env") as Environment
+	if env:
+		env.background_color = Color(0.24, 0.245, 0.26)
+		env.ambient_light_color = Color(0.86, 0.87, 0.9)
+		env.ambient_light_energy = 0.42
+		env.tonemap_exposure = 0.85
+		env.glow_intensity = 0.25
+		env.glow_bloom = 0.0
+		env.glow_hdr_threshold = 1.2
+		env.ssao_radius = .5
+		env.ssao_intensity = 1.4
+		env.volumetric_fog_density = 0.0
+		env.adjustment_contrast = 1.0
+		env.adjustment_saturation = 1.0
+	for light in world.get_children():
+		if light is DirectionalLight3D:
+			light.light_color = Color(1, 1, 1)
+			light.light_energy = 0.68
+			light.shadow_blur = 1.0
+			light.look_at(Vector3(0.5, -1.0, 0.35))
+		elif light is OmniLight3D or light is SpotLight3D:
+			light.visible = false
+	var fill := DirectionalLight3D.new()
+	fill.light_color = Color(0.92, 0.94, 1.0)
+	fill.light_energy = 0.3
+	add_child(fill)
+	fill.look_at(Vector3(-0.5, -0.7, -0.6))
+	_process(0.)
 
 func _process(_dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()

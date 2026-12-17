@@ -8,6 +8,7 @@
   "explode_push":     {"text": "爆炸带冲击波：把周围的单位推开 %d 格", "icon": "flare", "col": [1.0, 0.75, 0.4]},
   "hero_regen":       {"text": "我方每回合开始回 %d 血", "icon": "heart", "col": [0.6, 1.0, 0.7]},
   "enemy_regen":      {"text": "敌人每个敌方回合开始回 %d 血", "icon": "heart", "col": [1.0, 0.5, 0.5]},
+  "console_hp1":      {"text": "set hp 1：开局所有不是首领的敌人血量变成 1", "icon": "glitch", "col": [1.0, 0.17, 0.84]},
   "heart_start":      {"text": "开局心力 %+d", "icon": "heart", "col": [1.0, 0.75, 0.85]},
   "heart_per_turn":   {"text": "每回合回心力 %+d", "icon": "heart", "col": [1.0, 0.75, 0.85]},
   "cloud_zap_dmg":    {"text": "乌云放电伤害 %+d", "icon": "thunder", "col": [1.0, 0.9, 0.4]},
