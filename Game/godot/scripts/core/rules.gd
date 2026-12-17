@@ -2865,7 +2865,7 @@ func _stove_phase(spread: Dictionary) -> void:
 			set_ground(n, "灶火", "灶火")
 			spread[n] = "灶火"      # 持续时间从下一轮开始算
 
-## 锅炉（地下室，25 §2）：每个场景回合把四周 8 格的冰、雪融回水（毒冰融成毒池）
+## 锅炉（地下室，26 §2）：每个场景回合把四周 8 格的冰、雪融回水（毒冰融成毒池）
 const THAW := {"冰面": "水洼", "冰刺": "水洼", "积雪": "水洼", "毒冰": "毒池"}
 func _thaw_phase() -> void:
 	var src: Array = s.ground.keys().filter(func(c): return gscene(s.g(c), "thaw"))
@@ -2884,7 +2884,7 @@ func _warm_ring() -> Array:
 			if x != 0 or y != 0: out.append(Vector2i(x, y))
 	return out
 
-## 寒潮落得到的格子（25 §2）：水洼、水流、泡沫，并且四周 8 格没有 warm 地形（锅炉）
+## 寒潮落得到的格子（26 §1）：水洼、水流、泡沫，并且四周 8 格没有 warm 地形（锅炉）
 func cold_cell(c: Vector2i) -> bool:
 	if not Rules.base_name(s.g(c)) in ["水洼", "水流", "泡沫"]: return false
 	for d in _warm_ring():
@@ -3044,7 +3044,7 @@ func hazard_phase() -> Array:
 			cold = cold or hazard_def(str(hz["id"])).get("cold", false)
 			resolve_hazard(hz)
 	if cold and prm("deep_freeze") > 0:
-		# 速冻（25 §8）：寒潮来的时候，场上所有潮湿的敌人一起冻住（不在水里也算）
+		# 速冻（26 §6）：寒潮来的时候，场上所有潮湿的敌人一起冻住（不在水里也算）
 		for e in s.alive_units("enemy"):
 			if e.wet and e.frozen <= 0:
 				element_unit(e, "霜")

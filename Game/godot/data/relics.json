@@ -3983,7 +3983,7 @@
      }
     }
    ],
-   "source": "策划案 25 §8"
+   "source": "策划案 26 §6"
   },
   {
    "id": "r_bucket",
@@ -4011,7 +4011,7 @@
      }
     }
    ],
-   "source": "策划案 25 §8"
+   "source": "策划案 26 §6"
   },
   {
    "id": "r_hot_water_bottle",
@@ -4037,7 +4037,7 @@
      "value": 1
     }
    ],
-   "source": "策划案 25 §8"
+   "source": "策划案 26 §6"
   },
   {
    "id": "r_draft_stopper",
@@ -4060,7 +4060,7 @@
      "value": 1
     }
    ],
-   "source": "策划案 25 §8"
+   "source": "策划案 26 §6"
   },
   {
    "id": "r_ice_axe",
@@ -4085,7 +4085,7 @@
      "value": 1
     }
    ],
-   "source": "策划案 25 §8"
+   "source": "策划案 26 §6"
   },
   {
    "id": "r_boiler_key",
@@ -4111,7 +4111,7 @@
      "value": 1
     }
    ],
-   "source": "策划案 25 §8"
+   "source": "策划案 26 §6"
   },
   {
    "id": "r_frostbite",
@@ -4137,7 +4137,7 @@
      "value": 2
     }
    ],
-   "source": "策划案 25 §8"
+   "source": "策划案 26 §6"
   },
   {
    "id": "r_deep_freeze",
@@ -4165,7 +4165,7 @@
      "value": 1
     }
    ],
-   "source": "策划案 25 §8"
+   "source": "策划案 26 §6"
   }
  ]
 }
