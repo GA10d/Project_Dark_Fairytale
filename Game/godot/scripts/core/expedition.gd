@@ -546,6 +546,8 @@ static func apply_mods(run: RunState, card: Dictionary, m: Dictionary, mods: Arr
 				_mod_ground_add(card, m, md, r)
 			"ground_convert":
 				_mod_ground_convert(card, m, md, r)
+			"track_loop":
+				_mod_track_loop(card, m)
 			"hero_status", "hero_hp":
 				var hm: Array = card.get("hero_mods", [])
 				hm.append(md.duplicate(true))
@@ -655,6 +657,24 @@ static func _mod_ground_add(card: Dictionary, m: Dictionary, md: Dictionary, r: 
 				if _where_ok(m, deploy, c, where, _danger(g)): cand.append(c)
 	var n := int(md.get("n", cand.size()))
 	for c in _pick_cells(r, cand, n): card["start_ground"]["%d,%d" % [c.x, c.y]] = g
+
+## 轨道玩具套装（20 §4.5）：地图中间一圈 4×4 的玩具轨道，顺时针；只铺在空地上（部署格、障碍、别的地形跳过）
+static func _mod_track_loop(card: Dictionary, m: Dictionary) -> void:
+	var h: int = m["map"].size()
+	var w: int = str(m["map"][0]).length()
+	var x0 := w / 2 - 2
+	var y0 := h / 2 - 2
+	for i in 4:
+		for j in 4:
+			if i != 0 and i != 3 and j != 0 and j != 3: continue
+			var c := Vector2i(x0 + i, y0 + j)
+			var g := "玩具轨道→"
+			if j == 0 and i < 3: g = "玩具轨道→"
+			elif i == 3 and j < 3: g = "玩具轨道↓"
+			elif j == 3 and i > 0: g = "玩具轨道←"
+			else: g = "玩具轨道↑"
+			if c.y < h and c.x < str(m["map"][c.y]).length() and _is_floor(card, m, c):
+				card["start_ground"]["%d,%d" % [c.x, c.y]] = g
 
 ## from 里可以写 "[可燃]"（带 flammable 的地形）；to 为空 = 变回空地；n 不写 = 全部
 static func _mod_ground_convert(card: Dictionary, m: Dictionary, md: Dictionary, r: RandomNumberGenerator) -> void:

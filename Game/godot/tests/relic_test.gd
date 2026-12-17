@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 111, "遗物池应为 111 件（MVP 51 + 15 的 10 件 + 17 的 8 件 + 18 的 8 件 + 通用属性 10 件 + 20 的专属 16 件 + 22 屋顶 8 件），实际 %d" % ids.size())
-	var want := {"common": 33, "rare": 29, "legendary": 11, "contract": 6, "resonance": 4, "exclusive": 24, "event": 4}
+	ok(ids.size() == 119, "遗物池应为 119 件（20 的专属 32 件 + 22 屋顶 8 件进池以后），实际 %d" % ids.size())
+	var want := {"common": 33, "rare": 29, "legendary": 11, "contract": 6, "resonance": 4, "exclusive": 32, "event": 4}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -1020,3 +1020,51 @@ func test_wax01_relics() -> void:
 	s4.ground[Vector2i(6, 6)] = "熔蜡"
 	Rules.new(s4).damage(w4, 99, "物理")
 	ok(s4.g(Vector2i(6, 6)) == "蜡块" and e4.rooted == 2, "蜡泪瓶：倒下时熔蜡凝固、相邻敌人定身 2 轮")
+
+func test_train01_relics() -> void:
+	var s := rb(["r_windup_key"])
+	var t := s.add_unit("train01", "hero", Vector2i(0, 3))
+	var e := tough(s, "crawler", "enemy", Vector2i(4, 3))
+	var ev := Rules.new(s).cast(t, sk("train01", "冲刺"), e.pos, Vector2i(1, 0))
+	ok(e.hp == 10 - 3 and has_ev(ev, "relic", "id", "r_windup_key"), "发条钥匙：冲刺 3 点，实际 %d" % (10 - e.hp))
+	var s2 := rb(["r_switch_track"])
+	var t2 := s2.add_unit("train01", "hero", Vector2i(3, 7))
+	Rules.new(s2).cast(t2, sk("train01", "铺轨"), Vector2i(3, 6), Vector2i(0, -1))
+	ok(s2.g(Vector2i(3, 3)) == "玩具轨道↑" and s2.g(Vector2i(3, 2)) == "", "道岔：铺轨 4 格")
+	var s3 := rb(["r_tin_passengers"])
+	var t3 := s3.add_unit("train01", "hero", Vector2i(0, 3))
+	t3.loadout = ["n_train01_dash", "n_train01_car"]; Rules._rule_cache.clear()
+	var a := s3.add_unit("water01", "hero", Vector2i(0, 2))
+	var b := s3.add_unit("elec01", "hero", Vector2i(0, 4))
+	Rules.new(s3).cast(t3, sk("train01", "冲刺"), Vector2i(7, 3), Vector2i(1, 0))
+	ok(t3.pos == Vector2i(7, 3) and a.pos.x >= 6 and b.pos.x >= 6, "锡兵乘客：车厢带 2 个队友，实际 %s %s" % [a.pos, b.pos])
+	var s4 := rb(["r_old_tin"])
+	var t4 := tough(s4, "train01", "hero", Vector2i(3, 3))
+	var r := Rules.new(s4)
+	r.damage(t4, 1, "物理"); r.damage(t4, 1, "物理")
+	ok(t4.hp == 10 and has_ev(r.ev, "relic", "id", "r_old_tin"), "旧铁皮：每轮挡 2 次")
+	ok(not Relics.eligible("r_old_tin", [], ["fire01", "poison01", "water01"]), "专属：没带小火车不出现")
+	ok(Relics.eligible("r_old_tin", [], ["train01"]), "专属：带了小火车就出现")
+	Rules._rule_cache.clear()
+
+func test_bubble01_relics() -> void:
+	var s := rb(["r_bubble_gun"])
+	var b := s.add_unit("bubble01", "hero", Vector2i(3, 6))
+	Rules.new(s).cast(b, sk("bubble01", "泡泡水"), Vector2i(3, 3), Vector2i.ZERO)
+	ok(s.g(Vector2i(2, 3)) == "泡沫" and s.g(Vector2i(3, 2)) == "泡沫", "泡泡枪：十字 5 格变泡沫")
+	var s2 := rb(["r_soap_dish"])
+	var b2 := s2.add_unit("bubble01", "hero", Vector2i(3, 3))
+	var ev := Rules.new(s2).cast(b2, sk("bubble01", "泡泡盾"), b2.pos, Vector2i.ZERO)
+	ok(b2.shield == 2 and has_ev(ev, "relic", "id", "r_soap_dish"), "肥皂盒：泡泡盾 +2")
+	var s3 := rb(["r_rainbow_film"])
+	var b3 := s3.add_unit("bubble01", "hero", Vector2i(1, 3))
+	var e := tough(s3, "crawler", "enemy", Vector2i(3, 3))
+	Rules.new(s3).cast(b3, sk("bubble01", "困泡"), e.pos, Vector2i.ZERO)
+	ok(e.frozen == 2, "彩虹膜：困泡 2 轮，实际 %d" % e.frozen)
+	var s4 := rb(["r_bottle_cap"])
+	s4.add_unit("bubble01", "hero", Vector2i(3, 3))
+	s4.turn_no = 0
+	Rules.new(s4).start_player_turn()
+	ok(s4.heart == Rules.new(rb()).prm("heart_start") + 1, "瓶盖：第 1 回合心力 +1，实际 %d" % s4.heart)
+	ok(Relics.eligible("r_bottle_cap", [], ["bubble01"]), "专属：带了泡泡就出现")
+	Rules._rule_cache.clear()

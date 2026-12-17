@@ -38,6 +38,10 @@ def party(sc, x, y, s=0.6, who=("moth", "hag", "ghost", "rabbit"), gap=110):
 			sc.add(seed_doll(px, py, s))
 		elif w == "pinwheel":
 			sc.add(pinwheel_doll(px, py, s * 0.9))
+		elif w == "train":
+			sc.add(tin_train(px, py, s * 0.8))
+		elif w == "bubble":
+			sc.add(bubble_doll(px, py, s * 0.85))
 
 
 # ===================================================================== 通用
@@ -1859,4 +1863,70 @@ def ev_chimney_soot(sc=None):
 		sc.fore('<path d="M%d 70 q-14 -20 0 -40 q14 -20 0 -40" stroke="#ffd6a0" stroke-opacity="0.35" stroke-width="5" fill="none" filter="url(#soft)"/>' % x)
 	party(sc, 70, 720, 0.5, ("rabbit",), 0)
 	party(sc, 900, 730, 0.5, ("hag",), 0)
+	return sc
+
+
+# ===================================================================== 策划案 20 第 3 批：铁皮小火车、泡泡
+@scene
+def ev_toy_train(sc=None):
+	sc = Scene("nursery", 209, light=(470, 380), light_r=420, light_col="#ffd8a0")
+	sc.add_far(bed(560, FLOOR + 10, 1.1))
+	# 床底一道暗缝，小火车顶着一团灰开出来
+	sc.add(tin_train(400, FLOOR + 130, 1.25, True))
+	for i in range(9):
+		x, y = sc.rng.uniform(500, 640), sc.rng.uniform(FLOOR + 40, FLOOR + 120)
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#b8b0a8" opacity="0.35"/>' % (_f(x), _f(y), _f(sc.rng.uniform(6, 16))))
+	sc.glow(268, FLOOR + 50, 16, "#fff6dc", 0.9)      # 车头灯
+	sc.glow(360, FLOOR - 70, 90, "#ffd8a0", 0.3)
+	sc.add(blocks(760, FLOOR + 120, 0.6, 5, sc.rng))
+	party(sc, 120, FLOOR + 200, 0.46, ("rabbit", "moth"), 120)
+	return sc
+
+
+@scene
+def ev_track_set(sc=None):
+	sc = Scene("any", 210, light=(480, 340), light_r=440, light_col="#ffe2b0")
+	# 地上拼了一半的一圈轨道（椭圆，缺一截）
+	for i in range(26):
+		if 19 <= i <= 21:
+			continue
+		a = 2 * math.pi * i / 26
+		x, y = 480 + math.cos(a) * 270, FLOOR + 90 + math.sin(a) * 70
+		sc.add(g(rr(-16, -5, 32, 10, 2), x, y, 1.0, rot=math.degrees(a) + 90))
+	sc.add(ell(480, FLOOR + 90, 270, 70).replace("<ellipse", '<ellipse fill="none" stroke="#0b0a10" stroke-width="5"'))
+	sc.add(g(rr(-16, -5, 32, 10, 2), 690, FLOOR + 210, 1.2, rot=30))      # 那最后一截
+	sc.add(rr(780, FLOOR + 10, 140, 70, 6))                                  # 盒子
+	sc.glow(480, FLOOR + 80, 160, "#ffe2b0", 0.25)
+	party(sc, 400, FLOOR + 175, 0.44, ("train", "ghost"), 150)
+	return sc
+
+
+@scene
+def ev_bubble_bottle(sc=None):
+	sc = Scene("bathroom", 211, light=(520, 300), light_r=420, light_col="#e0f0ff")
+	sc.add_far(bathtub(330, FLOOR + 40, 1.1))
+	sc.add(bottle(600, FLOOR - 20, 0.7))
+	sc.add(bubble_doll(560, FLOOR - 120, 1.2))
+	sc.glow(560, FLOOR - 250, 150, "#f0d8ff", 0.35)
+	sc.glow(520, FLOOR - 280, 16, "#ffffff", 0.9)
+	for i in range(10):
+		x, y = sc.rng.uniform(150, 850), sc.rng.uniform(80, FLOOR - 40)
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="none" stroke="#e8f4ff" stroke-width="2" opacity="0.45"/>' % (_f(x), _f(y), _f(sc.rng.uniform(5, 16))))
+	party(sc, 140, FLOOR + 200, 0.46, ("ghost", "hag"), 120)
+	return sc
+
+
+@scene
+def ev_foam_flood(sc=None):
+	sc = Scene("bathroom", 212, light=(480, 320), light_r=460, light_col="#eaf4ff")
+	sc.add_far(door(480, FLOOR + 10, 1.0, open_=0.15, light="#eaf4ff"))
+	# 门缝下挤出来的泡沫堆，越堆越高
+	for i in range(60):
+		x = sc.rng.gauss(470, 120)
+		y = FLOOR + 40 - abs(sc.rng.gauss(0, 50)) + sc.rng.uniform(0, 120)
+		r = sc.rng.uniform(10, 34)
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#eef6ff" opacity="0.55"/>' % (_f(x), _f(y), _f(r)))
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#ffffff" opacity="0.7"/>' % (_f(x - r * 0.35), _f(y - r * 0.35), _f(r * 0.2)))
+	sc.glow(480, FLOOR + 60, 200, "#eaf4ff", 0.3)
+	party(sc, 120, FLOOR + 200, 0.44, ("bubble", "rabbit"), 130)
 	return sc
