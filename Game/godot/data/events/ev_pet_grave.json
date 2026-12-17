@@ -3,7 +3,7 @@
  "id": "ev_pet_grave",
  "title": "宠物墓地",
  "rooms": [
-  "garden"
+  "backyard"
  ],
  "room_weight": {},
  "tags": [

@@ -205,8 +205,11 @@ func sim_quick(runs: int) -> void:
 			guard += 1
 			match run.phase:
 				"doors":
-					var left := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("mvp", false)).size() - run.rooms.size()
-					check(run.door_offer.size() == mini(left, 2 if run.room_index < 0 else 3), "门的数量")
+					# 最后一个房间只有最后一个房子（后院，18 §1）；前面的门里没有它
+					var last := run.room_index + 1 == Expedition.rooms_per_run() - 1
+					var left := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("mvp", false) and not Expedition.ROOMS[t].get("final", false)).size() - run.rooms.size()
+					check(run.door_offer.size() == (1 if last else mini(left, 2 if run.room_index < 0 else 3)), "门的数量（%d）" % run.door_offer.size())
+					check(run.door_offer.all(func(d): return bool(Expedition.ROOMS[d["type"]].get("final", false)) == last), "最后一个房间只有后院，前面没有")
 					Expedition.choose_door(run, rng.randi_range(0, run.door_offer.size() - 1))
 					mods[run.room()["mod"]] = mods.get(run.room()["mod"], 0) + 1
 				"cards":
@@ -516,6 +519,8 @@ func test_shop() -> void:
 func _goal_card(goal_type: String) -> Dictionary:
 	var run := RunState.start(61)
 	Expedition.begin(run, HEROES)
+	# 固定在儿童房（门的顺序随房间表变，测试别跟着变）
+	run.door_offer = [{"type": "nursery", "mod": "", "bias": "gold", "boss": "boss_bed"}]
 	Expedition.choose_door(run, 0)
 	for tid in Expedition.TEMPLATES:
 		for g in Expedition.TEMPLATES[tid].get("goals", []):
@@ -570,7 +575,7 @@ func test_goals() -> void:
 	for i in 6:
 		if b3.result != "": break
 		b3.end_turn()
-	check(b3.result == "lose" and int(b3.s.stats.get("escaped", 0)) == 1, "不管它就跑掉了，输（%s）" % b3.result)
+	check(b3.result == "lose" and int(b3.s.stats.get("escaped", 0)) == 1, "不管它就跑掉了，输（%s，逃掉 %d，%s，房间 %s，我方 %d）" % [b3.result, int(b3.s.stats.get("escaped", 0)), a["map"], a["room_type"], b3.s.alive_units("hero").size()])
 	var b4 := BattleSim.new(LA, ["fire01", "water01", "elec01"])
 	b4.open()
 	var f = b4.s.units.filter(func(u): return u.flee)[0]

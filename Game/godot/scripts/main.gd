@@ -962,6 +962,7 @@ func _enemy_plan_new() -> void:
 # ---------------------------------------------------------------- 胜负
 func _check_end() -> bool:
 	if over: return true
+	if s.phase_queue.size(): await _phase_shift()
 	_charge_downs()
 	if be:
 		await _finish(false)
@@ -970,6 +971,34 @@ func _check_end() -> bool:
 	if res == "": return false
 	await _finish(res == "win")
 	return true
+
+## 多阶段 Boss 换阶段（18 §6）：演出 + 换模型 + 新来的敌人
+func _phase_shift() -> void:
+	var ev := flow.resolve_phases()
+	for e in ev:
+		if e["t"] != "phase": continue
+		var u := s.unit(int(e["uid"]))
+		Audio.stinger("st_heavy_hit", 0.0)
+		rig.shake(0.9, 0.9)
+		sfx.tint(Color(0.3, 0.55, 0.15, 0.16), 0.8)
+		hud.show_banner(str(e["name"]), "leaf", Color(0.75, 1.0, 0.5), str(e["text"]), 2.2)
+		var old: UnitView = views.get(int(e["uid"]))
+		if old: FX.shockwave(board, old.global_position, Color(0.6, 1.0, 0.35), 2.4)
+		await get_tree().create_timer(0.7, false).timeout
+		if old:
+			old.queue_free(); views.erase(int(e["uid"]))
+		if u and u.alive: _spawn_view(u)
+	await show.perform(ev.filter(func(e): return e["t"] != "phase"))
+	for u in s.units:
+		if u.alive and not views.has(u.uid):
+			var v := _spawn_view(u)
+			FX.one_shot(board, FX.sparks(Color(0.5, 1.0, 0.3), 30, 2.5, 0.7, -5.0), v.global_position, 1.5)
+			Audio.sfx("spawn")
+	_sync_all()
+	refresh_intents()
+	refresh_marks()
+	_refresh_hud()
+	await get_tree().create_timer(0.4, false).timeout
 
 ## 一局里：怪物倒地一次扣 1 点安稳度，实时扣（D11）；归零立即 BE（D70）
 func _charge_downs() -> void:
@@ -1213,6 +1242,15 @@ func _test_step(step: String, dir: String) -> void:
 				rr.drop_hazards(s.turn_no)
 			await show.perform(rr.ev)
 			refresh_marks()
+		"hit":
+			# hit:x:y:伤害 —— 直接打这一格的单位一下，然后照常结算（截多阶段 Boss 换阶段用）
+			var u := s.unit_at(Vector2i(int(a[1]), int(a[2])))
+			if u:
+				var rr := Rules.new(s)
+				rr.damage(u, int(a[3]) if a.size() > 3 else 1, "物理")
+				await show.perform(rr.ev)
+				_after_action()
+				await get_tree().create_timer(3.0).timeout
 		"zap":
 			# zap:x:y:伤害  —— 直接在这一格放电（截导电演出用）
 			var rr := Rules.new(s)

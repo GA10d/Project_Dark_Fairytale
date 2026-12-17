@@ -29,6 +29,7 @@ func open() -> void:
 
 func _check() -> bool:
 	if result != "": return true
+	if s.phase_queue.size(): flow.resolve_phases()     # 多阶段 Boss 换阶段（和 main._check_end 同一个点）
 	result = flow.result()
 	return result != ""
 

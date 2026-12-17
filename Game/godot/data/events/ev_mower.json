@@ -1,0 +1,115 @@
+{
+ "schema": 1,
+ "id": "ev_mower",
+ "title": "割草机自己转起来了",
+ "rooms": [
+  "backyard"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "院子角落那台割草机没人推，自己在草地上转圈。刀片转得很响，割过的地方草屑飞得满天都是，没割到的地方，草已经长到了孩子的腰。",
+ "options": [
+  {
+   "id": "A",
+   "text": "让它割",
+   "preview": "下一场开局所有低草、高草都被割平",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "低草",
+        "高草"
+       ],
+       "to": ""
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拔掉火花塞",
+   "preview": "+25 金；下一场开局 6 格空地长高草（没人割了）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "高草",
+       "n": 6,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把它推进草最深的地方",
+   "preview": "+1 安稳度；下一场开局敌人一侧 2 格低草被割成荆棘（碎刀片）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "荆棘",
+       "n": 2,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让火系怪物把草屑点着",
+   "preview": "下一场开局敌人一侧所有可燃地形变成火焰",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "[可燃]"
+       ],
+       "to": "火焰",
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

@@ -3,7 +3,7 @@
  "id": "ev_sprinkler",
  "title": "半夜的洒水器",
  "rooms": [
-  "garden"
+  "backyard"
  ],
  "room_weight": {},
  "tags": [

@@ -1,0 +1,89 @@
+{
+ "schema": 2,
+ "id": "bk_02",
+ "room": "",
+ "room_type": "backyard",
+ "scene": "backyard",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "荆棘篱笆",
+ "sub": "篱笆上长满了刺。烧掉它，火会顺着草烧过来。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  ".^....^.",
+  "..^^^^..",
+  ".,....,.",
+  "^..##..^",
+  "..,..,..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "terraform",
+   "rounds": 5,
+   "mode": "clear",
+   "ground": [
+    "荆棘"
+   ],
+   "label": "把篱笆上的荆棘烧掉"
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    5
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "terraform",
+ "rounds": 5,
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

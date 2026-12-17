@@ -589,7 +589,10 @@ const UNIT_NAME := {"crawler": "爬行者", "spitter": "吐丝者", "roller": "�
 	"vine": "藤蔓", "flytrap": "捕蝇草", "sunflower": "向日葵", "oak": "老橡树", "oak2": "老橡树·拔根", "oak3": "老橡树·最后一片叶子"}
 ## Boss 的被动（15 §7）：图标 + 一句话
 const BOSS_TRAIT := {"bedbeast": [["burn"], "厚被子：不会燃烧（火伤害照吃）"],
-	"drainer": [["wet", "pool"], "一直潮湿、不受水伤害；电伤害翻倍"]}
+	"drainer": [["wet", "pool"], "一直潮湿、不受水伤害；电伤害翻倍"],
+	"oak": [["burn"], "湿树皮：不会燃烧（火伤害照吃）；不会移动"],
+	"oak2": [["burn"], "湿树皮：不会燃烧（火伤害照吃）"],
+	"oak3": [["fire"], "树干透了：会燃烧"]}
 const IMMUNE := {"fire01": [["fire", "flare"], "免疫火焰和爆炸伤害，自己不会燃烧"], "water01": [["wet"], "免疫水伤害；被点燃会立刻变潮湿"],
 	"elec01": [["zap"], "免疫电伤害"], "poison01": [["poison"], "中毒不扣它的血；毒爆反而回 1 血"]}
 
@@ -662,6 +665,12 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 			var big := str(ck.get("skill", ""))
 			var txt := "这一轮宣告的就是「%s」" % big if unit.clock == 1 else "再过 %d 轮宣告「%s」" % [unit.clock - 1, big]
 			_row([["hourglass", Color(1.0, 0.85, 0.5)], str(unit.clock)], "时钟：%s；每 %d 轮一次。%s" % [txt, int(ck.get("every", 3)), str(EnemyAI.skill_data(big).get("effect", ""))])
+		if unit.side == "enemy" and unit.gates.size():
+			var gate: int = unit.next_gate()
+			var ptxt := "第 %d / %d 阶段" % [unit.phase + 1, unit.gates.size() + 1]
+			if gate > 0: ptxt += "：血量降到 %d 时卡住（多出来的伤害作废），然后换下一阶段" % gate
+			else: ptxt += "：最后一个阶段"
+			_row([["leaf", Color(0.75, 1.0, 0.5)], "%d/%d" % [unit.phase + 1, unit.gates.size() + 1]], ptxt)
 		if unit.side == "enemy" and unit.flee:
 			_row([["move", Color(1.0, 0.8, 0.4)]], "逃跑者：不攻击，每回合往出口跑；跑到出口就输。挡住它的路，或者在它跑掉之前打倒它")
 		if unit.side == "target" and Rules.obj_role(unit) == "destroy":

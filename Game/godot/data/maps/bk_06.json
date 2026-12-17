@@ -1,0 +1,84 @@
+{
+ "schema": 2,
+ "id": "bk_06",
+ "room": "",
+ "room_type": "backyard",
+ "scene": "backyard",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "落叶堆",
+ "sub": "一整个秋天的叶子堆在这里，一点就着。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  ".,,,,,,.",
+  ".,~..,,.",
+  ".,..,.,.",
+  ".#,..,#.",
+  "..,,,,..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "survive",
+ "rounds": 5,
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

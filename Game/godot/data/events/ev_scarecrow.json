@@ -3,7 +3,7 @@
  "id": "ev_scarecrow",
  "title": "花园里的稻草人",
  "rooms": [
-  "garden"
+  "backyard"
  ],
  "room_weight": {},
  "tags": [],

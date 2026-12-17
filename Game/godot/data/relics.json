@@ -2004,6 +2004,227 @@
     }
    ],
    "source": "策划案 17 §9"
+  },
+  {
+   "id": "r_watering_can",
+   "name": "浇水壶",
+   "rarity": "common",
+   "element": [
+    "水",
+    "草"
+   ],
+   "keywords": [
+    "水攻",
+    "低草"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "wet",
+   "text": "水攻打中空地长低草（敌我都算）。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "row": {
+      "el": "水",
+      "ground": "",
+      "to": "低草",
+      "why": "浇水",
+      "react": "生长"
+     }
+    }
+   ],
+   "source": "策划案 18 §9"
+  },
+  {
+   "id": "r_fertilizer",
+   "name": "肥料",
+   "rarity": "rare",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "草攻",
+    "高草"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "seed",
+   "text": "草攻打中空地直接长成高草（原来是低草）。",
+   "ops": [
+    {
+     "op": "patch_reaction",
+     "table": "ground_reactions",
+     "match": {
+      "el": "草",
+      "why": "播种"
+     },
+     "set": {
+      "to": "高草"
+     }
+    }
+   ],
+   "source": "策划案 18 §9"
+  },
+  {
+   "id": "r_straw_hat",
+   "name": "稻草帽",
+   "rarity": "rare",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "低草",
+    "隐匿"
+   ],
+   "role": "util",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "grass",
+   "text": "低草也能藏身：站在低草上的单位不会被射击、抛射选中（敌我都算）。",
+   "ops": [
+    {
+     "op": "add_prop",
+     "target": "terrain:低草",
+     "prop": "hide"
+    }
+   ],
+   "source": "策划案 18 §9"
+  },
+  {
+   "id": "r_shears",
+   "name": "园艺剪",
+   "rarity": "common",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "定身"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "vine",
+   "text": "敌人的攻击不会让我方单位定身（藤蔓的缠、老橡树的扎根）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "root_guard",
+     "value": 1
+    }
+   ],
+   "source": "策划案 18 §9"
+  },
+  {
+   "id": "r_rope_ladder",
+   "name": "绳梯",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "坑洞",
+    "坠落"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "pit",
+   "text": "我方单位掉进坑洞不会掉出战斗：退回原来那格，受 3 点伤害（和精英一样）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "pit_guard",
+     "value": 1
+    }
+   ],
+   "source": "策划案 18 §9"
+  },
+  {
+   "id": "r_picnic_basket",
+   "name": "野餐篮",
+   "rarity": "common",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "高草",
+    "开局"
+   ],
+   "role": "util",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "grass",
+   "text": "每场开始时，4 格空地长高草（位置由种子决定，开战前就看得到）。",
+   "ops": [
+    {
+     "op": "add_trigger",
+     "on": "battle_start",
+     "do": {
+      "ground": "高草",
+      "count": 4
+     }
+    }
+   ],
+   "source": "策划案 18 §9"
+  },
+  {
+   "id": "r_cicada_shell",
+   "name": "蝉蜕",
+   "rarity": "rare",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "Boss",
+    "回血"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "leaf",
+   "text": "多阶段的首领每换一次阶段，我方所有单位回 2 血。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "phase_heal",
+     "value": 2
+    }
+   ],
+   "source": "策划案 18 §9"
+  },
+  {
+   "id": "r_treehouse_key",
+   "name": "树屋的钥匙",
+   "rarity": "legendary",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "高草",
+    "回血"
+   ],
+   "role": "keystone",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "roots",
+   "text": "每个敌方回合开始，站在高草里的我方单位回 1 血。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "grass_regen",
+     "value": 1
+    }
+   ],
+   "source": "策划案 18 §9"
   }
  ]
 }

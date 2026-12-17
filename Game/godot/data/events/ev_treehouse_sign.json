@@ -1,0 +1,109 @@
+{
+ "schema": 1,
+ "id": "ev_treehouse_sign",
+ "title": "树屋门口的牌子",
+ "rooms": [
+  "backyard"
+ ],
+ "room_weight": {},
+ "tags": [
+  "story"
+ ],
+ "weight": 3,
+ "appear": [],
+ "ready": true,
+ "text": "绳梯底下钉着一块木牌，是孩子用蜡笔写的：「大人禁止入内」。「禁止」两个字描了好多遍。树屋里亮着一盏小灯，上面有东西在慢慢地敲窗户。",
+ "options": [
+  {
+   "id": "A",
+   "text": "照规矩敲门",
+   "preview": "+1 安稳度；本房间首领战：老橡树血量 +2（它知道你们来了）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "boss_boost",
+       "hp": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "让水系怪物从窗户爬进去",
+   "preview": "本房间首领战：上场的怪物开局护盾 1；敌人开局全部潮湿",
+   "effects": [
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      },
+      {
+       "op": "enemy_status",
+       "status": "wet",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "水"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "C",
+   "text": "在牌子底下加一行字",
+   "preview": "所有怪物的伤痕都愈合了（「怪物可以进」）",
+   "effects": [
+    {
+     "op": "heal_scars"
+    }
+   ],
+   "requires": [
+    {
+     "k": "scar_any"
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "把牌子翻过来",
+   "preview": "+30 金；背面写着「救救我」。本房间首领战开局多 1 只藤蔓",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "vine",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

@@ -32,11 +32,19 @@ class GUnit:
 	var rooted := 0           # 定身（蜡）：剩余轮数。不能移动，可以攻击；被推、被火攻打中解除
 	var affix := ""           # 精英词缀（15 §6，units.json 的 affixes）："" = 没有
 	var clock := 0            # Boss 时钟（15 §7）：还剩几轮放大招；0 = 没有时钟
+	var phase := 0            # 多阶段 Boss（18 §6）：已经过了几个血量关卡
+	var gates: Array = []     # 每个关卡的血量（开场时按 enemy_ai.json 的 phase 链算好）
+	var shifting := false     # 刚卡在关卡上、还没换阶段：免疫伤害
+
+	## 下一个血量关卡（没有 = 0）
+	func next_gate() -> int:
+		return int(gates[phase]) if phase < gates.size() else 0
 
 	func clone() -> GUnit:
 		var u := GUnit.new()
-		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock"]:
+		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock", "phase", "shifting"]:
 			u.set(k, get(k))
+		u.gates = gates.duplicate()
 		u.intent = intent.duplicate(true)
 		u.loadout = loadout   # 一局里不变，共享即可
 		return u
@@ -82,6 +90,8 @@ var stats := {}
 ## 和已经落下、等下一轮场景回合结算的格子 [{cell, id}]（提前一轮显示，陷阵之志的环境效果）
 var hazard_rules: Array = []
 var hazards: Array = []
+## 刚卡在血量关卡上、等着换阶段的 Boss（uid，18 §6）。每次行动结算完由 Flow.resolve_phases 处理
+var phase_queue: Array = []
 
 func clone() -> GState:
 	var s := GState.new()
@@ -97,6 +107,7 @@ func clone() -> GState:
 	s.bounty_uid = bounty_uid; s.bounty_gold = bounty_gold; s.gold = gold
 	s.phase = phase; s.stats = stats.duplicate()
 	s.hazard_rules = hazard_rules; s.hazards = hazards.duplicate(true)
+	s.phase_queue = phase_queue.duplicate()
 	return s
 
 ## 这一格上落下的灾害（没有返回 {}）

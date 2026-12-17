@@ -90,7 +90,10 @@ static func offer_doors(run: RunState) -> void:
 	var ri := run.room_index + 1
 	var r := RunSeed.rng(run.seed_value, "doors/%d" % ri)
 	var used := run.rooms.map(func(x): return x["type"])
-	var types := ROOMS.keys().filter(func(t): return ROOMS[t].get("mvp", false) and not used.has(t))
+	# 最后一个房子（final，18 §1：后院，树屋里打最终 Boss）：前面的门里不出现，最后一扇门只有它
+	var finals := ROOMS.keys().filter(func(t): return ROOMS[t].get("mvp", false) and ROOMS[t].get("final", false))
+	var last := ri == rooms_per_run() - 1 and finals.size() > 0
+	var types := ROOMS.keys().filter(func(t): return ROOMS[t].get("mvp", false) and not used.has(t) and bool(ROOMS[t].get("final", false)) == last)
 	types.sort()
 	RunSeed.shuffle(r, types)
 	var n := int(LAYOUT.get("doors_first", 2)) if ri == 0 else int(LAYOUT.get("doors", 3))
@@ -725,7 +728,8 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 		rows.append(row)
 	var L := {"id": card["map"], "title": card["title"], "sub": ROOMS.get(card["room_type"], {}).get("name", ""), "map": rows,
 		"goal": goal["type"], "rounds": int(goal.get("rounds", 0)), "music_base": int(m.get("music_base", 1)) + (1 if card.get("nightmare", false) else 0),
-		"spawn_max": int(card.get("spawn_max", 2)), "ops": card.get("ops", []), "props": m.get("props", {}), "card": card, "room_type": str(card.get("room_type", "")), "scene": str(m.get("scene", ""))}
+		"spawn_max": int(card.get("spawn_max", 2)), "ops": card.get("ops", []), "props": m.get("props", {}), "card": card, "room_type": str(card.get("room_type", "")), "scene": str(m.get("scene", "")),
+		"phases": m.get("phases", {})}
 	match goal["type"]:
 		"sweep": L["motto"] = "PURGE"; L["motto_sub"] = "消灭所有敌人"
 		"survive": L["motto"] = "SURVIVE"; L["motto_sub"] = "撑过 %d 回合" % L["rounds"]

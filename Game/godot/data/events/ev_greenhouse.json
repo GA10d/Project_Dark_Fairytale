@@ -3,7 +3,7 @@
  "id": "ev_greenhouse",
  "title": "温室",
  "rooms": [
-  "garden"
+  "backyard"
  ],
  "room_weight": {},
  "tags": [

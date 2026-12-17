@@ -300,8 +300,12 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			if v:
 				v.drop_wings()
 				Audio.hero_hold_layer("fire01", false)
-		"spawn":
+		"spawn", "phase_spawn":
 			pass
+		"phase_gate":
+			# 多阶段 Boss 卡在血量关卡上（18 §6）：这次行动剩下的伤害免疫
+			m.hud.float_text(screen(P(e["cell"], 1.8)), "蜕变！", Color(0.75, 1.0, 0.5), 30)
+			Audio.sfx("shield", -4.0, 0.05, 0.6)
 		"passive":
 			# 12 第 3.7 节的被动生效：在它起作用的格子上飘出被动名
 			var pv := view(e["uid"])

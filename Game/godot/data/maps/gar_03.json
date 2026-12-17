@@ -2,7 +2,8 @@
  "schema": 2,
  "id": "gar_03",
  "room": "",
- "room_type": "garden",
+ "room_type": "backyard",
+ "scene": "garden",
  "kind": "battle",
  "tiers": [
   1,
