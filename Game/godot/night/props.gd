@@ -16,8 +16,12 @@ const LAYOUTS := {
 		90:"castle",91:"prop_toybox",92:"chess",97:"atlas",98:"castle",99:"prop_blocks"}
 }
 
-static func place(w:int,c:Vector2i,model:String,pos:Vector3) -> Node3D:
-	model = LAYOUTS.get(w,{}).get(c.y*10+c.x,model)
+## 固定摆设（LAYOUTS）只在宽度和场景都对得上时用：8 宽 = 儿童房，9 宽 = 浴室，10 宽 = 阁楼
+const LAYOUT_ROOM := {8: "nursery", 9: "bathroom", 10: "attic"}
+
+static func place(w:int,c:Vector2i,model:String,pos:Vector3,room_type:="") -> Node3D:
+	if room_type == "" or LAYOUT_ROOM.get(w, "") == room_type:
+		model = LAYOUTS.get(w,{}).get(c.y*10+c.x,model)
 	var n:Node3D
 	if model.begins_with("prop_") or not ResourceLoader.exists("res://night/"+model+".glb"):
 		n=Models.make(model)

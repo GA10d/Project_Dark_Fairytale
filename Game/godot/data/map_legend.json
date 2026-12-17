@@ -40,5 +40,9 @@
   "prop_toybox",
   "prop_blocks",
   "prop_rocking_horse"
- ]
+ ],
+ "props_by_room": {
+  "bathroom": ["laundry", "towels", "bottles", "stool", "duck"],
+  "attic": ["telescope", "orrery", "chess", "atlas", "castle", "prop_toybox"]
+ }
 }
