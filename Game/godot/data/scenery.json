@@ -1,0 +1,70 @@
+{
+ "schema": 1,
+ "_doc": "每栋房子的战斗场景（stage.gd _build_house）。glb：night/ 下的墙；floor：floor.gdshader 的地面花纹（3 厨房、4 阁楼、5 地下室、6 主卧、7 后院、8 花园、9 树屋）；lights 的位置按 8 宽棋盘写（x 向右、y 向上、z 向镜头），棋盘更宽时按比例放大；flicker：fire 火光、bulb 坏灯泡、breath 慢呼吸。leak：北墙门缝在地上的光（x 是门缝起点，slant 是斜度，amount 0 表示没有）。moon：西窗投在地上的红光。",
+ "houses": {
+  "kitchen": {"glb": "kitchen", "floor": 3, "ambient": "c9bfae", "ambient_energy": 0.45,
+   "key": {"color": "b6c2de", "energy": 0.6}, "fill": {"color": "ffc08a", "energy": 0.32},
+   "leak": {"x": -2.2, "slant": -0.3, "amount": 0.8},
+   "lights": [
+    {"pos": [-4.9, 1.9, 0.1], "color": "ff3241", "range": 3.5, "energy": 2.0},
+    {"pos": [0.3, 0.6, -4.4], "color": "ff7a2a", "range": 5.2, "energy": 3.2, "flicker": "fire"},
+    {"pos": [0.2, 3.0, 3.5], "color": "b3c6f2", "range": 6.0, "energy": 1.1}
+   ]},
+  "attic": {"glb": "attic", "floor": 4, "ambient": "aab4c8", "ambient_energy": 0.55,
+   "key": {"color": "9fb0d8", "energy": 0.55}, "fill": {"color": "ffd9a0", "energy": 0.25},
+   "leak": {"x": 1.64, "slant": 0.34, "amount": 0.7},
+   "lights": [
+    {"pos": [-4.6, 2.0, 0.1], "color": "ff3241", "range": 3.4, "energy": 1.9},
+    {"pos": [-0.6, 2.2, -3.9], "color": "ffd27a", "range": 5.5, "energy": 2.6, "flicker": "bulb"},
+    {"pos": [-4.2, 2.4, 0.1], "color": "bcd4ff", "range": 9.0, "energy": 4.0, "flicker": "storm"},
+    {"pos": [-4.4, 1.7, -2.6], "color": "ffe066", "range": 1.6, "energy": 1.5, "flicker": "bulb"}
+   ]},
+  "basement": {"glb": "basement", "floor": 5, "ambient": "a8c4dc", "ambient_energy": 0.55, "fog": 0.008, "fog_color": "b8d4ec",
+   "key": {"color": "9fc0e8", "energy": 0.6}, "fill": {"color": "c8dcff", "energy": 0.25},
+   "leak": {"amount": 0.0},
+   "lights": [
+    {"pos": [-4.7, 2.1, 0.1], "color": "ff3241", "range": 3.0, "energy": 1.6},
+    {"pos": [1.65, 2.2, -4.3], "color": "ffad54", "range": 3.5, "energy": 1.8},
+    {"pos": [0.0, 2.8, 0.0], "color": "9fd8ff", "range": 7.0, "energy": 0.9, "flicker": "breath"},
+    {"pos": [4.1, 0.6, -0.8], "color": "7fc8ff", "range": 2.4, "energy": 1.4}
+   ]},
+  "master": {"glb": "master", "floor": 6, "ambient": "c6b4e0", "ambient_energy": 0.5, "fog": 0.012, "fog_color": "b8a6ff", "saturation": 0.95,
+   "key": {"color": "a8a0d8", "energy": 0.55}, "fill": {"color": "ffc8a0", "energy": 0.28},
+   "leak": {"x": 1.64, "slant": 0.34, "amount": 0.9},
+   "lights": [
+    {"pos": [-4.6, 2.0, 0.1], "color": "ff3241", "range": 3.6, "energy": 2.2},
+    {"pos": [-0.6, 1.7, -4.6], "color": "ffc46b", "range": 3.2, "energy": 1.8, "flicker": "fire"},
+    {"pos": [4.6, 2.4, -2.4], "color": "ffc46b", "range": 2.6, "energy": 1.4, "flicker": "fire"},
+    {"pos": [0.2, 3.0, 3.5], "color": "b8a6ff", "range": 6.0, "energy": 1.0}
+   ]},
+  "backyard": {"glb": "backyard", "floor": 7, "ambient": "b0c4d8", "ambient_energy": 0.6, "background": "0c1220", "fog": 0.006, "fog_color": "a8c0d0",
+   "key": {"color": "b8c8e8", "energy": 0.85, "dir": [0.9, -1.1, 0.4]}, "fill": {"color": "ffb878", "energy": 0.25},
+   "leak": {"x": 1.1, "slant": 0.2, "amount": 0.6}, "moon": 0.0,
+   "lights": [
+    {"pos": [-4.2, 2.6, 0.5], "color": "ff3241", "range": 5.5, "energy": 1.6},
+    {"pos": [3.0, 2.4, -4.6], "color": "ffb45a", "range": 4.5, "energy": 2.6, "flicker": "breath"},
+    {"pos": [-2.2, 2.0, -4.8], "color": "ffb45a", "range": 3.0, "energy": 1.4},
+    {"pos": [3.0, 0.6, 2.0], "color": "c8ff6a", "range": 2.2, "energy": 1.0, "flicker": "breath"},
+    {"pos": [-2.5, 0.6, -1.5], "color": "c8ff6a", "range": 2.0, "energy": 0.9, "flicker": "breath"}
+   ]},
+  "garden": {"glb": "garden", "floor": 8, "ambient": "b8c8c0", "ambient_energy": 0.6, "background": "0c1220", "fog": 0.007, "fog_color": "b0d080",
+   "key": {"color": "b8c8e8", "energy": 0.85, "dir": [0.9, -1.1, 0.4]}, "fill": {"color": "ffb878", "energy": 0.25},
+   "leak": {"x": 1.1, "slant": 0.2, "amount": 0.6}, "moon": 0.0,
+   "lights": [
+    {"pos": [-4.2, 2.6, 0.5], "color": "ff3241", "range": 5.5, "energy": 1.6},
+    {"pos": [3.0, 2.4, -4.6], "color": "ffb45a", "range": 4.5, "energy": 2.6, "flicker": "breath"},
+    {"pos": [-2.2, 2.0, -4.8], "color": "ffb45a", "range": 3.0, "energy": 1.4},
+    {"pos": [1.0, 0.5, 1.0], "color": "b8ff5a", "range": 3.0, "energy": 0.9, "flicker": "breath"}
+   ]},
+  "treehouse": {"glb": "treehouse", "floor": 9, "ambient": "c8b8a8", "ambient_energy": 0.5,
+   "key": {"color": "b6c2de", "energy": 0.6}, "fill": {"color": "ffcf9a", "energy": 0.35},
+   "leak": {"amount": 0.0},
+   "lights": [
+    {"pos": [-4.4, 2.0, 0.1], "color": "ff3241", "range": 4.2, "energy": 2.8},
+    {"pos": [-2.0, 3.0, -4.4], "color": "ffd27a", "range": 4.0, "energy": 1.4, "flicker": "breath"},
+    {"pos": [2.5, 3.0, -4.4], "color": "ff8a6a", "range": 4.0, "energy": 1.2, "flicker": "breath"},
+    {"pos": [4.4, 3.0, 1.5], "color": "a0ff8a", "range": 4.0, "energy": 1.0, "flicker": "breath"},
+    {"pos": [0.0, 2.6, 0.0], "color": "ffc46b", "range": 6.0, "energy": 0.8}
+   ]}
+ }
+}

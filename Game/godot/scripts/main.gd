@@ -25,6 +25,7 @@ var test_mode := ""
 var over := false
 var pause_menu
 static var next_room := {}
+var house_override := ""   # --house=：用另一栋房子的布景和家具打这张图（美术自测）
 ## 一局（14）里的这一场：由走廊上选的任务卡生成的关卡；空 = 直接试玩（Demo 三关、--map）
 var exp_L := {}
 var battle_log: Array = []      # 这一场的玩家操作（局内存档，RunSave）
@@ -93,6 +94,8 @@ func _ready() -> void:
 		# 一局的种子和开局遗物（试玩 / 测试用）：--seed=123 --relics=r_ember,r_wick
 		if a.begins_with("--seed="): run_seed = int(a.substr(7))
 		if a.begins_with("--relics="): start_relics = Array(a.substr(9).split(",", false))
+		# 换一套布景看看（美术自测）：--house=kitchen
+		if a.begins_with("--house="): house_override = a.substr(8)
 		if a.begins_with("--map="):
 			# 直接试玩某张地图（地图编辑工具的"试玩"）：不在关卡序列里就临时加到末尾
 			var id := a.substr(6)
@@ -102,6 +105,7 @@ func _ready() -> void:
 			if level_i < 0:
 				Levels.LIST.append(Levels.load_map(id))
 				level_i = Levels.LIST.size() - 1
+	if house_override != "" and level_i >= 0 and level_i < Levels.LIST.size(): Levels.LIST[level_i]["scene"] = house_override
 	if RunState.current == null or (next_room.is_empty() and (start_relics.size() or run_seed >= 0)):
 		RunState.start(run_seed if run_seed >= 0 else randi(), start_relics)
 	if not next_room.is_empty():

@@ -721,7 +721,7 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 		rows.append(row)
 	var L := {"id": card["map"], "title": card["title"], "sub": ROOMS.get(card["room_type"], {}).get("name", ""), "map": rows,
 		"goal": goal["type"], "rounds": int(goal.get("rounds", 0)), "music_base": int(m.get("music_base", 1)) + (1 if card.get("nightmare", false) else 0),
-		"spawn_max": int(card.get("spawn_max", 2)), "ops": card.get("ops", []), "props": m.get("props", {}), "card": card, "room_type": str(card.get("room_type", ""))}
+		"spawn_max": int(card.get("spawn_max", 2)), "ops": card.get("ops", []), "props": m.get("props", {}), "card": card, "room_type": str(card.get("room_type", "")), "scene": str(m.get("scene", ""))}
 	match goal["type"]:
 		"sweep": L["motto"] = "PURGE"; L["motto_sub"] = "消灭所有敌人"
 		"survive": L["motto"] = "SURVIVE"; L["motto_sub"] = "撑过 %d 回合" % L["rounds"]
