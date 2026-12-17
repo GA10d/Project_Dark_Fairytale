@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "技能效果积木（P2，11 §4 阶段 C，R7）。按技能名对上技能配置；数值、范围、tag 仍读技能配置，这里只写'怎么结算'。没写的技能 = 默认：可点格子按 target.mode，效果 [{op: attack}]。字段：icon = 技能栏图标；usable = 额外的可用条件（rage / no_rage）；target = 选点规则（见 11 §5.10）；target_free = 只能点空格（落脚）；multi = 一次可以点几格（写 params 键名）；confirm = 只有一个可点格时也要玩家确认；effects = 按顺序执行的积木。intent = 敌人宣告的形状（cell = 选一格 / line = 沿直线打第一个单位，射程读技能配置 / roll = 沿直线滚到撞上 / hook = 同 line，再把打中的单位拉到面前 / burst = 同时打所有可点格）；push = 敌人攻击带推（forward 顺攻击方向 / away 背离攻击者），push_dist 格数；ground = 落点是空地时放的地形（15 §5）；splash = 抛射落点四周的空地也放这种地形；intent ground = 宣告时锁定场上所有 on 地形的格子（stove: true 再加每个火炉四周能点火的空位），执行时同时打；fizzle_if: wet = 施放者潮湿时哑火（17 §4）；root = 打中的单位定身几轮（推、拉之后再上，18 §4；敌方回合上的 2 轮 = 下一个我方回合不能移动）。",
+ "_doc": "技能效果积木（P2，11 §4 阶段 C，R7）。按技能名对上技能配置；数值、范围、tag 仍读技能配置，这里只写'怎么结算'。没写的技能 = 默认：可点格子按 target.mode，效果 [{op: attack}]。字段：icon = 技能栏图标；usable = 额外的可用条件（rage / no_rage）；target = 选点规则（见 11 §5.10）；target_free = 只能点空格（落脚）；multi = 一次可以点几格（写 params 键名）；confirm = 只有一个可点格时也要玩家确认；effects = 按顺序执行的积木。intent = 敌人宣告的形状（cell = 选一格 / line = 沿直线打第一个单位，射程读技能配置 / roll = 沿直线滚到撞上 / hook = 同 line，再把打中的单位拉到面前 / burst = 同时打所有可点格）；push = 敌人攻击带推（forward 顺攻击方向 / away 背离攻击者），push_dist 格数；ground = 落点是空地时放的地形（15 §5）；splash = 抛射落点四周的空地也放这种地形；intent ground = 宣告时锁定场上所有 on 地形的格子（stove: true 再加每个火炉四周能点火的空位），执行时同时打；fizzle_if: wet = 施放者潮湿时哑火（17 §4）；root = 打中的单位定身几轮（推、拉之后再上，18 §4；敌方回合上的 2 轮 = 下一个我方回合不能移动）。intent self = 对自己放，按 ops 执行（spawn {kind, n, max} 叫小怪 / object {kind, n, max} 放目标物 / douse 熄灭全场的火和燃烧 / fog 四周空地变雾）；intent gust = 宣告一个方向，场上所有单位（自己和目标物除外）顺风推 push_dist 格，我方各吃一下；self_damage = 放完自己掉几血（19 §3）。",
  "skills": {
   "火蛾": {"icon": "moth", "usable": "no_rage"},
   "扑火": {"icon": "sweep", "usable": "rage"},
@@ -71,6 +71,33 @@
   "抽枝": {"icon": "branch", "intent": "line"},
   "扎根": {"icon": "roots", "intent": "ground", "on": ["低草", "高草", "荆棘"], "root": 2},
   "横扫": {"icon": "sweep", "intent": "burst", "push": "away"},
-  "千根": {"icon": "roots", "intent": "ground", "on": ["低草", "高草", "荆棘"], "root": 2}
+  "千根": {"icon": "roots", "intent": "ground", "on": ["低草", "高草", "荆棘"], "root": 2},
+  "冷手": {"icon": "ice", "intent": "cell"},
+  "熄灯": {"icon": "moon", "intent": "self", "ops": [{"op": "douse"}, {"op": "fog", "ground": "雾"}]},
+  "扯线": {"icon": "tentacle", "intent": "hook"},
+  "大风": {"icon": "sweep", "intent": "gust", "push_dist": 2},
+  "撞泡": {"icon": "bubble", "intent": "cell"},
+  "泡泡浴": {"icon": "bubble", "intent": "burst", "ground": "泡沫"},
+  "小撞泡": {"icon": "bubble", "intent": "cell"},
+  "冷水": {"icon": "ice", "intent": "line"},
+  "烫水": {"icon": "steam", "intent": "burst", "ground": "雾"},
+  "撒盐": {"icon": "lob", "intent": "cell"},
+  "喷嚏": {"icon": "screech", "intent": "burst", "push": "away"},
+  "嘶气": {"icon": "steam", "intent": "burst", "ground": "雾"},
+  "爆锅": {"icon": "bomb", "intent": "burst", "push": "away", "self_damage": 3},
+  "撞箱": {"icon": "roll", "intent": "roll"},
+  "倒出旧物": {"icon": "crack", "intent": "burst", "push": "away", "ground": "裂地板"},
+  "叼走": {"icon": "claw", "intent": "cell"},
+  "缠丝": {"icon": "web", "intent": "line", "root": 2},
+  "产卵": {"icon": "chrysalis", "intent": "self", "ops": [{"op": "object", "kind": "eggsac", "n": 1, "max": 3}]},
+  "啄": {"icon": "claw", "intent": "cell"},
+  "挥杆": {"icon": "sweep", "intent": "burst", "push": "away"},
+  "叫乌鸦": {"icon": "spawn", "intent": "self", "ops": [{"op": "spawn", "kind": "crow", "n": 1, "max": 3}]},
+  "火把": {"icon": "fire", "intent": "burst"},
+  "燎原": {"icon": "flare", "intent": "ground", "on": ["低草", "高草", "荆棘"]},
+  "孢子": {"icon": "seed", "intent": "cell"},
+  "蘑菇圈": {"icon": "poison", "intent": "burst", "ground": "低草"},
+  "喷孢子": {"icon": "gas", "intent": "burst", "ground": "毒雾"},
+  "爆孢": {"icon": "gas", "intent": "burst"}
  }
 }

@@ -371,6 +371,11 @@ func damage(u, amount: int, kind: String) -> void:
 	if u.shifting or immune(u, kind):     # 换阶段中（18 §6）：这次行动剩下的伤害都免疫
 		ev.append({"t": "immune", "uid": u.uid, "kind": kind})
 		return
+	var why := guard_why(u)
+	if why != "":
+		# 机制 Boss（19 §3）：有护符 / 太暗了 / 站在草上 —— 这一下打不动
+		ev.append({"t": "immune", "uid": u.uid, "kind": kind, "why": why, "cell": u.pos})
+		return
 	if u.frozen > 0:
 		# 冻结：这一下被冰挡掉，解冻（R5 §3.1）
 		u.frozen = 0
@@ -404,6 +409,34 @@ func damage(u, amount: int, kind: String) -> void:
 	if u.shifting: ev.append({"t": "phase_gate", "uid": u.uid, "cell": u.pos, "phase": u.phase})
 	if u.hp <= 0: kill(u)
 
+## 机制 Boss 这一下为什么打不动（19 §3，units.json）："" = 打得动
+## warded_by：这些种类的单位（敌人或目标物）还有活着的 → "ward"；lit_only：没被照亮 → "dark"；immune_on：脚下是这些地形 → "ground"
+func guard_why(u) -> String:
+	var ur := unit_rule(u)
+	var wb: Array = ur.get("warded_by", [])
+	if wb.size() and wards_of(u).size() > 0: return "ward"
+	if ur.get("lit_only", false) and not lit(u): return "dark"
+	var io: Array = ur.get("immune_on", [])
+	if io.size() and s.g(u.pos) in io: return "ground"
+	return ""
+
+## 还活着的护符单位（按 uid）
+func wards_of(u) -> Array:
+	var wb: Array = unit_rule(u).get("warded_by", [])
+	return s.units.filter(func(o): return o.alive and o != u and o.kind in wb)
+
+## 被照亮（窗帘后的影子，19 §2）：自己在燃烧，或者周围 8 格（含脚下）有火、有燃烧的单位、有提灯的单位（天蛾人、点灯者）
+func lit(u) -> bool:
+	if u.burn > 0: return true
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var c: Vector2i = u.pos + Vector2i(dx, dy)
+			if not s.in_bounds(c): continue
+			if gscene(s.g(c), "spread_fire"): return true
+			var o = s.unit_at(c)
+			if o != null and o != u and (o.burn > 0 or unit_has_prop(o, "lantern")): return true
+	return false
+
 func heal(u, amount: int) -> void:
 	var before = u.hp
 	u.hp = mini(u.max_hp, u.hp + amount)
@@ -421,6 +454,7 @@ func kill(u) -> void:
 	# 死亡效果（units.json / 词缀的 on_death，15 §6）：毒囊死后原地变毒池
 	var od: Dictionary = unit_rule(u).get("on_death", {})
 	if od.has("ground") and not s.solid(u.pos): set_ground(u.pos, str(od["ground"]), "死亡")
+	if od.has("split") and u.side == "enemy": _split(u, od["split"])
 	if u.side == "enemy" and u.burn > 0: _pass_lamp(u)
 	if u.uid == s.bounty_uid and s.bounty_gold > 0:
 		# 碎镜子：击杀被标记的敌人得金钱
@@ -428,6 +462,19 @@ func kill(u) -> void:
 		ev.append({"t": "gold", "value": s.bounty_gold, "cell": u.pos})
 		relic_ev("r_broken_mirror", u.pos)
 		s.bounty_uid = -1
+
+## 分裂（泡泡浴的大泡泡，19 §2）：死后在原地和四周的空地放 n 只 kind，继承首领 / 精英标记
+func _split(u, sp: Dictionary) -> void:
+	var n := int(sp.get("n", 2))
+	var cells := [u.pos]
+	for d in D4 + DG: cells.append(u.pos + d)
+	for c in cells:
+		if n <= 0: break
+		if not s.in_bounds(c) or s.blocked(c) or s.unit_at(c) != null or gprop(s.g(c), "fall"): continue
+		var k := Flow.place_enemy(s, str(sp.get("kind", "crawler")), c, {"boss": u.boss, "elite": u.elite})
+		ev.append({"t": "summon", "uid": k.uid, "cell": c, "kind": k.kind, "from": u.uid, "why": "split"})
+		enter(k, c)
+		n -= 1
 
 ## 传灯：燃烧的敌人死了，层数全部转给相邻的一个敌人（层数最少 → 离天蛾人最近 → 北东南西）
 func _pass_lamp(dead) -> void:
@@ -538,6 +585,19 @@ func element_unit(u, el: String) -> void:
 	if el == "火" and actor != null and actor.side == "hero" and prm("hero_burn_bonus") > 0:
 		n = 1 + prm("hero_burn_bonus")     # 火柴盒：我方火攻多叠燃烧
 	unit_react(u, el, n)
+	if u.alive and el in unit_rule(u).get("cool", []): _cool(u)
+
+## 泄压（高压锅，19 §2）：被 cool 里的元素打中，时钟 +1；已经宣告了大招就直接哑火，时钟回到 2
+func _cool(u) -> void:
+	var ck: Dictionary = EnemyAI.clock_of(u.kind)
+	if ck.is_empty() or u.clock <= 0: return
+	if not u.intent.is_empty() and str(u.intent.get("skill", "")) == str(ck.get("skill", "")):
+		u.intent = {}
+		u.clock = 2
+		ev.append({"t": "defuse", "uid": u.uid, "cell": u.pos, "clock": u.clock})
+	elif u.clock < int(ck.get("every", 3)):
+		u.clock += 1
+		ev.append({"t": "cool", "uid": u.uid, "cell": u.pos, "clock": u.clock})
 
 ## 地面反应：按 ground_reactions 的顺序取第一条匹配的
 func element_ground(c: Vector2i, el: String) -> void:
@@ -1511,6 +1571,11 @@ func intent_cells(e) -> Array:
 	if e.intent.is_empty() or not e.alive: return []
 	var d: Vector2i = e.intent["dir"]
 	match EnemyAI.intent_shape(e.intent["skill"]):
+		"self":
+			return []      # 对自己放（19 §3）：不打格子
+		"gust":
+			# 全场顺风推（风筝的大风，19 §2）：标出会被吹到的我方
+			return s.alive_units("hero").map(func(h): return h.pos)
 		"ground":
 			# 宣告时锁定的格子（开大火，17 §4）
 			return e.intent.get("cells", []).filter(func(c): return s.in_bounds(c) and not s.solid(c))
@@ -1593,6 +1658,11 @@ func execute_intent(e) -> Array:
 	var tp: String = EnemyAI.skill_data(sk).get("type", "")
 	wind_dir = d
 	match EnemyAI.intent_shape(sk):
+		"self":
+			ev.append({"t": "self_cast", "uid": e.uid, "skill": sk, "cell": e.pos})
+			for op in Rules.FX.get(sk, {}).get("ops", []): _self_op(e, op)
+		"gust":
+			_gust(e, sk, d)
 		"line", "hook":
 			var cells := intent_cells(e)
 			var c: Vector2i = cells[0] if cells.size() else e.pos + d
@@ -1657,8 +1727,75 @@ func execute_intent(e) -> Array:
 					var n: Vector2i = c + dd
 					if s.in_bounds(n) and not s.blocked(n) and s.g(n) == "": set_ground(n, spl, sk)
 	wind_dir = Vector2i.ZERO
+	var selfd := int(Rules.FX.get(sk, {}).get("self_damage", 0))
+	if selfd > 0 and e.alive:
+		damage(e, selfd, "反噬")      # 高压锅的爆锅：自己也掉血（19 §2）
 	ev.append({"t": "end"})
 	return ev
+
+## 对自己放的技能的积木（19 §3）：spawn 叫来小怪 / object 放目标物 / douse 熄灭全场的火 / fog 四周变雾
+func _self_op(e, op: Dictionary) -> void:
+	match str(op.get("op", "")):
+		"spawn", "object":
+			var kind := str(op.get("kind", "crawler"))
+			var side := "target" if op["op"] == "object" else "enemy"
+			var have := s.units.filter(func(o): return o.alive and o.kind == kind).size()
+			var n := mini(int(op.get("n", 1)), int(op.get("max", 99)) - have)
+			for c in _cells_near(e.pos):
+				if n <= 0: break
+				var k
+				if side == "target":
+					k = s.add_unit(kind, "target", c)
+					k.hp = int(OBJ.get(kind, {}).get("hp", 2)); k.max_hp = k.hp; k.move = 0
+				else:
+					k = Flow.place_enemy(s, kind, c, {})
+				ev.append({"t": "summon", "uid": k.uid, "cell": c, "kind": kind, "from": e.uid, "why": str(op["op"])})
+				if side == "enemy": enter(k, c)
+				n -= 1
+		"douse":
+			var keys: Array = s.ground.keys()
+			keys.sort()
+			for c in keys:
+				if gscene(s.g(c), "spread_fire"):
+					set_ground(c, "", "熄灯")
+					ev.append({"t": "douse", "cell": c})
+			for o in s.units:
+				if o.alive and o.burn > 0:
+					o.burn = 0
+					status_ev(o, "extinguish")
+		"fog":
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var c: Vector2i = e.pos + Vector2i(dx, dy)
+					if (dx != 0 or dy != 0) and s.in_bounds(c) and not s.blocked(c) and s.g(c) == "": set_ground(c, str(op.get("ground", "雾")), "熄灯")
+
+## 离 c 由近到远的空地（能站人、不是坑、没有单位、不是出生点），先近后远、同距离按北东南西再斜角
+func _cells_near(c: Vector2i) -> Array:
+	var out := []
+	for r in range(1, 4):
+		for y in range(c.y - r, c.y + r + 1):
+			for x in range(c.x - r, c.x + r + 1):
+				var n := Vector2i(x, y)
+				if maxi(absi(x - c.x), absi(y - c.y)) != r: continue
+				if s.is_free(n) and not s.spawn_points.has(n): out.append(n)
+	return out
+
+## 大风（断线的风筝，19 §2）：场上所有单位（自己和目标物除外）顺风推 push_dist 格，先推下风处的；我方各吃一下风攻
+func _gust(e, sk: String, d: Vector2i) -> void:
+	var dist := int(Rules.FX.get(sk, {}).get("push_dist", 2)) + prm("wind_push_add")
+	ev.append({"t": "gust", "uid": e.uid, "dir": d})
+	var us := s.units.filter(func(o): return o.alive and o != e and o.side != "target")
+	us.sort_custom(func(a, b): return a.pos.x * d.x + a.pos.y * d.y > b.pos.x * d.x + b.pos.y * d.y or (a.pos.x * d.x + a.pos.y * d.y == b.pos.x * d.x + b.pos.y * d.y and a.uid < b.uid))
+	for o in us:
+		if not o.alive: continue
+		if o.side == "hero":
+			ev.append({"t": "hit", "uid": o.uid, "cell": o.pos, "el": "风", "by": e.uid})
+			damage(o, EnemyAI.dmg(sk), "风")
+			if not o.alive: continue
+			if prm("wind_anchor") > 0:
+				relic_ev("r_pinwheel", o.pos)       # 纸风车：敌人的风攻推不动我方
+				continue
+		push(o, d, dist)
 
 ## 敌人攻击带推（skill_fx 的 push：forward = 顺着攻击方向 / away = 背离攻击者；push_dist 格数，默认 1）
 func _intent_push(e, sk: String, t, d: Vector2i) -> void:

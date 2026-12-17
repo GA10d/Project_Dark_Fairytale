@@ -1,0 +1,77 @@
+{
+ "schema": 2,
+ "id": "boss_shade",
+ "room": "",
+ "room_type": "nursery",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "拉上的窗帘",
+ "sub": "太暗了，它打不动。点着草、让它烧起来，或者让天蛾人提着灯贴过去。它每 3 轮熄一次灯。",
+ "music_base": 2,
+ "map": [
+  "#S.,,.S#",
+  ".,\"..\",.",
+  ".,....,.",
+  "S..,,..S",
+  ".\".,,.\".",
+  "........",
+  "#.,..,.#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  2
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    2
+   ]
+  }
+ ],
+ "waves": {}
+}

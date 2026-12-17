@@ -1,0 +1,77 @@
+{
+ "schema": 2,
+ "id": "boss_faucet",
+ "room": "",
+ "room_type": "bathroom",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "浴缸边",
+ "sub": "水龙头不会动。冷水时它是湿的，电它翻倍；热水时别贴着它。每 2 轮换一次。",
+ "music_base": 2,
+ "map": [
+  "#S#..#S#",
+  ".~....~.",
+  "...~....",
+  "S......S",
+  "...~~...",
+  "........",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {}
+}

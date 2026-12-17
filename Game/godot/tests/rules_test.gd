@@ -1477,3 +1477,183 @@ func test_phase_resolve_in_sim() -> void:
 	bs._check()
 	ok(o.kind == "oak2" and bs.s.phase_queue.is_empty(), "BattleSim._check 换阶段，实际 %s" % o.kind)
 	ok(bs.s.g(Vector2i(2, 2)) == "坑洞", "boss_treehouse 第二阶段地板塌了")
+
+# ---------------------------------------------------------------- Boss 池（19，D86）
+func test_boss_pool_data() -> void:
+	for t in Expedition.ROOMS:
+		var rd: Dictionary = Expedition.ROOMS[t]
+		if not rd.get("mvp", false): continue
+		var pool: Array = rd.get("bosses", [])
+		ok(pool.size() >= 3, "%s 有 ≥3 个 Boss（%d）" % [t, pool.size()])
+		ok(pool.any(func(b): return str(b.get("type", "")) == "mechanic"), "%s 至少一个机制怪" % t)
+		for b in pool:
+			ok(not Data.unit_def(str(b["kind"])).is_empty(), "%s 的 Boss %s 有技能配置" % [t, b["kind"]])
+			ok(EnemyAI.skill_of(str(b["kind"])) != "", "%s 有普攻" % b["kind"])
+			var ck := EnemyAI.clock_of(str(b["kind"]))
+			if not ck.is_empty(): ok(not EnemyAI.skill_data(str(ck["skill"])).is_empty(), "%s 的大招 %s 有配置" % [b["kind"], ck["skill"]])
+	# 门上的 Boss 由种子 + 键决定，同一个种子同一个结果，不同种子能抽到不同的
+	var seen := {}
+	for sd in 40:
+		var run := RunState.new()
+		run.seed_value = sd
+		seen[Expedition.pick_boss(run, "kitchen", 0)] = true
+		ok(Expedition.pick_boss(run, "kitchen", 0) == Expedition.pick_boss(run, "kitchen", 0), "抽 Boss 是确定的")
+	ok(seen.size() == 3, "40 个种子抽到厨房的 3 个 Boss（%d）" % seen.size())
+
+func test_ward_spiderqueen() -> void:
+	var s := board()
+	var q := Flow.place_enemy(s, "spiderqueen", Vector2i(3, 1), {"boss": true})
+	var sac := s.add_unit("eggsac", "target", Vector2i(6, 6))
+	sac.hp = 2; sac.max_hp = 2
+	var hp0 := q.hp
+	var r := Rules.new(s)
+	r.damage(q, 3, "物理")
+	ok(q.hp == hp0 and r.ev.any(func(x): return x["t"] == "immune" and x.get("why", "") == "ward"), "有卵囊时蛛后打不动")
+	Rules.new(s).damage(sac, 2, "物理")
+	Rules.new(s).damage(q, 2, "物理")
+	ok(q.hp == hp0 - 2, "卵囊打完以后能打")
+	# 产卵：身边放一个新卵囊，最多 3 个
+	q.clock = 1
+	q.intent = EnemyAI.plan(s, q, {}, {}, {}, false)["intent"]
+	ok(str(q.intent.get("skill", "")) == "产卵", "时钟到 1 宣告产卵")
+	Rules.new(s).execute_intent(q)
+	ok(s.alive_units("target").filter(func(o): return o.kind == "eggsac").size() == 1, "产了一个卵囊")
+	ok(Rules.new(s).guard_why(q) == "ward", "新卵囊又护住它")
+
+func test_lit_only_shade() -> void:
+	var s := board()
+	var sh := Flow.place_enemy(s, "shade", Vector2i(4, 4), {"boss": true})
+	var hp0 := sh.hp
+	Rules.new(s).damage(sh, 2, "物理")
+	ok(sh.hp == hp0, "太暗了：影子打不动")
+	var f := s.add_unit("fire01", "hero", Vector2i(5, 5))
+	Rules.new(s).damage(sh, 2, "物理")
+	ok(sh.hp == hp0 - 2, "天蛾人提着灯贴过去（斜角）就打得动")
+	f.pos = Vector2i(0, 0)
+	ground_(s, Vector2i(3, 4), "火焰")
+	Rules.new(s).damage(sh, 1, "物理")
+	ok(sh.hp == hp0 - 3, "身边有火就打得动")
+	# 熄灯：火全灭、燃烧熄灭、四周变雾
+	f.burn = 2
+	sh.clock = 1
+	sh.intent = EnemyAI.plan(s, sh, {}, {}, {}, false)["intent"]
+	ok(str(sh.intent.get("skill", "")) == "熄灯", "时钟到 1 宣告熄灯")
+	Rules.new(s).execute_intent(sh)
+	ok(s.g(Vector2i(3, 4)) != "火焰" and f.burn == 0, "熄灯：火和燃烧都灭了")
+	ok(s.g(sh.pos + Vector2i(1, 1)) == "雾", "熄灯：四周变雾")
+	ok(Rules.new(s).guard_why(sh) == "dark", "熄灯以后又打不动了")
+
+func test_split_bubble() -> void:
+	var s := board()
+	var b := Flow.place_enemy(s, "bigbubble", Vector2i(4, 4), {"boss": true})
+	s.add_unit("fire01", "hero", Vector2i(0, 7))
+	ok(b.wet, "大泡泡一直潮湿")
+	Rules.new(s).damage(b, 99, "物理")
+	var kids := s.alive_units("enemy").filter(func(u): return u.kind == "midbubble")
+	ok(kids.size() == 2 and kids.all(func(u): return u.boss and u.wet), "打破分成 2 只中泡泡，也是首领、潮湿")
+	var fl := Flow.new(s, {"goal": "boss"})
+	ok(fl.result() == "", "中泡泡还在：没赢")
+	for k in kids: Rules.new(s).damage(k, 99, "物理")
+	ok(fl.result() == "win" and s.g(kids[0].pos) == "泡沫", "中泡泡都破了：赢，留下泡沫")
+
+func test_twins_revive() -> void:
+	var s := board()
+	var a := Flow.place_enemy(s, "salt", Vector2i(2, 2), {"boss": true})
+	s.add_unit("fire01", "hero", Vector2i(0, 7))
+	var b := Flow.place_enemy(s, "pepper", Vector2i(5, 2), {"boss": true})
+	var fl := Flow.new(s, {"goal": "boss"})
+	Rules.new(s).damage(a, 99, "物理")
+	ok(not a.alive and fl.result() == "", "盐罐倒下：还没赢")
+	var ev := fl.boss_round()
+	ok(a.alive and a.hp == ceili(a.max_hp / 2.0) and ev.any(func(x): return x["t"] == "revive"), "轮末被胡椒罐救起来，一半血")
+	Rules.new(s).damage(a, 99, "物理")
+	Rules.new(s).damage(b, 99, "物理")
+	ok(fl.result() == "win", "同一轮两只都倒下：赢")
+
+func test_cooker_cool() -> void:
+	var s := board()
+	var c := Flow.place_enemy(s, "cooker", Vector2i(4, 4), {"boss": true})
+	var h := s.add_unit("water01", "hero", Vector2i(4, 6))
+	c.clock = 2
+	Rules.new(s).element_unit(c, "水")
+	ok(c.clock == 3, "被水打中：时钟 +1")
+	c.clock = 1
+	c.intent = EnemyAI.plan(s, c, {}, {}, {}, false)["intent"]
+	ok(str(c.intent.get("skill", "")) == "爆锅", "时钟到 1 宣告爆锅")
+	var r := Rules.new(s)
+	r.element_unit(c, "水")
+	ok(c.intent.is_empty() and c.clock == 2 and r.ev.any(func(x): return x["t"] == "defuse"), "宣告后被浇水：哑火，时钟回到 2")
+	c.intent = {"skill": "爆锅", "dir": Vector2i.ZERO, "offset": Vector2i.ZERO}
+	var hp0 := c.hp
+	var hh := h.hp
+	Rules.new(s).execute_intent(c)
+	ok(c.hp == hp0 - 3 and h.hp < hh, "爆锅：周围 2 格挨炸，它自己掉 3 血")
+
+func test_faucet_cycle() -> void:
+	var s := board()
+	var f := Flow.place_enemy(s, "faucet_cold", Vector2i(3, 1), {"boss": true})
+	ok(f.wet and f.cyc == 2, "冷水：潮湿，2 轮后换")
+	var fl := Flow.new(s, {"goal": "boss"})
+	fl.boss_round()
+	ok(f.kind == "faucet_cold" and f.cyc == 1, "过了 1 轮还是冷水")
+	var ev := fl.boss_round()
+	ok(f.kind == "faucet_hot" and not f.wet and ev.any(func(x): return x["t"] == "cycle"), "第 2 轮末换成热水、擦干")
+	var hp0 := f.hp
+	Rules.new(s).damage(f, 2, "火")
+	ok(f.hp == hp0, "热水不受火伤害")
+	fl.boss_round(); fl.boss_round()
+	ok(f.kind == "faucet_cold" and f.wet, "再过 2 轮换回冷水")
+
+func test_ratking_escape_loses() -> void:
+	var s := board()
+	var rk := Flow.place_enemy(s, "ratking", Vector2i(1, 0), {"boss": true, "flee": true})
+	s.add_unit("fire01", "hero", Vector2i(7, 7))
+	var fl := Flow.new(s, {"goal": "boss", "exit_cells": [Vector2i(1, 2)]})
+	fl.plan_one(rk, true)
+	ok(not rk.alive and int(s.stats.get("escaped", 0)) == 1, "鼠王跑到洞口")
+	ok(fl.result() == "lose", "Boss 跑掉：这一场输")
+
+func test_immune_on_grass_shroom() -> void:
+	var s := board()
+	ground_(s, Vector2i(3, 3), "低草")
+	var m := Flow.place_enemy(s, "shroom", Vector2i(3, 3), {"boss": true})
+	var hp0 := m.hp
+	Rules.new(s).damage(m, 2, "物理")
+	ok(m.hp == hp0, "站在草上：打不动")
+	s.ground.erase(Vector2i(3, 3))
+	Rules.new(s).damage(m, 2, "物理")
+	ok(m.hp == hp0 - 2, "草没了：打得动")
+	ok(EnemyAI.weights("shroom").has("stand_on"), "蘑菇王挂了 grass_lover")
+
+func test_scarecrow_ward_and_phase() -> void:
+	var s := board()
+	var sc := Flow.place_enemy(s, "scarecrow", Vector2i(3, 1), {"boss": true})
+	var cr := Flow.place_enemy(s, "crow", Vector2i(1, 1))
+	var hp0 := sc.hp
+	Rules.new(s).damage(sc, 3, "物理")
+	ok(sc.hp == hp0, "乌鸦还在：稻草人打不动")
+	Rules.new(s).damage(cr, 9, "物理")
+	Rules.new(s).damage(sc, 99, "物理")
+	ok(sc.shifting and sc.hp == sc.gates[0], "乌鸦死了：打到一半卡住换阶段")
+	Flow.new(s, {"goal": "boss"}).resolve_phases()
+	ok(sc.kind == "scarecrow2", "换成着火的稻草人")
+	# 叫乌鸦：最多 4 只
+	var s2 := board()
+	var sc2 := Flow.place_enemy(s2, "scarecrow", Vector2i(3, 3), {"boss": true})
+	for i in 4:
+		sc2.intent = {"skill": "叫乌鸦", "dir": Vector2i.ZERO, "offset": Vector2i.ZERO}
+		Rules.new(s2).execute_intent(sc2)
+	ok(s2.alive_units("enemy").filter(func(u): return u.kind == "crow").size() == 3, "叫乌鸦：场上最多 3 只")
+
+func test_kite_gust() -> void:
+	var s := board()
+	var k := Flow.place_enemy(s, "kite", Vector2i(3, 0), {"boss": true})
+	var h := s.add_unit("water01", "hero", Vector2i(3, 5))
+	var e := Flow.place_enemy(s, "crawler", Vector2i(6, 3))
+	var hh := h.hp
+	k.intent = {"skill": "大风", "dir": Vector2i(1, 0), "offset": Vector2i(1, 0)}
+	Rules.new(s).execute_intent(k)
+	ok(h.pos == Vector2i(5, 5) and h.hp == hh - 1, "大风：我方顺风推 2 格、风攻 1")
+	ok(e.pos == Vector2i(7, 3), "敌人也被吹（撞墙停下）")
+	ok(k.pos == Vector2i(3, 0), "风筝自己不动")
+	ok(Rules.unit_has_prop(k, "flying"), "风筝会飞")

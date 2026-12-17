@@ -35,6 +35,7 @@ class GUnit:
 	var phase := 0            # 多阶段 Boss（18 §6）：已经过了几个血量关卡
 	var gates: Array = []     # 每个关卡的血量（开场时按 enemy_ai.json 的 phase 链算好）
 	var shifting := false     # 刚卡在关卡上、还没换阶段：免疫伤害
+	var cyc := 0              # 换形态（19 §3，enemy_ai.json 的 cycle）：还剩几轮换下一个形态；0 = 不换
 
 	## 下一个血量关卡（没有 = 0）
 	func next_gate() -> int:
@@ -42,7 +43,7 @@ class GUnit:
 
 	func clone() -> GUnit:
 		var u := GUnit.new()
-		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock", "phase", "shifting"]:
+		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock", "phase", "shifting", "cyc"]:
 			u.set(k, get(k))
 		u.gates = gates.duplicate()
 		u.intent = intent.duplicate(true)

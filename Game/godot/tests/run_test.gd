@@ -42,7 +42,8 @@ func test_data() -> void:
 		var nm := T.keys().filter(func(id): return T[id].get("kind", "battle") == "battle" and T[id]["room_type"] in [rt, "any"] and T[id].get("nightmare_ok", false)).size()
 		check(n >= 3, "%s 至少 3 张专属模板（%d）" % [rt, n])
 		check(nm >= 2, "%s 至少 2 张能当噩梦卡的模板（%d）" % [rt, nm])
-		check(T.has(rd["boss"].get("map", "")), "%s 的首领地图存在" % rt)
+		for bd in rd.get("bosses", []): check(T.has(bd.get("map", "")), "%s 的首领 %s 的地图存在" % [rt, bd.get("id", "")])
+		if rd.get("mvp", false): check(rd.get("bosses", []).size() >= 3, "%s 有 ≥3 个 Boss（19）" % rt)
 		for m in rd.get("mods", []): check(Expedition.MODS["room"].has(m), "%s 的修正 %s 有定义" % [rt, m])
 		for k in rd.get("enemies", []): check(not Data.unit_def(k).is_empty(), "%s 的敌人 %s 有数据" % [rt, k])
 	for id in T:
@@ -276,6 +277,7 @@ func _try_battle(c: Dictionary, rng: RandomNumberGenerator, run: RunState = null
 		check(bs.s.g(cell) == c["start_ground"][k] and bs.s.props.get(cell, "") == "", "%s：生成的地形在空地上（%s）" % [c["map"], k])
 	if c["goal"]["type"] == "guard": check(bs.s.alive_units("target").size() == 1, "%s：守护卡有玻璃球" % c["map"])
 	elif c["goal"]["type"] == "destroy": check(bs.s.alive_units("target").size() >= int(c["goal"]["need"]), "%s：摧毁卡的目标物够数" % c["map"])
+	elif c["goal"]["type"] == "boss": check(bs.s.alive_units("target").size() == Expedition.TEMPLATES[c["map"]].get("objects", []).size(), "%s：Boss 图的目标物都放上了" % c["map"])
 	else: check(bs.s.alive_units("target").is_empty(), "%s：其他卡没有目标物" % c["map"])
 	if c["goal"]["type"] == "assassinate":
 		check(bs.s.units.filter(func(u): return u.flee).size() == 1 and L["exit_cells"].size() >= 2, "%s：有逃跑者和出口" % c["map"])

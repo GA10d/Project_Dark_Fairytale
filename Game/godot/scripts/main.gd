@@ -743,7 +743,7 @@ func refresh_intents() -> void:
 	board.clear_marks("spawn")
 	for sp in s.pending_spawns:
 		board.mark("spawn", [sp["cell"]], Color(0.8, 0.2, 0.9), 2, 1.0, 1.0, 0.026)
-		var icon: String = {"crawler": "claw", "spitter": "web", "roller": "roll", "lamplighter": "lantern"}[sp["kind"]]
+		var icon: String = str(Rules.FX.get(EnemyAI.skill_of(str(sp["kind"])), {}).get("icon", "claw"))   # 普攻的图标（厨房、后院的新敌人也有）
 		_float_icons("spawn", board.cell_pos(sp["cell"], 0.4), [["spawn", Color(0.85, 0.35, 1.0), ""], [icon, Color(0.85, 0.35, 1.0), ""]], 0.0034)
 
 ## 灾害（16 §3）：落着的格子一直标在地上，头上挂灾害图标；炸弹另外摆一颗点着引线的炸弹
@@ -1378,6 +1378,15 @@ func _unit_extra(u) -> Dictionary:
 	if u == null: return {}
 	var r := Rules.new(s)
 	var ex := {"hidden": r.hidden(u), "blind": r.blind(u)}
+	if u.side == "enemy" and not Rules.unit_rule(u).get("trait", {}).is_empty():
+		# 机制 Boss 现在打不打得动（19 §1）
+		match r.guard_why(u):
+			"ward": ex["guard_now"] = "现在打不动：还有 %d 个护符" % r.wards_of(u).size()
+			"dark": ex["guard_now"] = "现在打不动：太暗了"
+			"ground": ex["guard_now"] = "现在打不动：站在草上"
+			_:
+				if Rules.unit_rule(u).has("warded_by") or Rules.unit_rule(u).has("lit_only") or Rules.unit_rule(u).has("immune_on"):
+					ex["guard_now"] = "现在打得动！"
 	if u.side == "enemy" and not u.intent.is_empty():
 		var cells := r.intent_cells(u)
 		var tgt := ""

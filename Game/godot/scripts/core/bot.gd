@@ -58,6 +58,11 @@ static func danger(st: GState) -> Dictionary:
 		if d >= t.hp + t.shield and d > 0: lethal += 2 if t.side == "target" else 1
 	return {"dmg": dmg, "lethal": lethal}
 
+## 机制 Boss 里现在打不动的有几只（19 §3：有护符 / 太暗 / 站在草上）。让它变得打得动 = 解题，机器人按这个加分
+static func guarded(st: GState) -> int:
+	var r := Rules.new(st)
+	return st.alive_units("enemy").filter(func(e): return e.boss and r.guard_why(e) != "").size()
+
 static func danger_score(before: Dictionary, after: Dictionary) -> float:
 	return 1.0 * (before["dmg"] - after["dmg"]) + 14.0 * (before["lethal"] - after["lethal"])
 
@@ -116,6 +121,7 @@ static func best_plan(s: GState, h, noise := 0.0, rng: RandomNumberGenerator = n
 		for c in rc: cells[c] = rc[c]
 	var base := danger(s)
 	var gap0 := terraform_gap(s, goal)
+	var g0 := guarded(s)
 	for c in cells:
 		var sim := s.clone()
 		var su := sim.unit(h.uid)
@@ -127,7 +133,7 @@ static func best_plan(s: GState, h, noise := 0.0, rng: RandomNumberGenerator = n
 		if not su.alive: continue
 		var walk_score: float = float(score_events(s, r0.ev)) - cells[c].size() / 4.0
 		# 只走位（不放技能）：躲开宣告的攻击
-		var stay: float = walk_score + danger_score(base, danger(sim)) - 4.0     # 只走位要比放技能多救一条命才值得
+		var stay: float = walk_score + danger_score(base, danger(sim)) - 4.0 + 8.0 * (g0 - guarded(sim))     # 只走位要比放技能多救一条命才值得；走过去照亮影子也算
 		if noise > 0.0 and rng: stay += rng.randf() * noise
 		if best.is_empty() or stay > best["score"]:
 			best = {"path": cells[c], "sk": {}, "t": {}, "score": stay}
@@ -139,6 +145,7 @@ static func best_plan(s: GState, h, noise := 0.0, rng: RandomNumberGenerator = n
 				var score: float = walk_score + float(score_events(s, ev))
 				score += danger_score(base, danger(sim2))
 				score += 5.0 * (gap0 - terraform_gap(sim2, goal))
+				score += 8.0 * (g0 - guarded(sim2))
 				if noise > 0.0 and rng: score += rng.randf() * noise
 				if score > best["score"]:
 					best = {"path": cells[c], "sk": sk, "t": t, "score": score}

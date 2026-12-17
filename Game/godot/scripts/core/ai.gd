@@ -88,6 +88,10 @@ static func clock_of(kind: String) -> Dictionary:
 static func phase_of(kind: String) -> Dictionary:
 	return DB.get("units", {}).get(kind, {}).get("phase", {})
 
+## 换形态（19 §3）：enemy_ai.json 的 units.<种类>.cycle = {every, to, name}；没有 = {}
+static func cycle_of(kind: String) -> Dictionary:
+	return DB.get("units", {}).get(kind, {}).get("cycle", {})
+
 ## 这一次宣告该用的技能：时钟到 1 就是大招，否则是普攻
 static func skill_now(e) -> String:
 	var ck := clock_of(e.kind)
@@ -99,8 +103,10 @@ static func options(e, r: Rules = null) -> Array:
 	var out := []
 	if sk == "": return out
 	match intent_shape(sk):
-		"line", "roll", "hook":
+		"line", "roll", "hook", "gust":
 			for d in Rules.D4: out.append({"skill": sk, "dir": d, "offset": d})
+		"self":
+			out.append({"skill": sk, "dir": Vector2i.ZERO, "offset": Vector2i.ZERO})
 		"burst":
 			out.append({"skill": sk, "dir": Vector2i.ZERO, "offset": Vector2i.ZERO})
 		"ground":
@@ -157,7 +163,14 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 			var score := 0
 			var victim = null
 			var vids := []     # 范围攻击打中的我方单位（登记已计划伤害用）
-			if not opt.is_empty():
+			if not opt.is_empty() and intent_shape(opt["skill"]) == "self":
+				score = 0     # 对自己放（19 §3）：时钟到了就放，不看打到谁
+			elif not opt.is_empty() and intent_shape(opt["skill"]) == "gust":
+				e.intent = opt
+				for h in s.alive_units("hero"):
+					var sc = _score_hit(w, h, opt["skill"], planned, lethal, r)
+					if sc != null: score += int(sc) + _gust_bonus(s, h, opt["dir"], int(Rules.FX.get(opt["skill"], {}).get("push_dist", 2)))
+			elif not opt.is_empty():
 				e.intent = opt
 				if blind_here and ranged(opt["skill"]): continue
 				if r.intent_path(e).any(func(pc): return s.gprop(s.g(pc), "fall")): continue   # 不滚进坑
@@ -187,6 +200,8 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 			else:
 				score = 0
 			var dist_to_victim := Rules.manhattan(c, victim.pos) if victim else 0
+			var stand: Dictionary = w.get("stand_on", {})
+			if stand.size() and s.g(c) in stand.get("ground", []): score += int(stand.get("w", 0))   # 蘑菇王：更想站在草上（19 §2）
 			var key := [0 if vetoed else 1, score, pos_score if score > 0 else pos_score + int(w["approach"]) * near, int(w["dist"]) * dist_to_victim]
 			if best_key.is_empty() or _better(key, best_key):
 				best_key = key
@@ -198,6 +213,16 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 		best = {"cell": home, "intent": {}, "victim": -1, "path": []}
 	# 记账交给 commit()：宣告真正落定之后再登记一次
 	return best
+
+## 大风把 h 推 n 格：中途撞上东西 +2，掉进坑 +4（风筝挑方向用）
+static func _gust_bonus(s: GState, h, d: Vector2i, n: int) -> int:
+	var c: Vector2i = h.pos
+	for i in n:
+		var nx: Vector2i = c + d
+		if not s.in_bounds(nx) or s.blocked(nx) or s.unit_at(nx) != null: return 2
+		if s.gprop(s.g(nx), "fall"): return 4
+		c = nx
+	return 0
 
 ## 打中 t 值多少分；null = 这个选项不该选（单体攻击）/ 这一格不算（范围攻击）
 static func _score_hit(w: Dictionary, t, skill: String, planned: Dictionary, lethal: Dictionary, r: Rules):

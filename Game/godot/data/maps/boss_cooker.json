@@ -1,0 +1,77 @@
+{
+ "schema": 2,
+ "id": "boss_cooker",
+ "room": "",
+ "room_type": "kitchen",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "灶台角落",
+ "sub": "高压锅每 3 轮爆一次锅，周围 2 格都会被炸到，它自己也掉血。浇水能让它泄压。",
+ "music_base": 2,
+ "map": [
+  "##S..S##",
+  "#.~..~.#",
+  "........",
+  "S......S",
+  "..~##~..",
+  "........",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  2
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    2
+   ]
+  }
+ ],
+ "waves": {}
+}

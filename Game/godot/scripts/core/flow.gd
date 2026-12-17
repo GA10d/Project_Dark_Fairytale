@@ -240,6 +240,8 @@ static func place_enemy(st: GState, kind: String, c: Vector2i, extra := {}) -> G
 	if Rules.unit_has_prop(u, "always_wet"): u.wet = true
 	var ck: Dictionary = EnemyAI.clock_of(kind)
 	if not ck.is_empty(): u.clock = int(ck.get("every", 3))
+	var cy: Dictionary = EnemyAI.cycle_of(kind)
+	if not cy.is_empty(): u.cyc = int(cy.get("every", 2))
 	if bonus != 0:
 		u.max_hp = maxi(1, u.max_hp + bonus); u.hp = u.max_hp
 	# 多阶段 Boss（18 §6）：按 phase 链算好每个血量关卡（开场血量 × at）
@@ -326,7 +328,45 @@ func scene_round() -> Array:
 	sc.end_enemy_round()
 	ev.append_array(sc.ev)
 	if s.hazard_rules.size(): ev.append_array(sc.drop_hazards(s.turn_no + 1))
+	ev.append_array(boss_round())
 	return ev
+
+# ---------------------------------------------------------------- 机制 Boss 的轮末规则（19 §3）
+## 换形态（cycle：每 every 轮换成 to）、双生（twin：倒下的一只被另一只救起来，一半血）。
+## 换了形态 / 被救起来的单位原地重新宣告（照样先预告再打）
+func boss_round() -> Array:
+	var r := Rules.new(s)
+	for e in enemies_in_order():
+		var cy: Dictionary = EnemyAI.cycle_of(e.kind)
+		if cy.is_empty() or e.cyc <= 0: continue
+		e.cyc -= 1
+		if e.cyc > 0: continue
+		var to := str(cy.get("to", ""))
+		if to == "" or Data.unit_def(to).is_empty(): continue
+		r.ev.append({"t": "cycle", "uid": e.uid, "from": e.kind, "to": to, "name": str(cy.get("name", "")), "cell": e.pos})
+		e.kind = to
+		e.move = int(Data.unit_def(to).get("move", e.move))
+		e.intent = {}
+		e.cyc = int(EnemyAI.cycle_of(to).get("every", 2))
+		if Rules.unit_has_prop(e, "always_wet"): e.wet = true
+		elif e.wet and str(cy.get("dry", "")) == "yes": e.wet = false
+	var dead := s.units.filter(func(u): return not u.alive and u.side == "enemy" and str(Rules.unit_rule(u).get("twin", "")) != "")
+	dead.sort_custom(func(a, b): return a.uid < b.uid)
+	for u in dead:
+		var tw := str(Rules.unit_rule(u).get("twin", ""))
+		var mates := s.units.filter(func(o): return o.alive and o.kind == tw)
+		if mates.is_empty() or int(s.stats.get("escaped", 0)) > 0: continue
+		var c := _free_near(mates[0].pos)
+		if c == Vector2i(-1, -1): continue
+		u.alive = true
+		u.pos = c
+		u.hp = maxi(1, ceili(u.max_hp / 2.0))
+		u.burn = 0; u.poison = 0; u.chill = 0; u.frozen = 0; u.rooted = 0; u.shield = 0
+		u.intent = {}
+		r.ev.append({"t": "revive", "uid": u.uid, "cell": c, "hp": u.hp, "by": mates[0].uid})
+		r.enter(u, c)
+	if r.ev.size(): plan_new()
+	return r.ev
 
 # ---------------------------------------------------------------- 胜负
 ## 随时可以检查的胜负（14 §3.2.1 的"即时"）："win" / "lose" / ""
@@ -338,6 +378,7 @@ func result() -> String:
 		for r in L.get("waves", {}):
 			if r > s.turn_no: return ""
 		return "win"
+	if goal == "boss" and int(s.stats.get("escaped", 0)) > 0: return "lose"     # Boss 是逃跑者（阁楼鼠王，19 §2）：跑掉就输
 	if goal == "boss" and not s.units.any(func(u): return u.boss and u.alive): return "win"
 	if goal == "destroy" and destroyed() >= int(L.get("need", 1)): return "win"
 	if goal == "assassinate":

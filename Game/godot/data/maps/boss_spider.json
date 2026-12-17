@@ -1,0 +1,100 @@
+{
+ "schema": 2,
+ "id": "boss_spider",
+ "room": "",
+ "room_type": "attic",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "蛛网",
+ "sub": "卵囊没打完之前，蛛后不受伤。它每 3 轮再产一个卵囊，卵囊会孵出爬行者。",
+ "music_base": 2,
+ "map": [
+  "#S....S#",
+  "........",
+  ".%....%.",
+  "S..##..S",
+  "........",
+  "........",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {},
+ "objects": [
+  {
+   "kind": "eggsac",
+   "pos": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "eggsac",
+   "pos": [
+    7,
+    1
+   ]
+  },
+  {
+   "kind": "eggsac",
+   "pos": [
+    4,
+    4
+   ]
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "敌人 AI（P3，06 §5，R7）。敌人的攻击是技能配置里它的普攻（伤害、范围、tag 都读技能配置），怎么宣告读 data/skill_fx.json 的 intent（cell = 选一格打 / line = 沿直线打第一个单位 / roll = 沿直线滚到撞上）。这里只写打分：weights 是默认权重，tags 是行为标签（在默认权重上覆盖），units 给每种敌人挂标签；max = 一场开局 + 增援里最多几只（光环敌人 1 只，15 §4）；clock = Boss 时钟 {every, skill}：倒数到 1 时宣告大招，放完重新倒数（15 §7）；phase = 多阶段 Boss 的下一阶段 {at: 血量比例, to: 换成的种类, name, text}：血量降到 at × 开场血量时卡住（多出来的伤害作废，本次行动剩下的伤害免疫），然后换成 to 这个种类（技能、移动、时钟、免疫都跟着换），地图 phases.<to> 里写的地形和增援同时生效（18 §6）。打分的顺序：不在危险格 > 分数 > 站位 > 离目标的距离（dist 权重）。",
+ "_doc": "敌人 AI（P3，06 §5，R7）。敌人的攻击是技能配置里它的普攻（伤害、范围、tag 都读技能配置），怎么宣告读 data/skill_fx.json 的 intent（cell = 选一格打 / line = 沿直线打第一个单位 / roll = 沿直线滚到撞上）。这里只写打分：weights 是默认权重，tags 是行为标签（在默认权重上覆盖），units 给每种敌人挂标签；max = 一场开局 + 增援里最多几只（光环敌人 1 只，15 §4）；clock = Boss 时钟 {every, skill}：倒数到 1 时宣告大招，放完重新倒数（15 §7）；phase = 多阶段 Boss 的下一阶段 {at: 血量比例, to: 换成的种类, name, text}：血量降到 at × 开场血量时卡住（多出来的伤害作废，本次行动剩下的伤害免疫），然后换成 to 这个种类（技能、移动、时钟、免疫都跟着换），地图 phases.<to> 里写的地形和增援同时生效（18 §6）；cycle = 换形态 {every, to, name}：每 every 轮（场景回合末）换成 to 这个种类，dry: yes = 换过去时擦干（19 §3）。标签 grass_lover 的 stand_on = 站在这些地形上的格子加分。打分的顺序：不在危险格 > 分数 > 站位 > 离目标的距离（dist 权重）。",
  "weights": {
   "hit_new": 10,
   "hit_again": 4,
@@ -19,7 +19,8 @@
   "fireproof": {"_note": "不怕火：不把火焰、燃烧会蔓延到的格子当危险格", "avoid_danger": 0},
   "hunter_wet": {"_note": "专打潮湿的（电系敌人）", "prefer": {"wet": 4}},
   "hunter_burning": {"_note": "专打燃烧的", "prefer": {"burning": 4}},
-  "bully": {"_note": "专打血少的：目标每少 1 点血 +1", "prefer": {"low_hp": 1}}
+  "bully": {"_note": "专打血少的：目标每少 1 点血 +1", "prefer": {"low_hp": 1}},
+  "grass_lover": {"_note": "更想站在草上（蘑菇王，19 §2）", "stand_on": {"ground": ["低草", "高草", "荆棘"], "w": 6}}
  },
  "units": {
   "crawler": {"tags": []},
@@ -43,6 +44,23 @@
   "sunflower": {"tags": ["sniper"], "max": 1},
   "oak": {"tags": [], "clock": {"every": 3, "skill": "扎根"}, "phase": {"at": 0.6667, "to": "oak2", "name": "地板裂了", "text": "老橡树把根从地板里拔了出来，树屋的地板塌了几块"}},
   "oak2": {"tags": [], "clock": {"every": 3, "skill": "扎根"}, "phase": {"at": 0.3334, "to": "oak3", "name": "最后一片叶子", "text": "叶子落了一地。树干透了，现在它会烧起来"}},
-  "oak3": {"tags": ["finisher"], "skill": "横扫", "clock": {"every": 2, "skill": "千根"}}
+  "oak3": {"tags": ["finisher"], "skill": "横扫", "clock": {"every": 2, "skill": "千根"}},
+  "shade": {"tags": [], "clock": {"every": 4, "skill": "熄灯"}},
+  "kite": {"tags": [], "clock": {"every": 3, "skill": "大风"}},
+  "bigbubble": {"tags": [], "clock": {"every": 3, "skill": "泡泡浴"}},
+  "midbubble": {"tags": []},
+  "faucet_cold": {"tags": [], "cycle": {"every": 2, "to": "faucet_hot", "name": "热水来了", "dry": "yes"}},
+  "faucet_hot": {"tags": ["fireproof"], "cycle": {"every": 2, "to": "faucet_cold", "name": "冷水"}},
+  "salt": {"tags": []},
+  "pepper": {"tags": []},
+  "cooker": {"tags": ["fireproof"], "clock": {"every": 3, "skill": "爆锅"}},
+  "trunk": {"tags": [], "clock": {"every": 3, "skill": "倒出旧物"}},
+  "ratking": {"tags": []},
+  "spiderqueen": {"tags": [], "clock": {"every": 4, "skill": "产卵"}},
+  "crow": {"tags": []},
+  "scarecrow": {"tags": [], "clock": {"every": 3, "skill": "叫乌鸦"}, "phase": {"at": 0.5, "to": "scarecrow2", "name": "着火了", "text": "乌鸦散了。稻草人从杆子上挣下来，身上烧着了"}},
+  "scarecrow2": {"tags": ["fireproof"], "clock": {"every": 2, "skill": "燎原"}},
+  "shroom": {"tags": ["grass_lover"], "clock": {"every": 3, "skill": "蘑菇圈"}, "phase": {"at": 0.5, "to": "shroom2", "name": "孢子云", "text": "蘑菇王的伞盖裂开了，孢子飘满了院子"}},
+  "shroom2": {"tags": [], "clock": {"every": 2, "skill": "爆孢"}}
  }
 }
