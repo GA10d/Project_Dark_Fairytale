@@ -108,14 +108,24 @@ func end_turn() -> void:
 	flow.schedule_spawns()
 	_player_turn()
 
-## 自动玩家打一个我方回合（Bot.best_plan，和平衡报告一样只看一步）
+## 自动玩家打一个我方回合（Bot.best_plan，只看一步）。
+## 每一步给还没行动的每只怪物都算一个最好方案，先做分最高的那只（谁先动很重要：先推开再打、先灭火再走）；
+## Bot.legacy 时按固定顺序（旧行为）
 func bot_turn(noise := 0.0, rng: RandomNumberGenerator = null) -> void:
-	var hs := s.alive_units("hero")
-	for h in hs:
-		if result != "": return
-		if not h.alive or h.acted: continue
-		var plan := Bot.best_plan(s, h, noise, rng, _terraform_goal())
-		if plan.is_empty(): continue
+	var goal := _bot_goal()
+	var done := {}
+	while result == "":
+		var h = null
+		var plan := {}
+		for u in s.alive_units("hero"):
+			if u.acted or done.has(u.uid): continue
+			var p := Bot.best_plan(s, u, noise, rng, goal)
+			if p.is_empty(): continue
+			if h == null or p["score"] > plan["score"]:
+				h = u; plan = p
+			if Bot.legacy or not Bot.pick_order: break
+		if h == null: return
+		done[h.uid] = true
 		move(h, plan["path"])
 		if result != "" or not h.alive: continue
 		var sk: Dictionary = plan["sk"]
@@ -126,9 +136,12 @@ func bot_turn(noise := 0.0, rng: RandomNumberGenerator = null) -> void:
 		if t == null or not Rules.new(s).skill_usable(h, sk): continue
 		cast(h, sk, t)
 
-func _terraform_goal() -> Dictionary:
-	if L.get("goal", "") != "terraform": return {}
-	return {"mode": L.get("mode", "clear"), "ground": L.get("ground", []), "need": L.get("need", 1), "zone_cells": L.get("zone_cells", [])}
+## 给自动玩家的目标信息：type、地形改造的 {mode, ground, need, zone_cells}、逃跑者的出口 exits
+func _bot_goal() -> Dictionary:
+	var g := {"type": str(L.get("goal", "")), "exits": L.get("exit_cells", [])}
+	if g["type"] == "terraform":
+		g.merge({"mode": L.get("mode", "clear"), "ground": L.get("ground", []), "need": L.get("need", 1), "zone_cells": L.get("zone_cells", [])})
+	return g
 
 ## 自动打完一整场（最多 max_rounds 轮，超时算输）
 ## 能布阵的战斗先按 Deploy.bot_plan 摆好（auto_deploy = false 时用地图默认站位）

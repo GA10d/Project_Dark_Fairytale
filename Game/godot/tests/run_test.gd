@@ -3,6 +3,7 @@ extends Node
 ## 运行：Godot --headless --path Game/godot res://tests/run_test.tscn -- [局数=200] [模式]
 ##   模式 quick（默认）：战斗结果按随机数直接给（快），同时把每张卡真的搭成棋盘、随机打 2 轮，检查能不能开打
 ##   模式 bot：每一场都让自动玩家（Bot，只看一步）真打，输出整局的通关率、进第 4 个房间时的安稳度、金钱（慢，几分钟一局）
+##     bot 后面可以跟：开局安稳度（-1 = 用 economy.json）、种子偏移（并行跑几个进程时错开）、自动玩家档位 novice / expert（默认）。怪物只带新手的 4 个技能（和第一局一样）
 
 const HEROES := ["fire01", "poison01", "water01", "elec01"]
 var fails := 0
@@ -25,7 +26,8 @@ func _ready() -> void:
 	test_events()
 	test_shop()
 	test_goals()
-	if mode == "bot": sim_bot(runs)
+	if args.size() > 4: Bot.set_level(args[4])     # novice / expert（22 §2）
+	if mode == "bot": sim_bot(runs, int(args[2]) if args.size() > 2 else -1, int(args[3]) if args.size() > 3 else 0)
 	else: sim_quick(runs)
 	print("RUN_TEST time=%.1fs" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	print("RUN_TEST_RESULT ", "FAIL %d" % fails if fails else "PASS")
@@ -95,7 +97,15 @@ func test_rules() -> void:
 	# 安稳度：溢出换金、归零 BE
 	var run := RunState.start(5)
 	Expedition.begin(run, HEROES)
-	check(run.calm == 5 and run.calm_max() == 7 and run.gold == 30, "开局 5 / 7 安稳度、30 金")
+	check(run.calm == Expedition.calm_start() and Expedition.calm_start() == int(Expedition.ECON["calm_start"]) and run.calm_max() == 7 and run.gold == 30, "开局安稳度 = economy.json 的 calm_start（第一局），上限 7、30 金")
+	# 局外成长（难度第二轮）：每个打败过 Boss 的房子 +1，最多 +calm_meta.max
+	var cm: Dictionary = Expedition.ECON["calm_meta"]
+	check(Expedition.calm_start({"houses_beaten": 2}) == Expedition.calm_start() + 2 * int(cm["per_house"]), "打败过 2 个房子的 Boss：开局多 2")
+	check(Expedition.calm_start({"houses_beaten": 99}) == Expedition.calm_start() + int(cm["max"]), "局外成长有上限")
+	var rb := RunState.start(5)
+	Expedition.begin(rb, HEROES, false, {"houses_beaten": 2})
+	check(rb.calm == mini(Expedition.calm_start({"houses_beaten": 2}), rb.calm_max()), "begin 读 meta_info.houses_beaten")
+	run.calm = 5      # 下面的数按开局 5 写
 	Expedition.gain_calm(run, 4)
 	check(run.calm == 7 and run.gold == 30 + 2 * 15, "满 7 以后每点换 15 金")
 	run.add("r_insomnia")
@@ -105,6 +115,7 @@ func test_rules() -> void:
 	# 主目标失败：额外 −1、没有奖励、继续；Boss 失败重打
 	run = RunState.start(6)
 	Expedition.begin(run, HEROES)
+	run.calm = 5
 	Expedition.choose_door(run, 0)
 	Expedition.choose_card(run, 0)
 	var g0 := run.gold
@@ -304,8 +315,11 @@ func _try_battle(c: Dictionary, rng: RandomNumberGenerator, run: RunState = null
 		if bs.result != "": break
 
 # ---------------------------------------------------------------- 整局（自动玩家真打）
-func sim_bot(runs: int) -> void:
+func sim_bot(runs: int, calm_start := -1, seed_off := 0) -> void:
 	var res := {}
+	var los := {}
+	for k in HEROES: los[k] = Profile.expand(k, Profile.starter_ids(k))
+	var room_calm := []      # 每局：[进房间 1、2、3、4 时的安稳度]
 	var calm4 := []
 	var rooms_reached := []
 	var gold_end := []
@@ -313,14 +327,17 @@ func sim_bot(runs: int) -> void:
 	var losses := {}
 	for i in runs:
 		var rng := RandomNumberGenerator.new()
-		rng.seed = 5000 + i
-		var run := RunState.start(5000 + i)
+		rng.seed = 5000 + seed_off + i
+		var run := RunState.start(5000 + seed_off + i)
 		Expedition.begin(run, HEROES)
+		if calm_start >= 0: run.calm = mini(calm_start, run.calm_max())
+		var rc := []
 		var turn := 0
 		while run.phase != "end":
 			match run.phase:
 				"doors":
 					Expedition.choose_door(run, 0)
+					rc.append(run.calm)
 					if run.room_index == 3: calm4.append(run.calm)
 				"cards":
 					Expedition.choose_card(run, rng.randi_range(0, run.card_offer.size() - 1))
@@ -335,7 +352,7 @@ func sim_bot(runs: int) -> void:
 					turn += 1
 					var field := RunEvents.fieldable(run)
 					var party: Array = field.slice(turn % 2, turn % 2 + 3) if field.size() > 3 else field
-					var bs := BattleSim.new(Expedition.level_of(c, run), party, run.relics, rng.randi())
+					var bs := BattleSim.new(Expedition.level_of(c, run), party, run.relics, rng.randi(), los)
 					var r := bs.bot_play(2.0, rng)
 					var downs := int(bs.s.stats.get("hero_downs", 0))
 					if r == "lose": losses[c["goal"]["type"]] = losses.get(c["goal"]["type"], 0) + 1
@@ -348,13 +365,18 @@ func sim_bot(runs: int) -> void:
 						Expedition.take_pending(run, run.pending[0]["ids"][0])
 		res[run.result] = res.get(run.result, 0) + 1
 		rooms_reached.append(run.room_index + 1)
+		room_calm.append(rc)
 		gold_end.append(run.gold)
 		relic_n.append(run.relics.size())
-		print("  局 %d：%s，走到房间 %d，安稳度 %d，金 %d，遗物 %d，等级 %s，经验 %s" % [i, run.result, run.room_index + 1, run.calm, run.gold, run.relics.size(), run.level, run.xp])
+		print("  局 %d：%s，走到房间 %d，安稳度 %d（共得 %d、共失 %d），金 %d，遗物 %d，等级 %s，经验 %s" % [i, run.result, run.room_index + 1, run.calm, int(run.stats.get("calm_gained", 0)), int(run.stats.get("calm_lost", 0)), run.gold, run.relics.size(), run.level, run.xp])
 	print("RUN_SIM bot runs=%d %s" % [runs, res])
 	print("  进第 4 个房间时的安稳度：", calm4)
 	print("  走到第几个房间：", rooms_reached, "  剩余金：", gold_end, "  遗物数：", relic_n)
 	print("  输掉的主目标：", losses)
+	print("  进每个房间时的安稳度：", room_calm)
+	var sorted_r := rooms_reached.duplicate()
+	sorted_r.sort()
+	print("RUN_SIM_ROOMS ", sorted_r, " 中位数 ", sorted_r[sorted_r.size() / 2] if sorted_r.size() else 0)
 
 # ---------------------------------------------------------------- 事件（14 §4）
 const OPS := ["gold", "calm", "calm_set", "relic", "relic_trade", "scar", "heal_scars", "bench", "next_battle", "boss_battle", "chain", "bond", "bond_change", "xp",
@@ -422,6 +444,7 @@ func test_events() -> void:
 	Expedition.begin(run, HEROES)
 	Expedition.choose_door(run, 0)
 	run.event = "ev_tooth_fairy"
+	run.calm = 5      # 开局安稳度随局外成长变（30），这里按 5 测
 	check(not RunEvents.option_ok(run, RunEvents.option("ev_tooth_fairy", "C")), "蓝色选项条件不满足时不能选（安稳度 5 > 2）")
 	check(RunEvents.cond_text({"k": "calm", "op": "<=", "v": 2}) == "安稳度 ≤ 2", "条件文字")
 	run.node_index = 2
@@ -558,7 +581,7 @@ func test_goals() -> void:
 	var L := Expedition.level_of(c)
 	var bs := BattleSim.new(L, ["fire01", "water01", "elec01"])
 	var cocoons: Array = bs.s.alive_units("target")
-	check(cocoons.size() == 3 and cocoons.all(func(u): return Rules.obj_role(u) == "destroy" and u.hp == 3), "3 个蛛丝茧，各 3 血")
+	check(cocoons.size() == 3 and cocoons.all(func(u): return Rules.obj_role(u) == "destroy" and u.hp == int(Rules.OBJ["cocoon"]["hp"])), "3 个蛛丝茧，血量按 objects.json")
 	bs.open()
 	var r := Rules.new(bs.s)
 	for e in bs.s.alive_units("enemy"):

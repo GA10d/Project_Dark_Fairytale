@@ -80,10 +80,18 @@ static func begin(run: RunState, team: Array, first_run := false, meta_info := {
 	run.first_run = first_run
 	run.gold = int(ECON.get("gold_start", 30))
 	run.calm_base_max = int(ECON.get("calm_max", 7))
-	run.calm = mini(int(ECON.get("calm_start", 5)), run.calm_max())
+	run.calm = mini(calm_start(meta_info), run.calm_max())
 	run.room_index = -1
 	run.rooms = []
 	offer_doors(run)
+
+## 开局安稳度（局外成长，难度第二轮）：economy.json calm_start 是第一局的起点，
+## 每有一个房子的 Boss 打败过（任意一个，局外存档 Profile.beaten），之后每局开局 +calm_meta.per_house，最多 +calm_meta.max。
+## meta_info.houses_beaten 由 Meta.start_run 给；测试、旧存档没有 = 0
+static func calm_start(meta_info := {}) -> int:
+	var cm: Dictionary = ECON.get("calm_meta", {})
+	var bonus := mini(int(meta_info.get("houses_beaten", 0)) * int(cm.get("per_house", 0)), int(cm.get("max", 0)))
+	return int(ECON.get("calm_start", 5)) + bonus
 
 # ================================================================ 选门（14 §2.1、§2.2）
 static func offer_doors(run: RunState) -> void:
@@ -343,7 +351,10 @@ static func build_card(run: RunState, tid: String, goal: Dictionary, slot: int, 
 	var key := "%d/%d/%s" % [ri, ni, "AB"[slot]]
 	var card := {"slot": slot, "map": tid, "title": m.get("title", tid), "goal": goal.duplicate(true), "nightmare": nightmare,
 		"boss": false, "room_type": rm["type"], "mods_applied": [], "ops": [], "bonus": [], "start_ground": {}}
+	if goal.get("type", "") == "destroy":     # 越往后要拆的越多（difficulty.json destroy_need_add），不超过地图上的目标物数
+		card["goal"]["need"] = mini(int(goal.get("need", 1)) + _per_room("destroy_need_add", ri), m.get("objects", []).size())
 	if rm.get("mod", "") != "": card["mods_applied"].append("room:" + rm["mod"])
+	_diff_ops(card, ri)
 	for op in mod.get("ops", []): card["ops"].append(["room:" + rm["mod"], op])
 	var nm_mod := ""
 	if nightmare:
@@ -384,7 +395,7 @@ static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: St
 	var ri := run.room_index
 	var goal: String = card["goal"]["type"]
 	var big: bool = m["map"].size() * str(m["map"][0]).length() > 64
-	var spawn_max := int(DIFF.get("spawn_max", 2)) + int(mod_def(run.room().get("mod", "")).get("spawn_max_add", 0))
+	var spawn_max := _per_room_row(DIFF.get("spawn_max", 2), ri) + int(mod_def(run.room().get("mod", "")).get("spawn_max_add", 0))
 	card["spawn_max"] = spawn_max
 	if m.get("scaling", "fixed") != "auto":
 		card["enemies"] = m.get("enemies", []).duplicate(true)
@@ -404,7 +415,7 @@ static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: St
 		enemies.append({"kind": _pick_kind(r, start_pool, cap), "pos": slots[i]["pos"]})
 	if goal == "assassinate" and m.has("runner"):
 		# 逃跑者（14 §3.2.2）：本房间第一种敌人，精英血量，不攻击、往出口跑
-		enemies.append({"kind": pool[0], "pos": m["runner"], "flee": true, "elite": true, "hp_add": 2})   # 逃跑者：精英 +2 再 +2（15 §11：一回合就被打死太容易）
+		enemies.append({"kind": pool[0], "pos": m["runner"], "flee": true, "elite": true, "hp_add": _per_room("runner_hp_add", ri, 2)})   # 逃跑者：精英 +2 再按房间加（15 §11：一回合就被打死太容易）
 	var waves := {}
 	if goal == "sweep":
 		var counts: Array = DIFF["sweep_waves"][ri]
@@ -439,17 +450,46 @@ static func _gen_enemies(run: RunState, card: Dictionary, m: Dictionary, key: St
 			2:
 				if waves.has("2") and waves["2"].size(): waves["2"][0]["elite"] = true
 	_give_affixes(run, enemies, waves, "affix/" + key)
+	_room_hp(enemies, waves, ri)
 	var hp_add := int(MODS["nightmare"].get(nm_mod, {}).get("hp_add", 0))
 	if hp_add > 0:
 		for e in enemies:
-			if not e.get("elite", false): e["hp_add"] = hp_add
+			if not e.get("elite", false): e["hp_add"] = int(e.get("hp_add", 0)) + hp_add
 		for w in waves:
 			for e in waves[w]:
-				if not e.get("elite", false): e["hp_add"] = hp_add
+				if not e.get("elite", false): e["hp_add"] = int(e.get("hp_add", 0)) + hp_add
 	if MODS["nightmare"].get(nm_mod, {}).get("extra_spawns", false):
 		card["extra_spawns"] = m.get("nightmare_spawns", []).slice(0, 1)
 	card["enemies"] = enemies
 	card["waves"] = waves
+
+## 难度表里按房间写的数（下标 = 第几个房间 − 1，写短了取最后一个）；没写 = default
+static func _per_room(key: String, ri: int, default := 0) -> int:
+	var row = DIFF.get(key, null)
+	if row is Array and row.size(): return int(row[mini(ri, row.size() - 1)])
+	return default
+
+## 越往后的房间小怪越肉（difficulty.json enemy_hp_add，难度第二轮）：开局和增援里的普通敌人（逃跑者自己有 runner_hp_add）
+static func _room_hp(enemies: Array, waves: Dictionary, ri: int) -> void:
+	var add := _per_room("enemy_hp_add", ri)
+	if add <= 0: return
+	var all := enemies.duplicate()
+	for w in waves: all.append_array(waves[w])
+	for e in all:
+		if e is Dictionary and not e.get("flee", false) and not e.get("boss", false): e["hp_add"] = int(e.get("hp_add", 0)) + add
+
+## 难度表的 params（按房间写的规则参数，比如敌人 AI 的致死上限）变成卡上的 set_param，开打时和房间修正一起生效
+static func _diff_ops(card: Dictionary, ri: int) -> void:
+	var ps: Dictionary = DIFF.get("params", {})
+	var keys := ps.keys()
+	keys.sort()
+	for k in keys:
+		if str(k).begins_with("_"): continue
+		card["ops"].append(["difficulty", {"op": "set_param", "key": str(k), "value": _per_room_row(ps[k], ri)}])
+
+static func _per_room_row(row, ri: int) -> int:
+	if row is Array and row.size(): return int(row[mini(ri, row.size() - 1)])
+	return int(row)
 
 ## 精英词缀（15 §6）：给开局和增援里的精英（逃跑者除外）从房间的 elite_affixes 里抽一个
 static func _give_affixes(run: RunState, enemies: Array, waves: Dictionary, key: String) -> void:
@@ -774,15 +814,17 @@ static func boss_card(run: RunState) -> Dictionary:
 	var row: Array = DIFF["boss_target_count"][ri]
 	for w in range(1, 5):
 		var list := []
-		for j in int(DIFF.get("spawn_max", 2)): list.append({"kind": _pick_kind(r, pool, cap)})
+		for j in _per_room_row(DIFF.get("spawn_max", 2), ri): list.append({"kind": _pick_kind(r, pool, cap)})
 		waves[str(w)] = list
 		tc[str(w)] = maxi(1, int(row[w - 1]) + int(m.get("boss_target_add", 0)))   # 多阶段 Boss 换阶段自己带援兵，地图可以少补一只（18 §11）
+	_room_hp(enemies, waves, ri)
 	var mod := mod_def(run.room().get("mod", ""))
 	var card := {"slot": 0, "map": tid, "title": b.get("name", m.get("title", "")), "goal": {"type": "boss"}, "nightmare": false, "boss": true, "boss_id": str(b.get("id", "")),
 		"room_type": run.room()["type"], "mods_applied": [], "ops": [], "bonus": [], "enemies": enemies, "waves": waves, "target_count": tc,
-		"spawn_max": int(DIFF.get("spawn_max", 2)) + int(mod.get("spawn_max_add", 0)),
+		"spawn_max": _per_room_row(DIFF.get("spawn_max", 2), ri) + int(mod.get("spawn_max_add", 0)),
 		"base_gold": int(ECON.get("gold_boss", 45)) if ri + 1 < rooms_per_run() else 0, "relic": ri + 1 < rooms_per_run()}
 	if run.room().get("mod", "") != "": card["mods_applied"].append("room:" + run.room()["mod"])
+	_diff_ops(card, ri)
 	for op in mod.get("ops", []): card["ops"].append(["room:" + run.room()["mod"], op])
 	card["start_ground"] = _gen_ground(run, m, mod, "battle_mods/%d/boss" % ri, card)
 	_map_hazards(card, m)
