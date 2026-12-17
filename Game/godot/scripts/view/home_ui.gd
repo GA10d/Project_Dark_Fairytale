@@ -11,6 +11,7 @@ signal monster_changed(kind: String)   # 解锁、读碎片后刷新头顶气泡
 const W := 1440.0
 const H := 800.0
 const ASC_COL := Color(0.72, 0.78, 1.0)     # 长夜（32）的颜色：月光蓝
+const DREAM_COL := Color(0.85, 0.72, 1.0)   # 渐进解锁（34）：梦更深了
 
 var prof: Profile
 var root: Control
@@ -211,11 +212,44 @@ func show_settlement(ls: Dictionary) -> void:
 		if asc.get("best", []).size():
 			al.add_child(UIKit.label("新贴纸：" + "、".join(asc["best"].map(func(k): return SortieCheck.name_of(k))), 16, UIKit.DIM))
 		v.add_child(al)
+	if ls.has("progress"):
+		v.add_child(_progress_block(ls["progress"]))
+		if ls["progress"].get("new", []).size(): TipLayer.tip("dream")
 	if prof.any_pending():
 		v.add_child(UIKit.label("头顶有 ! 的怪物想起了一件事：点它，或者直接点门", 16, UIKit.DIM))
 	var ok := UIKit.button("好", true)
 	ok.pressed.connect(func(): close_modal())
 	_buttons(v, [ok])
+
+## 渐进解锁（34）：梦里新出现的机制、开了门的房子、下一步还要几夜
+func _progress_block(pg: Dictionary) -> Control:
+	var al := UIKit.vbox(4)
+	var nw: Array = pg.get("new", [])
+	if nw.size():
+		var ah := UIKit.hbox(8)
+		ah.add_child(UIKit.icon("moon", 24, DREAM_COL))
+		ah.add_child(UIKit.label("梦更深了", 20, DREAM_COL))
+		al.add_child(ah)
+		for id in nw:
+			var m := Progression.mech(id)
+			var row := UIKit.hbox(8)
+			row.add_child(UIKit.icon(str(m.get("icon", "star")), 22, Color(str(m.get("color", "ffffff")))))
+			var l := UIKit.label("%s：%s" % [Progression.mech_name(id), m.get("line", "")], 17, Color("f5e6ca"), true)
+			l.custom_minimum_size = Vector2(760, 0)
+			row.add_child(l)
+			al.add_child(row)
+		if pg.get("houses", []).size():
+			al.add_child(UIKit.label("%s的门开了" % "、".join(pg["houses"]), 17, Color("f5e6ca")))
+	if pg.get("secret", false):
+		al.add_child(UIKit.label("梦里所有的东西都出现过了。听说有一扇门，本来不该被看见……", 16, UIKit.DIM))
+	if not pg.get("next", {}).is_empty():
+		al.add_child(UIKit.label(_next_text(pg["next"], prof.nights), 15, UIKit.DIM))
+	return al
+
+## "再 2 夜：梦里会出现 草"
+func _next_text(nx: Dictionary, nights: int) -> String:
+	var left := maxi(1, int(nx.get("after", 0)) - nights)
+	return "再守 %d 夜，梦里会出现：%s" % [left, "、".join(nx.get("mechs", []).map(func(id): return Progression.mech_name(id)))]
 
 # ---------------------------------------------------------------- 入住碎片
 func open_intro(kind: String) -> void:
@@ -723,6 +757,15 @@ func _step_review() -> void:
 		wl.add_child(UIKit.label("!", 18, Color(1, 0.75, 0.3)))
 		wl.add_child(UIKit.label(w, 16, Color(1, 0.85, 0.6)))
 		v.add_child(wl)
+	if not prof.mechs_complete() and not Progression.force_all:     # 渐进解锁（34）：梦还浅，下一步是什么
+		var nx := Progression.next_step(prof.nights, prof.open_mechs())
+		var dl := UIKit.hbox(8)
+		dl.add_child(UIKit.icon("moon", 18, DREAM_COL))
+		var opened: Array = prof.open_mechs().map(func(id): return Progression.mech_name(id))
+		var txt := "梦里现在有：%s%s" % ["、".join(Progression.DB.get("base", [])), ("，还有" + "、".join(opened)) if opened.size() else ""]
+		if not nx.is_empty(): txt += "　·　" + _next_text(nx, prof.nights)
+		dl.add_child(UIKit.label(txt, 15, UIKit.DIM))
+		v.add_child(dl)
 	if prof.asc_unlocked() >= 1:
 		v.add_child(_asc_picker())
 		TipLayer.tip("ascension")

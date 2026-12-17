@@ -184,6 +184,7 @@ static func party_elems(party: Array) -> Array:
 static func eligible(id: String, owned: Array, party: Array, run: RunState = null) -> bool:
 	if owned.has(id): return false
 	if not Ascension.relic_open(id, run if run != null else RunState.current): return false
+	if not Progression.relic_ok(id, run if run != null else RunState.current): return false     # 渐进解锁（34）
 	var d := def(id)
 	var req: Dictionary = d.get("requires", {})
 	if req.has("unit") and not party.has(req["unit"]): return false

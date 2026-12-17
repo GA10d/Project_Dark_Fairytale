@@ -35,6 +35,7 @@ static func room_for(run: RunState) -> int:
 ## 选门时调用：中了的那一次，最后一扇门换成故障门
 static func patch_doors(run: RunState, ri: int) -> void:
 	if run.door_offer.is_empty() or room_for(run) != ri: return
+	if Progression.DB.get("secret_after_all", false) and Progression.locked(run).size(): return     # 渐进解锁（34）：阶梯走完才有故障房
 	var bias: String = run.door_offer[-1].get("bias", "")
 	run.door_offer[-1] = {"type": ROOM, "mod": "", "bias": bias, "boss": Expedition.pick_boss(run, ROOM, ri), "glitch": true}
 

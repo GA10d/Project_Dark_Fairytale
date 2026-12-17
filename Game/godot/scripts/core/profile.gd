@@ -24,6 +24,7 @@ var coach_done := false   # 第一场战斗的引导做完 / 跳过了（23 §3�
 var asc_top := -1          # 长夜（32）：通关过的最高等级；-1 = 还没通关过，0 = 普通难度通关过
 var asc_pick := 0          # 上次出征选的长夜等级（第 ③ 步的默认）
 var asc_best := {}         # 怪物 -> 带着它通关过的最高长夜等级（"贴纸"，32 §4）
+var nights := 0           # 渐进解锁（34）：算出征的局数（打完、梦碎、打完第 1 个房间再放弃）
 var path := SAVE_PATH
 
 # ---------------------------------------------------------------- 静态：技能池
@@ -124,7 +125,7 @@ func save() -> void:
 
 func to_dict() -> Dictionary:
 	return {"schema": SCHEMA, "roster": roster.duplicate(true), "last_team": last_team.duplicate(), "runs_done": runs_done, "last_result": last_result, "beaten": beaten.duplicate(true), "tips_seen": tips_seen.duplicate(), "coach_done": coach_done,
-		"asc_top": asc_top, "asc_pick": asc_pick, "asc_best": asc_best.duplicate()}
+		"asc_top": asc_top, "asc_pick": asc_pick, "asc_best": asc_best.duplicate(), "nights": nights}
 
 func from_dict(d: Dictionary) -> void:
 	roster = {}
@@ -151,6 +152,8 @@ func from_dict(d: Dictionary) -> void:
 	asc_best = {}
 	var ab: Dictionary = d.get("asc_best", {})
 	for k in ab: asc_best[str(k)] = int(ab[k])
+	# 渐进解锁（34）：老存档没有 nights、又打过局 = 已经见过所有东西，直接全开
+	nights = int(d["nights"]) if d.has("nights") else (Progression.full_nights() if runs_done > 0 else 0)
 	check_unlocks()
 
 ## 设置里"重新看一遍"：提示卡和第一场引导都再来一次
@@ -283,6 +286,11 @@ func remaining(kind: String) -> Array:
 func candidates(kind: String) -> Array:
 	var rest := remaining(kind)
 	if rest.size() <= 1: return rest
+	# 渐进解锁（34）：用到还没在梦里出现的元素的技能（噤声婆的封口 = 蜡、溺水童灵的冻雨 = 霜）往后排，别的都解锁完了才轮到
+	var open := open_mechs()
+	var later := rest.filter(func(sid): return Progression.skill_needs(kind, sid).any(func(m): return not open.has(m)))
+	if later.size() and later.size() < rest.size():
+		rest = rest.filter(func(sid): return not later.has(sid)) + later
 	var from_pool := unlocked(kind).filter(func(sid): return tier(entry(kind, sid)) > 0).size()
 	var out := []
 	for sid in rest:
@@ -410,7 +418,17 @@ func settle(run: Dictionary, result: String) -> Dictionary:
 		m["pending_epilogues"] += e
 		res["unlocks"] = u; res["epilogues"] = e
 	runs_done += 1
+	if counts: nights += 1
 	return out
+
+# ---------------------------------------------------------------- 渐进解锁（34）
+## 现在梦里开放了哪些进阶机制（按阶梯顺序）
+func open_mechs() -> Array:
+	return Progression.open_for(nights, kinds())
+
+## 阶梯全开了没有（全开时出发不写 mechs，局内一切照旧）
+func mechs_complete() -> bool:
+	return Progression.complete(open_mechs())
 
 ## 落后追赶（D69：所有怪物都适用）：已解锁数 ≤ 其他怪物的中位数（向下取整）− 差距
 func _behind(kind: String, snapshot: Dictionary) -> bool:

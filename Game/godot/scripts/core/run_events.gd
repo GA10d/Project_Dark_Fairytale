@@ -143,6 +143,7 @@ static func candidates(run: RunState) -> Array:
 		if not (rooms.has("any") or rooms.has(rt)): continue
 		if rt == Glitch.ROOM and not rooms.has(rt): continue     # 故障房只抽自己的事件（26 §7）
 		if not conds(run, e.get("appear", [])): continue
+		if not Progression.event_ok(run, e): continue     # 渐进解锁（34）：用到还没出现的机制的事件先不来
 		out.append(id)
 	out.sort()
 	return out
