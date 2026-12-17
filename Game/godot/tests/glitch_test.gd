@@ -1,5 +1,5 @@
 extends Node
-## 故障房（策划案 25，D93）：1% 的门、故障体变形、Boss 复制我方技能、回声、故障房里的事件和奖励、带故障房的整局。
+## 故障房（策划案 26，D94）：1% 的门、故障体变形、Boss 复制我方技能、回声、故障房里的事件和奖励、带故障房的整局。
 ## 运行：Godot --headless --path Game/godot res://tests/glitch_test.tscn -- [机器人打几场故障房=6]
 
 const HEROES := ["fire01", "poison01", "water01", "elec01"]

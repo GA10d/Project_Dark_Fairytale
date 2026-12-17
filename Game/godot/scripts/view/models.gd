@@ -176,7 +176,7 @@ static func _placeholder(model: String) -> Node3D:
 				w.scale = Vector3(1.3, 0.55, 1.3)
 			_ball(sac, "Core", 0.1, Vector3(0, 0.02, 0.16), Color(0.75, 0.2, 0.15), 2.5)
 		"glitch", "glitch_echo":
-			# 故障体原形（25 §8）：灰白模方块，头上一个转着的问号和一个小方块
+			# 故障体原形（26 §8）：灰白模方块，头上一个转着的问号和一个小方块
 			var body := _joint(root, "Body", Vector3(0, 0.36, 0))
 			_box(body, "Cube", Vector3(0.6, 0.6, 0.6), Vector3.ZERO, Color(0.62, 0.62, 0.64))
 			var mark := _joint(body, "Mark", Vector3(0, 0.62, 0))
@@ -191,7 +191,7 @@ static func _placeholder(model: String) -> Node3D:
 			var bit := _box(mark, "Bit", Vector3(0.14, 0.14, 0.14), Vector3(0.32, -0.12, 0), Color(0.62, 0.62, 0.64))
 			bit.rotation = Vector3(0.6, 0.8, 0.0)
 		"glitch_boss", "glitch_boss2":
-			# 未命名.glb（25 §4）：引擎里默认的那个 T 字姿势灰色小人
+			# 未命名.glb（26 §4）：引擎里默认的那个 T 字姿势灰色小人
 			var grey := Color(0.66, 0.66, 0.68)
 			var body := _joint(root, "Body", Vector3(0, 0.9, 0))
 			_box(body, "Pelvis", Vector3(0.34, 0.16, 0.2), Vector3(0, 0.02, 0), grey)
@@ -208,7 +208,7 @@ static func _placeholder(model: String) -> Node3D:
 				_box(leg, "L", Vector3(0.13, 0.84, 0.13), Vector3(0, -0.42, 0), grey)
 				_box(leg, "Foot", Vector3(0.13, 0.05, 0.22), Vector3(0, -0.85, 0.04), grey)
 		"wb_cube", "wb_tall", "wb_cyl", "wb_ramp", "wb_stack", "wb_missing":
-			# 故障房的家具（25 §8）：灰色白模，没贴图
+			# 故障房的家具（26 §8）：灰色白模，没贴图
 			var wm := FX.smat("glitch", {"strength": 0.0, "grid": 4.0, "base": Color(0.58, 0.58, 0.6)})
 			var parts := []
 			match model:

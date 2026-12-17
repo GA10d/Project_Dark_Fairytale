@@ -31,7 +31,7 @@ const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.
 	"pigeon": 0.6, "icicle": 0.62, "snowman": 0.7, "snowball": 0.46, "vane": 1.75, "vane2": 1.65, "snowking": 1.65, "blackcat": 1.52,
 	"stray": 0.64, "lamppost": 1.42, "umbrella": 1.05, "car": 0.64, "car2": 0.64, "light_green": 1.5, "light_red": 1.5, "streetman": 1.74,
 	"glitch": 0.95, "glitch_echo": 0.95, "glitch_boss": 1.75, "glitch_boss2": 1.75}
-## 故障体（策划案 25 §8）待机时偶尔闪成的别的敌人（都有 GLB）
+## 故障体（策划案 26 §8）待机时偶尔闪成的别的敌人（都有 GLB）
 const GHOST_POOL := ["crawler", "spitter", "roller", "oilcan", "kettle", "sparker", "puffball", "pigeon", "snowman", "bellows", "soapbug", "vine", "icicle", "moldbear"]
 ## 夜景里太暗、看不清轮廓的单位：[边光颜色, 边光强度, 底亮, 边光宽窄（越大越细）]（shaders/rim）
 ## 影子只描一圈细边、身体保持黑，还是"一团影子"
@@ -71,7 +71,7 @@ var rest := {}   # 部件的初始变换
 var affix := ""  # 精英词缀（15 §6）：星标旁边加词缀图标
 var clock := 0   # Boss 时钟（15 §7）：还有几轮放大招；0 = 没有时钟
 var rank := ""   # boss（首领：放大、王冠）/ elite（精英：略大、星标）
-var glitch := "" # 故障单位（25）：原种类；"" = 普通单位。kind 是画面上的样子（变形后的种类 / 扮成的我方怪物）
+var glitch := "" # 故障单位（26）：原种类；"" = 普通单位。kind 是画面上的样子（变形后的种类 / 扮成的我方怪物）
 var glitch_mat: ShaderMaterial
 var ghosts: Array = []       # 待机闪烁用的别的敌人模型（藏着，轮流露一下）
 var ghost_on: Node3D

@@ -192,7 +192,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			Audio.sfx("whoosh")
 			await wait(0.4)
 		"morph":
-			# 故障体变形 / 复制者换装（25 §3、§4）：洋红青的碎屑、一下震屏，按现在的样子重建模型
+			# 故障体变形 / 复制者换装（26 §3、§4）：洋红青的碎屑、一下震屏，按现在的样子重建模型
 			var mu = m.s.unit(int(e["uid"]))
 			var mc: Vector2i = e.get("cell", mu.pos if mu else Vector2i.ZERO)
 			var mp := P(mc, 0.6)

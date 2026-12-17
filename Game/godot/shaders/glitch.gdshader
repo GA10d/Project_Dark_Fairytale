@@ -1,5 +1,5 @@
 shader_type spatial;
-// 故障白模（策划案 25 §8）：灰白模 + 边上的 RGB 错位（洋红 / 青）+ 扫描线 + 一条一条闪的故障色带
+// 故障白模（策划案 26 §8）：灰白模 + 边上的 RGB 错位（洋红 / 青）+ 扫描线 + 一条一条闪的故障色带
 // （洋红 #ff00ff / 青 #00ffff / 绿 #00ff66 / 黑）+ 偶尔整段横着错开、整只消失一帧。
 // 所有带 glitch 标记的单位用它（UnitView 的 material_override）；家具白模也可以用，strength 调低。
 render_mode cull_back, depth_draw_opaque;

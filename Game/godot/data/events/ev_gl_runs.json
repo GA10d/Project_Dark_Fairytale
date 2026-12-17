@@ -39,7 +39,29 @@
    ],
    "requires": [],
    "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让它也忘掉你",
+   "preview": "得到 1 件故障遗物；安稳度 −1",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "glitch"
+    },
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "雾"
+    }
+   ],
+   "blue": true
   }
  ],
- "_note": "故障房（策划案 25 §7）"
+ "_note": "故障房（策划案 26 §7）"
 }

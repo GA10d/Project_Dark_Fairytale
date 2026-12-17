@@ -1,6 +1,6 @@
 class_name Glitch
 extends RefCounted
-## 故障房（策划案 25，D93）：1% 的故障门、故障体变形、Boss 复制我方技能、回声。纯规则，不碰画面。
+## 故障房（策划案 26，D94）：1% 的故障门、故障体变形、Boss 复制我方技能、回声。纯规则，不碰画面。
 ##
 ## 故障体（units.json props 带 shift）：每次移动宣告前，在"现在的形态 + 按种子抽的几种敌人"里，
 ## 逐个把种类换过去跑一遍正常的敌人 AI，取打分最高的那个形态（AI 会用元素反应，故障体就会挑最能打出反应的形态）。
@@ -19,7 +19,7 @@ static func _arg() -> int:
 static func cfg() -> Dictionary:
 	return Expedition.LAYOUT.get("glitch", {})
 
-# ================================================================ 出现（25 §1）
+# ================================================================ 出现（26 §1）
 ## 这一局的故障门在第几个房间的选门里（房间序号，0 起）；-1 = 这一局没有。整局掷一次，键 glitch
 static func room_for(run: RunState) -> int:
 	if run.first_run or force == 0 or not Expedition.ROOMS.has(ROOM): return -1
@@ -103,7 +103,7 @@ static func plan_shift(flow: Flow, e, can_move: bool) -> Dictionary:
 		ev.append_array(r.ev)
 	return {"res": best_res, "ev": ev}
 
-# ================================================================ 复制我方技能（25 §4）
+# ================================================================ 复制我方技能（26 §4）
 ## 复制用的技能：不花心力，名字不变（skill_fx、图标、伤害预告都按名字查）
 static func mimic_skill(hero_kind: String, name: String) -> Dictionary:
 	var sk: Dictionary = Data.skill(hero_kind, name, true).duplicate(true)
@@ -184,6 +184,8 @@ static func plan_mimic(flow: Flow, e, can_move: bool, keep_mask := false) -> Dic
 	var best := {}
 	var best_key := []
 	var cap := int(EnemyAI.weights(e.kind).get("guard_attackers_max", 2))
+	# 先把排在前面的敌人已宣告的招在副本上放掉（敌人 AI 25 的 project）：别人先泼了水，它就会抄一招电
+	var base := EnemyAI.project(s, e)
 	for c in cells:
 		e.pos = c
 		for p in tries:
@@ -199,10 +201,11 @@ static func plan_mimic(flow: Flow, e, can_move: bool, keep_mask := false) -> Dic
 					if o.side == "target" and int(flow.planned.get("n%d" % o.uid, 0)) >= cap: capped = true
 					vids.append(o.uid)
 				if capped: continue
-				var after := s.clone()
+				var after := base.clone()
 				var u2 := after.unit(e.uid)
+				u2.pos = c
 				Rules.new(after).cast(u2, sk, t["cell"], t["dir"])
-				var sc := judge(s, after)
+				var sc := judge(base, after)
 				var key := [sc, -int(near.call(c)), -Rules.manhattan(c, home)]
 				if best_key.is_empty() or EnemyAI._better(key, best_key):
 					best_key = key
@@ -247,7 +250,7 @@ static func execute(r: Rules, e) -> Array:
 		return [{"t": "fizzle", "uid": e.uid}]
 	return r.cast(e, sk, c, d)
 
-# ================================================================ 回声（25 §4 阶段 2）
+# ================================================================ 回声（26 §4 阶段 2）
 ## Boss 换到带 echoes 的阶段：每只站着的我方怪物旁边出现一个回声，长相和技能都是它的
 static func spawn_echoes(flow: Flow, boss) -> Array:
 	var s := flow.s

@@ -87,7 +87,7 @@ static func cond(run: RunState, c: Dictionary) -> bool:
 		"bond_any": return not Bonds.existing_pair(run, c.get("types", [])).is_empty()
 		"spare_has": return run.meta_info.get("spare", []).has(str(c["v"])) and not run.team.has(str(c["v"]))
 		"real_hour":
-			# 系统时间（25 §7）：小时在 [v, to] 里（故障房的"现在是凌晨"）
+			# 系统时间（26 §7）：小时在 [v, to] 里（故障房的"现在是凌晨"）
 			var hr := int(Time.get_time_dict_from_system()["hour"])
 			return hr >= int(c["v"]) and hr <= int(c.get("to", c["v"]))
 	push_warning("未知的事件条件：%s" % c["k"])
@@ -141,7 +141,7 @@ static func candidates(run: RunState) -> Array:
 		if not e.get("ready", true) or run.events_seen.has(id): continue
 		var rooms: Array = e.get("rooms", ["any"])
 		if not (rooms.has("any") or rooms.has(rt)): continue
-		if rt == Glitch.ROOM and not rooms.has(rt): continue     # 故障房只抽自己的事件（25 §7）
+		if rt == Glitch.ROOM and not rooms.has(rt): continue     # 故障房只抽自己的事件（26 §7）
 		if not conds(run, e.get("appear", [])): continue
 		out.append(id)
 	out.sort()
@@ -205,7 +205,7 @@ static func _effect(run: RunState, ev: Dictionary, e: Dictionary, pick: String, 
 	match e["op"]:
 		"gold":
 			var v := int(e.get("v", 0))
-			if e.has("per_run"): v = run_gold(run, int(e["per_run"]), int(e.get("max", 100)))     # 每一局都记得（25 §7）
+			if e.has("per_run"): v = run_gold(run, int(e["per_run"]), int(e.get("max", 100)))     # 每一局都记得（26 §7）
 			if v < 0 and e.get("clamp", false): v = -mini(-v, run.gold)
 			Expedition.add_gold(run, v)
 			if v != 0: lines.append(["coin", "%+d 金" % v, "gold" if v > 0 else "bad"])
@@ -364,7 +364,7 @@ static func fill(run: RunState, ev_id: String, text: String) -> String:
 	if pr.size() < 2: return text
 	return text.replace("{a}", _name(pr[0])).replace("{b}", _name(pr[1]))
 
-## 故障房的事件（25 §7）知道一些"游戏外"的事：现在几点、这是第几局、上一局怎么样、带了谁。只读时间和局数，不读文件
+## 故障房的事件（26 §7）知道一些"游戏外"的事：现在几点、这是第几局、上一局怎么样、带了谁。只读时间和局数，不读文件
 static func _meta_fill(run: RunState, text: String) -> String:
 	var tm := Time.get_time_dict_from_system()
 	var last := str(run.meta_info.get("last_run", ""))

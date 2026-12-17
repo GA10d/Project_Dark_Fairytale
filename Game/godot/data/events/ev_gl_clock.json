@@ -48,7 +48,24 @@
    ],
    "requires": [],
    "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把时钟拨回去",
+   "preview": "+15 金；安稳度 +1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
   }
  ],
- "_note": "故障房（策划案 25 §7）"
+ "_note": "故障房（策划案 26 §7）"
 }

@@ -470,7 +470,7 @@ func damage(u, amount: int, kind: String) -> void:
 		ev.append({"t": "immune", "uid": u.uid, "kind": kind, "why": "fur", "cell": u.pos})
 		return
 	if u.side == "hero" and s.turn_no >= 1 and s.turn_no <= prm("god_turns"):
-		# 上帝模式（25 §6）：每场前几轮我方不受伤害
+		# 上帝模式（26 §6）：每场前几轮我方不受伤害
 		relic_ev("r_gl_god", u.pos)
 		ev.append({"t": "immune", "uid": u.uid, "kind": kind, "why": "god", "cell": u.pos})
 		return
@@ -1267,7 +1267,7 @@ func reachable(u) -> Dictionary:
 	var steps := 0
 	var rng: int = u.move_range()
 	var parent := {u.pos: null}
-	var noclip: bool = u.side == "hero" and prm("noclip") > 0     # 穿模（25 §6）：穿过单位、家具和墙，不能停在上面
+	var noclip: bool = u.side == "hero" and prm("noclip") > 0     # 穿模（26 §6）：穿过单位、家具和墙，不能停在上面
 	while frontier.size() > 0 and steps < rng:
 		var nxt := []
 		for c in frontier:
@@ -2567,7 +2567,7 @@ func intent_cells(e) -> Array:
 	if e.intent.has("puppet"):
 		var pt = s.unit(int(e.intent["puppet"]))     # 傀儡（20 §4.8）：改打另一个敌人
 		return [pt.pos] if pt != null and pt.alive else []
-	if e.intent.get("mimic", false): return Glitch.intent_cells(self, e)     # 复制我方的技能（25 §4）
+	if e.intent.get("mimic", false): return Glitch.intent_cells(self, e)     # 复制我方的技能（26 §4）
 	var d: Vector2i = e.intent["dir"]
 	match EnemyAI.intent_shape(e.intent["skill"]):
 		"self":
@@ -2639,7 +2639,7 @@ func intent_path(e) -> Array:
 func execute_intent(e) -> Array:
 	actor = e; ev = []; elec_hit = {}; reacted = {}
 	if e.intent.is_empty() or not e.alive: return ev
-	if e.intent.get("mimic", false): return Glitch.execute(self, e)     # 复制我方的技能（25 §4）：照我方的放法放
+	if e.intent.get("mimic", false): return Glitch.execute(self, e)     # 复制我方的技能（26 §4）：照我方的放法放
 	var sk: String = e.intent["skill"]
 	var d: Vector2i = e.intent["dir"]
 	e.facing = d if d != Vector2i.ZERO else e.facing

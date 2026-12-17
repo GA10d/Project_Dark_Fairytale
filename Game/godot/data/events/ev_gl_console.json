@@ -50,7 +50,33 @@
    "effects": [],
    "requires": [],
    "blue": false
+  },
+  {
+   "id": "D",
+   "text": "> sudo give relic",
+   "preview": "得到 2 件故障遗物；安稳度 −3",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "glitch"
+    },
+    {
+     "op": "relic",
+     "tier": "glitch"
+    },
+    {
+     "op": "calm",
+     "v": -3
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
   }
  ],
- "_note": "故障房（策划案 25 §7）"
+ "_note": "故障房（策划案 26 §7）"
 }

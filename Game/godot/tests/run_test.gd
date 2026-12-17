@@ -209,7 +209,7 @@ func sim_quick(runs: int) -> void:
 				"doors":
 					# 最后一个房间只从终局池里抽门（22 §1）；前面的门里没有终局
 					var last := run.room_index + 1 == Expedition.rooms_per_run() - 1
-					var left := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("mvp", false) and not Expedition.ROOMS[t].get("final", false)).size() - run.rooms.filter(func(r): return r["type"] != Glitch.ROOM).size()     # 故障房（25）不占普通房子
+					var left := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("mvp", false) and not Expedition.ROOMS[t].get("final", false)).size() - run.rooms.filter(func(r): return r["type"] != Glitch.ROOM).size()     # 故障房（26）不占普通房子
 					var finals := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("mvp", false) and Expedition.ROOMS[t].get("final", false)).size()
 					check(run.door_offer.size() == (mini(finals, int(Expedition.LAYOUT.get("doors_final", 2))) if last else mini(left, 2 if run.room_index < 0 else 3)), "门的数量（%d）" % run.door_offer.size())
 					check(run.door_offer.all(func(d): return bool(Expedition.ROOMS[d["type"]].get("final", false)) == last), "最后一个房间只有终局池里的房子，前面没有")

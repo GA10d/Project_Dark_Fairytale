@@ -108,7 +108,7 @@ static func offer_doors(run: RunState) -> void:
 		var mods: Array = ROOMS[t].get("mods", []).filter(func(m): return MODS["room"].get(m, {}).get("ready", false))
 		var mod: String = mods[r.randi_range(0, mods.size() - 1)] if mods.size() else ""
 		run.door_offer.append({"type": t, "mod": mod, "bias": biases[i % biases.size()], "boss": pick_boss(run, t, ri)})
-	Glitch.patch_doors(run, ri)      # 故障房（25 §1）：1% 的局在第 2 / 3 个房间换掉最后一扇门
+	Glitch.patch_doors(run, ri)      # 故障房（26 §1）：1% 的局在第 2 / 3 个房间换掉最后一扇门
 	run.phase = "doors"
 
 ## 这扇门后面是哪个 Boss（19 §1，D86）：选门时就抽好，门上写名字。键 boss/<房间序号>/<房子>，不动别的随机

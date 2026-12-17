@@ -38,7 +38,35 @@
    ],
    "requires": [],
    "blue": false
+  },
+  {
+   "id": "C",
+   "text": "在便签背面写：谢谢",
+   "preview": "−50 金；得到 2 件故障遗物",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -50,
+     "clamp": true
+    },
+    {
+     "op": "relic",
+     "tier": "glitch"
+    },
+    {
+     "op": "relic",
+     "tier": "glitch"
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "v": 50,
+     "op": ">="
+    }
+   ],
+   "blue": true
   }
  ],
- "_note": "故障房（策划案 25 §7）"
+ "_note": "故障房（策划案 26 §7）"
 }

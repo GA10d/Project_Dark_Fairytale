@@ -282,7 +282,7 @@ func _door_card(d: Dictionary, i: int) -> Control:
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cv.add_child(nm)
 	if d.get("glitch", false) or d["type"] == "glitch":
-		# 故障门（25 §2）：洋红的框，名字时不时变成乱码闪一下
+		# 故障门（26 §2）：洋红的框，名字时不时变成乱码闪一下
 		b.add_theme_stylebox_override("normal", UIKit.box(Color(0.04, 0.0, 0.05, 0.95), Color(1, 0, 1), 4, 2))
 		b.add_theme_stylebox_override("hover", UIKit.box(Color(0.07, 0.0, 0.09, 0.98), Color(0, 1, 1), 4, 3))
 		nm.add_theme_color_override("font_color", Color(1.0, 0.35, 1.0))

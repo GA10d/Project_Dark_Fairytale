@@ -19,7 +19,7 @@ func _init(state: GState, level: Dictionary) -> void:
 func battle_start() -> Array:
 	var ev := Relics.battle_start(s)
 	if int(s.params.get("console_hp1", 0)) > 0:
-		# ~控制台（25 §6）：set hp 1 —— 开场所有不是首领的敌人血量变成 1
+		# ~控制台（26 §6）：set hp 1 —— 开场所有不是首领的敌人血量变成 1
 		var r := Rules.new(s)
 		var any := false
 		for e in s.alive_units("enemy"):
@@ -85,7 +85,7 @@ func plan_one(e, can_move: bool) -> Array:
 	if Glitch.mimics(e): ev.append_array(Glitch.wear(e, res))
 	return ev
 
-## 一个敌人这一轮的宣告：{res, ev}。故障体先挑形态（ev = 变形），复制者在副本上试放我方的技能（25）
+## 一个敌人这一轮的宣告：{res, ev}。故障体先挑形态（ev = 变形），复制者在副本上试放我方的技能（26）
 func _plan(e, can_move: bool) -> Dictionary:
 	if Glitch.mimics(e): return {"res": Glitch.plan_mimic(self, e, can_move), "ev": []}
 	if Glitch.shifts(e): return Glitch.plan_shift(self, e, can_move)
@@ -164,7 +164,7 @@ func plan_new() -> void:
 			EnemyAI.commit(s, planned, lethal, {"victim": t0.uid, "intent": e.intent})
 	for e in enemies_in_order():
 		if e.intent.is_empty():
-			# 原地重新宣告不换模型：故障体保持现在的形态，复制者只用现在扮的那只的技能（25）
+			# 原地重新宣告不换模型：故障体保持现在的形态，复制者只用现在扮的那只的技能（26）
 			if Glitch.mimics(e) and e.mask != "": _declare(e, Glitch.plan_mimic(self, e, false, true))
 			else: _declare(e, EnemyAI.plan(s, e, planned, lethal, claimed, false))
 
@@ -182,7 +182,7 @@ func execute(e) -> Array:
 	e.intent = {}
 	return ev
 
-## 故障遗物（25 §6）：卡顿（每第 n 轮敌人的攻击全部不结算）、碰撞箱错位（敌人每 n 次攻击打空 1 次）。返回哑火事件；[] = 照常打
+## 故障遗物（26 §6）：卡顿（每第 n 轮敌人的攻击全部不结算）、碰撞箱错位（敌人每 n 次攻击打空 1 次）。返回哑火事件；[] = 照常打
 func _glitch_miss(e) -> Array:
 	var lag := int(s.params.get("lag_every", 0))
 	var every := int(s.params.get("enemy_miss_every", 0))
@@ -283,7 +283,7 @@ static func place_enemy(st: GState, kind: String, c: Vector2i, extra := {}) -> G
 	var afx := str(extra.get("affix", ""))
 	if afx != "" and Rules.AFFIX.has(afx): u.affix = afx
 	if Rules.unit_has_prop(u, "always_wet"): u.wet = true
-	if Rules.unit_has_prop(u, "glitch"): u.glitch = kind     # 故障房（25）：变形以后还认得出来
+	if Rules.unit_has_prop(u, "glitch"): u.glitch = kind     # 故障房（26）：变形以后还认得出来
 	var ck: Dictionary = EnemyAI.clock_of(kind)
 	if not ck.is_empty(): u.clock = int(ck.get("every", 3))
 	var cy: Dictionary = EnemyAI.cycle_of(kind)
@@ -334,7 +334,7 @@ func resolve_phases() -> Array:
 				var c := Vector2i(int(p[0]), int(p[1]))
 				if not s.in_bounds(c) or s.solid(c) or s.unit_at(c) != null: continue   # 有人站着的格子不塌
 				r.set_ground(c, str(gname), "阶段")
-		if Rules.unit_has_prop(u, "echoes"): r.ev.append_array(Glitch.spawn_echoes(self, u))   # 复制粘贴（25 §4）
+		if Rules.unit_has_prop(u, "echoes"): r.ev.append_array(Glitch.spawn_echoes(self, u))   # 复制粘贴（26 §4）
 		for sp in ops.get("spawn", []):
 			var c := _free_near(Vector2i(int(sp["pos"][0]), int(sp["pos"][1])))
 			if c == Vector2i(-1, -1): continue

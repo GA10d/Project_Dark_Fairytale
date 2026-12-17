@@ -51,7 +51,30 @@
    ],
    "requires": [],
    "blue": false
+  },
+  {
+   "id": "D",
+   "text": "[蓝色选项：条件待定]",
+   "preview": "[TODO] 得到 2 件故障遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "glitch"
+    },
+    {
+     "op": "relic",
+     "tier": "glitch"
+    }
+   ],
+   "requires": [
+    {
+     "k": "calm",
+     "v": 1,
+     "op": ">="
+    }
+   ],
+   "blue": true
   }
  ],
- "_note": "故障房（策划案 25 §7）"
+ "_note": "故障房（策划案 26 §7）"
 }

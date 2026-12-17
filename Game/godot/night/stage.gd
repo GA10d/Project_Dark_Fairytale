@@ -239,7 +239,7 @@ func _readable(mat: ShaderMaterial, room_type: String) -> void:
 		env.ambient_light_energy *= float(r.get("ambient", 1.0))
 		env.adjustment_contrast = float(r.get("contrast", env.adjustment_contrast))
 
-## 故障房（策划案 25 §8）：没做完的白模场景。灰地面网格、灰方块墙、几块缺失贴图、悬浮的 TODO、坐标轴、平光
+## 故障房（策划案 26 §8）：没做完的白模场景。灰地面网格、灰方块墙、几块缺失贴图、悬浮的 TODO、坐标轴、平光
 const GRID_SHADER := """
 shader_type spatial;
 render_mode cull_back;

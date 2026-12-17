@@ -136,7 +136,7 @@ func reward_slots() -> Array:
 		1: return ["general"]
 		2: return ["general", "special"]
 	var out := ["general", "general", "special"]
-	for i in n - 3: out.insert(0, "general")      # 多出来的存档槽（25 §6）：多 1 个选项
+	for i in n - 3: out.insert(0, "general")      # 多出来的存档槽（26 §6）：多 1 个选项
 	return out
 
 ## 安稳度上限（契约"失眠" −1）

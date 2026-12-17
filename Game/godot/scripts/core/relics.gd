@@ -271,7 +271,7 @@ static func offer(run: RunState, room: int, party: Array, slots: Array, theme :=
 	run.no_legend = 0 if out.any(func(id): return def(id)["rarity"] == "legendary") else run.no_legend + 1
 	return out
 
-## 故障房（25 §6）：遗物三选一 / 商店的第一格换成故障遗物；故障房的 Boss 之后（下一个节点就出房间）三格都换
+## 故障房（26 §6）：遗物三选一 / 商店的第一格换成故障遗物；故障房的 Boss 之后（下一个节点就出房间）三格都换
 static func _glitch_slots(run: RunState, out: Array, rng: RandomNumberGenerator) -> void:
 	if not Glitch.in_room(run) or out.is_empty(): return
 	var pool := all_ids().filter(func(id): return def(id)["rarity"] == "glitch" and eligible(id, run.relics, run.team) and not out.has(id))

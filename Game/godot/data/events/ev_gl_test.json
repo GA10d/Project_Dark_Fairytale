@@ -63,7 +63,41 @@
    ],
    "requires": [],
    "blue": false
+  },
+  {
+   "id": "C",
+   "text": "我就是测试员",
+   "preview": "−30 金；下一场开局，所有不是首领的敌人血量变成 1；得到 1 件故障遗物",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -30,
+     "clamp": true
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "console_hp1",
+       "add": 1
+      }
+     ]
+    },
+    {
+     "op": "relic",
+     "tier": "glitch"
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "v": 30,
+     "op": ">="
+    }
+   ],
+   "blue": true
   }
  ],
- "_note": "故障房（策划案 25 §7）"
+ "_note": "故障房（策划案 26 §7）"
 }

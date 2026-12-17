@@ -57,7 +57,29 @@
    "requires": [],
    "blue": false,
    "pick": "hero"
+  },
+  {
+   "id": "D",
+   "text": "重启",
+   "preview": "安稳度回满；+20 金",
+   "effects": [
+    {
+     "op": "calm_set",
+     "v": 99
+    },
+    {
+     "op": "gold",
+     "v": 20
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
   }
  ],
- "_note": "故障房（策划案 25 §7）"
+ "_note": "故障房（策划案 26 §7）"
 }
