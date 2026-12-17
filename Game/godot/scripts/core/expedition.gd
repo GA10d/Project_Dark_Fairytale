@@ -564,7 +564,7 @@ static func apply_mods(run: RunState, card: Dictionary, m: Dictionary, mods: Arr
 				card["bonus_mult"] = int(card.get("bonus_mult", 1)) * int(md.get("v", 2))
 			"boss_boost":
 				for e in card["enemies"]:
-					if e.get("boss", false): e["hp"] = int(e.get("hp", 5)) + int(md.get("hp", 1))
+					if e.get("boss", false): e["hp"] = maxi(1, int(e.get("hp", 5)) + int(md.get("hp", 1)))
 			var x:
 				push_warning("未知的战斗修正：%s" % x)
 		notes.append("%s：%s" % [md.get("src", "事件"), RunEvents.mod_text(md)])

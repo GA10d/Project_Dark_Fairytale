@@ -1,0 +1,93 @@
+{
+ "schema": 1,
+ "id": "ev_vanity",
+ "title": "妈妈的梳妆台",
+ "rooms": [
+  "master"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "梳妆台上摆着十几个香水瓶，每瓶都只剩一个底。镜子上用口红写着一串数字，擦掉过，又被人写上了。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把剩下的香水收走",
+   "preview": "+30 金；下一场开局部署区附近 3 格空地变成毒雾",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "毒雾",
+       "n": 3,
+       "where": "near_deploy"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "照着镜子念那串数字",
+   "preview": "从 3 件稀有的毒类遗物里选 1；−1 安稳度",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "毒"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让噤声婆闻一闻",
+   "preview": "获得 1 件噤声婆的专属遗物（她认得这个味道）",
+   "effects": [
+    {
+     "op": "relic",
+     "pool": "exclusive",
+     "unit": "poison01"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "poison01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "把镜子上的字擦干净",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

@@ -1,0 +1,100 @@
+{
+ "schema": 1,
+ "id": "ev_alarm_clock",
+ "title": "不会响的闹钟",
+ "rooms": [
+  "master"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "床头柜上的闹钟停在 6:59。它每晚都差一分钟就要响，每晚都没响。上面落的灰里有一个小小的指印。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把它拨到七点",
+   "preview": "下一场开局心力 +1；开局多 1 只本房间的敌人（铃声吵醒了什么）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 1
+      },
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拆下电池",
+   "preview": "+15 金",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让发条兔替它上弦",
+   "preview": "下一场开局心力 +2（两只发条一起走）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "塞到枕头底下",
+   "preview": "+1 安稳度；下一场开局心力 −1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": -1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

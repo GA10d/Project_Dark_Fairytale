@@ -1,0 +1,78 @@
+{
+ "schema": 1,
+ "id": "ev_letters",
+ "title": "抽屉里的信",
+ "rooms": [
+  "master"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "五斗柜最下层的抽屉塞满了没拆的信，信封上写的都是同一个名字。邮票一张比一张新。",
+ "options": [
+  {
+   "id": "A",
+   "text": "拆一封",
+   "preview": "从 3 件稀有遗物里选 1；选 1 只怪物留下一道伤痕（信里的字会咬人）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "choices": 3
+    },
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "全部烧掉",
+   "preview": "+2 安稳度；下一场开局敌人一侧 2 格空地变成火焰",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "火焰",
+       "n": 2,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "C",
+   "text": "塞回去",
+   "preview": "+10 金（抽屉里还压着零钱）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 10
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}
