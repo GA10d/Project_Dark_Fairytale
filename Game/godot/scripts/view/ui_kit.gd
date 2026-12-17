@@ -8,8 +8,6 @@ const TEXT := Color(0.92, 0.9, 0.95)
 const DIM := Color("8f9bb0")
 const ELEM_COL := {"火": Color(1.0, 0.45, 0.12), "水": Color(0.3, 0.7, 1.0), "毒": Color(0.6, 0.9, 0.2), "电": Color(1.0, 0.92, 0.35), "": Color(0.85, 0.82, 0.9)}
 const HERO_ELEM := {"fire01": "火", "poison01": "毒", "water01": "水", "elec01": "电"}
-const PASSIVE_ICON := {"灯下": "lantern", "噤声": "eye", "水体": "wet", "超导体": "zap", "传灯": "lantern", "鳞粉": "shield", "裙下": "fog", "家事": "poison", "涟漪": "puddle", "余水": "pool", "发条": "move", "接地": "shield"}
-const NEW_ICON := {"垂灯": "fire", "趋光": "moth", "吐息": "gas", "传话": "mouth", "咽下": "whisper", "触须": "slap", "雨幕": "fog", "啸叫": "scream", "牵云": "cloud"}
 
 static var _theme: Theme
 
@@ -119,10 +117,7 @@ static func clear(n: Node) -> void:
 
 # ---------------------------------------------------------------- 技能
 static func skill_icon(s: Dictionary) -> String:
-	var nm: String = s.get("name", "")
-	if HUD.SKILL_ICON.has(nm): return HUD.SKILL_ICON[nm]
-	if PASSIVE_ICON.has(nm): return PASSIVE_ICON[nm]
-	return NEW_ICON.get(nm, "self")
+	return str(Rules.fx_of(s).get("icon", "self"))     # 图标写在 data/skill_fx.json
 
 static func skill_color(kind: String, s: Dictionary) -> Color:
 	var el := Data.elem_of(s.get("tag", ""))
