@@ -507,6 +507,43 @@ def ev_soup(sc=None):
 	return sc
 
 
+@scene
+def ev_spilled_oil(sc=None):
+	sc = Scene("kitchen", 93, light=(560, 330), light_r=460, light_col="#ffa050")
+	sc.add(stove(640, FLOOR + 110, 1.15, "#ff7a3c", flames=True))
+	sc.shadow(640, FLOOR + 110, 160)
+	# 炉子边上翻倒的油锅，油从锅口一路流到画面左边
+	sc.add(g(pot(0, 0, 0.9), 470, FLOOR + 70, 1.0, rot=-35))
+	sc.add('<path d="M470 %d q-40 40 -150 46 q-140 6 -250 52 q-40 30 30 40 q170 12 300 -18 q110 -26 120 -90z" fill="#4a3008"/>' % (FLOOR + 60))
+	sc.fore('<path d="M110 %d q120 -26 240 -14" stroke="#ffb050" stroke-opacity="0.7" stroke-width="6" fill="none" stroke-linecap="round"/>' % (FLOOR + 160))
+	sc.fore('<path d="M200 %d q70 -14 140 -4" stroke="#b08cff" stroke-opacity="0.5" stroke-width="5" fill="none" stroke-linecap="round"/>' % (FLOOR + 140))
+	sc.fore('<path d="M300 %d q50 -10 100 0" stroke="#7fe0c8" stroke-opacity="0.4" stroke-width="4" fill="none" stroke-linecap="round"/>' % (FLOOR + 125))
+	sc.glow(640, FLOOR - 120, 160, "#ff8a3c", 0.55)
+	sc.glow(280, FLOOR + 140, 160, "#ffb050", 0.35)
+	party(sc, 820, FLOOR + 190, 0.46, ("rabbit",), 0)
+	party(sc, 60, FLOOR + 60, 0.4, ("moth",), 0)
+	return sc
+
+
+@scene
+def ev_range_hood(sc=None):
+	sc = Scene("kitchen", 94, light=(480, 300), light_r=480, light_col="#f0e8dc")
+	sc.add(stove(480, FLOOR + 120, 1.2, "#ff7a3c", flames=False))
+	sc.add(pot(480, FLOOR - 205, 1.0))
+	# 抽油烟机：一个倒扣的梯形罩子，扇叶不转
+	sc.add('<path d="M340 60 h280 l60 120 h-400z"/>')
+	sc.add(rr(450, 0, 60, 70, 4))
+	for k in range(8):
+		x = 200 + k * 80
+		sc.fore('<ellipse cx="%d" cy="%d" rx="140" ry="60" fill="#f4f0e8" opacity="0.18" filter="url(#blur6)"/>' % (x, 260 + (k % 3) * 70))
+	for k in range(5):
+		sc.fore('<path d="M%d %d q-20 -40 0 -80 q20 -40 0 -80" stroke="#fff0d8" stroke-opacity="0.35" stroke-width="12" fill="none" filter="url(#blur6)"/>' % (430 + k * 25, FLOOR - 330))
+	sc.glow(480, FLOOR - 220, 140, "#ffe8c8", 0.4)
+	party(sc, 100, FLOOR + 170, 0.5, ("ghost",), 0)
+	party(sc, 800, FLOOR + 170, 0.5, ("rabbit",), 0)
+	return sc
+
+
 # ===================================================================== 花园
 @scene
 def ev_hornets(sc=None):

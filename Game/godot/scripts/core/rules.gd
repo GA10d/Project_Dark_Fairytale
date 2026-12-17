@@ -752,7 +752,8 @@ func _trail(u, c: Vector2i) -> void:
 ## 阵营过滤 "terrain:地形名"：这种地形的进入 / 离开 / 站立效果对这个阵营不生效（防火睡衣）
 func _exempt(u, gname: String) -> bool:
 	if s.filtered("terrain:" + gname, u.side):
-		relic_ev({"火焰": "r_fireproof_pjs", "水洼": "r_shower_cap"}.get(gname, ""), u.pos)
+		relic_ev({"火焰": "r_fireproof_pjs", "水洼": "r_shower_cap", "灶火": "r_oven_mitt"}.get(gname, ""), u.pos)
+		if gname == "灶火": relic_ev("r_kitchen_god", u.pos)
 		return true
 	return false
 

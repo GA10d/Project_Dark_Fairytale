@@ -1,0 +1,104 @@
+{
+ "schema": 2,
+ "id": "kit_08",
+ "room": "",
+ "room_type": "kitchen",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "储藏室",
+ "sub": "干香草一点就着，地上的油得烧干净。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  ".,#gg#,.",
+  ".,,..,,.",
+  ".g.##.g.",
+  ".g....g.",
+  "..,gg,..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "terraform",
+   "rounds": 5,
+   "mode": "clear",
+   "ground": [
+    "油渍"
+   ],
+   "label": "把地上的油烧干净"
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    0,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "terraform",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    2
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    7,
+    2
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

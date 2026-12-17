@@ -1,0 +1,120 @@
+{
+ "schema": 2,
+ "id": "kit_07",
+ "room": "",
+ "room_type": "kitchen",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "烤箱",
+ "sub": "四个炉口，中间只剩一条路。",
+ "music_base": 1,
+ "map": [
+  "##S..S##",
+  "#..,,..#",
+  "..k..k..",
+  "........",
+  "..k..k..",
+  "...gg...",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "assassinate",
+   "rounds": 4
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "assassinate",
+ "rounds": 4,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "runner": [
+  7,
+  3
+ ],
+ "zones": {
+  "exit": [
+   [
+    0,
+    2
+   ],
+   [
+    0,
+    3
+   ],
+   [
+    0,
+    4
+   ]
+  ]
+ }
+}

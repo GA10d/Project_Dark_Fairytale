@@ -1734,6 +1734,276 @@
     }
    ],
    "source": "策划案 15 §10"
+  },
+  {
+   "id": "r_spatula",
+   "name": "锅铲",
+   "rarity": "common",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "火炉",
+    "燃烧",
+    "推动"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "fire",
+   "text": "被推撞上火炉时燃烧 3 层（原来 2 层）。",
+   "ops": [
+    {
+     "op": "set_rule",
+     "path": "terrain.火炉.bump",
+     "value": [
+      {
+       "apply": "火",
+       "n": 3,
+       "event": "stove_burn",
+       "relic": "r_spatula"
+      }
+     ]
+    }
+   ],
+   "source": "策划案 17 §9"
+  },
+  {
+   "id": "r_oven_mitt",
+   "name": "隔热手套",
+   "rarity": "common",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "灶火",
+    "燃烧"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [
+    "r_kitchen_god"
+   ],
+   "icon": "self",
+   "text": "我方单位走进、站在灶火里不叠燃烧。",
+   "ops": [
+    {
+     "op": "faction_filter",
+     "rule": "terrain:灶火",
+     "sides": [
+      "hero"
+     ]
+    }
+   ],
+   "source": "策划案 17 §9"
+  },
+  {
+   "id": "r_dish_soap",
+   "name": "洗洁精",
+   "rarity": "common",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "水攻",
+    "油渍"
+   ],
+   "role": "util",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "bubble",
+   "text": "水攻打中油渍，把油冲掉。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "row": {
+      "el": "水",
+      "ground": "油渍",
+      "to": "",
+      "why": "冲掉"
+     }
+    }
+   ],
+   "source": "策划案 17 §9"
+  },
+  {
+   "id": "r_pot_lid",
+   "name": "锅盖",
+   "rarity": "rare",
+   "element": [
+    "火",
+    "水"
+   ],
+   "keywords": [
+    "灶火",
+    "浇灭"
+   ],
+   "role": "util",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "shield",
+   "text": "灶火也能被水攻浇灭、风攻吹灭、霜攻冻成水洼（和普通火焰一样）。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "row": {
+      "el": "水",
+      "ground": "灶火",
+      "to": "",
+      "why": "浇灭",
+      "react": "浇灭"
+     }
+    },
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "row": {
+      "el": "风",
+      "ground": "灶火",
+      "to": "",
+      "why": "吹灭",
+      "react": "吹灭"
+     }
+    },
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "row": {
+      "el": "霜",
+      "ground": "灶火",
+      "to": "水洼",
+      "why": "熄灭",
+      "react": "浇灭"
+     }
+    }
+   ],
+   "source": "策划案 17 §9"
+  },
+  {
+   "id": "r_fryer",
+   "name": "炸锅",
+   "rarity": "rare",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "油渍",
+    "火焰"
+   ],
+   "role": "amp",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "oil",
+   "text": "油渍被点燃后，火焰持续 5 轮（原来 3 轮）。",
+   "ops": [
+    {
+     "op": "set_rule",
+     "path": "terrain.油渍.burn_dur",
+     "value": 5
+    }
+   ],
+   "source": "策划案 17 §9"
+  },
+  {
+   "id": "r_pressure_cooker",
+   "name": "高压锅",
+   "rarity": "rare",
+   "element": [
+    "火",
+    "雾"
+   ],
+   "keywords": [
+    "火攻",
+    "雾",
+    "爆炸"
+   ],
+   "role": "keystone",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "bomb",
+   "text": "火攻打中雾会爆炸（蒸汽爆炸：2 点，雾消失）。",
+   "ops": [
+    {
+     "op": "add_reaction",
+     "table": "ground_reactions",
+     "at": 0,
+     "row": {
+      "el": "火",
+      "ground": "雾",
+      "special": "explode"
+     }
+    }
+   ],
+   "source": "策划案 17 §9"
+  },
+  {
+   "id": "r_kitchen_timer",
+   "name": "厨房定时器",
+   "rarity": "rare",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "火炉",
+    "灶火"
+   ],
+   "role": "util",
+   "both_sides": true,
+   "requires": {},
+   "excludes": [],
+   "icon": "hourglass",
+   "text": "火炉每 2 个场景回合才点一次灶火。",
+   "ops": [
+    {
+     "op": "set_param",
+     "key": "stove_every",
+     "value": 2
+    }
+   ],
+   "source": "策划案 17 §9"
+  },
+  {
+   "id": "r_kitchen_god",
+   "name": "灶王爷的画像",
+   "rarity": "legendary",
+   "element": [
+    "火"
+   ],
+   "keywords": [
+    "火炉",
+    "灶火"
+   ],
+   "role": "keystone",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [
+    "r_oven_mitt"
+   ],
+   "icon": "flare",
+   "text": "火炉每次多点一格灶火；我方单位走进、站在灶火里不叠燃烧。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "stove_extra",
+     "value": 1
+    },
+    {
+     "op": "faction_filter",
+     "rule": "terrain:灶火",
+     "sides": [
+      "hero"
+     ]
+    }
+   ],
+   "source": "策划案 17 §9"
   }
  ]
 }
