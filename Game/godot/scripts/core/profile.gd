@@ -231,6 +231,10 @@ func beat_boss(house: String, boss_id: String) -> Array:
 	beaten[house] = arr
 	return check_unlocks()
 
+## 打败过 Boss 的房子有几个（开局安稳度的局外成长，Expedition.calm_start）
+func houses_beaten() -> int:
+	return beaten.keys().filter(func(h): return h != "" and beaten[h].size() > 0).size()
+
 ## 条件满足、还没入住的怪物入住（joined_run = 已结算的局数）
 func check_unlocks() -> Array:
 	var out := []

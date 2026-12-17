@@ -48,7 +48,7 @@ static func danger(st: GState) -> Dictionary:
 		for c in r.intent_cells(e):
 			var t := st.unit_at(c)
 			if t == null or t.side == "enemy" or Rules.obj_role(t) == "destroy": continue
-			hit[t.uid] = int(hit.get(t.uid, 0)) + EnemyAI.dmg_on(t, sk)
+			hit[t.uid] = int(hit.get(t.uid, 0)) + EnemyAI.dmg_on(t, sk, st)
 	var dmg := 0
 	var lethal := 0
 	for uid in hit:
@@ -63,13 +63,47 @@ static func guarded(st: GState) -> int:
 	var r := Rules.new(st)
 	return st.alive_units("enemy").filter(func(e): return e.boss and r.guard_why(e) != "").size()
 
+## 我方身上的持续伤害有多糟（中毒每回合掉 1 血、不会自己消；燃烧掉血量上限；中毒还会传给相邻的队友）。
+## 修 2026-12-17 难度第二轮：旧打分把"给队友上毒"也算成 +1，平衡报告里九成的倒地是自己毒的
+static func hero_status_cost(st: GState) -> float:
+	var cost := 0.0
+	var r := Rules.new(st)
+	for h in st.alive_units("hero"):
+		var pz: bool = h.poison > 0 and not Rules.unit_immune(h, "中毒")
+		if pz: cost += 4.0 + 0.5 * h.poison
+		if h.burn > 0 and not Rules.unit_immune(h, "燃烧"): cost += 3.0 + h.burn
+		if h.poison > 0:
+			for n in r.links(h.pos):
+				var o = st.unit_at(n)
+				if o and o != h and o.side == "hero" and o.poison == 0 and not Rules.unit_immune(o, "中毒"): cost += 2.0
+	return cost
+
+## 逃跑者离出口远了一步 +3；少一只下回合就逃掉的 +25（逃掉 = 这一场输）
+static func flee_score(before: Dictionary, after: Dictionary) -> float:
+	return 3.0 * (after["dist"] - before["dist"]) + 25.0 * (before["out"] - after["out"])
+
+## 自动玩家有多看重自己的血：躲掉 1 点宣告伤害值多少分、少一个会被打死的值多少分（平衡报告可以改来对比）
+static var w_dmg := 1.0
+static var w_lethal := 14.0
+static var w_status := 1.0      # 0 = 旧行为（看不见我方身上的毒和火）
+static var pick_order := true   # 每一步挑分最高的怪物先动（false = 按上场顺序，新手那样）
+
+## 两档自动玩家（难度第二轮，30 §2）：expert = 默认（会躲、会挑谁先动）；
+## novice = 模拟第一次玩的人：看见宣告也常常不躲（躲伤害几乎不加分，只有要被打死时才想躲），按上场顺序一只一只动
+static func set_level(level: String) -> void:
+	match level:
+		"novice":
+			w_dmg = 0.25; w_lethal = 5.0; pick_order = false
+		_:
+			w_dmg = 1.0; w_lethal = 14.0; pick_order = true
+
 static func danger_score(before: Dictionary, after: Dictionary) -> float:
-	return 1.0 * (before["dmg"] - after["dmg"]) + 14.0 * (before["lethal"] - after["lethal"])
+	return w_dmg * (before["dmg"] - after["dmg"]) + w_lethal * (before["lethal"] - after["lethal"])
 
 ## 地形改造关：目标地形还有几格（clear 越少越好，cover 越多越好，返回"离目标还差多少"）
 static func terraform_gap(st: GState, goal: Dictionary) -> int:
-	if goal.is_empty(): return 0
 	var grounds: Array = goal.get("ground", [])
+	if grounds.is_empty(): return 0
 	var cells: Array = goal.get("zone_cells", [])
 	var n := 0
 	if cells.is_empty():
@@ -79,6 +113,58 @@ static func terraform_gap(st: GState, goal: Dictionary) -> int:
 		for c in cells:
 			if st.g(c) in grounds: n += 1
 	return n if goal.get("mode", "clear") == "clear" else maxi(0, int(goal.get("need", 1)) - n)
+
+## 逃跑者（击杀逃跑者关、阁楼鼠王）：每只下回合按 Flow._flee 的走法能走到离出口多近；
+## 返回 {dist: 各逃跑者剩余步数之和, out: 下回合就会逃掉的只数}。我方单位挡路会让它绕远（reachable 不穿过敌对单位）
+static func flee_gap(st: GState, exits: Array) -> Dictionary:
+	var res := {"dist": 0, "out": 0}
+	if exits.is_empty(): return res
+	var fl := st.alive_units("enemy").filter(func(u): return u.flee)
+	if fl.is_empty(): return res
+	var dist := {}
+	var q: Array = []
+	for c in exits:
+		dist[c] = 0; q.append(c)
+	var i := 0
+	while i < q.size():
+		var c: Vector2i = q[i]
+		i += 1
+		for d in Rules.D4:
+			var n: Vector2i = c + d
+			if not st.in_bounds(n) or st.blocked(n) or dist.has(n): continue
+			dist[n] = dist[c] + 1
+			q.append(n)
+	var r := Rules.new(st)
+	var danger := r.danger_cells()
+	for e in fl:
+		var best: int = dist.get(e.pos, 30)
+		if not (e.frozen > 0 or e.rooted > 0 or st.gprop(st.g(e.pos), "snare")):
+			var reach := r.reachable(e)
+			for c in reach:
+				var d: int = dist.get(c, 30)
+				if danger.has(c) and d > 0: continue
+				best = mini(best, d)
+		res["dist"] += best
+		if best == 0: res["out"] += 1
+	return res
+
+## 走近目标（17 步 7 加的）：离"该去打的东西"最近还有几格。sweep / boss / 摧毁 / 逃跑者关才用；生存、守护、地形关返回 0
+static func approach_gap(st: GState, c: Vector2i, goal: Dictionary) -> int:
+	var kind: String = goal.get("type", "")
+	if not kind in ["sweep", "boss", "destroy", "assassinate"]: return 0
+	var best := 99
+	for u in st.units:
+		if not u.alive: continue
+		var want := false
+		match kind:
+			"destroy": want = Rules.obj_role(u) == "destroy"
+			"assassinate": want = u.flee
+			"boss": want = u.boss
+			_: want = u.side == "enemy"
+		if want: best = mini(best, absi(u.pos.x - c.x) + absi(u.pos.y - c.y))
+	if best == 99:     # 没有专门目标（Boss 有护符等）：退回最近的敌人
+		for u in st.alive_units("enemy"): best = mini(best, absi(u.pos.x - c.x) + absi(u.pos.y - c.y))
+	return 0 if best == 99 else maxi(0, best - 1)
 
 ## 技能需要的额外参数（众口要两格，吸火要选中的敌人）
 static func extra_for(sk: Dictionary, t: Dictionary) -> Dictionary:
@@ -103,8 +189,11 @@ static func score_events(s: GState, ev: Array) -> int:
 				var du := s.unit(int(e.get("uid", -1)))
 				if du and (Rules.obj_role(du) == "destroy" or du.flee): score += 15
 				else: score += 5 if e["side"] == "enemy" else -20
-			"ground", "status":
+			"ground":
 				score += 1
+			"status":     # 我方身上的状态不在这里算（hero_status_cost 按前后差算，给队友上毒是扣分不是加分）
+				var su = s.unit(int(e.get("uid", -1)))
+				if su == null or su.side == "enemy": score += 1
 	return score
 
 ## 返回 {path, sk, t, score}（sk 为空 = 只走位）；没有可做的就返回 {}
@@ -122,6 +211,9 @@ static func best_plan(s: GState, h, noise := 0.0, rng: RandomNumberGenerator = n
 	var base := danger(s)
 	var gap0 := terraform_gap(s, goal)
 	var g0 := guarded(s)
+	var exits: Array = goal.get("exits", [])
+	var f0 := flee_gap(s, exits)
+	var hc0 := hero_status_cost(s)
 	for c in cells:
 		var sim := s.clone()
 		var su := sim.unit(h.uid)
@@ -132,8 +224,12 @@ static func best_plan(s: GState, h, noise := 0.0, rng: RandomNumberGenerator = n
 		su.moved = true
 		if not su.alive: continue
 		var walk_score: float = float(score_events(s, r0.ev)) - cells[c].size() / 4.0
+		walk_score -= 0.5 * approach_gap(sim, c, goal)       # 没事做的时候往目标那边走（不然一直站着等）
+		var hc_walk := hero_status_cost(sim)
 		# 只走位（不放技能）：躲开宣告的攻击
 		var stay: float = walk_score + danger_score(base, danger(sim)) - 4.0 + 8.0 * (g0 - guarded(sim))     # 只走位要比放技能多救一条命才值得；走过去照亮影子也算
+		stay -= w_status * (hc_walk - hc0)
+		if exits.size(): stay += flee_score(f0, flee_gap(sim, exits))     # 走过去挡住逃跑者的路
 		if noise > 0.0 and rng: stay += rng.randf() * noise
 		if best.is_empty() or stay > best["score"]:
 			best = {"path": cells[c], "sk": {}, "t": {}, "score": stay}
@@ -146,6 +242,8 @@ static func best_plan(s: GState, h, noise := 0.0, rng: RandomNumberGenerator = n
 				score += danger_score(base, danger(sim2))
 				score += 5.0 * (gap0 - terraform_gap(sim2, goal))
 				score += 8.0 * (g0 - guarded(sim2))
+				if exits.size(): score += flee_score(f0, flee_gap(sim2, exits))
+				score -= w_status * (hero_status_cost(sim2) - hc0)
 				if noise > 0.0 and rng: score += rng.randf() * noise
 				if score > best["score"]:
 					best = {"path": cells[c], "sk": sk, "t": t, "score": score}

@@ -156,6 +156,7 @@ func test_resume_scene() -> void:
 	for k in team: lo[k] = Meta.profile.loadout(k)
 	Meta.start_run(team, lo)
 	var run := RunState.current
+	run.calm = 5      # 下面按 5 算倒地扣了多少（开局值随局外成长变）
 	Expedition.choose_door(run, 0)
 	Expedition.choose_card(run, 0)
 	var party: Array = team.slice(0, 3)
