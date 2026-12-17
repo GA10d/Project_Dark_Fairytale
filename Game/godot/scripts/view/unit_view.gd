@@ -73,7 +73,7 @@ func setup(u, camera: Camera3D) -> void:
 	rank = "boss" if u.boss else ("flee" if u.flee else ("elite" if u.elite else ""))
 	affix = u.affix; clock = u.clock
 	if rank != "": model.scale = Vector3.ONE * (1.4 if rank == "boss" else 1.12)
-	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Seeds", "Stem", "Core", "Orbit", "Spark", "EyeL", "EyeR", "Hat", "Spout", "Drip", "Steam", "Lid", "Nozzle", "Apron", "Ladle", "Pot", "Whip", "JawU", "JawL", "Petals", "LeafL", "LeafR", "Crown", "Root_1", "Root_2", "Scarf", "Wick", "Sprout", "Wheel", "Tail", "Leg_1", "Leg_2", "Leg_3", "Leg_4", "Leg_5", "Leg_6", "Leg_7", "Leg_8", "WingL", "WingR", "Lance", "LegFL", "LegFR", "LegBL", "LegBR", "Chimney", "Soldier", "Wand", "Wheel_1", "Wheel_2", "Wheel_3", "Wheel_4"]:
+	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Seeds", "Stem", "Core", "Orbit", "Spark", "EyeL", "EyeR", "Hat", "Spout", "Drip", "Steam", "Lid", "Nozzle", "Apron", "Ladle", "Pot", "Whip", "JawU", "JawL", "Petals", "LeafL", "LeafR", "Crown", "Root_1", "Root_2", "Scarf", "Wick", "Sprout", "Wheel", "Tail", "Leg_1", "Leg_2", "Leg_3", "Leg_4", "Leg_5", "Leg_6", "Leg_7", "Leg_8", "WingL", "WingR", "Lance", "LegFL", "LegFR", "LegBL", "LegBR", "Chimney", "Soldier", "Wand", "Wheel_1", "Wheel_2", "Wheel_3", "Wheel_4", "Valve", "Spray", "Frost", "Fire", "Door", "Drum"]:
 		var n := Models.part(model, p)
 		if n: rest[p] = n.transform
 	flash_mat = StandardMaterial3D.new()
@@ -402,6 +402,59 @@ func _process(delta: float) -> void:
 			_sway("Tail", Vector3(sin(t * 0.9) * 0.1, sin(t * 0.6) * 0.3, sin(t * 1.1) * 0.12))
 			var tw := sin(t * 40.0) * 0.06 if fmod(t, 2.9) < 0.15 else 0.0
 			_sway("Head", Vector3(sin(t * 0.5) * 0.06, sin(t * 0.3) * 0.35, tw))
+		"slug":
+			# 一伸一缩地往前蠕；两根眼柄各转各的
+			var cw := 0.5 + 0.5 * sin(t * 1.4)
+			if b: b.scale = Vector3(1.0 - 0.04 * cw, 1.0 - 0.05 * cw, 1.0 + 0.07 * cw)
+			_sway("EyeL", Vector3(sin(t * 1.7) * 0.2, 0, sin(t * 1.1) * 0.18))
+			_sway("EyeR", Vector3(sin(t * 1.3 + 1.0) * 0.2, 0, -sin(t * 0.9) * 0.18))
+			_sway("Tail", Vector3(0, sin(t * 1.4) * 0.08, 0))
+		"leakpipe":
+			# 裂口一股一股地喷水；阀门轮慢慢晃
+			_breathe(b, 0.015)
+			var spr := Models.part(model, "Spray")
+			if spr and rest.has("Spray"): spr.transform = rest["Spray"].scaled_local(Vector3.ONE * (0.85 + 0.12 * sin(t * 9.0) + 0.08 * sin(t * 23.0)))
+			_sway("Valve", Vector3(sin(t * 0.9) * 0.06, sin(t * 0.5) * 0.25, sin(t * 0.7) * 0.05))
+			_sway("LegL", Vector3(sin(t * 1.2) * 0.04, 0, 0))
+			_sway("LegR", Vector3(-sin(t * 1.2) * 0.04, 0, 0))
+		"freezer":
+			# 盖子一张一合地喘冷气，偶尔咯咯一抖
+			var gp := 0.5 + 0.5 * sin(t * 1.3)
+			var chat := sin(t * 37.0) * 0.03 if fmod(t, 3.3) < 0.3 else 0.0
+			_sway("Lid", Vector3(-0.12 * gp + chat, 0, 0))
+			_breathe(b, 0.008)
+		"furnace":
+			# 炉膛里的火一窜一窜；压力表时不时打一下颤
+			_breathe(b, 0.012)
+			var fire := Models.part(model, "Fire")
+			if fire and rest.has("Fire"): fire.transform = rest["Fire"].scaled_local(Vector3(1.0 + 0.08 * sin(t * 17.0), 0.75 + 0.3 * abs(sin(t * 7.3)) + 0.1 * sin(t * 23.0), 1.0))
+			var jolt := sin(t * 45.0) * 0.03 if fmod(t, 3.1) < 0.35 else 0.0
+			_sway("Head", Vector3(jolt, sin(t * 0.4) * 0.15, sin(t * 0.6) * 0.04 + jolt))
+			_sway("ArmL", Vector3(sin(t * 0.7) * 0.05, 0, sin(t * 0.9) * 0.04))
+			_sway("ArmR", Vector3(sin(t * 0.7 + 1.4) * 0.05, 0, -sin(t * 0.9 + 0.6) * 0.04))
+		"icebox":
+			# 从冰柜里慢慢探身；一只手抠着边沿，一只手往前够
+			_sway("Head", Vector3(0.05 + sin(t * 0.5) * 0.05, sin(t * 0.3) * 0.3, sin(t * 0.45) * 0.06))
+			_sway("ArmL", Vector3(sin(t * 3.0) * 0.02, 0, 0))
+			_sway("ArmR", Vector3(sin(t * 0.7) * 0.1, sin(t * 0.5) * 0.12, sin(t * 0.9) * 0.05))
+			_sway("Lid", Vector3(sin(t * 0.8) * 0.02, 0, 0))
+		"washer", "washer2":
+			var drum := Models.part(model, "Drum")
+			if kind == "washer2":
+				# 甩干：滚筒飞转，整台机器嗡嗡地震、一蹦一蹦
+				if drum and rest.has("Drum"): drum.transform = rest["Drum"].rotated_local(Vector3.BACK, t * 14.0)
+				var vib := sin(t * 38.0) * 0.012
+				if b and rest.has("Body"):
+					b.transform = rest["Body"] * Transform3D(Basis.from_euler(Vector3(vib, 0, vib * 1.5)), Vector3(0, abs(sin(t * 19.0)) * 0.01, 0))
+				_sway("LegL", Vector3(sin(t * 12.0) * 0.1, 0, 0))
+				_sway("LegR", Vector3(-sin(t * 12.0) * 0.06, 0, 0))
+			else:
+				# 洗涤：滚筒来回翻，水在里面晃
+				if drum and rest.has("Drum"): drum.transform = rest["Drum"].rotated_local(Vector3.BACK, sin(t * 0.9) * 1.4)
+				_breathe(b, 0.012)
+				_sway("LegL", Vector3(sin(t * 1.1) * 0.04, 0, 0))
+				_sway("LegR", Vector3(-sin(t * 1.1) * 0.04, 0, 0))
+				_sway("Door", Vector3(0, 0, sin(t * 0.9) * 0.015))
 		"cocoon":
 			var sac := Models.part(model, "Sac")
 			if sac: sac.rotation.z = sin(t * 2.3) * 0.06 + sin(t * 7.1) * 0.015
