@@ -19,8 +19,9 @@ const SKILL_ICON := {
 }
 const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap"}
 const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔"}
-const GOAL_ICON := {"sweep": "skull", "survive": "hourglass", "guard": "globe"}
-const GOAL_TEXT := {"sweep": "消灭所有敌人", "survive": "存活 %d 回合", "guard": "守护玻璃球 %d 回合"}
+const GOAL_ICON := {"sweep": "skull", "survive": "hourglass", "guard": "globe", "terraform": "grass", "boss": "crown"}
+const GOAL_TEXT := {"sweep": "消灭所有敌人", "survive": "存活 %d 回合", "guard": "守护玻璃球 %d 回合", "terraform": "%d 回合内改造地形", "boss": "击败首领"}
+const REPORT_COL := {"good": Color(0.55, 1.0, 0.75), "bad": Color(1.0, 0.5, 0.45), "gold": Color(1.0, 0.82, 0.35), "dim": Color(0.6, 0.62, 0.7)}
 
 var font: SystemFont
 var root: Control
@@ -44,6 +45,7 @@ var heart_panel: PanelContainer
 var relic_bar: HBoxContainer
 var relic_slots := {}    # 遗物 id -> 图标格
 var gold_label: Label
+var calm_box: HBoxContainer      # 安稳度（一局的共享命，14 §5.3）
 var last_offer: Array = []    # 最近一次三选一的选项（自测用）
 
 func _layout() -> void:
@@ -208,9 +210,21 @@ static func relic_tip(id: String) -> String:
 	var tail := ("\n（%s）" % d["note"]) if d.has("note") else ""
 	return "%s\n%s\n%s%s" % [d["name"], line2, d["text"], tail]
 
-func set_relics(ids: Array, gold := 0) -> void:
+## calm < 0：不在一局里（直接试玩），不显示安稳度
+func set_relics(ids: Array, gold := 0, calm := -1, calm_max := 0) -> void:
 	for c in relic_bar.get_children(): c.queue_free()
 	relic_slots = {}
+	calm_box = null
+	if calm >= 0:
+		var cp := PanelContainer.new()
+		cp.add_theme_stylebox_override("panel", panel_style())
+		cp.tooltip_text = "安稳度 %d / %d：怪物倒地一次 −1，主目标失败再 −1，归零时孩子醒来（这一局结束）" % [calm, calm_max]
+		calm_box = HBoxContainer.new()
+		calm_box.add_theme_constant_override("separation", 2)
+		cp.add_child(calm_box)
+		for i in calm_max:
+			calm_box.add_child(_icon("calm", 20, Color("ff6b7a") if i < calm else Color(0.3, 0.22, 0.28)))
+		relic_bar.add_child(cp)
 	for id in ids:
 		var chip := _relic_chip(id)
 		relic_bar.add_child(chip)
@@ -221,8 +235,19 @@ func set_relics(ids: Array, gold := 0) -> void:
 	var gp := PanelContainer.new()
 	gp.add_theme_stylebox_override("panel", panel_style())
 	gp.add_child(gold_label)
-	gp.visible = gold > 0
+	gp.visible = gold > 0 or calm >= 0
 	relic_bar.add_child(gp)
+
+## 安稳度少了：最后一颗心闪红
+func pulse_calm(calm: int) -> void:
+	if calm_box == null or calm < 0 or calm >= calm_box.get_child_count(): return
+	var g: Control = calm_box.get_child(calm)
+	g.pivot_offset = Vector2(10, 10)
+	g.scale = Vector2(1.8, 1.8)
+	g.modulate = Color(1.8, 0.4, 0.4)
+	var tw := g.create_tween()
+	tw.tween_property(g, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK)
+	tw.parallel().tween_property(g, "modulate", Color(0.3, 0.22, 0.28), 0.8)
 
 ## 遗物生效时，对应的图标放大、发亮一下
 func flash_relic(id: String) -> void:
@@ -1018,6 +1043,57 @@ func show_result(win: bool, last_level: bool, in_run := false) -> void:
 		var note := _label("回家 = 这一局结束：上场过的怪物照样算出征", 16, Color("b2becc"))
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(note)
+
+## 一局里的一场打完（14 §1.4）：结算明细（金币、附加目标、安稳度），然后回走廊
+func show_run_result(win: bool, title: String, lines: Array, be := false, retry := false) -> void:
+	var o := _overlay_base(0.0)
+	(o.material as ShaderMaterial).set_shader_parameter("dawn", 1.0 if win else 0.0)
+	o.create_tween().tween_property(o, "color:a", 0.8, 0.8)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_CENTER)
+	v.position = Vector2(-330, -260)
+	v.custom_minimum_size = Vector2(660, 520)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 18)
+	o.add_child(v)
+	var col := Color(1.0, 0.85, 0.55) if win else Color(0.85, 0.3, 0.35)
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 18)
+	head.add_child(_icon("moon" if win else ("calm" if be else "skull"), 64, col))
+	head.add_child(_label("孩子醒了" if be else ("天亮了" if win else ("它还在" if retry else "这一夜没守住")), 56, col))
+	v.add_child(head)
+	var sub := _label(title, 20, Color("b2becc"))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sub)
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", panel_style(0.85, 8, Color(1, 1, 1, 0.12)))
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 8)
+	box.add_child(lv)
+	if lines.is_empty(): lines = [["act", "没有收获", "dim"]]
+	for ln in lines:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var c: Color = REPORT_COL.get(ln[2], Color.WHITE)
+		row.add_child(_icon(ln[0], 22, c))
+		row.add_child(_label(ln[1], 19, c))
+		lv.add_child(row)
+	v.add_child(box)
+	var b := Button.new()
+	b.text = "回到走廊    ›" if not be else "结算"
+	b.add_theme_font_size_override("font_size", 22)
+	b.custom_minimum_size = Vector2(220, 66)
+	b.add_theme_stylebox_override("normal", _round_style(Color(0.15, 0.12, 0.2, 0.95), col, 33))
+	b.add_theme_stylebox_override("hover", _round_style(Color(0.25, 0.2, 0.3, 1), Color.WHITE, 33))
+	b.pressed.connect(func():
+		Audio.sfx("ui_confirm")
+		clear_overlay()
+		result_closed.emit("corridor"))
+	var br := HBoxContainer.new()
+	br.alignment = BoxContainer.ALIGNMENT_CENTER
+	br.add_child(b)
+	v.add_child(br)
 
 func set_visible_hud(on: bool) -> void:
 	for c in root.get_children():

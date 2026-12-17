@@ -1,0 +1,111 @@
+{
+ "schema": 2,
+ "id": "bath_01",
+ "room": "",
+ "room_type": "bathroom",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "漏水的浴缸",
+ "sub": "",
+ "music_base": 1,
+ "map": [
+  "##S..S##",
+  "#..~~..#",
+  "..~##~..",
+  "..~##~.S",
+  ".,....,.",
+  "..=..=..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   0,
+   4
+  ]
+ ],
+ "goal": "survive",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    2
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

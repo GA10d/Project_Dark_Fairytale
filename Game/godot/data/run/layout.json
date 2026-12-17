@@ -1,0 +1,15 @@
+{
+ "schema": 1,
+ "_doc": "一局的节点序列（14 §1.2、D70）。active 是现在用的方案；改方案只改这里。battle_nm = 两张卡里有一张噩梦卡。",
+ "active": "A0",
+ "layouts": {
+  "A0": ["battle", "battle", "battle_nm", "boss"],
+  "A": ["battle", "battle", "event", "battle_nm", "shop", "boss"],
+  "B": ["battle", "battle", "event", "battle", "battle_nm", "shop", "boss"],
+  "C": ["battle", "event", "battle_nm", "shop", "boss"]
+ },
+ "rooms_per_run": 4,
+ "doors_first": 2,
+ "doors": 3,
+ "tutorial_single_card": true
+}

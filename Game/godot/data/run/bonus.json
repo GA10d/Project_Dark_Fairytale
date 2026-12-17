@@ -1,0 +1,94 @@
+{
+ "schema": 1,
+ "_doc": "附加目标（14 §3.3）。n = [房间 1~2, 房间 3~4]。stat = 读 GState.stats 的哪一项；cmp = ge（≥ n）/ le（≤ n）/ eq0（= 0）。turn_no 是结束时的轮数。needs：waves（地图有增援）/ fast_goal（主目标会提前结束）/ explosive（地图上有毒池或毒雾）/ fire（队伍有火或房间主元素是火）。icon = 默认奖励图标（会被每个房间的图标分配改掉）。",
+ "bonus": {
+  "b_block": {
+   "name": "堵门",
+   "text": "堵住出生 %d 次",
+   "stat": "blocks",
+   "cmp": "ge",
+   "n": [
+    2,
+    3
+   ],
+   "needs": [
+    "waves"
+   ]
+  },
+  "b_env_kill": {
+   "name": "让它们自己倒下",
+   "text": "环境击杀 %d 只敌人",
+   "stat": "env_kills",
+   "cmp": "ge",
+   "n": [
+    2,
+    3
+   ]
+  },
+  "b_no_down": {
+   "name": "没有人倒下",
+   "text": "我方无人倒地",
+   "stat": "hero_downs",
+   "cmp": "eq0",
+   "n": [
+    0,
+    0
+   ],
+   "excl": [
+    "b_low_dmg"
+   ]
+  },
+  "b_low_dmg": {
+   "name": "轻伤",
+   "text": "我方总掉血不超过 %d",
+   "stat": "hero_dmg",
+   "cmp": "le",
+   "n": [
+    3,
+    4
+   ],
+   "excl": [
+    "b_no_down"
+   ]
+  },
+  "b_fast": {
+   "name": "天亮前",
+   "text": "第 %d 轮内完成主目标",
+   "stat": "turn_no",
+   "cmp": "le",
+   "n": [
+    3,
+    4
+   ],
+   "needs": [
+    "fast_goal"
+   ]
+  },
+  "b_chain": {
+   "name": "连锁",
+   "text": "引发爆炸 %d 次",
+   "stat": "explosions",
+   "cmp": "ge",
+   "n": [
+    2,
+    2
+   ],
+   "needs": [
+    "explosive"
+   ]
+  },
+  "b_burning": {
+   "name": "带火的猎物",
+   "text": "击杀身上有燃烧的敌人 %d 只",
+   "stat": "burning_kills",
+   "cmp": "ge",
+   "n": [
+    2,
+    3
+   ],
+   "needs": [
+    "fire"
+   ]
+  }
+ }
+}

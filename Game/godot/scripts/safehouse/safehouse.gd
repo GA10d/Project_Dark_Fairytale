@@ -448,7 +448,7 @@ func _on_depart(team: Array, loadouts: Dictionary) -> void:
 		v.walk(path.map(func(c): return cell_pos(c)), 0.16)
 		await get_tree().create_timer(0.25).timeout
 	await get_tree().create_timer(1.6 if test_mode == "" else 0.1).timeout
-	get_tree().change_scene_to_file(Meta.BATTLE)
+	get_tree().change_scene_to_file(Meta.RUN)
 
 ## 去门口的简单路线（不穿过家具：先走到第 2 行，再横着走，最后上去）
 func _path_to(a: Vector2i, b: Vector2i) -> Array:

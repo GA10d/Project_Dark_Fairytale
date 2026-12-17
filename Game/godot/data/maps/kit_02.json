@@ -1,0 +1,105 @@
+{
+ "schema": 2,
+ "id": "kit_02",
+ "room": "",
+ "room_type": "kitchen",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "餐桌底下",
+ "sub": "",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  "........",
+  ".######.",
+  ".,,,,,,.",
+  "........",
+  ".#.%%.#.",
+  "........",
+  "#.PPPP.#"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    2,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   2,
+   0
+  ]
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    2,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    5,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    3
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ }
+}

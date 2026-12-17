@@ -76,10 +76,12 @@ func _display(next: String) -> void:
 		"pause":
 			heading.text = "游戏暂停"
 			_button("继续游戏", _resume)
-			if not home_mode:
+			if run_mode:
+				# 一局里不能重来、不能跳关（D30、D70：读档 / 重来都不能当撤销用）
+				_button("回家", _display.bind("home"))
+			elif not home_mode:
 				_button("重来本关", _display.bind("restart"))
 				_button("选择关卡", _display.bind("levels"))
-				if run_mode: _button("回家", _display.bind("home"))
 			_button("退出游戏", _display.bind("quit"))
 		"home":
 			heading.text = "回安全屋？"

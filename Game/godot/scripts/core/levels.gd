@@ -68,7 +68,7 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 	var props: Array = lg.get("props", ["prop_wardrobe"])
 	var s := GState.new()
 	s.battle_seed = battle_seed
-	Relics.apply(s, relics)
+	Relics.apply(s, relics, L.get("ops", []))
 	s.h = rows.size(); s.w = str(rows[0]).length()
 	var deploy := []
 	var prop_i := seed_i * 2
@@ -99,6 +99,14 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 	placed.sort_custom(func(a, b): return a.x < b.x)
 	for i in heroes.size():
 		s.add_unit(heroes[i], "hero", placed[i])
+	# 一局里生成的开局地形（房间修正、事件，14 §2.4.1）：盖在地图上
+	for c in L.get("start_ground", {}):
+		var gname: String = L["start_ground"][c]
+		if gname == "": s.ground.erase(c); s.gtime.erase(c); continue
+		s.ground[c] = gname
+		if s.has_dur(gname): s.gtime[c] = s.dur(gname)
+		else: s.gtime.erase(c)
 	for e in L["enemies"]:
-		s.add_unit(e[0], "enemy", e[1])
+		if e.size() > 2: Flow.place_enemy(s, e[0], e[1], e[2])
+		else: s.add_unit(e[0], "enemy", e[1])
 	return s

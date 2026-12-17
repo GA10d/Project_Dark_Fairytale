@@ -29,6 +29,7 @@ var fx := {}
 var wings: Node3D
 var busy := false
 var rest := {}   # 部件的初始变换
+var rank := ""   # boss（首领：放大、王冠）/ elite（精英：略大、星标）
 
 func setup(u, camera: Camera3D) -> void:
 	uid = u.uid; kind = u.kind; side = u.side
@@ -37,6 +38,8 @@ func setup(u, camera: Camera3D) -> void:
 	t = randf() * 10.0
 	model = Models.make(kind)
 	add_child(model)
+	rank = "boss" if u.boss else ("elite" if u.elite else "")
+	if rank != "": model.scale = Vector3.ONE * (1.4 if rank == "boss" else 1.12)
 	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Leg_1","Leg_2","Leg_3","Leg_4","Leg_5","Leg_6","Leg_7","Leg_8"]:
 		var n := Models.part(model, p)
 		if n: rest[p] = n.transform
@@ -305,7 +308,7 @@ func die() -> void:
 func _build_status() -> void:
 	status_root = Node3D.new()
 	add_child(status_root)
-	status_root.position = Vector3(0, HEIGHT.get(kind, 1.0) + 0.32, 0)
+	status_root.position = Vector3(0, HEIGHT.get(kind, 1.0) * (1.4 if rank == "boss" else (1.12 if rank == "elite" else 1.0)) + 0.32, 0)
 	refresh_status()
 
 func _sprite(icon: String, col: Color, px := 0.0045) -> Sprite3D:
@@ -352,6 +355,10 @@ func refresh_status() -> void:
 		var sp := _sprite("shield" if i >= max_hp else "hp", col, 0.00081 if i < max_hp else 0.0011)
 		sp.position = Vector3(x0 + i * w, 0, 0)
 		status_root.add_child(sp)
+	if rank != "":
+		var badge := _sprite("crown" if rank == "boss" else "star", Color(1.0, 0.8, 0.35) if rank == "boss" else Color(0.85, 0.55, 1.0), 0.0034 if rank == "boss" else 0.0026)
+		badge.position = Vector3(x0 - w - 0.06, 0.01, 0)
+		status_root.add_child(badge)
 	# 状态图标
 	var icons := []
 	if burn > 0: icons.append(["burn", Color(1, 0.5, 0.15), burn])
