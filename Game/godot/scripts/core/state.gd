@@ -36,6 +36,7 @@ class GUnit:
 	var gates: Array = []     # 每个关卡的血量（开场时按 enemy_ai.json 的 phase 链算好）
 	var shifting := false     # 刚卡在关卡上、还没换阶段：免疫伤害
 	var cyc := 0              # 换形态（19 §3，enemy_ai.json 的 cycle）：还剩几轮换下一个形态；0 = 不换
+	var boost := 0            # 这回合额外的移动（新鞋子：每场第 1 回合），回合开始时重算
 
 	## 下一个血量关卡（没有 = 0）
 	func next_gate() -> int:
@@ -43,7 +44,7 @@ class GUnit:
 
 	func clone() -> GUnit:
 		var u := GUnit.new()
-		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock", "phase", "shifting", "cyc"]:
+		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock", "phase", "shifting", "cyc", "boost"]:
 			u.set(k, get(k))
 		u.gates = gates.duplicate()
 		u.intent = intent.duplicate(true)
@@ -51,11 +52,11 @@ class GUnit:
 		return u
 
 	func move_range() -> int:
-		var r := move
+		var r := move + boost
 		if Rules.unit_has_passive(self, "silence"):
-			r = move + poison         # 噤声：每层中毒 +1 移动
+			r = move + boost + poison         # 噤声：每层中毒 +1 移动
 		elif rage > 0:
-			r = move + 1              # 狂怒形态：移动 3 → 4
+			r = move + boost + 1              # 狂怒形态：移动 3 → 4
 		if move_cap >= 0: r = mini(r, move_cap)
 		return r
 
@@ -188,6 +189,11 @@ func add_unit(kind: String, side: String, pos: Vector2i) -> GUnit:
 	if side == "enemy" and int(params.get("enemy_hp_bonus", 0)) > 0:
 		u.hp += int(params["enemy_hp_bonus"]); u.max_hp = u.hp      # 契约"长大了"
 	u.move = int(d.get("move", 3))
+	if side == "hero":
+		# 通用属性遗物（13 §6.9）：牛奶瓶 / 生日蛋糕 血量上限、旱冰鞋 移动、创可贴 开场护盾
+		u.max_hp += int(params.get("hero_hp_bonus", 0)); u.hp = u.max_hp
+		u.move += int(params.get("hero_move_bonus", 0))
+		u.shield += int(params.get("hero_shield_start", 0))
 	u.facing = Vector2i(0, -1) if side == "hero" else Vector2i(0, 1)
 	units.append(u)
 	return u
