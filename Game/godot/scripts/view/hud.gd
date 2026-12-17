@@ -148,17 +148,28 @@ func _build_top() -> void:
 	hp.add_theme_stylebox_override("panel", panel_style(0.72, 22))
 	heart_panel = hp
 	hp.custom_minimum_size = Vector2(232, 0)
-	hp.tooltip_text = "心力：每回合 +%d，触发元素反应 +1（每回合最多 +%d），上限 %d" % [Rules.param("heart_per_turn"), Rules.param("heart_gain_per_turn"), Rules.param("heart_cap")]
 	heart_box = HBoxContainer.new()
 	heart_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	heart_box.add_theme_constant_override("separation", 6)
 	hp.add_child(heart_box)
-	for i in Rules.param("heart_cap"):
+	set_heart_rules(Rules.new_params())
+	root.add_child(hp)
+
+## 按这一局的参数（GState.params）画心力格子和提示；遗物改了上限以后再调一次就会跟着变（B2）
+func set_heart_rules(params: Dictionary) -> void:
+	var cap := int(params.get("heart_cap", 0))
+	heart_panel.tooltip_text = "心力：每回合 +%d，触发元素反应 +1（每回合最多 +%d），上限 %d" % [int(params.get("heart_per_turn", 0)), int(params.get("heart_gain_per_turn", 0)), cap]
+	if cap == heart_gems.size(): return
+	while heart_gems.size() > cap:
+		var g: TextureRect = heart_gems.pop_back()
+		heart_box.remove_child(g)
+		g.queue_free()
+	while heart_gems.size() < cap:
 		var g := _icon("heart", 26, Color(0.25, 0.2, 0.3))
 		g.pivot_offset = Vector2(13, 13)
 		heart_box.add_child(g)
 		heart_gems.append(g)
-	root.add_child(hp)
+	set_heart(mini(heart_value, cap))
 
 func set_level(title: String, goal: String, rounds: int) -> void:
 	title_label.text = title
@@ -181,13 +192,14 @@ func set_heart(v: int, preview_cost := 0) -> void:
 		var col := Color("ff9b68") if on else Color("534556")
 		if on and i >= v - preview_cost: col = Color(1.0, 0.85, 0.9, 0.55)   # 将被花掉的
 		g.modulate = col
-	if gained and v > 0:
+	if gained and v > 0 and heart_gems.size() > 0:
 		var g: TextureRect = heart_gems[mini(v, heart_gems.size()) - 1]
 		var tw := g.create_tween()
 		g.scale = Vector2(1.6, 1.6)
 		tw.tween_property(g, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK)
 
 func heart_screen_pos() -> Vector2:
+	if heart_gems.is_empty(): return heart_panel.global_position + heart_panel.size * 0.5
 	var i := clampi(heart_value - 1, 0, heart_gems.size() - 1)
 	var g: TextureRect = heart_gems[i]
 	return g.global_position + g.size * 0.5
