@@ -160,6 +160,8 @@ class Scene:
 			return '<pattern id="paper" width="56" height="56" patternUnits="userSpaceOnUse"><rect width="28" height="28" fill="%s" opacity="0.05"/><rect x="28" y="28" width="28" height="28" fill="%s" opacity="0.05"/></pattern>' % (c, c)
 		if kind == "plank":
 			return '<pattern id="paper" width="160" height="40" patternUnits="userSpaceOnUse"><path d="M0 39.5H160M110 0V40" stroke="%s" stroke-opacity="0.07" stroke-width="2"/></pattern>' % c
+		if kind == "stripe":
+			return '<pattern id="paper" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="9" height="40" fill="%s" opacity="0.06"/><rect x="18" width="3" height="40" fill="%s" opacity="0.05"/></pattern>' % (c, c)
 		if kind == "damask":
 			return '<pattern id="paper" width="70" height="90" patternUnits="userSpaceOnUse"><path d="M35 10c10 12 10 24 0 34c-10-10-10-22 0-34zM35 50c6 8 6 16 0 22c-6-6-6-14 0-22z" fill="%s" opacity="0.06"/></pattern>' % c
 		return '<pattern id="paper" width="10" height="10" patternUnits="userSpaceOnUse"></pattern>'

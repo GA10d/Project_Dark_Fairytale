@@ -1989,3 +1989,326 @@ def ev_toybox_bottom(sc=None):
 	sc.glow(480, FLOOR - 30, 150, "#ffe2c0", 0.3)
 	party(sc, 140, FLOOR + 200, 0.44, ("doll", "seed"), 130)
 	return sc
+
+
+# ===================================================================== 客厅（电 / 风）
+# 深夜的客厅：深蓝的屋子，唯一的大光源是没关的电视——蓝白的雪花光，一闪一闪；
+# 暖色只留给小东西（台灯、硬币、插线板过载的橘光）。
+PAL["living"] = {"top": "#050a18", "bot": "#1b2a4a", "floor": "#0a0f1e", "glow": "#cfe2ff", "sil": "#03050c", "mid": "#16213a", "accent": "#9cc4ff", "paper": "stripe"}
+TV_BLUE = "#bcd6ff"
+
+
+def static_screen(sc, x, y, w, h, seed=11, r=10, tint="#6f8fc4", layer="fore", glow=True):
+	"""一块雪花屏：x, y = 左上角。底色 + 噪点 + 几道扫描线 + 一圈蓝白的光"""
+	fid = "st%d" % len(sc.defs)
+	sc.defs.append('<filter id="%s" x="0" y="0" width="100%%" height="100%%"><feTurbulence type="fractalNoise" baseFrequency="0.95" numOctaves="1" seed="%d"/><feColorMatrix type="matrix" values="0 0 0 0 0.85  0 0 0 0 0.92  0 0 0 0 1  0 0 0 2.4 -0.95"/></filter>' % (fid, seed))
+	out = '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s"/>' % (_f(x), _f(y), _f(w), _f(h), _f(r), tint)
+	out += '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" filter="url(#%s)"/>' % (_f(x), _f(y), _f(w), _f(h), _f(r), fid)
+	lines = "".join('<rect x="%s" y="%s" width="%s" height="%s" fill="#eef4ff" opacity="%s"/>' % (_f(x + 4), _f(y + h * t), _f(w - 8), _f(h * 0.03), _f(op)) for t, op in ((0.22, 0.35), (0.58, 0.5), (0.63, 0.25)))
+	out += lines
+	(sc.fore if layer == "fore" else sc.wall)(out)
+	if glow:
+		sc.glow(x + w / 2, y + h / 2, max(w, h) * 1.6, TV_BLUE, 0.75)
+
+
+def crt_tv(w=200, h=160, legs=True, ears=True):
+	"""一台老电视（剪影，原点 = 底部中心）：方盒子、右边一列旋钮、兔耳天线、四条细腿。屏幕另外画"""
+	b = rr(-w / 2, -h, w, h, 14)
+	if legs:
+		b = g(b, 0, -40) + path("M%s -40 l-14 40 h8 l14 -40z M%s -40 l14 40 h-8 l-14 -40z" % (_f(-w / 2 + 20), _f(w / 2 - 20)))
+		top = -h - 40
+	else:
+		top = -h
+	if ears:
+		b += path("M-6 %s l-60 -110 l-5 3 l58 109z M6 %s l70 -96 l5 3 l-68 95z" % (_f(top), _f(top)))
+		b += ell(0, top, 22, 10) + circ(-68, top - 112, 6) + circ(78, top - 98, 6)
+	return b
+
+
+def screen_box(w=200, h=160, legs=True):
+	"""crt_tv 的屏幕位置（相对底部中心）：返回 (x, y, w, h)"""
+	base = -40 if legs else 0
+	return (-w / 2 + 14, base - h + 14, w * 0.72, h - 28)
+
+
+def sofa_sil(x, y, s=1.0, flip=False, w=420):
+	"""一张旧沙发（背面朝墙），坐垫有点塌"""
+	b = path("M%s 0 v-150 q0 -30 30 -30 h%s q30 0 30 30 v150 z" % (_f(-w / 2), _f(w - 60)))
+	b += rr(-w / 2 - 34, -120, 70, 120, 26) + rr(w / 2 - 36, -120, 70, 120, 26)
+	b += path("M%s -70 q%s -16 %s 0 v20 h-%s z" % (_f(-w / 2 + 30), _f((w - 60) / 4), _f((w - 60) / 2), _f((w - 60) / 2)))
+	b += rr(-w / 2 - 20, -6, 14, 18, 3) + rr(w / 2 + 6, -6, 14, 18, 3)
+	return g(b, x, y, s, flip)
+
+
+def child_sitting(x, y, s=1.0, flip=False):
+	"""孩子盘腿坐在地上（背对镜头），抱着膝盖，头发乱乱的"""
+	b = circ(0, -128, 30) + path("M-30 -136 q-4 -30 30 -34 q34 4 30 34 q-8 -14 -14 -10 q-8 -14 -16 -6 q-10 -12 -16 0 q-8 -6 -14 16z")
+	b += path("M-28 -100 q28 -14 56 0 l12 70 q-40 14 -80 0z")
+	b += ell(0, -16, 62, 18)
+	b += path("M-26 -96 l-20 50 l10 4 l18 -46z M26 -96 l20 50 l-10 4 l-18 -46z")
+	return g(b, x, y, s, flip)
+
+
+def remote_ctl(x, y, s=1.0, rot=0.0):
+	b = rr(-14, -70, 28, 140, 10)
+	return g(b, x, y, s, rot=rot)
+
+
+def phone_rotary(x, y, s=1.0, lift=0.0):
+	"""老式转盘电话（原点 = 底部中心）；lift 把听筒抬起来（响铃时跳）"""
+	b = path("M-70 0 q-6 -50 20 -70 h100 q26 20 20 70z")
+	hs = path("M-86 -78 q0 -26 22 -26 h128 q22 0 22 26 q-14 4 -26 -4 h-100 q-12 8 -26 4z")
+	b += g(hs, 0, -lift, rot=-6 * lift / 20.0)
+	return g(b, x, y, s)
+
+
+def side_table(x, y, s=1.0, h=150):
+	b = ell(0, -h, 90, 14) + rr(-8, -h, 16, h, 3) + path("M-6 -10 l-50 10 h12 l44 -6z M6 -10 l50 10 h-12 l-44 -6z")
+	return g(b, x, y, s)
+
+
+def plug_sil(x, y, s=1.0, rot=0.0, pins=2):
+	"""一只插头（原点 = 插脚的根部，插头身子朝下）"""
+	b = rr(-18, 0, 36, 44, 6) + rr(-8, 42, 16, 16, 3)
+	pin = "".join(rr(px - 3, -22, 6, 24, 1) for px in ((-9, 9) if pins == 2 else (-11, 0, 11)))
+	return g(b + pin, x, y, s, rot=rot)
+
+
+def cord(d, w=6, c=None):
+	return '<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round"/>' % (d, c or "#03050c", _f(w))
+
+
+def coin(x, y, r=12, c="#e8c25a"):
+	return '<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s"/><ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="none" stroke="#7a5a1a" stroke-width="2"/>' % (_f(x), _f(y), _f(r), _f(r * 0.55), c, _f(x), _f(y), _f(r * 0.72), _f(r * 0.38))
+
+
+@scene
+def ev_static_tv(sc=None):
+	sc = Scene("living", 201, light=(560, 330), light_r=540, light_col=TV_BLUE)
+	sc.wall(frame(110, 150, 90, 110, "#1f2c48") + frame(240, 120, 70, 80, "#243250"))
+	# 电视放在靠墙的矮柜上，雪花屏；孩子盘腿坐在它正前面，头和肩膀压在发亮的屏幕上
+	sc.add(rr(390, FLOOR - 60, 340, 100, 6))
+	sc.add(g(crt_tv(300, 230, legs=False), 560, FLOOR - 60))
+	x, y, w, h = screen_box(300, 230, legs=False)
+	static_screen(sc, 560 + x, FLOOR - 60 + y, w, h, seed=21, r=16)
+	sc.fore('<g fill="#03050c">%s</g>' % (circ(560 + 120, FLOOR - 250, 12) + circ(560 + 120, FLOOR - 205, 12)))
+	sc.beam([(450, FLOOR - 100), (660, FLOOR - 100), (960, H), (180, H)], 0.3, TV_BLUE)
+	sc.shadow(520, H - 10, 130, 26, 0.75)
+	sc.fore('<g fill="#03050c">%s</g>' % child_sitting(520, H - 18, 1.75))
+	sc.add(cord("M730 %d q60 30 40 90 q-30 60 60 80 q50 10 140 -10" % (FLOOR - 10), 7))
+	party(sc, 70, FLOOR + 175, 0.42, ("moth", "rabbit"), 120)
+	return sc
+
+
+@scene
+def ev_lost_remote(sc=None):
+	sc = Scene("living", 202, light=(470, 470), light_r=420, light_col="#c8d8ff")
+	sc.wall(window(690, 70, 170, 220, moon=True, sky="#16223e"))
+	sc.wall(curtain(690, 70, 170, 300) + curtain(690, 70, 170, 300, right=True))
+	# 沙发（几种深浅的蓝灰纸）：中间那只坐垫被扔到了地上，露出底下黑黑的缝
+	seams = 'fill="none" stroke="#05070f" stroke-width="4" stroke-opacity="0.8"'
+	sofa = '<path d="M150 520 v-150 q0 -30 30 -30 h580 q30 0 30 30 v150z" fill="#131a2e"/>'
+	sofa += '<path d="M357 344 v170 M563 344 v170" %s/>' % seams
+	sofa += '<rect x="110" y="430" width="110" height="200" rx="40" fill="#18213a"/><rect x="740" y="430" width="110" height="200" rx="40" fill="#18213a"/>'
+	sofa += '<rect x="190" y="560" width="580" height="70" rx="8" fill="#0f1526"/>'
+	sofa += '<rect x="215" y="490" width="150" height="80" rx="26" fill="#1d2744"/><rect x="595" y="490" width="150" height="80" rx="26" fill="#1d2744"/>'
+	sofa += '<rect x="365" y="510" width="230" height="56" fill="#05070d"/>'
+	sc.wall(sofa)
+	# 孩子跪在沙发前，一只胳膊整个伸进缝里；缝深处遥控器的红外灯一亮
+	sc.add(g(rr(-90, -40, 180, 60, 24), 770, H - 30, 1.0, rot=-10))
+	sc.shadow(430, H - 14, 120, 20, 0.7)
+	kneel = circ(0, -150, 30) + path("M-30 -158 q-4 -30 30 -34 q34 4 30 34 q-8 -14 -14 -10 q-8 -14 -16 -6 q-10 -12 -16 0 q-8 -6 -14 16z")
+	kneel += path("M-30 -120 q30 -16 60 0 l14 80 q-44 14 -88 0z") + ell(0, -26, 60, 26)
+	kneel += path("M24 -112 l70 -50 l8 10 l-70 52z")
+	sc.add(g(kneel, 400, H - 14, 1.2))
+	eyes_glow(sc, 520, 540, 0, 4, "#ff2a1e")
+	sc.fore(coin(452, 552, 8) + coin(560, 548, 7))
+	sc.glow(470, 540, 140, "#cfe2ff", 0.35)
+	party(sc, 70, FLOOR + 175, 0.4, ("hag",), 0)
+	party(sc, 880, FLOOR + 175, 0.4, ("ghost",), 0)
+	return sc
+
+
+@scene
+def ev_late_ads(sc=None):
+	sc = Scene("living", 203, light=(480, 320), light_r=520, light_col="#ffd0f0")
+	sc.add(rr(300, FLOOR - 10, 360, 100, 6))
+	sc.add(g(crt_tv(300, 230, legs=False), 480, FLOOR - 10))
+	x, y, w, h = screen_box(300, 230, legs=False)
+	sx, sy = 480 + x, FLOOR - 10 + y
+	# 购物频道：粉红的底、一口转个不停的锅、大大的价钱，下面一行滚动的电话号码
+	fill = grad(sc, [(0, "#ff9ad5", 1), (1, "#ffcf7a", 1)], user=(0, sy, 0, sy + h))
+	sc.fore('<rect x="%s" y="%s" width="%s" height="%s" rx="16" fill="%s"/>' % (_f(sx), _f(sy), _f(w), _f(h), fill))
+	sc.fore(g(path("M-50 0 q0 40 50 40 q50 0 50 -40z") + rr(50, -6, 50, 10, 4) + rr(-60, -8, 120, 10, 4), sx + w * 0.32, sy + h * 0.45, 0.9, extra='fill="#3a1a3a"'))
+	for k in range(5):
+		sc.fore(spark(sx + w * 0.3 + (k - 2) * 17, sy + h * 0.18 + (k % 2) * 12, 0.55, "#ffffff"))
+	sc.fore('<text x="%s" y="%s" font-family="WenQuanYi Zen Hei" font-size="40" font-weight="bold" fill="#c4102a">¥99</text>' % (_f(sx + w * 0.58), _f(sy + h * 0.5)))
+	sc.fore('<text x="%s" y="%s" font-family="WenQuanYi Zen Hei" font-size="20" fill="#3a1a3a">限时抢购</text>' % (_f(sx + w * 0.6), _f(sy + h * 0.25)))
+	sc.fore('<rect x="%s" y="%s" width="%s" height="26" fill="#2a0a2a"/><text x="%s" y="%s" font-family="WenQuanYi Zen Hei" font-size="18" fill="#ffe27a">热线 400-800-0000 现在订购</text>' % (_f(sx), _f(sy + h - 26), _f(w), _f(sx + 6), _f(sy + h - 7)))
+	sc.glow(sx + w / 2, sy + h / 2, 330, "#ffb8e8", 0.6)
+	# 沙发背后伸出两只耳朵，看得入了迷；茶几上一只听筒
+	sc.add(sofa_sil(480, H + 40, 1.25))
+	sc.add(rabbit(712, H - 70, 0.8, key=False))
+	sc.add(phone_rotary(820, FLOOR + 40, 0.8))
+	sc.add(side_table(820, FLOOR + 190, 0.9, 120))
+	return sc
+
+
+@scene
+def ev_fish_tank(sc=None):
+	sc = Scene("living", 204, light=(470, 330), light_r=460, light_col="#9ff0e8")
+	# 鱼缸：发光的青绿色水，水草，几条鱼的剪影，气泵一串气泡，一根电线垂到插座
+	X0, Y0, TW, TH = 290, FLOOR - 250, 360, 210
+	sc.add(rr(X0 - 30, Y0 + TH, TW + 60, 170, 6))
+	water = grad(sc, [(0, "#6ad8d0", 1), (1, "#1a6a7a", 1)], user=(0, Y0, 0, Y0 + TH))
+	sc.wall('<rect x="%s" y="%s" width="%s" height="%s" fill="%s" opacity="0.95"/>' % (_f(X0), _f(Y0 + 18), _f(TW), _f(TH - 18), water))
+	weed = ""
+	for k in range(7):
+		bx = X0 + 30 + k * 50
+		weed += path("M%s %s q-14 -50 6 -90 q14 -30 -2 -60 l6 0 q12 34 -2 62 q-18 40 -2 88z" % (_f(bx), _f(Y0 + TH)))
+	sc.wall('<g fill="#0c3a3a" opacity="0.85">%s</g>' % weed)
+	fish = ""
+	for (fx, fy, s_, fl) in ((X0 + 110, Y0 + 80, 1.0, False), (X0 + 240, Y0 + 130, 0.8, True), (X0 + 180, Y0 + 170, 0.6, False)):
+		fish += g(ell(0, 0, 24, 12) + path("M20 0 l20 -14 v28z"), fx, fy, s_, fl)
+	sc.wall('<g fill="#05202a">%s</g>' % fish)
+	bub = ""
+	for k in range(14):
+		bub += '<circle cx="%s" cy="%s" r="%s" fill="none" stroke="#e6ffff" stroke-width="2" opacity="0.8"/>' % (_f(X0 + TW - 50 + 8 * math.sin(k)), _f(Y0 + TH - 20 - k * 13), _f(3 + (k % 3) * 1.5))
+	sc.fore(bub)
+	sc.fore('<rect x="%s" y="%s" width="%s" height="%s" fill="none" stroke="#03050c" stroke-width="12"/>' % (_f(X0), _f(Y0), _f(TW), _f(TH)))
+	sc.fore('<rect x="%s" y="%s" width="%s" height="20" fill="#03050c"/>' % (_f(X0 - 10), _f(Y0 - 14), _f(TW + 20)))
+	sc.glow(X0 + TW / 2, Y0 + TH / 2, 300, "#7ff0e0", 0.7)
+	# 气泵在缸边上嗡嗡响，电线垂下来插进墙上的插座
+	sc.add(rr(X0 + TW + 10, Y0 + TH - 40, 50, 40, 8))
+	sc.add(cord("M%d %d q20 60 -10 120 q-20 60 60 100 q40 20 140 0" % (X0 + TW + 40, Y0 + TH), 6))
+	sc.wall('<rect x="860" y="%d" width="40" height="56" rx="6" fill="#2a3450"/>' % (FLOOR - 40))
+	sc.add(plug_sil(880, FLOOR - 20, 0.8))
+	party(sc, 80, FLOOR + 175, 0.42, ("bubble", "ghost"), 110)
+	return sc
+
+
+@scene
+def ev_sofa_coins(sc=None):
+	sc = Scene("living", 205, light=(330, 540), light_r=420, light_col="#ffe2a0", floor=False)
+	sc.wall('<rect y="690" width="960" height="30" fill="#0a0f1e"/>')
+	# 掀开一只坐垫：底下的沙发底板上一片宝藏——硬币、弹珠、小汽车、发卡、蜡笔、一颗纽扣眼睛
+	# 沙发用几种深浅不同的蓝灰纸剪出来（贴在墙那一层，让光打在上面），坐垫一块块分得清
+	seams = 'fill="none" stroke="#05070f" stroke-width="4" stroke-opacity="0.8"'
+	sofa = '<path d="M90 520 v-260 q0 -40 40 -40 h700 q40 0 40 40 v260z" fill="#131a2e"/>'          # 靠背
+	sofa += '<path d="M300 236 v220 M560 236 v220" %s/>' % seams
+	for bx in (190, 430, 680):
+		sofa += '<circle cx="%d" cy="330" r="5" fill="#0a0e1a"/>' % bx
+	sofa += '<rect x="150" y="590" width="660" height="140" rx="10" fill="#0f1526"/>'               # 底座
+	sofa += '<rect x="180" y="520" width="310" height="80" fill="#2a3048"/>'                        # 露出来的底板（麻布）
+	sofa += '<path d="M180 520 h310 v10 h-310z" fill="#000" opacity="0.55"/>'
+	sofa += '<rect x="490" y="470" width="300" height="130" rx="34" fill="#1d2744"/>'               # 右边的坐垫还在
+	sofa += '<path d="M520 500 q130 -14 250 0" %s/>' % seams
+	sofa += '<g transform="translate(320 395) rotate(-22)"><rect x="-150" y="-55" width="300" height="110" rx="34" fill="#243052"/><rect x="-150" y="25" width="300" height="30" rx="14" fill="#141b30"/></g>'   # 掀起来的坐垫
+	sofa += '<rect x="40" y="400" width="150" height="330" rx="50" fill="#18213a"/><rect x="770" y="400" width="150" height="330" rx="50" fill="#18213a"/>'   # 扶手
+	sofa += '<path d="M60 440 q55 -30 110 0 M790 440 q55 -30 110 0" %s/>' % seams
+	sc.wall(sofa)
+	sc.beam([(800, 600), (800, 570), (180, 520), (190, 610)], 0.4, "#ffe2a0")
+	items = ""
+	for (cx, cy, r) in ((230, 560, 15), (262, 578, 13), (300, 548, 12), (420, 570, 16), (452, 548, 11), (360, 588, 10)):
+		items += coin(cx, cy, r)
+	items += '<circle cx="330" cy="560" r="12" fill="#5ac8ff"/><circle cx="326" cy="556" r="4" fill="#ffffff"/>'
+	items += g(rr(-34, -14, 68, 22, 8) + circ(-20, 10, 9) + circ(20, 10, 9), 390, 548, 0.8, rot=-12, extra='fill="#c4302a"')
+	items += '<path d="M200 590 l58 -14 l3 8 l-58 14z" fill="#ff8ac0"/>'
+	items += '<rect x="440" y="584" width="46" height="10" rx="4" fill="#ffd040" transform="rotate(8 463 589)"/>'
+	items += '<circle cx="270" cy="536" r="9" fill="#1a1216"/><circle cx="267" cy="534" r="2" fill="#c8b890"/><circle cx="273" cy="534" r="2" fill="#c8b890"/>'
+	sc.fore(items)
+	for (cx, cy) in ((230, 560), (300, 548), (420, 570)):
+		sc.glow(cx, cy, 60, "#ffd36a", 0.55)
+	# 发条兔举着一支手电筒从右边照过来
+	sc.shadow(850, H - 10, 70, 14)
+	sc.add(rabbit(850, H - 10, 0.8, flip=True, key=False))
+	sc.add(g(rr(-44, -11, 64, 22, 6), 812, 598, 1.0, rot=-4))
+	sc.glow(772, 596, 60, "#fff2c0", 0.9)
+	return sc
+
+
+@scene
+def ev_game_console(sc=None):
+	sc = Scene("living", 206, light=(480, 300), light_r=500, light_col="#b8ffcf")
+	sc.add(rr(320, FLOOR - 110, 320, 120, 6))
+	sc.add(g(crt_tv(270, 200, legs=False), 480, FLOOR - 110))
+	x, y, w, h = screen_box(270, 200, legs=False)
+	sx, sy = 480 + x, FLOOR - 110 + y
+	# 屏幕上是像素小游戏：蓝天、绿地、一个跳起来的小人和三块砖
+	sc.fore('<rect x="%s" y="%s" width="%s" height="%s" rx="14" fill="#5a8cff"/>' % (_f(sx), _f(sy), _f(w), _f(h)))
+	px = 12
+	blocks = "".join('<rect x="%s" y="%s" width="%d" height="%d" fill="%s"/>' % (_f(sx + i * px), _f(sy + h - px * 2), px, px * 2, "#3ac84a" if i % 3 else "#2a9a3a") for i in range(int(w / px)))
+	blocks += "".join('<rect x="%s" y="%s" width="%d" height="%d" fill="#c86a2a" stroke="#5a2a0a" stroke-width="2"/>' % (_f(sx + w * 0.5 + k * px * 1.6), _f(sy + h * 0.35), int(px * 1.6), int(px * 1.6)) for k in range(3))
+	blocks += '<rect x="%s" y="%s" width="%d" height="%d" fill="#ff3a2a"/><rect x="%s" y="%s" width="%d" height="%d" fill="#ffd0a0"/>' % (_f(sx + w * 0.22), _f(sy + h * 0.45), px * 2, px * 2, _f(sx + w * 0.22 + 4), _f(sy + h * 0.45 - px), px * 2 - 8, px)
+	sc.fore(blocks)
+	sc.glow(sx + w / 2, sy + h / 2, 300, "#bcd6ff", 0.6)
+	# 游戏机在地毯上，两只手柄的线缠成一大团
+	sc.add(rr(400, FLOOR + 30, 160, 46, 8))
+	sc.fore('<rect x="420" y="%d" width="14" height="6" fill="#ff3a2a"/>' % (FLOOR + 45))
+	tangle = cord("M430 %d C380 %d 300 %d 330 %d C360 %d 420 %d 380 %d C340 %d 250 %d 200 %d" % (FLOOR + 40, FLOOR + 20, FLOOR + 110, FLOOR + 150, FLOOR + 190, FLOOR + 120, FLOOR + 100, FLOOR + 80, FLOOR + 160, FLOOR + 180), 6)
+	tangle += cord("M530 %d C600 %d 640 %d 590 %d C540 %d 470 %d 520 %d C570 %d 680 %d 740 %d" % (FLOOR + 40, FLOOR + 10, FLOOR + 130, FLOOR + 150, FLOOR + 170, FLOOR + 110, FLOOR + 90, FLOOR + 70, FLOOR + 140, FLOOR + 170), 6)
+	tangle += cord("M330 %d C420 %d 520 %d 600 %d" % (FLOOR + 130, FLOOR + 100, FLOOR + 190, FLOOR + 140), 5)
+	sc.add(tangle)
+	for (cx, rot_) in ((200, -20), (740, 25)):
+		sc.add(g(path("M-46 0 q-10 -30 20 -34 h52 q30 4 20 34 q-14 12 -28 -2 h-36 q-14 14 -28 2z"), cx, FLOOR + 190, 1.0, rot=rot_))
+	party(sc, 80, FLOOR + 170, 0.4, ("train",), 0)
+	party(sc, 860, FLOOR + 170, 0.4, ("doll",), 0)
+	return sc
+
+
+@scene
+def ev_phone_ring(sc=None):
+	sc = Scene("living", 207, light=(480, 330), light_r=420, light_col="#e4ecff")
+	sc.wall(frame(160, 160, 110, 80, "#1f2c48") + frame(700, 140, 80, 110, "#243250"))
+	sc.add(lamp(300, FLOOR - 160, 1.1, lit=False))
+	sc.add(side_table(480, FLOOR + 120, 1.3, 150))
+	sc.add(phone_rotary(480, FLOOR + 120 - 195, 1.2, lift=22))
+	sc.fore(g(circ(0, -40, 26) + "".join('<circle cx="%s" cy="%s" r="5" fill="#2a3450"/>' % (_f(18 * math.cos(a)), _f(-40 + 18 * math.sin(a))) for a in [k * 0.6 for k in range(9)]), 480, FLOOR + 120 - 195, 1.2, extra='fill="#141c30"'))
+	# 弹簧电话线垂下来卷了几圈
+	coil = "M400 %d" % (FLOOR - 120)
+	for k in range(9):
+		coil += " q-16 8 0 16 q16 8 0 16"
+	sc.add('<path d="%s" fill="none" stroke="#03050c" stroke-width="5"/>' % coil)
+	# 铃声：两边一圈圈的震动弧线
+	rings = ""
+	for k, r in enumerate((90, 130, 170)):
+		op = 0.75 - k * 0.2
+		rings += '<path d="M%s %s a%s %s 0 0 1 0 %s" fill="none" stroke="#eef4ff" stroke-width="5" opacity="%s" stroke-linecap="round"/>' % (_f(480 + r), _f(FLOOR - 160 - r * 0.6), _f(r * 0.5), _f(r * 0.6), _f(r * 1.2), _f(op))
+		rings += '<path d="M%s %s a%s %s 0 0 0 0 %s" fill="none" stroke="#eef4ff" stroke-width="5" opacity="%s" stroke-linecap="round"/>' % (_f(480 - r), _f(FLOOR - 160 - r * 0.6), _f(r * 0.5), _f(r * 0.6), _f(r * 1.2), _f(op))
+	sc.fore(rings)
+	sc.fore('<text x="600" y="%d" font-family="WenQuanYi Zen Hei" font-size="34" fill="#eef4ff" opacity="0.85">铃——</text>' % (FLOOR - 250))
+	sc.glow(480, FLOOR - 160, 220, "#eef4ff", 0.5)
+	party(sc, 700, FLOOR + 175, 0.42, ("ghost", "moth"), 120)
+	return sc
+
+
+@scene
+def ev_power_strip(sc=None):
+	sc = Scene("living", 208, light=(480, FLOOR + 40), light_r=420, light_col="#ffb46a")
+	sc.wall('<rect x="440" y="%d" width="80" height="110" rx="8" fill="#2a3450"/>' % (FLOOR - 150))
+	# 插线板趴在地板上，插头上叠插头、转换器上又插转换器，线向四面八方拖出去
+	sc.add(rr(250, FLOOR + 80, 460, 70, 12))
+	sc.fore('<rect x="660" y="%d" width="34" height="22" rx="4" fill="#ff3a1a"/>' % (FLOOR + 94))
+	sc.glow(677, FLOOR + 105, 60, "#ff5a2a", 0.8)
+	for k, (px, h_) in enumerate(((300, 1), (370, 2), (440, 1), (510, 3), (580, 2))):
+		yb = FLOOR + 80
+		for j in range(h_):
+			sc.add(rr(px - 26, yb - 62, 52, 62, 6))
+			yb -= 62
+			if j < h_ - 1:
+				sc.add(rr(px - 6, yb - 10, 12, 10, 2))
+		dr = -1 if k < 2 else (1 if k > 2 else -1)
+		reach = 120 + 60 * abs(k - 2)
+		sc.add(cord("M%d %d q%d -40 %d 10 q%d 70 %d %d" % (px, yb, dr * 40, dr * 80, dr * 40, dr * reach, H - yb + 10 - 40 * (k % 2)), 7))
+	for d in ("M250 %d q-120 20 -200 80 q-40 30 -80 40", "M710 %d q140 10 200 70 q40 40 80 60", "M300 %d q-40 80 -160 120", "M640 %d q60 90 200 110"):
+		sc.add(cord(d % (FLOOR + 120), 8))
+	# 噼啪：过载的橘光、焦痕、火花
+	sc.wall('<ellipse cx="510" cy="%d" rx="70" ry="24" fill="#000" opacity="0.6"/>' % (FLOOR + 76))
+	for (sx_, sy_, s_) in ((510, FLOOR - 120, 1.8), (470, FLOOR - 60, 1.1), (560, FLOOR - 30, 1.2), (380, FLOOR - 70, 0.9)):
+		sc.fore(spark(sx_, sy_, s_, "#fff2a0"))
+	sc.fore('<path d="M500 %d l-14 -20 l12 -2 l-16 -26" stroke="#e8f6ff" stroke-width="3" fill="none"/><path d="M528 %d l18 -12 l-4 12 l22 -10" stroke="#e8f6ff" stroke-width="3" fill="none"/>' % (FLOOR - 150, FLOOR - 120))
+	sc.glow(510, FLOOR - 100, 160, "#fff2a0", 0.8)
+	sc.glow(480, FLOOR + 110, 260, "#ff8a3a", 0.5)
+	party(sc, 90, FLOOR + 175, 0.42, ("rabbit",), 0)
+	party(sc, 850, FLOOR + 175, 0.42, ("hag",), 0)
+	return sc
