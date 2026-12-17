@@ -79,7 +79,9 @@ func run() -> void:
 	# 直接判赢：基础金入账，往前走一个节点
 	var g0 := run.gold
 	await game._finish(true)
-	if not check(run.gold >= g0 + 15 and run.node_index == 1 and run.phase == "cards", "赢了：15 金起，下一个节点选卡"): return
+	# 基础金按卡上写的算：房间修正会改它（摇篮曲 −5、噩梦渗入 +10），这一局的门是随机的
+	if not check(int(card["base_gold"]) > 0 and run.gold >= g0 + int(card["base_gold"]) and run.node_index == 1 and run.phase == "cards", \
+		"赢了：拿到卡上的基础金（%d），下一个节点选卡（金 %d → %d，%s）" % [card["base_gold"], g0, run.gold, run.phase]): return
 	if not check(not Meta.run["room1_cleared"], "第 1 个房间还没打完"): return
 	game.hud.clear_overlay()
 	game._on_result("corridor")
