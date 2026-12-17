@@ -85,6 +85,7 @@ func _display(next: String) -> void:
 			heading.text = "游戏暂停"
 			_button("继续游戏", _resume)
 			_button("设置", _display.bind("settings"))
+			_button("帮助", _display.bind("help"))
 			if run_mode:
 				# 一局里不能重来、不能跳关（D30、D70：读档 / 重来都不能当撤销用）
 				_button("回家", _display.bind("home"))
@@ -116,6 +117,13 @@ func _display(next: String) -> void:
 			center.add_child(sp)
 			sub_page = sp
 			sp.focus_first()
+			return
+		"help":
+			panel.hide()
+			var hp := HelpPanel.new()
+			hp.closed.connect(_display.bind("pause"))
+			center.add_child(hp)
+			sub_page = hp
 			return
 		"restart", "quit":
 			heading.text = "重新开始本关？" if page == "restart" else "退出游戏？"

@@ -43,6 +43,7 @@ func _ready() -> void:
 	hud = HUD.new()
 	add_child(hud)
 	hud.set_visible_hud(false)
+	TipLayer.install(self, Vector2(36, 150))
 	pause_menu = preload("res://scripts/view/pause_menu.gd").new()
 	pause_menu.run_mode = true
 	pause_menu.room1_cleared = run != null and run.rooms.size() > 0 and run.rooms[0].get("result", "") == "clear"
@@ -75,9 +76,11 @@ func refresh() -> void:
 			advanced.emit()
 			return
 		if p.get("kind", "") == "levelup":
+			TipLayer.tip("levelup")
 			_levelup(p)
 			advanced.emit()
 			return
+		TipLayer.tip("relic")
 		hud.show_relic_reward(p["title"], p["sub"], p["ids"], run.relics, run.team)
 		var id: String = await hud.relic_chosen
 		Expedition.take_pending(run, id)
@@ -91,7 +94,18 @@ func refresh() -> void:
 		"event": _event()
 		"shop": _shop()
 		"end": _end()
+	_onboard()
 	advanced.emit()
+
+## 新手提示（23 §4）：第一次选门、选任务卡、进事件、进商店、带伤痕、结成羁绊
+func _onboard() -> void:
+	match run.phase:
+		"doors": TipLayer.tip("doors")
+		"cards": TipLayer.tip("cards")
+		"event": TipLayer.tip("event")
+		"shop": TipLayer.tip("shop")
+	if not run.scars.is_empty(): TipLayer.tip("scar")
+	if run.bonds.size(): TipLayer.tip("bond")
 
 func _top() -> void:
 	UIKit.clear(top)
