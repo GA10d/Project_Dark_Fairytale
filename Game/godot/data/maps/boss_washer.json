@@ -1,0 +1,85 @@
+{
+ "schema": 2,
+ "id": "boss_washer",
+ "room": "",
+ "room_type": "basement",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "洗衣机",
+ "sub": "洗衣机每 2 轮换一种：洗的时候一直潮湿（电它 ×2），甩干的时候会把周围 8 格的人甩开。",
+ "music_base": 2,
+ "map": [
+  "#S.bb.S#",
+  ".~....~.",
+  "..#..#..",
+  "S.~..~..",
+  ".~b..b~.",
+  "..~..~..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  3
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    3
+   ]
+  }
+ ],
+ "waves": {},
+ "hazards": [
+  {
+   "id": "cold_snap",
+   "n": 99,
+   "from": 2,
+   "every": 3
+  }
+ ]
+}

@@ -1,0 +1,105 @@
+{
+ "schema": 1,
+ "id": "ev_old_tricycle",
+ "title": "旧三轮车",
+ "rooms": [
+  "basement"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "角落里有一辆生了锈的三轮车，后座绑着一个铁皮饼干盒。车铃自己响了一声。",
+ "options": [
+  {
+   "id": "A",
+   "text": "打开饼干盒",
+   "preview": "+40 金；挑一只怪物受 1 道伤痕",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 40
+    },
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "骑一圈",
+   "preview": "下一场开局心力 +1，我方附近 2 格空地变成冰面",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 1
+      },
+      {
+       "op": "ground_add",
+       "ground": "冰面",
+       "n": 2,
+       "where": "near_deploy"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "给车灯通上电，跟着光走",
+   "preview": "获得 1 件普通遗物（车灯照出来的）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common",
+     "tags": [],
+     "choices": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "按响车铃回应它",
+   "preview": "获得 1 件普通遗物；下一场开局多 1 只敌人",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common",
+     "tags": [],
+     "choices": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

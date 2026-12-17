@@ -97,6 +97,7 @@ func _make_ground(gname: String, c: Vector2i) -> Node3D:
 		"乌云": return _cloud()
 		"荆棘": return _thorns()
 		"火炉": return _stove()
+		"锅炉": return _boiler()
 		"灶火": return _stove_fire()
 	if Rules.terrain(gname).get("unquenchable", false): return _stove_fire()
 	# 地形批次 A（P4-B）：白模。方向变体（水流→、玩具轨道↑……）按本体画，箭头读规则表的 conveyor
@@ -470,6 +471,58 @@ func _stove() -> Node3D:
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.42, 0.14); l.light_energy = 0.9; l.omni_range = 1.8
 	l.position = Vector3(0, 0.4, 0.6)
+	n.add_child(l)
+	return n
+
+## 锅炉（地下室，27 §2）：挡路的老式铸铁锅炉，矮胖的圆罐 + 压力表 + 往上走的管子，炉门一条红缝。
+## 规则：撞上去燃烧 1 层；四周 8 格的冰每轮融回水，寒潮冻不到。所以画一圈淡淡的暖光和往上飘的白汽
+func _boiler() -> Node3D:
+	var n := Node3D.new()
+	var iron := _mat(Color(0.11, 0.08, 0.07), 0.55, 0.55)
+	var rust := _mat(Color(0.32, 0.15, 0.08), 0.75, 0.3)
+	var brass := _mat(Color(0.76, 0.55, 0.27), 0.35, 0.8)
+	var hot := FX.glow_mat(Color(1.0, 0.32, 0.08), 2.2)
+	var tank := MeshInstance3D.new()
+	var cm := CylinderMesh.new(); cm.top_radius = 0.34; cm.bottom_radius = 0.38; cm.height = 0.7; cm.radial_segments = 18
+	tank.mesh = cm; tank.material_override = rust; tank.position = Vector3(0, 0.39, 0)
+	n.add_child(tank)
+	var dome := MeshInstance3D.new()
+	var sm := SphereMesh.new(); sm.radius = 0.34; sm.height = 0.36; sm.is_hemisphere = true; sm.radial_segments = 18; sm.rings = 6
+	dome.mesh = sm; dome.material_override = iron; dome.position = Vector3(0, 0.74, 0)
+	n.add_child(dome)
+	for y in [0.16, 0.62]:
+		var band := MeshInstance3D.new()
+		var bm := CylinderMesh.new(); bm.top_radius = 0.37 if y < 0.5 else 0.35; bm.bottom_radius = bm.top_radius; bm.height = 0.04; bm.radial_segments = 18
+		band.mesh = bm; band.material_override = iron; band.position = Vector3(0, y, 0)
+		n.add_child(band)
+	n.add_child(_box(Vector3(0.6, 0.04, 0.6), Vector3(0, 0.02, 0), iron))
+	# 炉门：一条红缝
+	var slit := _box(Vector3(0.24, 0.06, 0.02), Vector3(0, 0.26, 0.375), hot)
+	slit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(slit)
+	n.add_child(_box(Vector3(0.3, 0.2, 0.03), Vector3(0, 0.28, 0.36), iron))
+	# 压力表
+	var gauge := MeshInstance3D.new()
+	var gm := CylinderMesh.new(); gm.top_radius = 0.08; gm.bottom_radius = 0.08; gm.height = 0.03; gm.radial_segments = 14
+	gauge.mesh = gm; gauge.material_override = _mat(Color(0.92, 0.9, 0.82), 0.4, 0.0)
+	gauge.rotation_degrees = Vector3(90, 0, 0); gauge.position = Vector3(0.14, 0.56, 0.35)
+	n.add_child(gauge)
+	n.add_child(_box(Vector3(0.012, 0.06, 0.01), Vector3(0.15, 0.58, 0.37), _mat(Color(0.7, 0.08, 0.06), 0.5, 0.0), 0.5))
+	# 管子：从顶上往后墙走
+	var pipe := MeshInstance3D.new()
+	var pm := CylinderMesh.new(); pm.top_radius = 0.055; pm.bottom_radius = 0.055; pm.height = 0.7; pm.radial_segments = 10
+	pipe.mesh = pm; pipe.material_override = brass; pipe.position = Vector3(-0.1, 1.15, -0.05)
+	n.add_child(pipe)
+	var elbow := MeshInstance3D.new()
+	var em2 := CylinderMesh.new(); em2.top_radius = 0.055; em2.bottom_radius = 0.055; em2.height = 0.5; em2.radial_segments = 10
+	elbow.mesh = em2; elbow.material_override = brass; elbow.rotation_degrees = Vector3(90, 0, 0); elbow.position = Vector3(-0.1, 1.48, -0.28)
+	n.add_child(elbow)
+	var steam := FX.smoke(6, Vector3(0.12, 0.05, 0.12), Color(0.85, 0.88, 0.92, 0.28), 0.5, 0.5)
+	steam.position = Vector3(0.16, 0.86, 0.0)
+	n.add_child(steam)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.5, 0.22); l.light_energy = 0.8; l.omni_range = 2.2
+	l.position = Vector3(0, 0.35, 0.55)
 	n.add_child(l)
 	return n
 
