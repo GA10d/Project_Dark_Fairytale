@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "技能效果积木（P2，11 §4 阶段 C，R7）。按技能名对上技能配置；数值、范围、tag 仍读技能配置，这里只写'怎么结算'。没写的技能 = 默认：可点格子按 target.mode，效果 [{op: attack}]。字段：icon = 技能栏图标；usable = 额外的可用条件（rage / no_rage）；target = 选点规则（见 11 §5.10）；target_free = 只能点空格（落脚）；multi = 一次可以点几格（写 params 键名）；confirm = 只有一个可点格时也要玩家确认；effects = 按顺序执行的积木。intent = 敌人宣告的形状（cell = 选一格 / line = 沿直线打第一个单位，射程读技能配置 / roll = 沿直线滚到撞上）。",
+ "_doc": "技能效果积木（P2，11 §4 阶段 C，R7）。按技能名对上技能配置；数值、范围、tag 仍读技能配置，这里只写'怎么结算'。没写的技能 = 默认：可点格子按 target.mode，效果 [{op: attack}]。字段：icon = 技能栏图标；usable = 额外的可用条件（rage / no_rage）；target = 选点规则（见 11 §5.10）；target_free = 只能点空格（落脚）；multi = 一次可以点几格（写 params 键名）；confirm = 只有一个可点格时也要玩家确认；effects = 按顺序执行的积木。intent = 敌人宣告的形状（cell = 选一格 / line = 沿直线打第一个单位，射程读技能配置 / roll = 沿直线滚到撞上 / hook = 同 line，再把打中的单位拉到面前 / burst = 同时打所有可点格）；push = 敌人攻击带推（forward 顺攻击方向 / away 背离攻击者），push_dist 格数；ground = 落点是空地时放的地形（15 §5）。",
  "skills": {
   "火蛾": {"icon": "moth", "usable": "no_rage"},
   "扑火": {"icon": "sweep", "usable": "rage"},
@@ -49,6 +49,12 @@
   "余水": {"icon": "pool"},
   "发条": {"icon": "move"},
   "接地": {"icon": "shield"},
-  "火翼（仅狂怒形态）": {"icon": "flare"}
+  "火翼（仅狂怒形态）": {"icon": "flare"},
+  "播种": {"icon": "seed", "intent": "cell"},
+  "上弦拳": {"icon": "windup", "intent": "cell", "push": "forward"},
+  "拍": {"icon": "slap", "intent": "cell"},
+  "吹泡": {"icon": "bubble", "intent": "cell"},
+  "漏电": {"icon": "zap", "intent": "line"},
+  "黏": {"icon": "claw", "intent": "cell"}
  }
 }

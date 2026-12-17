@@ -582,7 +582,8 @@ func _row(items: Array, caption: String) -> void:
 		line.add_child(cap)
 	info_box.add_child(line)
 
-const UNIT_NAME := {"crawler": "爬行者", "spitter": "吐丝者", "roller": "滚动者", "lamplighter": "点灯者", "globe": "玻璃球", "cocoon": "蛛丝茧"}
+const UNIT_NAME := {"crawler": "爬行者", "spitter": "吐丝者", "roller": "滚动者", "lamplighter": "点灯者", "globe": "玻璃球", "cocoon": "蛛丝茧",
+	"puffball": "蒲公英", "windup": "发条兵", "moldbear": "霉熊", "bubbler": "泡泡", "sparker": "火花虫", "soapbug": "肥皂虫"}
 const IMMUNE := {"fire01": [["fire", "flare"], "免疫火焰和爆炸伤害，自己不会燃烧"], "water01": [["wet"], "免疫水伤害；被点燃会立刻变潮湿"],
 	"elec01": [["zap"], "免疫电伤害"], "poison01": [["poison"], "中毒不扣它的血；毒爆反而回 1 血"]}
 

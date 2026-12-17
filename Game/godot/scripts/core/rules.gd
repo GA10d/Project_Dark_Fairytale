@@ -536,6 +536,14 @@ func element_ground(c: Vector2i, el: String) -> void:
 								set_ground(n, row["to"], row.get("why", ""))
 								nxt.append(n)
 					front = nxt
+			"blow":
+				# 风攻：气体（雾、毒雾、乌云）顺着风向整格挪 1 格；落点不是空地（或出界、障碍）就散掉（15 §2）
+				if row.has("react"): react(row["react"], c)
+				var left := int(s.gtime.get(c, 0))
+				set_ground(c, "", "吹散")
+				var to: Vector2i = c + wind_dir
+				if wind_dir != Vector2i.ZERO and s.in_bounds(to) and not s.solid(to) and not s.blocked(to) and s.g(to) == "":
+					set_ground(to, gn, "吹来", left)
 			"zap":
 				# 雷雨：乌云被水打中，立刻对这一格放一次电
 				if row.has("react"): react(row["react"], c)
@@ -623,6 +631,7 @@ func conductor_net(c: Vector2i) -> Array:
 	return net
 
 var spare_side := ""   # 避雷针：这一次放电不伤这个阵营
+var wind_dir := Vector2i.ZERO   # 风攻的方向（吹走气体用）：结算风攻的人先设好
 
 func elec_at(c: Vector2i, dmg: int) -> void:
 	var net := conductor_net(c) if is_conductor(c) else [c]
@@ -666,6 +675,14 @@ func elec_at(c: Vector2i, dmg: int) -> void:
 func leave(u, c: Vector2i) -> void:
 	var rows: Array = s.tdef(s.g(c)).get("leave", [])
 	if rows.size() and not _exempt(u, s.g(c)): run_fx(u, rows, c)
+	_trail(u, c)
+
+## 痕迹（units.json 的 trail，15 §5）：单位离开的格子是空地，就变成这种地形（肥皂虫留泡沫、生苔留低草）
+func _trail(u, c: Vector2i) -> void:
+	if not u.alive or u.side == "target": return
+	var tr: Array = unit_rule(u).get("trail", [])
+	if tr.is_empty() or s.g(c) != "" or s.solid(c): return
+	set_ground(c, str(tr[0]), "痕迹")
 
 ## 阵营过滤 "terrain:地形名"：这种地形的进入 / 离开 / 站立效果对这个阵营不生效（防火睡衣）
 func _exempt(u, gname: String) -> bool:
@@ -770,6 +787,8 @@ func walk(u, path: Array) -> void:
 	var from: Vector2i = u.pos
 	leave(u, from)
 	if not u.alive: return
+	if unit_rule(u).has("trail"):
+		for i in path.size() - 1: _trail(u, path[i])    # 走过的格子都留痕迹（终点格不留）
 	u.pos = path[-1]
 	u.facing = dominant(path[-1] - (path[-2] if path.size() > 1 else from))
 	ev.append({"t": "move", "uid": u.uid, "path": [from] + path})
@@ -1073,6 +1092,7 @@ func _surf(u, sk: Dictionary, dir: Vector2i) -> void:
 	if land != prev:
 		if prev != null: leave(u, prev)
 		u.pos = land
+		if _land_check(u, prev if prev != null else start): return    # 冲到最后一格是坑洞 / 裂地板：照常掉下去
 		if u.alive: enter(u, land)
 	u.pos = land
 
@@ -1334,6 +1354,7 @@ func _drag_cloud(u, src: Vector2i, dir: Vector2i, dist: int) -> void:
 func dot_phase() -> Array:
 	actor = null; ev = []
 	s.phase = "enemy"
+	aura_phase()
 	for u in s.units.duplicate():
 		if not u.alive: continue
 		if u.burn > 0:
@@ -1359,12 +1380,33 @@ func dot_phase() -> Array:
 		if o.alive: add_poison(o, prm("poison_spread") * (2 if family != null else 1))
 	return ev
 
+## 光环（units.json 的 aura，15 §5）：敌方回合开始、DoT 之前结算。
+## aura = {heal: n, on: [地形]}：站在这些地形上的其他同阵营单位回 n 血（霉熊的霉菌）
+func aura_phase() -> void:
+	for a in s.units.duplicate():
+		if not a.alive: continue
+		var au: Dictionary = unit_rule(a).get("aura", {})
+		if au.is_empty(): continue
+		var healed := false
+		for o in s.units:
+			if o == a or not o.alive or o.side != a.side or o.hp >= o.max_hp: continue
+			if not (s.g(o.pos) in au.get("on", [])): continue
+			if not healed: passive_ev(str(au.get("name", "光环")), a.uid, a.pos); healed = true
+			heal(o, int(au.get("heal", 1)))
+
 ## 敌人宣告的攻击格（相对它当前的位置）。形状读 skill_fx 的 intent（P3）
 func intent_cells(e) -> Array:
 	if e.intent.is_empty() or not e.alive: return []
 	var d: Vector2i = e.intent["dir"]
 	match EnemyAI.intent_shape(e.intent["skill"]):
-		"line":
+		"burst":
+			# 同时打技能配置里所有可点格（相对自己，15 §5）
+			var out := []
+			for p in EnemyAI.skill_data(e.intent["skill"]).get("target", {}).get("cells", []):
+				var c: Vector2i = e.pos + Vector2i(int(p[0]), int(p[1]))
+				if s.in_bounds(c) and not s.solid(c): out.append(c)
+			return out
+		"line", "hook":
 			# 沿直线打第一个单位；射程 = 技能配置里最远的可点格
 			var rng := _intent_range(e.intent["skill"])
 			var c: Vector2i = e.pos + d
@@ -1413,12 +1455,31 @@ func execute_intent(e) -> Array:
 		return ev
 	var el := EnemyAI.elem(sk)
 	var tp: String = EnemyAI.skill_data(sk).get("type", "")
+	wind_dir = d
 	match EnemyAI.intent_shape(sk):
-		"line":
+		"line", "hook":
 			var cells := intent_cells(e)
 			var c: Vector2i = cells[0] if cells.size() else e.pos + d
 			ev.append({"t": "projectile", "from": e.pos, "to": c, "uid": e.uid})
+			var t = s.unit_at(c)
 			_intent_hit(e, sk, c, el, false)
+			if EnemyAI.intent_shape(sk) == "hook" and t != null and t.alive and t.side != "target":
+				# 钩：把打中的单位拉到自己面前（逐格推动，路上照常结算地形）
+				var dist := manhattan(t.pos, e.pos) - 1
+				if dist > 0: push(t, -d, dist)
+			else: _intent_push(e, sk, t, d)
+		"burst":
+			var cells := intent_cells(e)
+			ev.append({"t": "area", "cells": cells, "el": el, "center": e.pos, "skill": sk, "uid": e.uid})
+			var hit := []
+			for c in cells:
+				var t = s.unit_at(c)
+				_intent_hit(e, sk, c, el, true)
+				if t != null and t.alive: hit.append(t)
+			# 推开：从远到近推，免得近的先撞上远的
+			hit.sort_custom(func(a, b): return manhattan(a.pos, e.pos) > manhattan(b.pos, e.pos))
+			for t in hit:
+				if t.alive: _intent_push(e, sk, t, dominant(t.pos - e.pos))
 		"roll":
 			var path := intent_path(e)
 			var from: Vector2i = e.pos
@@ -1447,18 +1508,37 @@ func execute_intent(e) -> Array:
 					ev.append({"t": "end"})
 					return ev
 			ev.append({"t": "area", "cells": [c], "el": el, "center": c, "skill": sk, "uid": e.uid})
+			var t = s.unit_at(c)
 			_intent_hit(e, sk, c, el, true)
+			_intent_push(e, sk, t, dominant(e.intent["offset"]))
+	wind_dir = Vector2i.ZERO
 	ev.append({"t": "end"})
 	return ev
+
+## 敌人攻击带推（skill_fx 的 push：forward = 顺着攻击方向 / away = 背离攻击者；push_dist 格数，默认 1）
+func _intent_push(e, sk: String, t, d: Vector2i) -> void:
+	var mode := str(Rules.FX.get(sk, {}).get("push", ""))
+	if mode == "" or t == null or not t.alive or t.side == "target": return
+	var dir: Vector2i = d if mode == "forward" else dominant(t.pos - e.pos)
+	if dir == Vector2i.ZERO: return
+	push(t, dir, int(Rules.FX.get(sk, {}).get("push_dist", 1)) + (prm("wind_push_add") if EnemyAI.elem(sk) == "风" else 0))
 
 ## 敌人攻击打中一格：伤害（类型 = 元素，没有元素 = 物理），再上元素；with_ground = 也对地面结算元素
 func _intent_hit(e, sk: String, c: Vector2i, el: String, with_ground: bool) -> void:
 	var t = s.unit_at(c)
-	if t:
-		ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": el, "by": e.uid})
-		damage(t, EnemyAI.dmg(sk), el if el != "" else "物理")
-		if el != "" and t.alive: element_unit(t, el)
-	if el != "" and with_ground: element_ground(c, el)
+	if el == "电":
+		# 电攻和我方的一样顺着导体传（潮湿 ×2），elec_at 自己会对地面结算电
+		if t: ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": el, "by": e.uid})
+		elec_at(c, EnemyAI.dmg(sk))
+	else:
+		if t:
+			ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": el, "by": e.uid})
+			damage(t, EnemyAI.dmg(sk), el if el != "" else "物理")
+			if el != "" and t.alive: element_unit(t, el)
+		if el != "" and with_ground: element_ground(c, el)
+	# 落点生成地形（skill_fx 的 ground，空地才放）
+	var gnd := str(Rules.FX.get(sk, {}).get("ground", ""))
+	if gnd != "" and s.g(c) == "": set_ground(c, gnd, sk)
 
 ## 场景回合：spread_fire（火焰蔓延和引爆）→ zap（乌云放电）→ 站立效果（stand）→ 持续时间（duration / expire_to）
 func scene_phase() -> Array:
