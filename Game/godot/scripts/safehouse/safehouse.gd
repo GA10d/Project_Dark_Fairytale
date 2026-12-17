@@ -395,6 +395,31 @@ func fidget(kind: String) -> void:
 				tw2.tween_property(radio_light, "light_energy", 0.5, 0.2)
 			v.flash(Color(1, 0.95, 0.5), 0.2, 0.5)
 			await v.cast_pose(0.3)
+		"shake_snow":
+			# 冰柜雪人：抖一抖，身上落下一圈雪（策划案 20 §3）
+			v.face_point(tgt)
+			for i in 3:
+				_puff(v.position + Vector3(randf_range(-.3, .3), 1.0, randf_range(-.3, .3)), Color(0.85, 0.95, 1.0))
+			v.flash(Color(0.8, 0.92, 1.0), 0.25, 0.4)
+			await v.cast_pose(0.2)
+		"drip_wax":
+			# 烛泪：低头，一滴蜡落到地板上凝住
+			v.face_point(tgt)
+			await v.cast_pose(0.35)
+			_drip(v.position + Vector3(0.15, 0.9, 0.1), v.position + Vector3(0.25, 0.02, 0.2), Color(1.0, 0.85, 0.6))
+		"sip_drop":
+			# 种子娃娃：抬手接一滴洗手盆里溅出来的水，头顶的芽晃一下（策划案 20 §3）
+			v.face_point(tgt)
+			_drip(cell_pos(n["target"], 1.0), v.position + Vector3(0, 0.95, 0), Color(0.5, 0.8, 1.0))
+			await get_tree().create_timer(0.45).timeout
+			v.flash(Color(0.6, 1.0, 0.6), 0.2, 0.4)
+			await v.cast_pose(0.25)
+		"spin_dust":
+			# 纸风车：叶片转起来，墙角吹起一小团灰
+			v.face_point(tgt)
+			await v.cast_pose(0.2)
+			for i in 3:
+				_puff(cell_pos(n["target"], 0.15) + Vector3(randf_range(-.25, .25), 0, randf_range(-.25, .25)), Color(0.7, 0.68, 0.66))
 		_:
 			await v.cast_pose(0.3)
 	await get_tree().create_timer(0.6).timeout
@@ -411,8 +436,8 @@ func _puff(p: Vector3, col: Color) -> void:
 	add_child(fx)
 	get_tree().create_timer(2.5).timeout.connect(fx.queue_free)
 
-func _drip(from: Vector3, to: Vector3) -> void:
-	var d := _mesh(SphereMesh.new(), from, Color(0.5, 0.8, 1.0), 1.2)
+func _drip(from: Vector3, to: Vector3, col := Color(0.5, 0.8, 1.0)) -> void:
+	var d := _mesh(SphereMesh.new(), from, col, 1.2)
 	d.scale = Vector3.ONE * 0.06
 	var tw := create_tween()
 	tw.tween_property(d, "position", to, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

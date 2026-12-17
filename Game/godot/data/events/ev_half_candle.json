@@ -1,0 +1,92 @@
+{
+ "schema": 1,
+ "id": "ev_half_candle",
+ "title": "纸箱里的半截蜡烛",
+ "rooms": [
+  "attic"
+ ],
+ "room_weight": {},
+ "tags": [
+  "recruit"
+ ],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "spare_has",
+   "v": "wax01"
+  }
+ ],
+ "ready": true,
+ "text": "纸箱里垫着一张皱巴巴的生日蛋糕纸托，上面立着半截蜡烛。蜡泪顺着它淌了一地，淌成了一个小小的人形。烛芯一直没点过。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把她带上",
+   "preview": "烛泪加入这一局",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "wax01",
+     "choices": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "刮一点蜡下来",
+   "preview": "下一场开局：敌人全部定身 1 轮",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "rooted",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "合上纸箱",
+   "preview": "+20 金（纸箱底下压着几枚硬币）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "【蓝】天蛾人替她点上烛芯",
+   "preview": "队伍里有天蛾人：烛泪加入这一局，+1 安稳度",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "wax01",
+     "choices": 1
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "fire01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

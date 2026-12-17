@@ -1,0 +1,95 @@
+{
+ "schema": 1,
+ "id": "ev_bond_cookie",
+ "title": "最后一块饼干",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "bond",
+  "rivals"
+ ],
+ "weight": 2,
+ "appear": [
+  {
+   "k": "bondable",
+   "v": 2
+  }
+ ],
+ "ready": true,
+ "pair": "free",
+ "_doc": "羁绊事件（策划案 21 §3）：{a}{b}和 $a $b 是 Bonds.pair_for_event 定下的那一对",
+ "text": "枕头底下藏着最后一块夹心饼干。{a}和{b}同时伸出了手，谁也不肯松开。饼干咔的一声裂了一道缝。",
+ "options": [
+  {
+   "id": "A",
+   "text": "让它们自己抢",
+   "preview": "{a}和{b}成为仇人（两只同时上场时，同一回合里不能攻击对方已经打过的敌人）；饼干盒底下压着一件普通遗物",
+   "effects": [
+    {
+     "op": "bond",
+     "type": "rivals"
+    },
+    {
+     "op": "relic",
+     "tier": "common"
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "掰成两半",
+   "preview": "{a}、{b}各 +3 经验；碎渣掉进了被窝，−1 安稳度",
+   "effects": [
+    {
+     "op": "xp",
+     "target": "$a",
+     "v": 3
+    },
+    {
+     "op": "xp",
+     "target": "$b",
+     "v": 3
+    },
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让噤声婆嘘一声",
+   "preview": "两只都吓得缩回了手，谁也没吃到：+20 金（饼干卖给了床底的老鼠）；{a}下一场开局冰冷 1（吓僵了）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "$a",
+       "status": "chill",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "poison01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

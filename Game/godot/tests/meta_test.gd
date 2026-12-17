@@ -250,3 +250,36 @@ func test_sortie_check() -> void:
 	ok(not SortieCheck.warnings(solo, p).any(func(x): return x.contains("没有免费技能")), "水弹是免费技能")
 	var lazy := {"water01": ["s_103", "s_009", "s_010"]}
 	ok(SortieCheck.warnings(lazy, p).has("溺水童灵没有免费技能：心力不够时可能没事做"), "没有免费技能的警告")
+
+# ---------------------------------------------------------------- 策划案 20：打败 Boss，新怪物入住
+func test_boss_unlocks_monsters() -> void:
+	var p := Profile.create(TMP)
+	ok(not p.roster.has("frost01") and not p.roster.has("wax01"), "新存档只有初始怪物")
+	ok(Profile.locked_pool().has("frost01") and Profile.locked_pool().has("wax01"), "冰柜雪人、烛泪在可解锁名单里")
+	ok(Profile.unlock_text("frost01").contains("厨房"), "画墙提示写房子名：%s" % Profile.unlock_text("frost01"))
+	var got := p.beat_boss("nursery", "boss_bed")
+	ok(not got.has("frost01"), "打败儿童房的 Boss 不解锁冰柜雪人")
+	got = p.beat_boss("kitchen", "boss_stove")
+	ok(got == ["frost01"] and p.roster.has("frost01"), "打败厨房的 Boss：冰柜雪人入住")
+	ok(p.unlocked("frost01").size() == 4 and not p.member("frost01")["starter"], "新怪物带着 4 个起始技能入住，不是初始怪物")
+	ok(p.beat_boss("kitchen", "boss_stove").is_empty(), "同一个 Boss 再打一次不会重复入住")
+	p.beat_boss("attic", "boss_trunk")
+	ok(p.roster.has("wax01"), "打败阁楼的 Boss：烛泪入住")
+	p.save()
+	var q := Profile.load_or_create(TMP)
+	ok(q.roster.has("frost01") and q.beaten.get("kitchen", []) == ["boss_stove"], "打败过的 Boss 和新怪物存进存档")
+	ok(q.kinds().slice(0, 4) == ["fire01", "poison01", "water01", "elec01"], "初始怪物排在前面")
+	# 落后追赶：新怪物第一次有效出征解锁 2 个
+	var r := {"members": {"frost01": {"battles": 2}, "fire01": {"battles": 2}}, "room1_cleared": true}
+	for k in ["fire01", "poison01", "water01", "elec01"]:
+		for i in 3:
+			var c := q.candidates(k)
+			if c.size(): q.member(k)["unlocked"].append(c[0])
+	var res := q.settle(r, "be")
+	ok(res["frost01"]["unlocks"] == 2, "新怪物落后：一次解锁 2 个")
+	var d := q.to_dict()
+	d["beaten"] = {"kitchen": ["boss_stove"]}
+	d["roster"].erase("frost01")
+	var q2 := Profile.new()
+	q2.from_dict(d)
+	ok(q2.roster.has("frost01"), "读档时按打败过的 Boss 补上入住（数据改过的情况）")

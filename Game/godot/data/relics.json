@@ -1334,6 +1334,450 @@
    ]
   },
   {
+   "id": "r_ice_tray",
+   "name": "冰格",
+   "rarity": "exclusive",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "冻结"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "frost01"
+   },
+   "excludes": [],
+   "icon": "ice",
+   "text": "冻结多持续 1 轮。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "freeze_bonus",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_old_scarf",
+   "name": "旧围巾",
+   "rarity": "exclusive",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "雪身",
+    "火"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "frost01"
+   },
+   "excludes": [],
+   "icon": "sweater",
+   "text": "冰柜雪人不再怕火：火攻打它不再多 1 点。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "snow_scarf",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_ice_skates",
+   "name": "冰刀鞋",
+   "rarity": "exclusive",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "冰锥",
+    "推动"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "frost01"
+   },
+   "excludes": [],
+   "icon": "skate",
+   "text": "冰锥把单位推 2 格（原来 1 格）。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "冰锥",
+     "mod": "push_dist",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_ice_hammer",
+   "name": "冰锤",
+   "rarity": "exclusive",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "碎冰",
+    "冻结"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "frost01"
+   },
+   "excludes": [],
+   "icon": "shatter",
+   "text": "碎冰打冻结的目标再 +1（共 4 点）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "shatter_bonus",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_crayon",
+   "name": "蜡笔",
+   "rarity": "exclusive",
+   "element": [
+    "蜡"
+   ],
+   "keywords": [
+    "蜡墙"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "wax01"
+   },
+   "excludes": [],
+   "icon": "wall",
+   "text": "蜡墙变成 5 格宽（两头各多 1 格）。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "蜡墙",
+     "mod": "widen",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_wax_seal",
+   "name": "火漆印章",
+   "rarity": "exclusive",
+   "element": [
+    "蜡"
+   ],
+   "keywords": [
+    "定身"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "wax01"
+   },
+   "excludes": [],
+   "icon": "wax",
+   "text": "我方打定身的敌人，伤害 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "seal_dmg",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_birthday_candle",
+   "name": "生日蜡烛",
+   "rarity": "exclusive",
+   "element": [
+    "蜡"
+   ],
+   "keywords": [
+    "熔蜡",
+    "火焰"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "wax01"
+   },
+   "excludes": [],
+   "icon": "candle",
+   "text": "熔蜡点着后的火焰多烧 2 轮。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "wax_fire_dur",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "r_tear_bottle",
+   "name": "蜡泪瓶",
+   "rarity": "exclusive",
+   "element": [
+    "蜡"
+   ],
+   "keywords": [
+    "蜡块",
+    "定身"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "wax01"
+   },
+   "excludes": [],
+   "icon": "drip",
+   "text": "烛泪倒下时，全场熔蜡立刻凝成蜡块，相邻的敌人定身 2 轮。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "wax_tears",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_rose_thorn",
+   "name": "玫瑰刺",
+   "rarity": "exclusive",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "荆棘丛",
+    "荆棘"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "grass01"
+   },
+   "excludes": [],
+   "icon": "thorns",
+   "text": "荆棘丛的范围变成 3×3。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "荆棘丛",
+     "mod": "square",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_shower_head",
+   "name": "花洒",
+   "rarity": "exclusive",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "光合",
+    "回血"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "grass01"
+   },
+   "excludes": [],
+   "icon": "droplamp",
+   "text": "光合多回 1 血（每人回 2 血）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "photo_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_morning_glory",
+   "name": "牵牛花",
+   "rarity": "exclusive",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "缠根",
+    "定身"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "grass01"
+   },
+   "excludes": [],
+   "icon": "vine",
+   "text": "缠根的定身多 1 轮。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "entangle_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_seed_bag",
+   "name": "种子袋",
+   "rarity": "exclusive",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "低草",
+    "开局"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {
+    "unit": "grass01"
+   },
+   "excludes": [],
+   "icon": "seed",
+   "text": "每场开始时，种子娃娃周围 8 格的空地长出低草。",
+   "ops": [
+    {
+     "op": "add_trigger",
+     "on": "battle_start",
+     "do": {
+      "ground": "低草",
+      "around": "grass01"
+     }
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_big_pinwheel",
+   "name": "大风车",
+   "rarity": "exclusive",
+   "element": [
+    "风"
+   ],
+   "keywords": [
+    "旋风",
+    "推动"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "wind01"
+   },
+   "excludes": [],
+   "icon": "pinwheel",
+   "text": "旋风把单位推 2 格（原来 1 格）。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "旋风",
+     "mod": "push_dist",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_teru_teru",
+   "name": "晴天娃娃",
+   "rarity": "exclusive",
+   "element": [
+    "风"
+   ],
+   "keywords": [
+    "卷走",
+    "雾"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "wind01"
+   },
+   "excludes": [],
+   "icon": "cloud",
+   "text": "卷走把气体多挪 1 格（共 3 格）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "sweep_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_paper_plane",
+   "name": "纸飞机",
+   "rarity": "exclusive",
+   "element": [
+    "风"
+   ],
+   "keywords": [
+    "回旋",
+    "移动"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "wind01"
+   },
+   "excludes": [],
+   "icon": "arrow",
+   "text": "回旋多走 1 格（共 3 格）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "swirl_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_crayon_star",
+   "name": "蜡笔星星",
+   "rarity": "exclusive",
+   "element": [
+    "风"
+   ],
+   "keywords": [
+    "纸身",
+    "燃烧"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {
+    "unit": "wind01"
+   },
+   "excludes": [],
+   "icon": "star",
+   "text": "纸身的代价没有了：被火攻打中不再多 1 层燃烧。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "paper_star",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
    "id": "r_old_watch",
    "name": "旧怀表",
    "rarity": "event",
@@ -1531,7 +1975,7 @@
   },
   {
    "id": "r_pinwheel",
-   "name": "纸风车",
+   "name": "镇纸",
    "rarity": "common",
    "element": [
     "风"

@@ -74,6 +74,10 @@ func refresh() -> void:
 			_recruit(p)
 			advanced.emit()
 			return
+		if p.get("kind", "") == "levelup":
+			_levelup(p)
+			advanced.emit()
+			return
 		hud.show_relic_reward(p["title"], p["sub"], p["ids"], run.relics, run.team)
 		var id: String = await hud.relic_chosen
 		Expedition.take_pending(run, id)
@@ -193,12 +197,24 @@ func _team() -> void:
 		var tip: String = HUD.HERO_NAME.get(k, k)
 		var sc := int(run.scars.get(k, 0))
 		if sc > 0: tip += "\n伤痕 %d 道：本局最大血量 −%d（商店可以包扎）" % [sc, sc]
+		var lv := Bonds.level(run, k)
+		var nx := Bonds.next_xp(run, k)
+		tip += "\n%d 级 · 经验 %d%s" % [lv, int(run.xp.get(k, 0)), (" / %d" % nx) if nx > 0 else "（满级）"]
+		var bd := Bonds.bond_of(run, k)
+		if not bd.is_empty(): tip += "\n" + Bonds.bond_text(bd)
 		if run.bench.has(k):
 			tip += "\n%s不能上场" % {"next_battle": "下一场", "before_boss": "首领战之前", "room_end": "这个房间里"}.get(run.bench[k], "暂时")
 			p.modulate = Color(1, 1, 1, 0.35)
 		p.tooltip_text = tip
 		team_row.add_child(p)
 		if sc > 0: team_row.add_child(UIKit.label("✕".repeat(sc), 16, Color(1.0, 0.45, 0.45)))
+		if lv > 1: team_row.add_child(UIKit.label("Lv%d" % lv, 15, Color("ffd18a")))
+		if not bd.is_empty():
+			var bdef := Bonds.bond_def(str(bd["type"]))
+			var bi := UIKit.icon(str(bdef.get("icon", "love")), 18, Color(str(bdef.get("color", "ffffff"))))
+			bi.tooltip_text = Bonds.bond_text(bd)
+			bi.mouse_filter = Control.MOUSE_FILTER_STOP
+			team_row.add_child(bi)
 
 # ================================================================ 选门（14 §2.1、§2.2）
 func _doors() -> void:
@@ -462,7 +478,7 @@ func _event() -> void:
 	var col := UIKit.vbox(10)
 	row.add_child(col)
 	var tw := 820 if art else 940
-	var tx := UIKit.label(ev.get("text", ""), 20, Color("e9dfcf"), true)
+	var tx := UIKit.label(RunEvents.fill(run, run.event, ev.get("text", "")), 20, Color("e9dfcf"), true)
 	tx.custom_minimum_size = Vector2(tw, 0)
 	col.add_child(tx)
 	col.add_child(_sep())
@@ -507,13 +523,13 @@ func _event_option(o: Dictionary, w := 940) -> Control:
 	var head := UIKit.hbox(10)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if blue: head.add_child(UIKit.label("◆", 18, Color(0.5, 0.75, 1.0) if ok else Color(0.4, 0.42, 0.5)))
-	head.add_child(UIKit.label(o["text"], 21, (Color(0.75, 0.88, 1.0) if blue else Color("f5e6ca")) if ok else Color(0.5, 0.5, 0.56)))
+	head.add_child(UIKit.label(RunEvents.fill(run, run.event, o["text"]), 21, (Color(0.75, 0.88, 1.0) if blue else Color("f5e6ca")) if ok else Color(0.5, 0.5, 0.56)))
 	var reqs: Array = o.get("requires", [])
 	if reqs.size():
 		var need := "、".join(reqs.map(func(c): return RunEvents.cond_text(c)))
 		head.add_child(UIKit.label("（%s）" % need, 15, Color(0.55, 0.7, 0.95) if ok else Color(0.85, 0.5, 0.5)))
 	h.add_child(head)
-	var pv := UIKit.label(str(o.get("preview", "")), 16, UIKit.TEXT if ok else Color(0.45, 0.45, 0.5), true)
+	var pv := UIKit.label(RunEvents.fill(run, run.event, str(o.get("preview", ""))), 16, UIKit.TEXT if ok else Color(0.45, 0.45, 0.5), true)
 	pv.custom_minimum_size.x = w - 32
 	h.add_child(pv)
 	# 结果写得长时按钮跟着变高（中文按每字 16 像素估行数；自动换行的标签在按钮里量不出高度）
@@ -619,6 +635,23 @@ func _recruit(p: Dictionary) -> void:
 		Expedition.take_pending(run, "")
 		refresh())
 	row.add_child(skip)
+	v.add_child(row)
+
+## 升级（21、14 §5.5）：属性三选一
+func _levelup(p: Dictionary) -> void:
+	var v := _center_col()
+	v.add_child(_title(p.get("title", "升级"), p.get("sub", "")))
+	var row := UIKit.hbox(24, BoxContainer.ALIGNMENT_CENTER)
+	row.add_child(UIKit.portrait(str(p["unit"]), 120))
+	for id in p["ids"]:
+		var sd := Bonds.stat_def(id)
+		var b := UIKit.button("%s\n%s" % [sd.get("name", id), sd.get("text", "")], true)
+		b.custom_minimum_size = Vector2(200, 110)
+		var iid: String = id
+		b.pressed.connect(func():
+			Expedition.take_pending(run, iid)
+			refresh())
+		row.add_child(b)
 	v.add_child(row)
 
 # ================================================================ 商店（14 §5.2）

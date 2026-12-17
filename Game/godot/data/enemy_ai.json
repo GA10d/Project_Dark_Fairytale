@@ -67,7 +67,7 @@
   "snowman": {"tags": ["sniper"], "max": 1},
   "vane": {"tags": [], "clock": {"every": 3, "skill": "转风"}, "phase": {"at": 0.5, "to": "vane2", "name": "暴风雪", "text": "风向鸡从杆子上挣断下来。雪横着刮，屋顶上什么都站不稳"}},
   "vane2": {"tags": [], "skill": "铁喙", "clock": {"every": 2, "skill": "暴风雪"}},
-  "snowking": {"tags": [], "clock": {"every": 3, "skill": "雪崩"}},
+  "snowking": {"tags": [], "clock": {"every": 3, "skill": "塌雪"}},
   "snowball": {"tags": []},
   "blackcat": {"tags": ["finisher"], "clock": {"every": 3, "skill": "炸毛"}}
  }

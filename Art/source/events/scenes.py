@@ -3,6 +3,7 @@
 """
 from kit import *
 from kit import _f
+import math
 
 SCENES = {}
 
@@ -29,6 +30,14 @@ def party(sc, x, y, s=0.6, who=("moth", "hag", "ghost", "rabbit"), gap=110):
 			sc.add(ghost_child(px, py, s))
 		elif w == "rabbit":
 			sc.add(rabbit(px, py, s, True))
+		elif w == "snowman":
+			sc.add(snowman(px, py, s * 0.9))
+		elif w == "candle":
+			sc.add(candle_girl(px, py, s))
+		elif w == "seed":
+			sc.add(seed_doll(px, py, s))
+		elif w == "pinwheel":
+			sc.add(pinwheel_doll(px, py, s * 0.9))
 
 
 # ===================================================================== 通用
@@ -1093,6 +1102,260 @@ def ev_wet_doll(sc=None):
 	sc.fore('<circle cx="468" cy="%d" r="6" fill="#e0d0b0"/><path d="M486 %d l12 12 M498 %d l-12 12" stroke="#e0d0b0" stroke-width="3"/>' % (FLOOR + 100 - 99, FLOOR + 100 - 105, FLOOR + 100 - 105))
 	party(sc, 130, FLOOR + 190, 0.5, ("moth", "rabbit"), 600)
 	return sc
+
+
+# ===================================================================== 策划案 20：新怪物
+@scene
+def ev_freezer_light(sc=None):
+	sc = Scene("kitchen", 201, light=(480, 300), light_r=420, light_col="#dff2ff")
+	sc.p["top"] = "#0a0e16"
+	sc.add_far(fridge(480, FLOOR + 10, 1.25, open_=True, light="#e8f6ff"))
+	sc.beam([(400, FLOOR - 40), (560, FLOOR - 40), (720, FLOOR + 200), (240, FLOOR + 200)], 0.22, "#e6f6ff")
+	# 冰柜最上层：鼓起来的塑料袋里一团雪人的轮廓
+	sc.add(snowman(480, FLOOR - 160, 0.55))
+	sc.fore('<path d="M410 %d q70 -150 140 0z" fill="#e6f6ff" opacity="0.18"/>' % (FLOOR - 160))
+	sc.glow(470, FLOOR - 255, 10, "#8fd8ff", 0.9)
+	sc.glow(492, FLOOR - 255, 10, "#8fd8ff", 0.9)
+	for i in range(30):
+		x, y = sc.rng.uniform(300, 660), sc.rng.uniform(FLOOR - 320, FLOOR + 120)
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#ffffff" opacity="0.6"/>' % (_f(x), _f(y), _f(sc.rng.uniform(1.5, 3.5))))
+	party(sc, 120, FLOOR + 190, 0.48, ("moth", "hag"), 110)
+	return sc
+
+
+@scene
+def ev_frosted_window(sc=None):
+	sc = Scene("any", 202, light=(480, 260), light_r=460, light_col="#d8ecff")
+	sc.wall(window(330, 60, 300, 330, moon=True, sky="#1d2e4a", glow="#d8ecff"))
+	# 霜花：从窗角往里长的枝杈
+	for cx, cy, a0 in ((340, 70, 20), (620, 70, 110), (340, 380, -60), (620, 380, 200)):
+		for k in range(7):
+			a = math.radians(a0 + k * 12 + sc.rng.uniform(-6, 6))
+			L = sc.rng.uniform(60, 140)
+			x2, y2 = cx + math.cos(a) * L, cy + math.sin(a) * L
+			sc.fore('<path d="M%s %s L%s %s" stroke="#eaf6ff" stroke-width="2" opacity="0.7"/>' % (_f(cx), _f(cy), _f(x2), _f(y2)))
+			for j in range(3):
+				t = (j + 1) / 4
+				px, py = cx + (x2 - cx) * t, cy + (y2 - cy) * t
+				sc.fore('<path d="M%s %s l%s %s" stroke="#eaf6ff" stroke-width="1.4" opacity="0.6"/>' % (_f(px), _f(py), _f(math.cos(a + 0.7) * 16), _f(math.sin(a + 0.7) * 16)))
+	# 玻璃上画了一个雪人
+	sc.fore('<g fill="none" stroke="#ffffff" stroke-width="3" opacity="0.75"><circle cx="480" cy="290" r="34"/><circle cx="480" cy="236" r="22"/><path d="M466 212h28l-4 -16h-20z"/></g>')
+	sc.add(bed(140, FLOOR + 40, 0.8))
+	party(sc, 600, FLOOR + 190, 0.48, ("ghost", "rabbit"), 120)
+	return sc
+
+
+@scene
+def ev_half_candle(sc=None):
+	sc = Scene("attic", 203, light=(480, 360), light_r=360, light_col="#ffe2a0")
+	sc.add_far(rafters(203))
+	# 打开的纸箱，里面站着烛泪
+	sc.add(path("M300 %d h360 v-150 h-360z" % (FLOOR + 120)))
+	sc.add(path("M300 %d l-70 -60 h90 l40 60z" % (FLOOR - 30)) + path("M660 %d l70 -50 h-90 l-40 50z" % (FLOOR - 30)))
+	sc.add(candle_girl(480, FLOOR - 30, 0.9))
+	sc.fore('<path d="M400 %d q80 30 160 0" stroke="#f6e2b0" stroke-width="5" fill="none" opacity="0.5"/>' % (FLOOR - 32))
+	sc.glow(470, FLOOR - 185, 8, "#ffb35a", 0.9)
+	sc.glow(490, FLOOR - 185, 8, "#ffb35a", 0.9)
+	sc.glow(480, FLOOR - 120, 160, "#ffe2a0", 0.35)
+	party(sc, 760, FLOOR + 200, 0.46, ("moth", "ghost"), 110)
+	return sc
+
+
+@scene
+def ev_candle_night(sc=None):
+	sc = Scene("any", 204, light=(480, 420), light_r=320, light_col="#ffd27a")
+	sc.p["top"] = "#07060b"; sc.p["bot"] = "#14111c"
+	sc.add_far(wardrobe(170, FLOOR + 10, 0.9))
+	for i, x in enumerate((360, 430, 500, 570)):
+		sc.add(candle(x, FLOOR + 80 - (i % 2) * 10, 1.1))
+		sc.fore(flame(x, FLOOR + 80 - (i % 2) * 10 - 78, 0.9, "#ffcf6a"))
+	for i in range(14):
+		x = sc.rng.uniform(330, 600)
+		sc.fore('<ellipse cx="%s" cy="%s" rx="%s" ry="4" fill="#f4e4c0" opacity="0.5"/>' % (_f(x), _f(FLOOR + 84 + sc.rng.uniform(0, 30)), _f(sc.rng.uniform(6, 16))))
+	sc.glow(465, FLOOR - 10, 230, "#ffb050", 0.85)
+	party(sc, 680, FLOOR + 180, 0.5, ("candle", "rabbit"), 120)
+	return sc
+
+
+# ===================================================================== 羁绊（策划案 21）
+def _cookie(x, y, s=1.0):
+	b = circ(0, 0, 34) + '<circle cx="0" cy="0" r="26" fill="none" stroke="#0b0a10" stroke-width="3" opacity="0.6"/>'
+	for (dx, dy) in ((-12, -8), (10, -12), (4, 10), (-8, 12), (14, 6)):
+		b += '<circle cx="%d" cy="%d" r="3" fill="#0b0a10" opacity="0.6"/>' % (dx, dy)
+	return g(b, x, y, s, extra='fill="#c89a5a"')
+
+
+def _bolt(x, y, s=1.0):
+	return g(path("M0 0 l-30 70 h24 l-26 80 l60 -100 h-26 l30 -50z"), x, y, s, extra='fill="#f0f4ff"')
+
+
+@scene
+def ev_bond_thunder(sc=None):
+	sc = Scene("nursery", 201, light=(360, 200), light_r=460, light_col="#cfe0ff")
+	sc.wall(window(260, 60, 220, 260, moon=False, rain=True, sky="#1d2740"))
+	sc.fore(_bolt(380, 80, 1.0)); sc.glow(370, 160, 160, "#dfe8ff", 0.9)
+	sc.beam([(260, 320), (480, 320), (640, 700), (200, 700)], 0.18, "#cfe0ff")
+	sc.add(bed(640, FLOOR + 90, 1.3))
+	# 一个窝里挤着两只：一床被子底下鼓起两个包
+	sc.add(path("M520 %d c20 -70 70 -90 110 -60 c30 -40 90 -30 110 20 c10 20 10 40 0 50z" % (FLOOR + 40)))
+	sc.fore(eyes(590, FLOOR - 20, 12, 4, "#ffd36a")); sc.fore(eyes(700, FLOOR - 30, 12, 4, "#9cff6a"))
+	sc.glow(640, FLOOR - 20, 90, "#ffcf8a", 0.4)
+	party(sc, 150, FLOOR + 160, 0.5, ("moth", "ghost"), 140)
+	return sc
+
+
+@scene
+def ev_bond_cookie(sc=None):
+	sc = Scene("nursery", 202, light=(480, 300), light_r=420, light_col="#ffd8a0")
+	sc.wall(window(390, 60, 180, 200, moon=True))
+	sc.add(ell(480, FLOOR + 100, 230, 60)); sc.shadow(480, FLOOR + 130, 220)
+	sc.fore(_cookie(480, FLOOR + 50, 1.3)); sc.glow(480, FLOOR + 50, 90, "#ffcf8a", 0.6)
+	sc.fore('<path d="M478 %d l6 14 l-6 10 l8 12" stroke="#0b0a10" stroke-width="3" fill="none"/>' % (FLOOR + 22))
+	sc.add(rabbit(300, FLOOR + 170, 0.75, False)); sc.shadow(300, FLOOR + 170, 50)
+	sc.add(ghost_child(670, FLOOR + 170, 0.85, True)); sc.shadow(670, FLOOR + 170, 50)
+	# 两只手伸向饼干
+	sc.add(path("M330 %d c50 -20 90 -30 120 -40 l4 10 c-30 12 -70 24 -118 44z" % (FLOOR + 70)))
+	sc.add(path("M640 %d c-50 -20 -90 -30 -120 -40 l-4 10 c30 12 70 24 118 44z" % (FLOOR + 66)))
+	return sc
+
+
+@scene
+def ev_bond_lesson(sc=None):
+	sc = Scene("any", 203, light=(300, FLOOR - 70), light_r=360, light_col="#ffe2a8")
+	sc.add(table(300, FLOOR + 80, 0.9, cloth=False))
+	sc.add(lamp(300, FLOOR - 120, 0.9)); sc.glow(300, FLOOR - 120, 140, "#ffe2a8", 0.9)
+	sc.beam([(320, FLOOR - 120), (340, FLOOR - 110), (900, 80), (720, 40)], 0.2, "#ffe2a8")
+	# 墙上的手影：说是吓人的影子，看着像一只兔子
+	sc.wall(g(path("M0 0 c-40 -10 -60 -60 -30 -90 c-6 -50 0 -100 16 -110 c10 20 10 60 4 100 c10 -40 30 -80 46 -84 c6 20 -10 70 -26 96 c30 20 30 70 -10 88z"), 700, 300, 1.4, extra='fill="#000" opacity="0.55"'))
+	sc.add(moth_man(520, FLOOR + 160, 0.55)); sc.fore(moth_eyespots(520, FLOOR + 160, 0.55)); sc.shadow(520, FLOOR + 160, 50)
+	sc.add(ghost_child(640, FLOOR + 170, 0.6)); sc.shadow(640, FLOOR + 170, 40)
+	return sc
+
+
+@scene
+def ev_bond_same_dream(sc=None):
+	sc = Scene("any", 204, light=(480, 260), light_r=380, light_col="#b8c4ff")
+	sc.add(bed(480, FLOOR + 110, 1.4))
+	# 头顶一个梦泡：空荡荡的房子
+	sc.fore('<g fill="none" stroke="#e8ecff" stroke-width="4" opacity="0.8">%s%s%s</g>' % (circ(480, 170, 110), circ(400, 300, 14), circ(380, 330, 8)))
+	sc.fore('<path d="M430 210 v-50 l50 -40 l50 40 v50z M470 210 v-30 h20 v30" fill="none" stroke="#e8ecff" stroke-width="4" opacity="0.8"/>')
+	sc.glow(480, 170, 140, "#b8c4ff", 0.5)
+	sc.add(hag(400, FLOOR + 50, 0.85)); sc.fore(hag_mouths(400, FLOOR + 50, 0.85))
+	sc.add(rabbit(570, FLOOR + 50, 0.85, True))
+	sc.fore(eyes(408, FLOOR - 140, 12, 4, "#e8ecff")); sc.fore(eyes(576, FLOOR - 66, 12, 4, "#e8ecff"))
+	return sc
+
+
+@scene
+def ev_bond_quarrel(sc=None):
+	sc = Scene("nursery", 205, light=(480, FLOOR - 40), light_r=360, light_col="#ffcf8a")
+	sc.wall(window(120, 70, 160, 200, moon=True))
+	sc.add(lamp(480, FLOOR - 40, 0.8)); sc.glow(480, FLOOR - 50, 150, "#ffcf8a", 0.9)
+	# 背对背坐着
+	sc.add(hag(370, FLOOR + 150, 0.6, True)); sc.fore(hag_mouths(370, FLOOR + 150, 0.6, flip=True)); sc.shadow(370, FLOOR + 150, 50)
+	sc.add(ghost_child(600, FLOOR + 160, 0.7)); sc.shadow(600, FLOOR + 160, 40)
+	sc.fore('<text x="290" y="%d" font-family="WenQuanYi Zen Hei" font-size="34" fill="%s" opacity="0.85">哼</text>' % (FLOOR - 40, sc.p["accent"]))
+	sc.fore('<text x="640" y="%d" font-family="WenQuanYi Zen Hei" font-size="34" fill="%s" opacity="0.85">哼</text>' % (FLOOR - 60, sc.p["accent"]))
+	return sc
+
+
+@scene
+def ev_bond_duel(sc=None):
+	sc = Scene("any", 206, light=(480, FLOOR + 40), light_r=420, light_col="#ffd8a0")
+	sc.add(ell(480, FLOOR + 110, 330, 70)); sc.fore('<ellipse cx="480" cy="%d" rx="270" ry="50" fill="none" stroke="%s" stroke-width="4" opacity="0.5"/>' % (FLOOR + 110, sc.p["accent"]))
+	sc.add(rabbit(370, FLOOR + 130, 0.7, False)); sc.shadow(370, FLOOR + 130, 50)
+	sc.add(moth_man(610, FLOOR + 140, 0.5, True)); sc.fore(moth_eyespots(610, FLOOR + 140, 0.5, flip=True)); sc.shadow(610, FLOOR + 140, 50)
+	# 两把塑料尺子交叉
+	sc.fore(g(rr(-80, -8, 160, 16, 3) + ''.join('<rect x="%d" y="-8" width="2" height="8" fill="#0b0a10"/>' % (-70 + i * 14) for i in range(11)), 455, FLOOR - 60, 1.0, rot=-30, extra='fill="#9ad8ff"'))
+	sc.fore(g(rr(-80, -8, 160, 16, 3) + ''.join('<rect x="%d" y="-8" width="2" height="8" fill="#0b0a10"/>' % (-70 + i * 14) for i in range(11)), 525, FLOOR - 60, 1.0, rot=30, extra='fill="#ffd36a"'))
+	sc.glow(490, FLOOR - 60, 60, "#ffffff", 0.5)
+	# 围观的
+	sc.add(teddy(130, FLOOR + 190, 0.5)); sc.add(toy_soldier(830, FLOOR + 190, 0.7, True))
+	sc.add(hag(230, FLOOR + 30, 0.4)); sc.add(ghost_child(760, FLOOR + 30, 0.45, True))
+	return sc
+
+
+@scene
+def ev_sleeping_bean(sc=None):
+	sc = Scene("garden", 205, light=(480, 330), light_r=420, light_col="#e8ffd0")
+	sc.add_far(fence(40, 920, FLOOR - 10, 170))
+	sc.add_far(tree(820, FLOOR + 10, 0.9, bare=False))
+	# 台阶上翻倒的花盆，土撒了一地，豆子抱着膝盖坐在土里
+	sc.add(rr(260, FLOOR + 40, 440, 40, 4) + rr(300, FLOOR, 360, 40, 4))
+	sc.add(path("M330 %d l70 -40 l40 70 l-70 40z" % (FLOOR - 10)))     # 翻倒的花盆
+	sc.add(path("M400 %d q60 -30 160 -6 q40 10 60 6 v20 h-220z" % (FLOOR + 4)))
+	sc.add(seed_doll(520, FLOOR - 10, 0.85))
+	sc.glow(520, FLOOR - 150, 120, "#c8ff8a", 0.35)
+	sc.glow(508, FLOOR - 70, 6, "#fff6dc", 0.9)
+	sc.glow(532, FLOOR - 70, 6, "#fff6dc", 0.9)
+	sc.add(grass(0, 960, FLOOR + 160, 50, sc.rng))
+	party(sc, 120, FLOOR + 200, 0.46, ("ghost", "rabbit"), 110)
+	return sc
+
+
+@scene
+def ev_rained_pot(sc=None):
+	sc = Scene("any", 206, light=(480, 250), light_r=460, light_col="#d8f0ff")
+	sc.wall(window(300, 50, 360, 300, moon=False, sky="#22344a", glow="#d8f0ff"))
+	rain(sc, 300, 660, 50, 350, n=90)
+	# 窗台上一排花盆，冒出了叶子
+	sc.add(rr(260, 350, 440, 18, 4))
+	for i, x in enumerate((330, 430, 530, 630)):
+		sc.add(path("M%s 350l-10 -50h60l-10 50z" % _f(x - 20)))
+		if i != 2:
+			sc.add(plant(x + 10, 300, 0.35 + 0.08 * (i % 2)))
+		else:
+			sc.add(path("M%s 300c-2 -14 2 -24 0 -32h4c2 8 -2 18 0 32z" % _f(x + 8)))
+	for i in range(18):
+		x = sc.rng.uniform(300, 660)
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#cfe9ff" opacity="0.6"/>' % (_f(x), _f(sc.rng.uniform(300, 345)), _f(sc.rng.uniform(1.5, 3))))
+	party(sc, 600, FLOOR + 190, 0.48, ("seed", "hag"), 120)
+	return sc
+
+
+@scene
+def ev_windowsill_pinwheel(sc=None):
+	sc = Scene("nursery", 207, light=(480, 230), light_r=460, light_col="#fff0c8")
+	sc.wall(window(320, 40, 320, 300, moon=True, sky="#24344e", glow="#fff0c8"))
+	sc.add(rr(280, 340, 400, 20, 4))
+	# 窗台上插着的纸风车（叶轮有颜色）
+	cx, cy = 480, 250
+	sc.add(rr(cx - 3, cy, 6, 90, 2))
+	cols = ("#d9574a", "#e8c74a", "#5a8fd6", "#6dbb6a")
+	for k in range(4):
+		a = math.pi / 4 + k * math.pi / 2
+		ca, sa = math.cos(a), math.sin(a)
+		x1, y1 = cx + ca * 70, cy + sa * 70
+		x2, y2 = x1 - sa * 40, y1 + ca * 40
+		sc.fore('<path d="M%s %sL%s %sL%s %sz" fill="%s" opacity="0.85"/>' % (_f(cx), _f(cy), _f(x1), _f(y1), _f(x2), _f(y2), cols[k]))
+	sc.fore('<circle cx="%d" cy="%d" r="7" fill="#c8a24a"/>' % (cx, cy))
+	# 风的线条
+	for i in range(5):
+		y = 120 + i * 40
+		sc.fore('<path d="M%s %s q60 -16 120 0 t120 0" stroke="#ffffff" stroke-width="2" fill="none" opacity="0.3"/>' % (_f(140 + i * 12), _f(y)))
+	sc.add(crib(150, FLOOR + 40, 0.8))
+	party(sc, 600, FLOOR + 190, 0.48, ("rabbit", "moth"), 120)
+	return sc
+
+
+@scene
+def ev_draft(sc=None):
+	sc = Scene("any", 208, light=(480, 300), light_r=420, light_col="#e6eeff")
+	sc.p["top"] = "#0c1018"
+	sc.add_far(door(140, FLOOR + 10, 0.9))
+	sc.add_far(door(820, FLOOR + 10, 0.9))
+	sc.beam([(180, FLOOR - 200), (240, FLOOR - 200), (900, FLOOR + 200), (500, FLOOR + 200)], 0.12, "#e6eeff")
+	# 被风卷起来的纸片
+	for i in range(22):
+		x, y = sc.rng.uniform(220, 880), sc.rng.uniform(FLOOR - 260, FLOOR + 120)
+		r = sc.rng.uniform(-40, 40)
+		sc.fore('<rect x="%s" y="%s" width="%s" height="%s" fill="#efe6d2" opacity="0.75" transform="rotate(%s %s %s)"/>' % (_f(x), _f(y), _f(sc.rng.uniform(10, 24)), _f(sc.rng.uniform(8, 16)), _f(r), _f(x), _f(y)))
+	for i in range(6):
+		y = FLOOR - 220 + i * 50
+		sc.fore('<path d="M%s %s q80 -20 160 0 t160 0 t160 0" stroke="#ffffff" stroke-width="2.4" fill="none" opacity="0.28"/>' % (_f(200 + i * 20), _f(y)))
+	party(sc, 380, FLOOR + 190, 0.48, ("pinwheel", "ghost"), 130)
+	return sc
+
 
 
 # ===================================================================== 屋顶

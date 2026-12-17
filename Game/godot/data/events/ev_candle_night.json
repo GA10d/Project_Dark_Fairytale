@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "id": "ev_candle_night",
+ "title": "停电以后",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "灯一下子全灭了。摸黑找到抽屉里的一把生日蜡烛，点着一根，蜡油滴在手背上，烫得一缩。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把蜡烛分给大家",
+   "preview": "下一场开局：部署区附近 3 格变成熔蜡，敌人一侧 3 格变成熔蜡",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "熔蜡",
+       "n": 3,
+       "where": "near_deploy"
+      },
+      {
+       "op": "ground_add",
+       "ground": "熔蜡",
+       "n": 3,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "用蜡把门缝封上",
+   "preview": "下一场开局：敌人全部定身 2 轮，但我方心力 −1",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "rooted",
+       "n": 2
+      },
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": -1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "【蓝】她不怕黑",
+   "preview": "队伍里有烛泪：得到她的一件专属遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "pool": "exclusive",
+     "unit": "wax01"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "wax01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

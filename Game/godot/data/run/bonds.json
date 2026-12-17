@@ -1,0 +1,31 @@
+{
+ "_doc": "请战、羁绊、局内经验（策划案 21，R15，D89）。数值都是起步值，待试玩。",
+ "volunteer": {
+  "_doc": "每个战斗节点（含首领战）挑人之前掷一次：chance 的概率有 1 只能上场的怪物请战。type 按 weight 在它符合 need 的类型里抽。",
+  "chance": 0.10,
+  "types": {
+   "eager": {"name": "抢着上", "weight": 3, "need": "", "say": "我想上！", "text": "这一场第一次出手以后，还能再出手一次（不能再走）", "extra_acts": 1},
+   "brave": {"name": "鼓起勇气", "weight": 3, "need": "", "say": "让我去！", "text": "开场护盾 +2（打掉就没了）", "shield": 2},
+   "stubborn": {"name": "不服输", "weight": 6, "need": "scarred", "say": "我还能打！", "text": "打赢这一场，它的伤痕全部愈合（本局最大血量恢复）", "heal_scars": true},
+   "vengeful": {"name": "憋着一口气", "weight": 6, "need": "downed_last", "say": "这次换我！", "text": "上一场倒下了：这一场攻击伤害 +1", "dmg_up": 1}
+  }
+ },
+ "bonds": {
+  "_doc": "两只怪物之间的关系，一只最多一个。只有两只同时上场才生效。由事件结成、改变、解除。",
+  "lovers": {"name": "恋人", "icon": "love", "color": "ff8fb1", "text": "同时上场：两只的攻击伤害各 +1", "dmg_up": 1},
+  "rivals": {"name": "仇人", "icon": "rival", "color": "ffb347", "text": "同时上场：同一个回合里，不能攻击对方已经打过的敌人"},
+  "mentor": {"name": "师徒", "icon": "mentor", "color": "9fd3ff", "text": "同时上场：两只里谁亲手击杀，两只各得 %d 经验", "share_xp": 2}
+ },
+ "xp": {
+  "_doc": "沿用 14 §5.5：亲手击杀 +2 给出手的怪物；环境击杀上场的各 +1。thresholds = 升到 2~6 级需要的累计经验。",
+  "hand_kill": 2,
+  "env_kill": 1,
+  "thresholds": [6, 16, 30, 48, 70],
+  "stats": {
+   "_doc": "升级三选一的属性卡（14 §5.5 的'属性'卡）。技能强化 / 升级卡等技能数据加上 boost、upgrade 字段再做。cap = 一局最多加几次",
+   "hp": {"name": "结实", "text": "最大血量 +1", "cap": 2},
+   "move": {"name": "腿长", "text": "移动 +1", "cap": 1},
+   "shield": {"name": "硬壳", "text": "每场开场护盾 +1", "cap": 2}
+  }
+ }
+}

@@ -1,0 +1,76 @@
+{
+ "schema": 1,
+ "id": "ev_rained_pot",
+ "title": "下过雨的花盆",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "窗台上一排花盆，昨晚的雨把土泡得发黑。种下去好久的东西，一夜之间全冒出来了，叶子上还挂着水。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把花盆搬进屋",
+   "preview": "下一场开局：8 格空地长出低草，3 格变成水洼",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "低草",
+       "n": 8,
+       "where": "empty"
+      },
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 3,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "挖开盆底",
+   "preview": "+30 金（盆底压着一卷零花钱）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "【蓝】它想起了自己的花盆",
+   "preview": "队伍里有种子娃娃：得到它的一件专属遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "pool": "exclusive",
+     "unit": "grass01"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "grass01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

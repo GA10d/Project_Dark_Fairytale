@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "安全屋布局（策划案 12 第 1.2、1.5、4.3 节）。格子坐标 [列, 行]，行 0 = 北墙（门、蜡笔画墙在北墙上）。8×8 的地面和战斗第一夜的卧室同一套白模。nests：每只怪物的窝 cell、待机时朝向 face、小动作 fidget 和它碰的道具格 target；没配窝的新怪物按顺序占 free_nest_cells，只播待机。",
+ "_doc": "安全屋布局（策划案 12 第 1.2、1.5、4.3 节）。格子坐标 [列, 行]，行 0 = 北墙（门、蜡笔画墙在北墙上）。8×8 的地面和战斗第一夜的卧室同一套白模。nests：每只怪物的窝 cell、待机时朝向 face、小动作 fidget 和它碰的道具格 target；没配窝的新怪物按顺序占 free_nest_cells，只播待机。新怪物的窝见策划案 20 §3。",
  "size": [8, 8],
  "door_cell": [5, 0],
  "walk_row": 2,
@@ -21,7 +21,11 @@
   {"unit": "fire01", "cell": [2, 1], "face": [3, 2], "fidget": "tap_lamp", "target": [2, 0]},
   {"unit": "poison01", "cell": [1, 2], "face": [2, 3], "fidget": "shush", "target": [5, 0]},
   {"unit": "water01", "cell": [1, 4], "face": [2, 4], "fidget": "catch_drip", "target": [0, 4]},
-  {"unit": "elec01", "cell": [6, 1], "face": [5, 2], "fidget": "radio", "target": [7, 0]}
+  {"unit": "elec01", "cell": [6, 1], "face": [5, 2], "fidget": "radio", "target": [7, 0]},
+  {"unit": "frost01", "cell": [1, 6], "face": [2, 6], "fidget": "shake_snow", "target": [0, 6]},
+  {"unit": "wax01", "cell": [3, 1], "face": [3, 2], "fidget": "drip_wax", "target": [2, 0]},
+  {"unit": "grass01", "cell": [2, 5], "face": [3, 5], "fidget": "sip_drop", "target": [0, 4]},
+  {"unit": "wind01", "cell": [5, 3], "face": [4, 4], "fidget": "spin_dust", "target": [7, 3]}
  ],
  "free_nest_cells": [[4, 3], [5, 4], [3, 4], [6, 3], [3, 2], [5, 2]]
 }

@@ -22,6 +22,12 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--profile="): save_path = a.substr(10)
 	profile = Profile.load_or_create(save_path)
+	for a2 in OS.get_cmdline_user_args():
+		# 开发 / 截图用：--unlock=all 或 --unlock=frost01,wax01 让还没入住的怪物直接入住
+		if a2.begins_with("--unlock="):
+			var want := a2.substr(9).split(",")
+			for k in Profile.locked_pool():
+				if want.has("all") or want.has(k): profile.add_member(k, profile.runs_done, false)
 	if save_path != Profile.SAVE_PATH: RunSave.path = save_path.get_basename() + "_run.json"
 
 func in_run() -> bool:
@@ -92,9 +98,22 @@ func note_battle_end(room_index: int, win: bool, downed: Array) -> void:
 		if run["members"].has(k): run["members"][k]["downs"] += 1
 	if win and room_index == 0: run["room1_cleared"] = true
 
+## 这一局新打败的 Boss 记进局外存档（打败即入住，BE、放弃也保留；策划案 20 §2）。返回新入住的怪物
+func note_bosses() -> Array:
+	var rs := RunState.current
+	if rs == null: return []
+	var out := []
+	for b in rs.beaten:
+		if b.get("noted", false): continue
+		b["noted"] = true
+		out += profile.beat_boss(str(b.get("house", "")), str(b.get("boss", "")))
+	if out.size() or rs.beaten.size(): profile.save()
+	return out
+
 ## 结算并回安全屋。result：clear / be / abandon
 func end_run(result: String) -> void:
 	if in_run():
+		note_bosses()
 		var rs := RunState.current
 		if rs and rs.expedition and rs.rooms.size() > 0 and rs.rooms[0].get("result", "") == "clear": run["room1_cleared"] = true
 		profile.last_result = "win" if result == "clear" else "lose"

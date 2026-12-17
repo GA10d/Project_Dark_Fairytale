@@ -46,6 +46,13 @@ var shop_mods := {"run": {}, "room": {}}   # 事件改商店：room 按房间序
 var shop := {}                 # 当前这家店：{room, slots, refreshes, calm_bought, bandaged}
 var calm_buys := 0             # 本局买过几次安稳度（价格递增）
 var story: Array = []          # 拿到的剧情碎片
+var beaten: Array = []         # 这一局打败的 Boss：[{house, boss, noted}]（新怪物入住，策划案 20 §2）
+# ---- 请战、羁绊、经验（21，Bonds）
+var bonds: Array = []          # 羁绊 [{a, b, type: lovers / rivals / mentor}]，一只最多一个
+var xp := {}                   # 怪物 -> 本局累计经验
+var level := {}                # 怪物 -> 本局等级（没有 = 1）
+var lv_stats := {}             # 怪物 -> 升级选的属性 {hp, move, shield}
+var last_downed: Array = []    # 上一场倒下的怪物（请战"憋着一口气"）
 var meta_info := {}            # 出发时的局外信息：{spare: 名册里没带来的怪物, last_run: win / lose}
 var stats := {"battles": 0, "wins": 0, "downs": 0, "hand_kills": 0, "env_kills": 0, "gold_earned": 0, "calm_lost": 0, "calm_gained": 0}
 

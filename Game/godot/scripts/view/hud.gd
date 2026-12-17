@@ -9,8 +9,8 @@ signal heroes_chosen(kinds: Array)
 signal result_closed(action: String)   # next / retry / clear / be
 signal relic_chosen(id: String)       # 遗物 / 契约三选一；跳过时 id = ""
 
-const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap"}
-const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔"}
+const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap", "frost01": "ice", "wax01": "wax", "grass01": "seed", "wind01": "pinwheel"}
+const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔", "frost01":"冰柜雪人", "wax01":"烛泪", "grass01":"种子娃娃", "wind01":"纸风车"}
 const GOAL_ICON := {"sweep": "skull", "survive": "hourglass", "guard": "globe", "terraform": "grass", "boss": "crown", "destroy": "chrysalis", "assassinate": "move"}
 const GOAL_TEXT := {"sweep": "消灭所有敌人", "survive": "存活 %d 回合", "guard": "守护玻璃球 %d 回合", "terraform": "%d 回合内改造地形", "boss": "击败首领",
 	"destroy": "%d 回合内摧毁目标物", "assassinate": "%d 回合内击杀逃跑者，别让它跑到出口"}
@@ -85,6 +85,7 @@ static func panel_style(alpha := 0.72, radius := 14, border := Color(1, 1, 1, 0.
 	return sb
 
 func _portrait(kind: String, width: int) -> TextureRect:
+	if not kind in ["fire01","poison01","water01","elec01"]: return UIKit.portrait(kind, width)
 	var im := TextureRect.new()
 	var atlas := AtlasTexture.new()
 	atlas.atlas = preload("res://night/guardians.png")
@@ -600,7 +601,11 @@ const BOSS_TRAIT := {"bedbeast": [["burn"], "厚被子：不会燃烧（火伤�
 	"oak2": [["burn"], "湿树皮：不会燃烧（火伤害照吃）"],
 	"oak3": [["fire"], "树干透了：会燃烧"]}
 const IMMUNE := {"fire01": [["fire", "flare"], "免疫火焰和爆炸伤害，自己不会燃烧"], "water01": [["wet"], "免疫水伤害；被点燃会立刻变潮湿"],
-	"elec01": [["zap"], "免疫电伤害"], "poison01": [["poison"], "中毒不扣它的血；毒爆反而回 1 血"]}
+	"elec01": [["zap"], "免疫电伤害"], "poison01": [["poison"], "中毒不扣它的血；毒爆反而回 1 血"],
+	"frost01": [["ice"], "免疫霜和冰刺，不会被冻住；站在冰面上不打滑；怕火（火伤害 +1）"],
+	"wax01": [["wax"], "免疫蜡；火攻不会让它燃烧，反而回 1 血"],
+	"grass01": [["thorns", "grass"], "不受荆棘和草攻的伤害；回合开始站在草上回 1 血"],
+	"wind01": [["pit", "pinwheel"], "会飞，不掉坑；不吃地面效果，不受风攻伤害；怕火（多 1 层燃烧）"]}
 
 ## extra: hidden, blind, intent{icon,dmg,name,effect,target}, incoming, lethal
 func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {}) -> void:
@@ -861,7 +866,8 @@ func _overlay_base(alpha := 0.82) -> Control:
 	return overlay
 
 ## 选 3 只出战（pool = 这一局带来的队伍；loadouts = 每只的配装，空 = 全部技能）
-func show_select(level_title: String, goal_icon_name: String, goal_txt: String, preselect: Array, pool: Array = [], loadouts := {}) -> void:
+## extras（一局里，21）：{volunteer: {kind, type}, bonds: [{a, b, type}], levels: {kind: 等级}}
+func show_select(level_title: String, goal_icon_name: String, goal_txt: String, preselect: Array, pool: Array = [], loadouts := {}, extras := {}) -> void:
 	if pool.is_empty(): pool = HERO_NAME.keys()
 	var need := mini(3, pool.size())
 	var o := _overlay_base(1.)
@@ -905,6 +911,12 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 		b.add_theme_stylebox_override("pressed", _round_style(Color(0.12, 0.1, 0.14, 0.95), Color.WHITE, 22))
 		var d: Dictionary = Data.unit_def(k)
 		b.tooltip_text = str(d.get("role", ""))
+		var vol: Dictionary = extras.get("volunteer", {})
+		var my_bond := {}
+		for bd in extras.get("bonds", []):
+			if bd["a"] == k or bd["b"] == k: my_bond = bd
+		if not my_bond.is_empty(): b.tooltip_text += "\n" + Bonds.bond_text(my_bond)
+		if vol.get("kind", "") == k: b.tooltip_text += "\n" + Bonds.vol_text(vol)
 		var cv := VBoxContainer.new()
 		cv.alignment = BoxContainer.ALIGNMENT_CENTER
 		cv.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -920,14 +932,22 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 		var nl := _label(HERO_NAME[k], 23, Color("f5e6ca"))
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		seal.add_child(nl)
+		if not my_bond.is_empty():
+			var bdef := Bonds.bond_def(str(my_bond["type"]))
+			seal.add_child(_icon(str(bdef.get("icon", "love")), 18, Color(str(bdef.get("color", "ffffff")))))
 		var stats := HBoxContainer.new()
 		stats.alignment = BoxContainer.ALIGNMENT_CENTER
 		stats.add_theme_constant_override("separation", 4)
 		stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		for i in int(d.get("hp", 3)): stats.add_child(_icon("hp", 13, Color("50d8bd")))
+		# 一局里：伤痕、升级改过的血量上限和移动（21）
+		var hm: Dictionary = extras.get("hero_mods", {}).get(k, {})
+		var hp_n := maxi(1, int(d.get("hp", 3)) + int(hm.get("max_hp", 0)))
+		for i in hp_n: stats.add_child(_icon("hp", 13, Color("50d8bd")))
 		stats.add_child(_label("  ", 10))
 		stats.add_child(_icon("move", 18, Color(0.8, 0.85, 1)))
-		stats.add_child(_label(str(int(d.get("move", 3))), 18))
+		stats.add_child(_label(str(int(d.get("move", 3)) + int(hm.get("move", 0))), 18))
+		var lv := int(extras.get("levels", {}).get(k, 1))
+		if lv > 1: stats.add_child(_label("  Lv%d" % lv, 17, Color("ffd18a")))
 		cv.add_child(stats)
 		var lo: Array = loadouts.get(k, [])
 		if not lo.is_empty():
@@ -954,8 +974,39 @@ func show_select(level_title: String, goal_icon_name: String, goal_txt: String, 
 		pick.position = Vector2(210,22)
 		pick.add_child(_icon("act",19,Color("ffd18a")))
 		b.add_child(pick)
+		if vol.get("kind", "") == k:
+			# 请战气泡（21）：卡片左上角冒出来
+			var bub := PanelContainer.new()
+			bub.name = "Volunteer"
+			bub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bub.add_theme_stylebox_override("panel", _round_style(Color("fff3d6"), Color("e8a33c"), 16))
+			bub.position = Vector2(-14, -26)
+			var bh := HBoxContainer.new()
+			bh.add_theme_constant_override("separation", 6)
+			bh.add_child(_icon("volunteer", 20, Color("b8621b")))
+			bh.add_child(_label(str(Bonds.vol_def(str(vol["type"])).get("say", "我想上！")), 18, Color("5a2d0c")))
+			bub.add_child(bh)
+			b.add_child(bub)
 		cards[k] = b
 		row.add_child(b)
+	# 请战、羁绊的说明（21）
+	var notes := []
+	var vol0: Dictionary = extras.get("volunteer", {})
+	if not vol0.is_empty() and pool.has(vol0["kind"]):
+		var vd := Bonds.vol_def(str(vol0["type"]))
+		notes.append(["volunteer", Color("ffcf7a"), "%s请战（%s）：选它上场，%s" % [HERO_NAME.get(vol0["kind"], vol0["kind"]), vd.get("name", ""), vd.get("text", "")]])
+	for bd in extras.get("bonds", []):
+		if pool.has(bd["a"]) and pool.has(bd["b"]):
+			var bdef := Bonds.bond_def(str(bd["type"]))
+			notes.append([str(bdef.get("icon", "love")), Color(str(bdef.get("color", "ffffff"))), Bonds.bond_text(bd)])
+	for n in notes:
+		var nr := HBoxContainer.new()
+		nr.alignment = BoxContainer.ALIGNMENT_CENTER
+		nr.add_theme_constant_override("separation", 8)
+		nr.add_child(_icon(n[0], 20, n[1]))
+		nr.add_child(_label(n[2], 17, Color("e6dccb")))
+		v.add_child(nr)
+	if notes.size(): v.add_theme_constant_override("separation", 14)
 	go.text = "进入房间    ›"
 	go.add_theme_font_size_override("font_size", 22)
 	go.custom_minimum_size = Vector2(200, 70)
