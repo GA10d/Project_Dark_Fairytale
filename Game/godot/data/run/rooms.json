@@ -16,7 +16,7 @@
    "boss": {"id": "boss_drain", "name": "排水口里的东西", "kind": "drainer", "hp": 2, "map": "boss_bathroom"}},
   {"id": "kitchen", "name": "厨房", "element": "火", "element2": "雾", "color": "ff8a3c", "icon": "fire", "mvp": true,
    "line": "大人做饭的地方，孩子不许进",
-   "enemies": ["crawler", "oilcan", "roller", "kettle", "bellows", "spitter", "lamplighter"],
+   "enemies": ["crawler", "oilcan", "kettle", "roller", "bellows", "spitter", "lamplighter"],
    "mods": ["dry", "stingy", "lullaby", "seep", "echo"],
    "elite_affixes": ["ember", "greasy", "steamy"],
    "boss": {"id": "boss_stove", "name": "灶台上的老妈子", "kind": "cook", "hp": 2, "map": "boss_kitchen"}},
