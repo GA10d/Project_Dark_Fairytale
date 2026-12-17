@@ -9,9 +9,11 @@ const ELEM_COL := {
 	"puffball": Color(0.85, 0.95, 0.55), "windup": Color(0.95, 0.75, 0.35), "moldbear": Color(0.55, 0.8, 0.35),
 	"bubbler": Color(0.6, 0.85, 1.0), "sparker": Color(1.0, 0.9, 0.35), "soapbug": Color(1.0, 0.75, 0.85),
 	"bedbeast": Color(1.0, 0.84, 0.42), "drainer": Color(0.45, 0.88, 1.0),
+	"oilcan": Color(0.95, 0.66, 0.24), "kettle": Color(1.0, 0.58, 0.32), "bellows": Color(1.0, 0.48, 0.14), "cook": Color(1.0, 0.32, 0.16),
 }
 const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85, "cocoon": 0.95,
-	"puffball": 0.95, "windup": 1.05, "moldbear": 0.9, "bubbler": 1.0, "sparker": 0.5, "soapbug": 0.6, "bedbeast": 0.6, "drainer": 0.75}
+	"puffball": 0.95, "windup": 1.05, "moldbear": 0.9, "bubbler": 1.0, "sparker": 0.5, "soapbug": 0.6, "bedbeast": 0.6, "drainer": 0.75,
+	"oilcan": 0.6, "kettle": 0.55, "bellows": 0.68, "cook": 1.45}
 
 var uid := 0
 var kind := ""
@@ -50,7 +52,7 @@ func setup(u, camera: Camera3D) -> void:
 	rank = "boss" if u.boss else ("flee" if u.flee else ("elite" if u.elite else ""))
 	affix = u.affix; clock = u.clock
 	if rank != "": model.scale = Vector3.ONE * (1.4 if rank == "boss" else 1.12)
-	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Seeds", "Stem", "Core", "Orbit", "Spark", "EyeL", "EyeR", "Hat", "Leg_1","Leg_2","Leg_3","Leg_4","Leg_5","Leg_6","Leg_7","Leg_8"]:
+	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Seeds", "Stem", "Core", "Orbit", "Spark", "EyeL", "EyeR", "Hat", "Spout", "Drip", "Steam", "Lid", "Nozzle", "Apron", "Ladle", "Pot", "Leg_1","Leg_2","Leg_3","Leg_4","Leg_5","Leg_6","Leg_7","Leg_8"]:
 		var n := Models.part(model, p)
 		if n: rest[p] = n.transform
 	flash_mat = StandardMaterial3D.new()
@@ -198,6 +200,35 @@ func _process(delta: float) -> void:
 				hr.transform = rest["Tentacles"] * Transform3D(Basis.from_euler(Vector3(sin(t * 0.9) * 0.05, t * 0.15, sin(t * 0.7) * 0.05)), Vector3.ZERO)
 				hr.scale = Vector3(1.0, 1.0 + 0.06 * sin(t * 1.3), 1.0)
 			_sway("Head", Vector3(0, sin(t * 0.5) * 0.4, 0))
+		"oilcan":
+			_breathe(b, 0.025)
+			_sway("Spout", Vector3(0.08 + sin(t * 2.6) * 0.1, sin(t * 0.7) * 0.35, sin(t * 1.3) * 0.05))
+			var dr := Models.part(model, "Drip")
+			if dr: dr.scale = Vector3.ONE * (0.4 + 0.8 * fmod(t, 1.9) / 1.9)
+		"kettle":
+			var rat := 1.0 if fmod(t, 2.6) < 0.8 else 0.0   # 一阵一阵地顶盖子
+			var lid := Models.part(model, "Lid")
+			if lid and rest.has("Lid"):
+				lid.transform = rest["Lid"] * Transform3D(Basis.from_euler(Vector3(sin(t * 31.0) * 0.07, 0.0, cos(t * 27.0) * 0.07) * rat), Vector3(0.0, abs(sin(t * 29.0)) * 0.014 * rat, 0.0))
+			var st := Models.part(model, "Steam")
+			if st: st.scale = Vector3.ONE * (0.75 + 0.15 * sin(t * 3.0) + 0.35 * rat)
+			_breathe(b, 0.015)
+		"bellows":
+			var sq := 0.5 + 0.5 * sin(t * 1.8)   # 0 = 张开，1 = 压扁
+			if b: b.scale = Vector3(1.0 - 0.18 * sq, 1.0 + 0.02 * sq, 1.0)
+			_sway("LegL", Vector3(0, 0, -0.08 * sq))
+			_sway("LegR", Vector3(0, 0, 0.08 * sq))
+			var nz := Models.part(model, "Nozzle")
+			if nz and rest.has("Nozzle"): nz.transform = rest["Nozzle"].scaled_local(Vector3.ONE * (1.0 + 0.12 * sq))
+		"cook":
+			if b and rest.has("Body"):
+				b.transform = rest["Body"] * Transform3D(Basis.from_euler(Vector3(sin(t * 0.6) * 0.03, sin(t * 0.35) * 0.06, sin(t * 0.8) * 0.035)), Vector3.ZERO)
+			_sway("Head", Vector3(sin(t * 0.5) * 0.08, sin(t * 0.3) * 0.3, sin(t * 0.7) * 0.07))
+			_sway("ArmL", Vector3(sin(t * 0.8) * 0.06, 0, sin(t * 0.6) * 0.03))
+			_sway("ArmR", Vector3(sin(t * 0.8 + 1.5) * 0.06, 0, -sin(t * 0.6) * 0.03))
+			_sway("Ladle", Vector3(sin(t * 1.1) * 0.1, 0, 0))
+			_sway("Pot", Vector3(sin(t * 0.9 + 0.5) * 0.12, 0, sin(t * 0.7) * 0.05))
+			_sway("Apron", Vector3(sin(t * 0.9) * 0.02, 0, 0))
 		"cocoon":
 			var sac := Models.part(model, "Sac")
 			if sac: sac.rotation.z = sin(t * 2.3) * 0.06 + sin(t * 7.1) * 0.015
@@ -239,13 +270,13 @@ func walk(points: Array, step_time := 0.17) -> void:
 			var p := a.lerp(b, k)
 			var step := sin(k * PI)
 			var stride := step * (-1. if i%2==0 else 1.)
-			p.y = step * (.023 if kind in ["crawler","spitter","poison01","water01","sparker","soapbug","bubbler"] else .046)
+			p.y = step * (.023 if kind in ["crawler","spitter","poison01","water01","sparker","soapbug","bubbler","cook"] else .046)
 			match kind:
 				"crawler","spitter","sparker":
 					for leg in (8 if kind=="spitter" else 6):
 						var gait := stride * (-1. if leg%2==0 else 1.)
 						_sway("Leg_%d"%(leg+1),Vector3(0,gait*.21,gait*.14))
-				"fire01","lamplighter","elec01","windup","moldbear":
+				"fire01","lamplighter","elec01","windup","moldbear","oilcan","kettle":
 					_sway("LegL",Vector3(stride*.41,0.,0.))
 					_sway("LegR",Vector3(-stride*.41,0.,0.))
 					_sway("Cloak",Vector3(step*.13,stride*.09,0.))
@@ -259,8 +290,19 @@ func walk(points: Array, step_time := 0.17) -> void:
 					_sway("Stem",Vector3(stride*.18,0.,0.))
 				"poison01":
 					_sway("Head",Vector3(step*.042,stride*.085,0.))
+				"bellows":
+					_sway("LegL",Vector3(stride*.22,0.,-step*.06))
+					_sway("LegR",Vector3(-stride*.22,0.,step*.06))
+					var bb := Models.part(model, "Body")
+					if bb: bb.scale = Vector3(1.0 - step * .15, 1.0, 1.0)
+				"cook":
+					_sway("Body",Vector3(step*.05,0.,stride*.05))
+					_sway("ArmL",Vector3(-stride*.18,0.,0.))
+					_sway("ArmR",Vector3(stride*.18,0.,0.))
+					_sway("Pot",Vector3(stride*.2,0.,0.))
+					_sway("Apron",Vector3(step*.08,0.,0.))
 			global_position = p, 0.0, 1.0, step_time)
-		Audio.sfx("step_heavy" if kind in ["poison01", "roller"] else "step_light", -10.0, 0.15)
+		Audio.sfx("step_heavy" if kind in ["poison01", "roller", "cook"] else "step_light", -10.0, 0.15)
 		await tw.finished
 	busy = false
 
