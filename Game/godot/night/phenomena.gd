@@ -1,6 +1,6 @@
 extends RefCounted
 # All spell graphics are transient children. They never own rules or input.
-static func campfire(parent: Node3D) -> void:
+static func campfire(parent: Node3D, tint := []) -> void:
 	var geometry := SurfaceTool.new()
 	geometry.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var sections := [Vector3(0,0,.14),Vector3(-.028,.19,.24),Vector3(.036,.45,.13),Vector3(-.064,.71,.067),Vector3(.064,1.,0)]
@@ -23,6 +23,10 @@ static func campfire(parent: Node3D) -> void:
 		var shader := ShaderMaterial.new()
 		shader.shader = preload("res://night/cinder.gdshader")
 		shader.set_shader_parameter("offset",2.31*i)
+		if tint.size() == 3:
+			shader.set_shader_parameter("tip",tint[0])
+			shader.set_shader_parameter("body",tint[1])
+			shader.set_shader_parameter("core",tint[2])
 		flame.material_override = shader
 		flame.rotation.y = 2.38*i
 		flame.position = Vector3(cos(i*1.047),0.,sin(i*1.047))*(.0 if i==6 else .186)

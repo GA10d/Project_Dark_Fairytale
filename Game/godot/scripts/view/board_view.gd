@@ -93,6 +93,9 @@ func _make_ground(gname: String, c: Vector2i) -> Node3D:
 		"毒雾": return _fog(Color(0.58, 0.69, 0.15, 0.34), Color(0.4, 0.8, 0.2))
 		"乌云": return _cloud()
 		"荆棘": return _thorns()
+		"火炉": return _stove()
+		"灶火": return _stove_fire()
+	if Rules.terrain(gname).get("unquenchable", false): return _stove_fire()
 	# 地形批次 A（P4-B）：白模。方向变体（水流→、玩具轨道↑……）按本体画，箭头读规则表的 conveyor
 	var dv = Rules.terrain(gname).get("conveyor", [0, 1])
 	var dir := Vector2i(int(dv[0]), int(dv[1]))
@@ -301,6 +304,65 @@ func _fire() -> Node3D:
 	if fire_sounds < 4:
 		fire_sounds += 1
 		Audio.loop_sfx("fire_loop", n, -14.0)
+		n.tree_exiting.connect(func(): fire_sounds -= 1)
+	return n
+
+## 火炉（厨房）：嵌在地上的铸铁灶面，四个炉圈烧得发红，热气往上冒
+func _stove() -> Node3D:
+	var n := Node3D.new()
+	var iron := _mat(Color(0.07, 0.065, 0.07), 0.45, 0.6)
+	var rim := _mat(Color(0.16, 0.14, 0.14), 0.4, 0.7)
+	n.add_child(_box(Vector3(0.94, 0.06, 0.94), Vector3(0, 0.03, 0), iron))
+	for k in 4:
+		var e := 0.47 * (1 if k < 2 else -1)
+		n.add_child(_box(Vector3(0.96, 0.075, 0.03) if k % 2 == 0 else Vector3(0.03, 0.075, 0.96), Vector3(0, 0.035, e) if k % 2 == 0 else Vector3(e, 0.035, 0), rim))
+	var heat := FX.glow_mat(Color(1.0, 0.32, 0.06), 2.8)
+	for k in 4:
+		var c := Vector3(0.22 * (1 if k % 2 else -1), 0.062, 0.22 * (1 if k < 2 else -1))
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new(); tm.inner_radius = 0.1; tm.outer_radius = 0.15; tm.rings = 16; tm.ring_segments = 6
+		ring.mesh = tm; ring.material_override = rim; ring.position = c
+		n.add_child(ring)
+		var glow := MeshInstance3D.new()
+		var cm := CylinderMesh.new(); cm.top_radius = 0.1; cm.bottom_radius = 0.1; cm.height = 0.01; cm.radial_segments = 14
+		glow.mesh = cm; glow.material_override = heat; glow.position = c + Vector3(0, 0.002, 0)
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(glow)
+		for b in 3:
+			var bar := _box(Vector3(0.26, 0.02, 0.025), c + Vector3(0, 0.012, 0), rim, b * PI / 3)
+			n.add_child(bar)
+	n.add_child(FX.embers(6, Vector3(0.3, 0.05, 0.3)))
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.42, 0.14); l.light_energy = 0.6; l.omni_range = 1.6
+	l.position.y = 0.3
+	n.add_child(l)
+	return n
+
+## 灶火（厨房）：火炉生出来的火，扑不灭。和普通火焰分开：蓝色的根、白金色的芯、铸铁炉圈，光不怎么晃
+func _stove_fire() -> Node3D:
+	var n := Node3D.new()
+	var rim := _mat(Color(0.12, 0.1, 0.1), 0.4, 0.7)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new(); tm.inner_radius = 0.3; tm.outer_radius = 0.38; tm.rings = 20; tm.ring_segments = 6
+	ring.mesh = tm; ring.material_override = rim; ring.position.y = 0.02
+	n.add_child(ring)
+	for b in 4:
+		n.add_child(_box(Vector3(0.68, 0.03, 0.04), Vector3(0, 0.03, 0), rim, b * PI / 4))
+	var flames := Node3D.new()
+	Atmosphere.campfire(flames, [Vector3(0.08, 0.3, 1.6), Vector3(0.5, 0.9, 1.9), Vector3(1.6, 1.3, 0.55)])
+	flames.scale = Vector3(1.05, 1.3, 1.05)
+	n.add_child(flames)
+	n.add_child(FX.embers(22, Vector3(0.35, 0.05, 0.35), Color(0.6, 0.85, 1.0)))
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.55, 0.75, 1.0); l.light_energy = 1.3; l.omni_range = 2.6
+	l.position.y = 0.7
+	n.add_child(l)
+	var tw := l.create_tween().set_loops()
+	for i in 4:
+		tw.tween_property(l, "light_energy", randf_range(1.15, 1.4), randf_range(0.2, 0.4))
+	if fire_sounds < 4:
+		fire_sounds += 1
+		Audio.loop_sfx("fire_loop", n, -12.0)
 		n.tree_exiting.connect(func(): fire_sounds -= 1)
 	return n
 
