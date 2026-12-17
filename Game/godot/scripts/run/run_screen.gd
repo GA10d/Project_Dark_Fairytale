@@ -50,7 +50,7 @@ func _ready() -> void:
 	add_child(pause_menu)
 	pause_menu.shade.theme = UIKit.theme()
 	pause_menu.home_requested.connect(func(): Meta.abandon_run())
-	Audio.start_music()
+	Audio.play_place("corridor")
 	Audio.set_intensity(0)
 	if run == null or not run.expedition:
 		Meta.go_home.call_deferred()
