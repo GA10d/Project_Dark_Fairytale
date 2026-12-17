@@ -180,8 +180,10 @@ static func party_elems(party: Array) -> Array:
 	return out
 
 ## 能不能进这一次的候选：没拿过、满足前置、不和已有的互斥
-static func eligible(id: String, owned: Array, party: Array) -> bool:
+## run：这一局（长夜奖励遗物看出发时的最高通关等级，32 §4）；不给用 RunState.current
+static func eligible(id: String, owned: Array, party: Array, run: RunState = null) -> bool:
 	if owned.has(id): return false
+	if not Ascension.relic_open(id, run if run != null else RunState.current): return false
 	var d := def(id)
 	var req: Dictionary = d.get("requires", {})
 	if req.has("unit") and not party.has(req["unit"]): return false
@@ -238,7 +240,7 @@ static func offer(run: RunState, room: int, party: Array, slots: Array, theme :=
 		var pool := []
 		if slot == "special":
 			for rar in ["exclusive", "resonance"]:
-				pool = all_ids().filter(func(id): return def(id)["rarity"] == rar and eligible(id, run.relics, party) and not out.has(id))
+				pool = all_ids().filter(func(id): return def(id)["rarity"] == rar and eligible(id, run.relics, party, run) and not out.has(id))
 				if pool.size(): break
 		if pool.is_empty():
 			var bonus := 3 * maxi(0, run.no_legend - 2)
@@ -249,11 +251,11 @@ static func offer(run: RunState, room: int, party: Array, slots: Array, theme :=
 			if slot == "theme" and theme != "":
 				for rar in order:
 					pool = all_ids().filter(func(id): return def(id)["rarity"] == rar and elems(id).has(theme) \
-						and eligible(id, run.relics, party) and not out.has(id))
+						and eligible(id, run.relics, party, run) and not out.has(id))
 					if pool.size(): break
 			if pool.is_empty():
 				for rar in order:
-					pool = all_ids().filter(func(id): return def(id)["rarity"] == rar and eligible(id, run.relics, party) and not out.has(id) \
+					pool = all_ids().filter(func(id): return def(id)["rarity"] == rar and eligible(id, run.relics, party, run) and not out.has(id) \
 						and _elem_ok(id, out))
 					if pool.size(): break
 		pool.sort()
@@ -261,7 +263,7 @@ static func offer(run: RunState, room: int, party: Array, slots: Array, theme :=
 		if id != "": out.append(id)
 	# 房间 1、2：至少 1 件和队伍元素无关（不过早锁死 build）
 	if room <= 2 and out.size() >= 2 and out.all(func(id): return _related(id, party_el)):
-		var pool := all_ids().filter(func(id): return def(id)["rarity"] in GENERAL and eligible(id, run.relics, party) \
+		var pool := all_ids().filter(func(id): return def(id)["rarity"] in GENERAL and eligible(id, run.relics, party, run) \
 			and not out.has(id) and not _related(id, party_el) and not (at_least_rare and def(id)["rarity"] == "common"))
 		pool.sort()
 		var id := _pick(rng, pool, pool.map(func(x): return weight(x, run, party)))
@@ -274,7 +276,7 @@ static func offer(run: RunState, room: int, party: Array, slots: Array, theme :=
 ## 故障房（26 §6）：遗物三选一 / 商店的第一格换成故障遗物；故障房的 Boss 之后（下一个节点就出房间）三格都换
 static func _glitch_slots(run: RunState, out: Array, rng: RandomNumberGenerator) -> void:
 	if not Glitch.in_room(run) or out.is_empty(): return
-	var pool := all_ids().filter(func(id): return def(id)["rarity"] == "glitch" and eligible(id, run.relics, run.team) and not out.has(id))
+	var pool := all_ids().filter(func(id): return def(id)["rarity"] == "glitch" and eligible(id, run.relics, run.team, run) and not out.has(id))
 	pool.sort()
 	var n := out.size() if Expedition.node_type(run) == "boss" else 1
 	for i in mini(n, out.size()):

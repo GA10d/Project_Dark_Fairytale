@@ -305,7 +305,7 @@ static func _relic(run: RunState, e: Dictionary, pick: String, lines: Array, key
 	elif e.get("pool", "") == "exclusive":
 		var unit: String = pick if str(e.get("unit", "")) == "$picked" else str(e.get("unit", ""))
 		var pool := Relics.all_ids().filter(func(id): return Relics.def(id)["rarity"] == "exclusive" \
-			and Relics.def(id).get("requires", {}).get("unit", "") == unit and Relics.eligible(id, run.relics, run.team))
+			and Relics.def(id).get("requires", {}).get("unit", "") == unit and Relics.eligible(id, run.relics, run.team, run))
 		pool.sort()
 		ids = pool.slice(0, n)
 		if ids.is_empty(): ids = _draw_relics(run, "rare", [], n, key)
@@ -327,7 +327,7 @@ static func _draw_relics(run: RunState, tier: String, tags: Array, n: int, key: 
 	var tries := [[tiers, tags], [tiers, []], [Relics.GENERAL, tags], [Relics.GENERAL, []]]
 	for t in tries:
 		var pool := Relics.all_ids().filter(func(id): return t[0].has(Relics.def(id).get("rarity", "")) \
-			and Relics.eligible(id, run.relics, run.team) and (t[1].is_empty() or t[1].any(func(tg): return relic_has_tag(id, tg))))
+			and Relics.eligible(id, run.relics, run.team, run) and (t[1].is_empty() or t[1].any(func(tg): return relic_has_tag(id, tg))))
 		if pool.is_empty(): continue
 		pool.sort()
 		var out := []

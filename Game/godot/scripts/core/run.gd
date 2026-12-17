@@ -19,6 +19,7 @@ var expedition := false
 var layout := "A0"
 var team: Array = []           # 这一局带来的怪物（出发顺序）
 var first_run := false         # 账号第一局（教学例外，14 §1.3）
+var ascension := 0             # 长夜等级（通关后的进阶难度，32）；0 = 普通
 var calm := 5
 var calm_base_max := 7
 var phase := "doors"           # doors / cards / node / event / shop / end
