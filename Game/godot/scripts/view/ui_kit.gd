@@ -455,7 +455,7 @@ static func deal(nodes: Array, step := 0.08, dur := 0.42) -> void:
 		n.rotation_degrees = rot + (7.0 if i % 2 == 0 else -7.0)
 		var tw := n.create_tween()
 		tw.tween_interval(step * i)
-		tw.tween_callback(func(): Audio.sfx("ui_hover", -14.0, 0.08))
+		tw.tween_callback(func(): Audio.sfx("card_deal", -8.0, 0.1))
 		tw.set_parallel(true)
 		tw.tween_property(n, "modulate:a", 1.0, dur * 0.6)
 		tw.tween_property(n, "scale", Vector2.ONE, dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

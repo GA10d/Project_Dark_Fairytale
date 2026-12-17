@@ -978,6 +978,26 @@ def cotton_burst():
     return room(st, 0.22, 0.9)
 
 
+# ----------------------------------------------------------------- 剪纸夜灯界面（策划案 36）
+def coin():
+    """商店买下：两三枚硬币叮当落进罐子"""
+    b = np.zeros((secs(0.7), 2))
+    for k, (f, t) in enumerate([(2630, 0.0), (3120, 0.07), (2890, 0.16)]):
+        m = secs(0.45)
+        y = (sine(f, m) + 0.6 * sine(f * 2.76, m) + 0.35 * sine(f * 5.4, m)) * exp_env(m, 0.09) * 0.4
+        y += bp(noise(m), 4000, 11000) * exp_env(m, 0.004) * 0.5
+        add(b, pan(y, -0.25 + 0.25 * k), secs(t))
+    return room(b, 0.2, 0.7)
+
+
+def card_deal():
+    """一张纸卡落下：短促的纸声 + 一点点轻拍"""
+    n = secs(0.16)
+    y = bp(noise(n), 1800, 7000) * seg_env(n, [(0, 0), (0.008, 1), (0.05, 0.35), (0.16, 0)]) * 0.7
+    y += lp(noise(n), 400) * exp_env(n, 0.01) * 0.5
+    return room(y, 0.1, 0.35)
+
+
 SFX = ["ui_click", "ui_hover", "ui_confirm", "ui_cancel", "ui_deny", "intent_tick", "step_light", "step_heavy",
        "whoosh", "hit_light", "hit_heavy", "push_collide", "death", "spawn", "heartbeat",
        "fire_ignite", "fire_loop", "fire_burst", "explosion", "burn_tick",
@@ -990,7 +1010,7 @@ SFX = ["ui_click", "ui_hover", "ui_confirm", "ui_cancel", "ui_deny", "intent_tic
        # 新加的放在最后：前面音效的随机种子（5000 + 序号）不变
        "heal", "frost_hit", "freeze", "thaw", "ice_slide", "wax_splat", "wax_harden", "grass_rustle", "vine_whip", "grow",
        "wind_gust", "pinwheel", "bubble_pop", "bubble_trap", "train_chug", "oil_splat", "steam_hiss", "ui_page", "tip_chime",
-       "tooth_tink", "floor_crack", "needle_stitch", "cotton_burst"]
+       "tooth_tink", "floor_crack", "needle_stitch", "cotton_burst", "coin", "card_deal"]
 SFX_LOOPS = {"fire_loop", "storm_loop"}
 
 

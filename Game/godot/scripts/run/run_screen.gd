@@ -1002,7 +1002,7 @@ func _shop() -> void:
 
 ## 右上角的纸条：平时是店主的一句话，悬停货物 / 服务时换成说明
 func _shop_say(title := "", sub := "", body := "", col := UIKit.BRASS) -> void:
-	if shop_detail == null: return
+	if not is_instance_valid(shop_detail) or not shop_detail.is_inside_tree(): return
 	UIKit.clear(shop_detail)
 	var v := UIKit.vbox(6)
 	shop_detail.add_child(v)
