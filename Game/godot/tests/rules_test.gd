@@ -2812,7 +2812,7 @@ func test_doll01_stuff_tinder_mend_link_puppet() -> void:
 	ok(b.hp < 9, "傀儡：攻击打在另一个敌人身上")
 	Rules._rule_cache.clear()
 
-# ---------------------------------------------------------------- 地下室（策划案 26）
+# ---------------------------------------------------------------- 地下室（策划案 27）
 func test_basement_enemies_from_config() -> void:
 	for kind in ["slug", "leakpipe", "freezer", "furnace", "icebox", "washer", "washer2"]:
 		var nm := EnemyAI.skill_of(kind)

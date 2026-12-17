@@ -1,0 +1,78 @@
+{
+ "schema": 2,
+ "id": "boss_glitch",
+ "room": "",
+ "room_type": "glitch",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "boss_final_v3_最终版(2).tscn",
+ "sub": "一个还没起名字的东西。它没有自己的技能，所以它用你们的。",
+ "music_base": 3,
+ "map": [
+  "S......S",
+  "........",
+  ".~....g.",
+  "...##...",
+  "........",
+  ".,....%.",
+  "........",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {},
+ "boss_target_add": -1
+}

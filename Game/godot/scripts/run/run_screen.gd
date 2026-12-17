@@ -281,6 +281,24 @@ func _door_card(d: Dictionary, i: int) -> Control:
 	var nm := UIKit.label(rd["name"], 34, Color("f5e6ca"))
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cv.add_child(nm)
+	if d.get("glitch", false) or d["type"] == "glitch":
+		# 故障门（26 §2）：洋红的框，名字时不时变成乱码闪一下
+		b.add_theme_stylebox_override("normal", UIKit.box(Color(0.04, 0.0, 0.05, 0.95), Color(1, 0, 1), 4, 2))
+		b.add_theme_stylebox_override("hover", UIKit.box(Color(0.07, 0.0, 0.09, 0.98), Color(0, 1, 1), 4, 3))
+		nm.add_theme_color_override("font_color", Color(1.0, 0.35, 1.0))
+		var sub := UIKit.label(str(rd.get("sub", "")), 16, Color(0.0, 1.0, 1.0))
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cv.add_child(sub)
+		var real: String = rd["name"]
+		var tw := nm.create_tween().set_loops()
+		tw.tween_interval(1.3)
+		tw.tween_callback(func(): nm.text = "▓▒░" + real.substr(1) + "█"; nm.add_theme_color_override("font_color", Color(0.0, 1.0, 1.0)))
+		tw.tween_interval(0.08)
+		tw.tween_callback(func(): nm.text = real; nm.add_theme_color_override("font_color", Color(1.0, 0.35, 1.0)))
+		tw.tween_interval(0.5)
+		tw.tween_callback(func(): nm.text = "unfinished_room.tscn")
+		tw.tween_interval(0.06)
+		tw.tween_callback(func(): nm.text = real)
 	var el := UIKit.hbox(8, BoxContainer.ALIGNMENT_CENTER)
 	el.add_child(UIKit.icon(rd.get("icon", "act"), 22, c))
 	el.add_child(UIKit.label("主元素：%s" % rd.get("element", ""), 18, c))
@@ -480,7 +498,7 @@ func _go_battle() -> void:
 func _event() -> void:
 	var ev := RunEvents.def(run.event)
 	var v := _center_col()
-	v.add_child(_title(ev.get("title", "事件"), ""))
+	v.add_child(_title(RunEvents.fill(run, run.event, ev.get("title", "事件")), ""))
 	var p := UIKit.panel(0.92, Color(0.85, 0.7, 0.45, 0.45))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.custom_minimum_size = Vector2(980, 0)
