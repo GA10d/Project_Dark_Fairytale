@@ -25,6 +25,7 @@ var asc_top := -1          # 长夜（32）：通关过的最高等级；-1 = �
 var asc_pick := 0          # 上次出征选的长夜等级（第 ③ 步的默认）
 var asc_best := {}         # 怪物 -> 带着它通关过的最高长夜等级（"贴纸"，32 §4）
 var nights := 0           # 渐进解锁（34）：算出征的局数（打完、梦碎、打完第 1 个房间再放弃）
+var recent := {}          # 最近见过的地图和事件（D108）：{maps: {房子: [最近一次到访见过的 {地图: 打的目标}…]}, events: [[上一局的事件]…]}，Expedition.note_recent 写
 var path := SAVE_PATH
 
 # ---------------------------------------------------------------- 静态：技能池
@@ -125,7 +126,7 @@ func save() -> void:
 
 func to_dict() -> Dictionary:
 	return {"schema": SCHEMA, "roster": roster.duplicate(true), "last_team": last_team.duplicate(), "runs_done": runs_done, "last_result": last_result, "beaten": beaten.duplicate(true), "tips_seen": tips_seen.duplicate(), "coach_done": coach_done,
-		"asc_top": asc_top, "asc_pick": asc_pick, "asc_best": asc_best.duplicate(), "nights": nights}
+		"asc_top": asc_top, "asc_pick": asc_pick, "asc_best": asc_best.duplicate(), "nights": nights, "recent": recent.duplicate(true)}
 
 func from_dict(d: Dictionary) -> void:
 	roster = {}
@@ -154,6 +155,7 @@ func from_dict(d: Dictionary) -> void:
 	for k in ab: asc_best[str(k)] = int(ab[k])
 	# 渐进解锁（34）：老存档没有 nights、又打过局 = 已经见过所有东西，直接全开
 	nights = int(d["nights"]) if d.has("nights") else (Progression.full_nights() if runs_done > 0 else 0)
+	recent = d.get("recent", {}) if d.get("recent", {}) is Dictionary else {}
 	check_unlocks()
 
 ## 设置里"重新看一遍"：提示卡和第一场引导都再来一次

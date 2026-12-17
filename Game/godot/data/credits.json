@@ -1,7 +1,7 @@
 {
-  "_doc": "标题画面和制作人员页（策划案 23 §1、§7）。title 是游戏名：正式名还没定，改这里即可。",
-  "title": "暗黑童话",
-  "subtitle": "PROJECT  DARK  FAIRYTALE",
+  "_doc": "标题画面和制作人员页（策划案 23 §1、§7）。title 是游戏名（2026-12-17 定名：天亮以前 / Before the Light），改这里即可。",
+  "title": "天亮以前",
+  "subtitle": "BEFORE  THE  LIGHT",
   "tagline": "孩子睡着以后，守着他的怪物们出门了",
   "version": "开发版",
   "sections": [

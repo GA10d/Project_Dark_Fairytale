@@ -56,7 +56,7 @@ func _ready() -> void:
 	column.offset_right = 760
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	root.add_child(column)
-	var title := UIKit.label(str(data.get("title", "暗黑童话")), 84, Color("f3cf95"))
+	var title := UIKit.label(str(data.get("title", "天亮以前")), 84, Color("f3cf95"))
 	title.add_theme_constant_override("outline_size", 6)
 	title.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.02, 0.9))
 	title.add_theme_color_override("font_shadow_color", Color(0.9, 0.45, 0.15, 0.35))

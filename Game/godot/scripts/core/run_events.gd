@@ -154,6 +154,10 @@ static func weight(run: RunState, id: String) -> float:
 	var w := float(e.get("weight", 1))
 	if e.get("rooms", []).has(rt): w *= 2.0
 	w *= float(e.get("room_weight", {}).get(rt, 1))
+	# 最近几局遇到过（14 §4.1，D108）：variety.json event_seen，按局先后取，几局都有就相乘；没有局外记录 = 不管
+	var evs: Array = run.meta_info.get("recent", {}).get("events", [])
+	for i in evs.size():
+		if Array(evs[i]).has(id): w *= Expedition._vcfg("event_seen", i)
 	return w
 
 ## 这个事件节点的事件（种子 event/{房间序号}）；池子空了返回 ""

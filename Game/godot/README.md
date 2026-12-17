@@ -1,4 +1,6 @@
-# Project Dark Fairytale — Godot Demo
+# 天亮以前 · Before the Light — Godot 项目
+
+（仓库名 Project_Dark_Fairytale 是定名前的工作名。）
 
 当前运行血月美术版。制作与替换说明见 [美术交付](../../Art/README.md)，运行资源见 [房间与元素](night/README.md)。下方模型和图标命令对应初版白模工具。
 
