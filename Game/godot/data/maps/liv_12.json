@@ -1,0 +1,100 @@
+{
+ "schema": 2,
+ "id": "liv_12",
+ "room": "",
+ "room_type": "living",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "茶几上的玻璃球",
+ "sub": "玻璃球放在茶几上，插线板的电线绕过来，一直拖到你们脚边。",
+ "music_base": 1,
+ "formation": "center",
+ "map": [
+  "##.S..##",
+  "#p.....#",
+  "Sw.....S",
+  "#w.PPP..",
+  "..wPGP..",
+  "...PPP..",
+  "#......#",
+  "##.S..##"
+ ],
+ "goals": [
+  {
+   "type": "guard",
+   "rounds": 5
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    0
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    7
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "guard",
+ "rounds": 5,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}
