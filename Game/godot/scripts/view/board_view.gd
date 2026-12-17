@@ -14,12 +14,20 @@ var fire_sounds := 0
 var labels := {}      # layer -> Array[Node3D]
 ## 战斗可读性（棋盘提亮、格线、舞台光，见 stage.gd _readable）。安全屋关掉
 var readable := true
+## 地形底座的参数（data/scenery.json readability.terrain，按房子合并好）；空 = 不画
+var base_style := {}
+const BASE_PATTERN := {"none": 0, "dots": 1, "streaks": 2, "cross": 3, "stripes": 4, "waves": 5, "lines": 6}
 
 func setup(state: GState) -> void:
 	s = state
 	for c in get_children(): c.queue_free()
 	terrain.clear(); props.clear(); marks.clear(); mark_pool.clear(); labels.clear()
 	fire_sounds = 0
+	base_style = {}
+	if readable:
+		var r: Dictionary = preload("res://night/stage.gd").readability(s.room_type)
+		var tb = r.get("terrain", {})
+		if r.get("on", true) and tb is Dictionary and tb.get("on", true): base_style = tb
 	_build_tiles()
 	for c in s.props: _add_prop(c, s.props[c])
 	for c in s.ground: set_ground(c, s.ground[c], false)
@@ -59,13 +67,21 @@ func set_ground(c: Vector2i, gname: String, animate := true) -> void:
 			old.queue_free()
 			_shore(c)
 		else:
+			var ob := old.get_node_or_null("Base")
+			if ob: ob.visible = false      # 底座马上换成新地形的，不跟着旧模型慢慢收
 			_retire(old, animate)
-	if gname == "": return
+	if gname == "":
+		_link_bases(c)
+		return
 	var n := _make_ground(gname, c)
-	if n == null: return
+	var base := _make_base(gname)
+	if n == null and base == null: return
+	if n == null: n = Node3D.new()      # 没有模型的地形（毒冰……）至少有底座
+	if base: n.add_child(base)
 	n.position = cell_pos(c)
 	add_child(n)
 	terrain[c] = n
+	_link_bases(c)
 	if n.has_meta("pool"):
 		_shore(c)
 		if animate: ripple(c)
@@ -74,6 +90,61 @@ func set_ground(c: Vector2i, gname: String, animate := true) -> void:
 		n.scale = Vector3(0.2, 0.2, 0.2)
 		var tw := n.create_tween()
 		tw.tween_property(n, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## 地形底座：地板上垫一块这种地形自己颜色的底（Into the Breach / Fire Emblem 式：先看颜色就知道是什么地），
+## 颜色、花纹都在 data/scenery.json readability.terrain。后院的地板本来就是草坪，光靠草叶分不清低草高草
+func _base_look(gname: String) -> Dictionary:
+	if base_style.is_empty() or gname == "": return {}
+	var key := Rules.base_name(gname)
+	var types: Dictionary = base_style.get("types", {})
+	if types.has(key): return types[key]
+	if types.has(gname): return types[gname]
+	var ui: Dictionary = Rules.terrain(gname).get("ui", {})
+	if ui.has("col"):
+		var cc: Array = ui["col"]
+		return {"col": Color(float(cc[0]), float(cc[1]), float(cc[2])).to_html(false), "pattern": "none"}
+	return {}
+
+func _make_base(gname: String) -> MeshInstance3D:
+	var look := _base_look(gname)
+	if look.is_empty(): return null
+	var col := Color(str(look.get("col", "ffffff")))
+	var edge_col := col.lerp(Color.WHITE, float(base_style.get("lighten_edge", 0.3)))
+	if look.has("edge_col"): edge_col = Color(str(look["edge_col"]))
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new(); pm.size = Vector2(TILE, TILE)
+	mi.mesh = pm
+	var m := FX.smat("terrain_base", {"col": col, "edge_col": edge_col,
+		"fill": float(look.get("fill", base_style.get("fill", 0.3))), "edge": float(look.get("edge", base_style.get("edge", 0.85))),
+		"edge_width": float(base_style.get("edge_width", 0.08)), "inset": float(base_style.get("inset", 0.86)),
+		"corner": float(base_style.get("corner", 0.22)), "pattern": int(BASE_PATTERN.get(str(look.get("pattern", "none")), 0)),
+		"pattern_alpha": float(look.get("pattern_alpha", base_style.get("pattern_alpha", 0.32))),
+		"pattern_scale": float(base_style.get("pattern_scale", 5.0))})
+	m.render_priority = -2      # 先画底座，再画水面、脚下圈、移动范围
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position.y = 0.004
+	mi.name = "Base"
+	mi.set_meta("key", Rules.base_name(gname))
+	return mi
+
+func _base_key(c: Vector2i) -> String:
+	var n: Node3D = terrain.get(c)
+	if n == null: return ""
+	var b := n.get_node_or_null("Base")
+	return str(b.get_meta("key", "")) if b else ""
+
+## 同种地形连成一片：底座伸到格线外接上邻格，只描一圈外框（和 _shore 一样，每次改地形把周围 9 格重算）
+func _link_bases(center: Vector2i) -> void:
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			var c := center + Vector2i(i, j)
+			var key := _base_key(c)
+			if key == "": continue
+			var mat := (terrain[c].get_node("Base") as MeshInstance3D).material_override as ShaderMaterial
+			var same := func(d: Vector2i) -> float: return 1.0 if _base_key(c + d) == key else 0.0
+			mat.set_shader_parameter("sides", Vector4(same.call(Vector2i(0, -1)), same.call(Vector2i(1, 0)), same.call(Vector2i(0, 1)), same.call(Vector2i(-1, 0))))
+			mat.set_shader_parameter("corners", Vector4(same.call(Vector2i(1, -1)), same.call(Vector2i(1, 1)), same.call(Vector2i(-1, 1)), same.call(Vector2i(-1, -1))))
 
 func _retire(n: Node3D, animate: bool) -> void:
 	if not animate:
