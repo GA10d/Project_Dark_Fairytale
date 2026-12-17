@@ -1,0 +1,64 @@
+{
+ "schema": 2,
+ "id": "fr_1a",
+ "room": "",
+ "room_type": "master",
+ "kind": "battle",
+ "script": "first_run",
+ "_note": "账号第一局的写死关卡（策划案 36）：只在第一局的固定流程里出现，不进随机池",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 0,
+ "title": "妈妈的床边",
+ "sub": "地上有几摊水。电顺着水走：把它们引到一起，一下打一串。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  "..~~....",
+  "..~~..%.",
+  ".#....%.",
+  "......#.",
+  ".%......",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "fixed",
+ "nightmare_ok": false,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    2,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    2
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    2
+   ]
+  }
+ ],
+ "waves": {},
+ "target_count": {
+  "1": 3,
+  "2": 3,
+  "3": 3,
+  "4": 3
+ }
+}

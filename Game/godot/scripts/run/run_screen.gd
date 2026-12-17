@@ -104,6 +104,7 @@ func _onboard() -> void:
 		"cards": TipLayer.tip("cards")
 		"event": TipLayer.tip("event")
 		"shop": TipLayer.tip("shop")
+	if run.phase == "cards" and run.room_index >= 1 and not Expedition.script_room(run).is_empty(): TipLayer.tip("wall")     # 第一局写死的第 2 个房间（36）：敌人用元素反应打你们
 	if not run.scars.is_empty(): TipLayer.tip("scar")
 	if run.bonds.size(): TipLayer.tip("bond")
 
@@ -311,7 +312,7 @@ func _door_card(d: Dictionary, i: int) -> Control:
 	el.add_child(UIKit.icon(rd.get("icon", "act"), 22, c))
 	el.add_child(UIKit.label("主元素：%s" % rd.get("element", ""), 18, c))
 	cv.add_child(el)
-	var line := UIKit.label("“%s”" % rd.get("line", ""), 16, UIKit.DIM, true)
+	var line := UIKit.label("“%s”" % d.get("line", rd.get("line", "")), 16, UIKit.DIM, true)     # 第一局写死的门（36）有自己的话
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cv.add_child(line)
 	cv.add_child(_sep())

@@ -44,13 +44,14 @@ func run() -> void:
 	home.ui.close_modal(false)
 	home.ui.depart.emit(team, lo)
 	await tree.scene_changed
-	# 出发 → 梦的走廊（14）：第一次 2 扇门
+	# 出发 → 梦的走廊（14）：第一次的门（第一局写死的流程 1 扇）
 	var cor = tree.current_scene
 	await tree.process_frame
 	var run := RunState.current
 	if not check(Meta.in_run() and run.expedition and run.phase == "doors", "出发后进走廊选门"): return
 	var calm0 := Expedition.calm_start({"houses_beaten": Meta.profile.houses_beaten()})
-	if not check(run.door_offer.size() == 2 and run.calm == calm0 and run.gold == 30, "第一次 2 扇门，开局安稳度（%d），30 金" % calm0): return
+	var doors0 := 1 if not Expedition.script_room(run, 0).is_empty() else 2      # 第一局写死的流程（36）只开 1 扇门
+	if not check(run.door_offer.size() == doors0 and run.calm == calm0 and run.gold == 30, "第一次 %d 扇门，开局安稳度（%d），30 金" % [doors0, calm0]): return
 	if not check(run.first_run, "账号第一局"): return
 	Expedition.choose_door(run, 0)
 	cor.refresh()

@@ -627,6 +627,7 @@ func kill(u) -> void:
 		if u.burn > 0: s.bump("burning_kills")
 	elif u.side == "hero":
 		s.bump("hero_downs")
+		if s.phase == "player": s.bump("hero_downs_self")     # 我方回合倒下的（多半是自己人的连锁、爆炸误伤），调难度时分开看
 	ev.append({"t": "death", "uid": u.uid, "kind": u.kind, "side": u.side, "cell": u.pos})
 	# 死亡效果（units.json / 词缀的 on_death，15 §6）：毒囊死后原地变毒池
 	var od: Dictionary = unit_rule(u).get("on_death", {})
