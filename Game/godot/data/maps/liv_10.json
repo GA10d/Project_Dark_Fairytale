@@ -1,0 +1,122 @@
+{
+ "schema": 2,
+ "id": "liv_10",
+ "room": "",
+ "room_type": "living",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "茶几底下",
+ "sub": "电视底下拖着电线。电从这台进、那台出：一对电视之间是通的。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  "........",
+  ".T....p.",
+  ".w....w.",
+  ".www.ww.",
+  ".....T..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "terraform",
+   "rounds": 5,
+   "mode": "clear",
+   "ground": [
+    "电线"
+   ],
+   "label": "把地上的电线烧断"
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    0,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "terraform",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    7,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "devices": {
+  "1,2": {
+   "face": [
+    0,
+    -1
+   ]
+  },
+  "5,5": {
+   "face": [
+    0,
+    -1
+   ],
+   "drift": [
+    1,
+    0
+   ]
+  }
+ }
+}

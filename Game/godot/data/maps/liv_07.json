@@ -1,0 +1,99 @@
+{
+ "schema": 2,
+ "id": "liv_07",
+ "room": "",
+ "room_type": "living",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "扫地机器人的跑道",
+ "sub": "地上全是绕成一团的电线，扫地机器人在缝里来回冲。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  "........",
+  ".ww..ww.",
+  "..w..w..",
+  ".#.ww.#.",
+  "........",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    0,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    7,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

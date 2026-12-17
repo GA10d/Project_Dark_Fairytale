@@ -549,6 +549,8 @@ static func auto_terrain(ground: String) -> Dictionary:
 		var arrow: String = {Vector2i(0, -1): "↑", Vector2i(1, 0): "→", Vector2i(0, 1): "↓", Vector2i(-1, 0): "←"}.get(Vector2i(int(dv[0]), int(dv[1])), "")
 		rows.append([[[ui.get("icon", "flow"), col], arrow], "推送：回合结束时把上面的单位往箭头方向推 1 格（不接力）"])
 	if "conductor" in pr: rows.append([[["zap", C_ELEC], "⇄"], "导电"])
+	if "flammable" in pr and "conductor" in pr: rows.append([[["fire", C_FIRE], "→", ["self", col]], "可燃：火烧过去就烧断了"])
+	if "mains" in td.get("scene", []): rows.append([[["zap", C_ELEC], "%d" % Rules.param("mains_dmg"), "⇄"], "通着电：每轮结束往连着的电线、水、潮湿的单位放 %d 点电" % Rules.param("mains_dmg")])
 	for row in td.get("enter", []):
 		if row.has("damage"): rows.append([[mv, ["hp", C_BAD], "-%d" % Rules.param(str(row["damage"])) if row["damage"] is String else "-%d" % int(row["damage"])], "进入时受伤"])
 		elif row.get("set", {}).get("wet", false): rows.append([[mv, ["wet", C_WATER]], "进入：变潮湿，扑灭身上的燃烧"])

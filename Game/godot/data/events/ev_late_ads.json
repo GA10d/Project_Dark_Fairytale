@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "id": "ev_late_ads",
+ "title": "半夜的电视购物",
+ "rooms": [
+  "living"
+ ],
+ "room_weight": {},
+ "tags": [
+  "shop"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "购物频道还在放：一口转个不停的锅，一个笑得很大的人，屏幕下面一行字一直在滚：现在订购，马上送到。",
+ "options": [
+  {
+   "id": "A",
+   "text": "打电话订购",
+   "preview": "−30 金；得到 1 件遗物（稀有，三选一）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -30
+    },
+    {
+     "op": "relic",
+     "tier": "rare",
+     "choices": 3
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 30
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "回拨那个号码",
+   "preview": "+40 金；下一场开局多 1 只本房间的精英",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 40
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start",
+       "elite": true
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "换台",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

@@ -1001,6 +1001,7 @@ func conductor_net(c: Vector2i) -> Array:
 	return net
 
 var spare_side := ""   # 避雷针：这一次放电不伤这个阵营
+var spare_relic := "r_lightning_rod"   # 那时候亮哪件遗物（绝缘胶带借用同一个口子）
 var wind_dir := Vector2i.ZERO   # 风攻的方向（吹走气体用）：结算风攻的人先设好
 
 func elec_at(c: Vector2i, dmg: int) -> void:
@@ -1029,7 +1030,7 @@ func elec_at(c: Vector2i, dmg: int) -> void:
 				continue
 			if dmg > 0 and u.side == spare_side:
 				ev.append({"t": "immune", "uid": u.uid, "kind": "电"})
-				relic_ev("r_lightning_rod", x)
+				relic_ev(spare_relic, x)
 				continue
 			if dmg > 0 and fuse and u.side == "hero":
 				ev.append({"t": "immune", "uid": u.uid, "kind": "电"})
@@ -1042,7 +1043,11 @@ func elec_at(c: Vector2i, dmg: int) -> void:
 			var wm := prm("wet_elec_mult") if u.wet else 1
 			if wm > 1 and u.side == "hero" and prm("hero_wet_guard") > 0:
 				wm = 1; relic_ev("r_tape", u.pos)       # 电工胶带：潮湿的我方被电不翻倍
-			var d := (dmg + atk_bonus(actor, u, dmg)) * wm
+			var bonus := 0
+			if dmg > 0 and actor != null and actor.side == "hero" and u.side == "enemy" and s.g(x) == "电线" and prm("wire_bonus") > 0:
+				bonus = prm("wire_bonus")      # 延长线（客厅）：我方放的电打到站在电线上的敌人 +1
+				relic_ev("r_extension_cord", x)
+			var d := (dmg + bonus + atk_bonus(actor, u, dmg)) * wm
 			if u.wet and dmg > 0: react("潮湿翻倍", x)
 			if u.poison > 0 and dmg > 0 and prm("poison_elec_bonus") > 0:
 				d += prm("poison_elec_bonus")      # 神经毒
@@ -1093,10 +1098,22 @@ func tv_at_front(a: Vector2i, b: Vector2i):
 ## 钻进电视、那边出不来：普通单位直接没了；精英、首领、目标物被吐回来，受 fall_big_dmg
 func _tv_jam(u, tv, ex: Vector2i) -> void:
 	ev.append({"t": "tv_jam", "uid": u.uid, "cell": tv.pos, "exit": ex, "tv": tv.uid, "out": tv.link})
-	if u.elite or u.boss or u.side == "target":
-		damage(u, prm("fall_big_dmg"), "撞击")
+	var crush: bool = u.side == "enemy" and prm("tv_crush") > 0     # 万能遥控器：敌方精英也卡没了，首领受双倍
+	if crush: relic_ev("r_universal_remote", tv.pos)
+	if u.boss or u.side == "target" or (u.elite and not crush):
+		damage(u, prm("fall_big_dmg") * (2 if crush and u.boss else 1), "撞击")
 		return
 	kill(u)
+
+## 刚钻过电视出来：雪花屏电一下敌人，旧录像带给我方 1 点护盾
+func _tv_out(u) -> void:
+	if not u.alive: return
+	if u.side == "enemy" and prm("tv_zap") > 0:
+		relic_ev("r_static_snow", u.pos)
+		damage(u, prm("tv_zap"), "电")
+	elif u.side == "hero" and prm("tv_shield") > 0:
+		u.shield += prm("tv_shield")
+		relic_ev("r_old_tape", u.pos)
 
 ## 一条射线（直线攻击、宣告的直线）：从 from 往 d 走 rng 步，钻过电视。
 ## 返回 {cell: 打中的单位格 / 最后一格空地（没有 = from），dir: 最后的方向，steps: 走了几步，hit: 有没有打中单位，legs: [[起点, 终点], ...]}
@@ -1120,15 +1137,15 @@ func ray(from: Vector2i, d: Vector2i, rng: int) -> Dictionary:
 			continue
 		if s.blocked(c):
 			legs.append([leg0, last])
-			return {"cell": last, "dir": d, "steps": steps, "hit": false, "legs": legs}
+			return {"cell": last, "dir": d, "steps": steps, "hops": hops, "hit": false, "legs": legs}
 		steps += 1
 		if o != null:
 			legs.append([leg0, c])
-			return {"cell": c, "dir": d, "steps": steps, "hit": true, "legs": legs}
+			return {"cell": c, "dir": d, "steps": steps, "hops": hops, "hit": true, "legs": legs}
 		last = c
 		c += d
 	legs.append([leg0, last])
-	return {"cell": last, "dir": d, "steps": steps, "hit": false, "legs": legs}
+	return {"cell": last, "dir": d, "steps": steps, "hops": hops, "hit": false, "legs": legs}
 
 ## 有没有电视（没有就走老的结算，结果和以前完全一样）
 func has_tv() -> bool:
@@ -1144,6 +1161,9 @@ func device_phase() -> void:
 		match o.kind:
 			"tv":
 				if o.drift == Vector2i.ZERO: continue
+				if prm("tv_still") > 0:
+					relic_ev("r_tv_cabinet", o.pos)     # 电视柜：电视不自己挪
+					continue
 				var to: Vector2i = o.pos + o.drift
 				if not _device_can(to):
 					o.drift = -o.drift
@@ -1178,7 +1198,11 @@ func _fan_blow(o) -> void:
 		if victim.side == "hero" and prm("fan_guard") > 0:
 			relic_ev("r_mute_button", victim.pos)
 			return
-		push(victim, d, 1)
+		var n := 1
+		if victim.side == "enemy" and prm("fan_push") > 0:
+			n += prm("fan_push")      # 大号扇叶：敌人被吹得更远（撞上东西照样撞）
+			relic_ev("r_big_blades", victim.pos)
+		push(victim, d, n)
 
 ## 落地扇吹得到的格子：从扇子前面一格起，直到撞上挡路的东西（单位不挡风，推的是第一个）
 func _fan_cells(o) -> Array:
@@ -1286,6 +1310,8 @@ func push(u, dir: Vector2i, dist := 1) -> void:
 		if warp != null:
 			dir = tv_mate(warp).facing
 			ev.append({"t": "teleport", "uid": u.uid, "from": from, "to": to, "tv": warp.uid, "out": warp.link})
+			_tv_out(u)
+			if not u.alive: return
 		else:
 			ev.append({"t": "push", "uid": u.uid, "from": from, "to": to, "dir": dir})
 		moved = true
@@ -1408,6 +1434,7 @@ func walk(u, path: Array) -> void:
 	u.pos = path[-1]
 	# 路上钻过雪花电视（客厅）：路径在这里断开，分成几段走，中间是一次传送
 	var segs := [[from]]
+	var tv_outs := 0
 	for c in path:
 		if manhattan(c, segs[-1][-1]) > 1: segs.append([c])
 		else: segs[-1].append(c)
@@ -1416,12 +1443,15 @@ func walk(u, path: Array) -> void:
 		if i > 0:
 			var tv = tv_at_front(segs[i - 1][-1], sg[0])
 			ev.append({"t": "teleport", "uid": u.uid, "from": segs[i - 1][-1], "to": sg[0], "tv": tv.uid if tv != null else -1, "out": tv.link if tv != null else -1})
+			if tv != null: tv_outs += 1
 		if sg.size() > 1: ev.append({"t": "move", "uid": u.uid, "path": sg})
 	var last: Array = segs[-1]
 	if last.size() > 1: u.facing = dominant(last[-1] - last[-2])
 	elif segs.size() > 1:
 		var tv = tv_at_front(segs[-2][-1], last[0])
 		if tv != null: u.facing = tv_mate(tv).facing
+	for k in tv_outs: _tv_out(u)
+	if not u.alive: return
 	enter(u, u.pos)
 
 ## BFS 可走范围：友军可穿过，敌人挡路，不能停在有人的格子
@@ -2884,7 +2914,8 @@ func execute_intent(e) -> Array:
 			_intent_hit(e, sk, c, el, false)
 			if EnemyAI.intent_shape(sk) == "hook" and t != null and t.alive and t.side != "target":
 				# 钩：把打中的单位拉到自己面前（逐格推动，路上照常结算地形；钻过电视的就顺着原路拉回来）
-				var dist := (int(ry["steps"]) if ry.get("legs", []).size() > 1 and t.pos == c else manhattan(t.pos, e.pos)) - 1
+				# 钻过电视：拉的格数 = 中间能站的格子数（进电视那一下直接到出口，不单算）
+				var dist := (int(ry["steps"]) - int(ry["hops"]) if ry.get("legs", []).size() > 1 and t.pos == c else manhattan(t.pos, e.pos)) - 1
 				if dist > 0: push(t, -d, dist)
 			else: _intent_push(e, sk, t, d)
 			_intent_root(sk, t)
@@ -3124,10 +3155,11 @@ func scene_phase() -> Array:
 	var strips: Array = s.ground.keys().filter(func(c): return gscene(s.g(c), "mains"))
 	strips.sort()
 	for c in strips:
-		if prm("mains_guard") > 0: spare_side = "hero"
+		if prm("mains_guard") > 0:
+			spare_side = "hero"; spare_relic = "r_insulating_tape"    # 绝缘胶带：插线板的电不伤我方
 		ev.append({"t": "mains", "cell": c})
 		elec_at(c, prm("mains_dmg"))
-		spare_side = ""
+		spare_side = ""; spare_relic = "r_lightning_rod"
 	for u in s.units:
 		if not u.alive: continue
 		var rows: Array = _skirt_rows(u, s.g(u.pos), s.tdef(s.g(u.pos)).get("stand", []))

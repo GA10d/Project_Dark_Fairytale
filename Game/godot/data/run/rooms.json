@@ -67,6 +67,16 @@
      "ending": {"sub": "红绿灯黑了。路口一辆车也没有，孩子牵着怪物们的手，慢慢走过斑马线，走回家。天亮了"}},
     {"id": "boss_streetman", "name": "路灯下等车的人", "kind": "streetman", "hp": -1, "map": "boss_streetman", "type": "mechanic",
      "ending": {"sub": "末班车来了，那个人上了车，没有回头。孩子没有上去。天亮了"}}]},
+  {"id": "living", "name": "客厅", "element": "电", "element2": "风", "color": "8fd8ff", "icon": "tv", "mvp": true,
+   "line": "大人看电视的地方。电视一直没关",
+   "enemies": ["crawler", "remote", "mouse", "spitter", "roomba", "sparker", "lamplighter"],
+   "mods": ["static", "draft", "dry", "echo", "lullaby"],
+   "elite_affixes": ["charged", "wired"],
+   "bosses": [
+    {"id": "boss_crt", "name": "深夜没关的电视", "kind": "crt", "hp": 2, "map": "boss_crt", "type": "mechanic"},
+    {"id": "boss_octoplug", "name": "插线板章鱼", "kind": "octoplug", "hp": 1, "map": "boss_octoplug", "type": "mechanic"},
+    {"id": "boss_sofa", "name": "沙发里的大家伙", "kind": "sofa", "hp": 2, "map": "boss_sofa", "type": "stat"}
+   ]},
   {"id": "attic", "name": "阁楼", "element": "电", "element2": "风", "color": "ffe066", "icon": "zap", "mvp": true,
    "line": "放着不要的东西，和不说的事",
    "enemies": ["roller", "spitter", "crawler", "lamplighter"],

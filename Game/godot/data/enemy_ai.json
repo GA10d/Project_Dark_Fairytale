@@ -82,6 +82,12 @@
   "car2": {"tags": [], "skill": "冲撞", "clock": {"every": 2, "skill": "喇叭"}},
   "light_green": {"tags": [], "cycle": {"every": 2, "to": "light_red", "name": "红灯", "ops": [{"op": "cars"}]}},
   "light_red": {"tags": [], "cycle": {"every": 2, "to": "light_green", "name": "绿灯"}},
-  "streetman": {"tags": [], "clock": {"every": 3, "skill": "招手"}}
+  "streetman": {"tags": [], "clock": {"every": 3, "skill": "招手"}},
+  "remote": {"tags": ["sniper", "hunter_wet"]},
+  "mouse": {"tags": ["hunter_wet"]},
+  "roomba": {"tags": []},
+  "crt": {"tags": ["hunter_wet"], "clock": {"every": 3, "skill": "全频道"}},
+  "octoplug": {"tags": [], "clock": {"every": 3, "skill": "过载"}},
+  "sofa": {"tags": [], "clock": {"every": 3, "skill": "弹起来"}}
  }
 }

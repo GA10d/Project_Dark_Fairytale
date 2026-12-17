@@ -1,0 +1,69 @@
+{
+ "schema": 1,
+ "id": "ev_sofa_coins",
+ "title": "沙发缝里的宝藏",
+ "rooms": [
+  "living"
+ ],
+ "room_weight": {},
+ "tags": [
+  "loot"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "掀开一只坐垫：硬币、弹珠、一辆小汽车、半截蜡笔，还有一颗缝在布偶身上的纽扣眼睛。缝里还有更深的地方。",
+ "options": [
+  {
+   "id": "A",
+   "text": "整只手伸进去掏",
+   "preview": "+35 金；选 1 只怪物下一场开局定身 1 轮（被夹住了）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 35
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "pick",
+       "status": "rooted",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "只拿那颗纽扣眼睛",
+   "preview": "得到 1 件遗物（普通）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common"
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把坐垫放回去",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

@@ -1,0 +1,143 @@
+{
+ "schema": 2,
+ "id": "liv_06",
+ "room": "",
+ "room_type": "living",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "风扇对着电视",
+ "sub": "扇子吹到的第一个人会被推一格：正好推进电视屏幕里。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  "........",
+  "F...T...",
+  "...,....",
+  ".#....#.",
+  ".T......",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "assassinate",
+   "rounds": 4
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    1
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "assassinate",
+ "rounds": 4,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "devices": {
+  "0,2": {
+   "face": [
+    1,
+    0
+   ]
+  },
+  "4,2": {
+   "face": [
+    -1,
+    0
+   ]
+  },
+  "1,5": {
+   "face": [
+    1,
+    0
+   ],
+   "drift": [
+    1,
+    0
+   ]
+  }
+ },
+ "runner": [
+  7,
+  2
+ ],
+ "zones": {
+  "exit": [
+   [
+    0,
+    4
+   ],
+   [
+    0,
+    5
+   ],
+   [
+    0,
+    3
+   ]
+  ]
+ }
+}

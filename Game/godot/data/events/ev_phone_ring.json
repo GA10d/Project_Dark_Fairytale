@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "id": "ev_phone_ring",
+ "title": "半夜的电话铃",
+ "rooms": [
+  "living"
+ ],
+ "room_weight": {},
+ "tags": [
+  "story"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "茶几上的老电话响个不停。听筒抬起一点又落下去，弹簧线一圈一圈地抖。没有人起来接。",
+ "options": [
+  {
+   "id": "A",
+   "text": "接起来",
+   "preview": "+2 安稳度（电话那头是家里人的声音）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拔掉电话线",
+   "preview": "+20 金；下一场开局 5 格空地拖着电线",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "电线",
+       "n": 5,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "顺着电话线放电",
+   "preview": "下一场开局敌人全部潮湿 1（电 ×2）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "wet",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

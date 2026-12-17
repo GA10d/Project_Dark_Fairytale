@@ -118,6 +118,49 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			var v := view(e["uid"])
 			Audio.sfx("whoosh")
 			await v.hop(P(e["to"]), 0.45, 1.4)
+		"teleport" when e.has("tv"):
+			# 雪花电视（客厅）：一头扎进屏幕，雪花一闪，从另一台屏幕里钻出来
+			var v := view(e["uid"])
+			var tv_in := view(int(e["tv"]))
+			var tv_out := view(int(e.get("out", -1)))
+			var col := Color(0.78, 0.88, 1.0)
+			Audio.sfx("tv_static", -4.0)
+			await v.slide(P(e["from"]).lerp(tv_in.global_position if tv_in else P(e["from"]), 0.6), 0.12)
+			FX.one_shot(m.board, FX.sparks(col, 40, 2.4, 0.5, 0.0, 0.04), v.chest(), 1.0)
+			if tv_in: tv_in.flash(col, 0.3)
+			v.visible = false
+			await wait(0.12)
+			v.global_position = tv_out.global_position if tv_out else P(e["to"])
+			if tv_out: tv_out.flash(col, 0.3)
+			v.visible = true
+			await v.slide(P(e["to"]), 0.14)
+			FX.one_shot(m.board, FX.sparks(col, 40, 2.4, 0.5, 0.0, 0.04), v.chest(), 1.0)
+			v.flash(col, 0.25)
+		"tv_jam":
+			# 钻进电视、那边出不来：卡在屏幕里，屏幕一阵乱闪（死亡 / 吐回来的伤害紧跟着播）
+			var v := view(e["uid"])
+			var tv_in := view(int(e["tv"]))
+			Audio.sfx("tv_static", 0.0)
+			Audio.sfx("hit_heavy", -4.0)
+			m.rig.shake(0.5, 0.25)
+			if tv_in: tv_in.flash(Color(1, 1, 1), 0.5)
+			if v: await v.slide(P(e["cell"]).lerp(v.global_position, 0.45), 0.12)
+			FX.one_shot(m.board, FX.sparks(Color(0.9, 0.95, 1.0), 70, 3.0, 0.7, 0.0, 0.05), P(e["cell"], 0.5), 1.2)
+			m.hud.float_text(screen(P(e["cell"], 1.2)), "出口被堵住了", Color(0.85, 0.92, 1.0), 26)
+			await wait(0.2)
+		"mains":
+			# 插线板放电（客厅）：插线板上一团火花，电顺着线走的动画在后面的 zap 里
+			FX.one_shot(m.board, FX.sparks(Color(1.0, 0.92, 0.5), 30, 2.6, 0.45, -3.0, 0.05), P(e["cell"], 0.3), 0.9)
+			Audio.sfx("zap", -6.0)
+		"turn":
+			var v := view(e["uid"])
+			if v: v.face(e["dir"])
+		"gust" when e.has("cells"):
+			# 落地扇（客厅）：一阵小风沿着吹的那几格过去，不叫横幅
+			Audio.sfx("wind_gust", -8.0)
+			for c in e["cells"]:
+				FX.one_shot(m.board, FX.sparks(Color(0.85, 0.95, 1.0, 0.6), 8, 2.2, 0.35, 0.0, 0.03), P(c, 0.4), 0.6)
+			await wait(0.15)
 		"teleport":
 			var v := view(e["uid"])
 			FX.one_shot(m.board, FX.sparks(Color(1, 0.5, 0.15), 50, 3.0, 0.7, 1.0, 0.05), v.chest(), 1.2)

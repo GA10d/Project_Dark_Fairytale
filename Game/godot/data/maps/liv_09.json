@@ -1,0 +1,111 @@
+{
+ "schema": 2,
+ "id": "liv_09",
+ "room": "",
+ "room_type": "living",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "落地窗",
+ "sub": "窗帘后面在下雨，扇子把水汽一阵阵往屋里吹。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  "~.....~.",
+  "~~..%..~",
+  "....%..F",
+  "..#.G..~",
+  ".~.....~",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "guard",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "guard",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    5,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "devices": {
+  "7,3": {
+   "face": [
+    -1,
+    0
+   ],
+   "drift": [
+    0,
+    -1
+   ]
+  }
+ }
+}

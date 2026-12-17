@@ -1,0 +1,123 @@
+{
+ "schema": 2,
+ "id": "boss_crt",
+ "room": "",
+ "room_type": "living",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "没关的电视",
+ "sub": "它看得见每一台电视前面的格子。每 3 轮全频道；用水泼它，它会短路。",
+ "music_base": 2,
+ "map": [
+  "##S..S##",
+  "T......T",
+  "........",
+  "S.,..,.S",
+  "..T..T..",
+  ".#....#.",
+  "........",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    5
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {},
+ "devices": {
+  "0,1": {
+   "face": [
+    1,
+    0
+   ],
+   "pair": "A",
+   "drift": [
+    0,
+    1
+   ]
+  },
+  "7,1": {
+   "face": [
+    -1,
+    0
+   ],
+   "pair": "B",
+   "drift": [
+    0,
+    1
+   ]
+  },
+  "2,4": {
+   "face": [
+    0,
+    -1
+   ],
+   "pair": "B",
+   "drift": [
+    -1,
+    0
+   ]
+  },
+  "5,4": {
+   "face": [
+    0,
+    -1
+   ],
+   "pair": "A",
+   "drift": [
+    1,
+    0
+   ]
+  }
+ }
+}

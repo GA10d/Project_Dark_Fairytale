@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 143, "遗物池应为 143 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件进池以后），实际 %d" % ids.size())
-	var want := {"common": 41, "rare": 36, "legendary": 12, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4}
+	ok(ids.size() == 151, "遗物池应为 151 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 26 客厅 8 件进池以后），实际 %d" % ids.size())
+	var want := {"common": 45, "rare": 39, "legendary": 13, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -1230,3 +1230,92 @@ func test_new_element_relics() -> void:
 	Rules.new(s8).cast(f, sk("wind01", "一口气"), z.pos, Vector2i(0, -1))
 	ok(z.pos == Vector2i(3, 1), "风铃：风攻推 2 格，实际 %s" % z.pos)
 	ok(Relics.eligible("r_wind_chime", [], ["wind01"]), "风铃：带了风系怪物进池")
+
+# ---------------------------------------------------------------- 客厅（策划案 26 §6）
+func _tv_pair(s: GState, a: Vector2i, fa: Vector2i, b: Vector2i, fb: Vector2i) -> Array:
+	var t1 := s.add_unit("tv", "target", a); t1.facing = fa
+	var t2 := s.add_unit("tv", "target", b); t2.facing = fb
+	t1.link = t2.uid; t2.link = t1.uid
+	t1.move = 0; t2.move = 0
+	return [t1, t2]
+
+func test_liv_mute_and_blades() -> void:
+	for ids in [[], ["r_mute_button"], ["r_big_blades"]]:
+		var s := rb(ids)
+		var fan := s.add_unit("fan", "target", Vector2i(0, 3)); fan.facing = Vector2i(1, 0)
+		var h := tough(s, "fire01", "hero", Vector2i(1, 3))
+		var s2 := rb(ids)
+		var fan2 := s2.add_unit("fan", "target", Vector2i(0, 3)); fan2.facing = Vector2i(1, 0)
+		var e := tough(s2, "crawler", "enemy", Vector2i(1, 3))
+		Rules.new(s).device_phase()
+		Rules.new(s2).device_phase()
+		var hw := Vector2i(1, 3) if ids == ["r_mute_button"] else Vector2i(2, 3)
+		var ew := Vector2i(3, 3) if ids == ["r_big_blades"] else Vector2i(2, 3)
+		ok(h.pos == hw and e.pos == ew, "%s：扇子吹我方到 %s、敌人到 %s，实际 %s / %s" % [ids, hw, ew, h.pos, e.pos])
+
+func test_liv_insulating_tape() -> void:
+	for pair in [[[], 9], [["r_insulating_tape"], 10]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(2, 2)] = "插线板"
+		s.ground[Vector2i(3, 2)] = "电线"
+		var h := tough(s, "fire01", "hero", Vector2i(3, 2))
+		var r := Rules.new(s)
+		r.scene_phase()
+		ok(h.hp == pair[1], "绝缘胶带 %s：站在通电电线上剩 %d，实际 %d" % [pair[0], pair[1], h.hp])
+		if pair[0].size(): ok(has_ev(r.ev, "relic", "id", "r_insulating_tape"), "绝缘胶带发遗物事件")
+		ok(r.spare_relic == "r_lightning_rod", "放完电换回避雷针")
+
+func test_liv_old_tape_and_static() -> void:
+	for ids in [[], ["r_old_tape"], ["r_static_snow"]]:
+		var s := rb(ids)
+		_tv_pair(s, Vector2i(0, 2), Vector2i(1, 0), Vector2i(7, 5), Vector2i(-1, 0))
+		var h := tough(s, "fire01", "hero", Vector2i(2, 2))
+		var e := tough(s, "crawler", "enemy", Vector2i(1, 6))
+		var r := Rules.new(s)
+		r.walk(h, [Vector2i(2, 2), Vector2i(1, 2), Vector2i(6, 5), Vector2i(5, 5)])
+		ok(h.pos == Vector2i(5, 5), "%s：走过电视到对面" % [ids])
+		ok(h.shield == (1 if ids == ["r_old_tape"] else 0), "旧录像带 %s：我方钻电视出来护盾 %d" % [ids, h.shield])
+		e.pos = Vector2i(1, 2)
+		r.push(e, Vector2i(-1, 0), 1)
+		ok(e.pos == Vector2i(6, 5) and e.hp == (9 if ids == ["r_static_snow"] else 10), "雪花屏 %s：敌人被推过电视，血 %d" % [ids, e.hp])
+		ok(h.hp == 10, "雪花屏不电我方")
+
+func test_liv_extension_cord() -> void:
+	for pair in [[[], 9], [["r_extension_cord"], 8]]:
+		var s := rb(pair[0])
+		var h := tough(s, "elec01", "hero", Vector2i(6, 6))
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 2))
+		var e2 := tough(s, "crawler", "enemy", Vector2i(3, 4))
+		s.ground[Vector2i(3, 2)] = "电线"
+		var r := Rules.new(s)
+		r.actor = h
+		r.elec_at(Vector2i(3, 2), 1)
+		r.elec_hit = {}
+		r.elec_at(Vector2i(3, 4), 1)
+		ok(e.hp == pair[1] and e2.hp == 9, "延长线 %s：电线上的敌人剩 %d（不在电线上的不加），实际 %d / %d" % [pair[0], pair[1], e.hp, e2.hp])
+
+func test_liv_tv_cabinet() -> void:
+	for pair in [[[], Vector2i(0, 1)], [["r_tv_cabinet"], Vector2i(0, 2)]]:
+		var s := rb(pair[0])
+		var tv: Array = _tv_pair(s, Vector2i(0, 2), Vector2i(1, 0), Vector2i(7, 2), Vector2i(-1, 0))
+		tv[0].drift = Vector2i(0, -1)
+		Rules.new(s).device_phase()
+		ok(tv[0].pos == pair[1], "电视柜 %s：电视停在 %s，实际 %s" % [pair[0], pair[1], tv[0].pos])
+
+func test_liv_universal_remote() -> void:
+	for ids in [[], ["r_universal_remote"]]:
+		var s := rb(ids)
+		_tv_pair(s, Vector2i(0, 2), Vector2i(1, 0), Vector2i(7, 5), Vector2i(-1, 0))
+		tough(s, "crawler", "enemy", Vector2i(6, 5))      # 出口被堵
+		var el := tough(s, "crawler", "enemy", Vector2i(1, 2)); el.elite = true
+		var b := tough(s, "crawler", "enemy", Vector2i(1, 3)); b.boss = true
+		var r := Rules.new(s)
+		r.push(el, Vector2i(-1, 0), 1)
+		if el.alive: el.pos = Vector2i(4, 0)
+		b.pos = Vector2i(1, 2)
+		r.push(b, Vector2i(-1, 0), 1)
+		var big: int = Rules.DB["params"]["fall_big_dmg"]
+		if ids.size():
+			ok(not el.alive and b.hp == 10 - big * 2, "万能遥控器：精英卡没了，首领受双倍 %d，实际 %d" % [big * 2, 10 - b.hp])
+		else:
+			ok(el.alive and el.hp == 10 - big and b.hp == 10 - big, "没遥控器：精英、首领各受 %d" % big)

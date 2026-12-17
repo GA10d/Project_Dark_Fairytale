@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "技能效果积木（P2，11 §4 阶段 C，R7）。按技能名对上技能配置；数值、范围、tag 仍读技能配置，这里只写'怎么结算'。没写的技能 = 默认：可点格子按 target.mode，效果 [{op: attack}]。字段：icon = 技能栏图标；usable = 额外的可用条件（rage / no_rage）；target = 选点规则（见 11 §5.10）；target_free = 只能点空格（落脚）；multi = 一次可以点几格（写 params 键名）；confirm = 只有一个可点格时也要玩家确认；effects = 按顺序执行的积木。intent = 敌人宣告的形状（cell = 选一格 / line = 沿直线打第一个单位，射程读技能配置 / roll = 沿直线滚到撞上 / hook = 同 line，再把打中的单位拉到面前 / burst = 同时打所有可点格）；push = 敌人攻击带推（forward 顺攻击方向 / away 背离攻击者），push_dist 格数；ground = 落点是空地时放的地形（15 §5）；splash = 抛射落点四周的空地也放这种地形；intent ground = 宣告时锁定场上所有 on 地形的格子（stove: true 再加每个火炉四周能点火的空位），执行时同时打；fizzle_if: wet = 施放者潮湿时哑火（17 §4）；root = 打中的单位定身几轮（推、拉之后再上，18 §4；敌方回合上的 2 轮 = 下一个我方回合不能移动）。intent self = 对自己放，按 ops 执行（spawn {kind, n, max} 叫小怪 / object {kind, n, max} 放目标物 / douse 熄灭全场的火和燃烧 / fog 四周空地变雾）；intent gust = 宣告一个方向，场上所有单位（自己和目标物除外）顺风推 push_dist 格，我方各吃一下；self_damage = 放完自己掉几血（19 §3）。",
+ "_doc": "技能效果积木（P2，11 §4 阶段 C，R7）。按技能名对上技能配置；数值、范围、tag 仍读技能配置，这里只写'怎么结算'。没写的技能 = 默认：可点格子按 target.mode，效果 [{op: attack}]。字段：icon = 技能栏图标；usable = 额外的可用条件（rage / no_rage）；target = 选点规则（见 11 §5.10）；target_free = 只能点空格（落脚）；multi = 一次可以点几格（写 params 键名）；confirm = 只有一个可点格时也要玩家确认；effects = 按顺序执行的积木。intent = 敌人宣告的形状（cell = 选一格 / line = 沿直线打第一个单位，射程读技能配置 / roll = 沿直线滚到撞上 / hook = 同 line，再把打中的单位拉到面前 / burst = 同时打所有可点格）；push = 敌人攻击带推（forward 顺攻击方向 / away 背离攻击者），push_dist 格数；ground = 落点是空地时放的地形（15 §5）；splash = 抛射落点四周的空地也放这种地形；intent ground = 宣告时锁定场上所有 on 地形的格子（stove: true 再加每个火炉四周能点火的空位；tv_front: true 再加每台雪花电视屏幕前 2 格，客厅），执行时同时打；fizzle_if: wet = 施放者潮湿时哑火（17 §4）；clean = roll 滚过的格子是这些地形就吸掉（扫地机器人，客厅）；root = 打中的单位定身几轮（推、拉之后再上，18 §4；敌方回合上的 2 轮 = 下一个我方回合不能移动）。intent self = 对自己放，按 ops 执行（spawn {kind, n, max} 叫小怪 / object {kind, n, max} 放目标物 / douse 熄灭全场的火和燃烧 / fog 四周空地变雾）；intent gust = 宣告一个方向，场上所有单位（自己和目标物除外）顺风推 push_dist 格，我方各吃一下；self_damage = 放完自己掉几血（19 §3）。",
  "skills": {
   "火蛾": {"icon": "moth", "usable": "no_rage"},
   "扑火": {"icon": "sweep", "usable": "rage"},
@@ -160,6 +160,15 @@
   "红光": {"icon": "traffic_light", "intent": "line"},
   "推一把": {"icon": "wave_hand", "intent": "cell", "push": "forward"},
   "招手": {"icon": "wave_hand", "intent": "self", "ops": [{"op": "spawn", "kind": "lamppost", "n": 1, "max": 3}]},
+  "红外": {"icon": "remote", "intent": "line"},
+  "甩线": {"icon": "wire", "intent": "hook"},
+  "吸尘": {"icon": "roomba", "intent": "roll", "clean": ["水洼", "油渍", "泡沫", "雾", "毒雾", "毒池"]},
+  "雪花": {"icon": "tv", "intent": "line"},
+  "全频道": {"icon": "tv", "intent": "ground", "on": [], "tv_front": true},
+  "甩插头": {"icon": "plug", "intent": "cell", "ground": "电线"},
+  "过载": {"icon": "zap", "intent": "ground", "on": ["电线"]},
+  "陷进去": {"icon": "sofa", "intent": "hook"},
+  "弹起来": {"icon": "sofa", "intent": "burst", "push": "away", "push_dist": 2},
   "鸣笛": {"icon": "screech"},
   "铁皮": {"icon": "wall"},
   "冲刺": {"icon": "roll", "target": "dash", "effects": [{"op": "dash"}]},
