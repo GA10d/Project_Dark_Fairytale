@@ -78,7 +78,7 @@ var phase := ""
 ## 附加目标和结算用的计数（14 §6.2 counters）：hand_kills、env_kills、burning_kills、hero_downs、
 ## hero_dmg（扣掉护盾以后的掉血）、explosions、blocks（堵住出生的次数）。只计数，不影响结算。
 var stats := {}
-## 灾害（16 §2，data/battle_mods.json 的 hazards）：这一场生效的灾害规则 [{id, n, from, every}]（开战后只读，克隆时共用），
+## 灾害（16 §3，data/battle_mods.json 的 hazards）：这一场生效的灾害规则 [{id, n, from, every}]（开战后只读，克隆时共用），
 ## 和已经落下、等下一轮场景回合结算的格子 [{cell, id}]（提前一轮显示，陷阵之志的环境效果）
 var hazard_rules: Array = []
 var hazards: Array = []

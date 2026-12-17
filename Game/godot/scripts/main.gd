@@ -746,7 +746,7 @@ func refresh_intents() -> void:
 		var icon: String = {"crawler": "claw", "spitter": "web", "roller": "roll", "lamplighter": "lantern"}[sp["kind"]]
 		_float_icons("spawn", board.cell_pos(sp["cell"], 0.4), [["spawn", Color(0.85, 0.35, 1.0), ""], [icon, Color(0.85, 0.35, 1.0), ""]], 0.0034)
 
-## 灾害（16 §2）：落着的格子一直标在地上，头上挂灾害图标；炸弹另外摆一颗点着引线的炸弹
+## 灾害（16 §3）：落着的格子一直标在地上，头上挂灾害图标；炸弹另外摆一颗点着引线的炸弹
 func refresh_hazards() -> void:
 	board.clear_marks("hazards")
 	if s == null: return

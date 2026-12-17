@@ -18,7 +18,7 @@ func _init(state: GState, level: Dictionary) -> void:
 ## 遗物的开战触发器（雨夜、漏气的瓶子、碎镜子）。放好单位以后、敌人第一次宣告之前调用。
 func battle_start() -> Array:
 	var ev := Relics.battle_start(s)
-	if s.hazard_rules.size(): ev.append_array(Rules.new(s).drop_hazards(1))     # 第 1 轮的灾害开战就落下（16 §2）
+	if s.hazard_rules.size(): ev.append_array(Rules.new(s).drop_hazards(1))     # 第 1 轮的灾害开战就落下（16 §3）
 	return ev
 
 ## 开场宣告之后：断线木偶让第 1 回合的敌人只移动、不攻击（清掉开场宣告）
@@ -248,7 +248,7 @@ const ELITE_HP := 2
 
 # ---------------------------------------------------------------- 场景回合
 ## 火焰蔓延、乌云落雷、站在危险地形上的效果、持续时间；然后狂怒倒计时
-## 有灾害时：一开始先结算落着的灾害，最后落下一轮的（16 §2）
+## 有灾害时：一开始先结算落着的灾害，最后落下一轮的（16 §3）
 func scene_round() -> Array:
 	var sc := Rules.new(s)
 	var ev := sc.hazard_phase() if s.hazards.size() else []

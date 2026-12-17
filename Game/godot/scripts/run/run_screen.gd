@@ -443,7 +443,7 @@ func _event() -> void:
 	p.custom_minimum_size = Vector2(980, 0)
 	var row := UIKit.hbox(22)
 	p.add_child(row)
-	# 事件插画（16 §4）：左边一张 4:3 的画，右边文字和选项；没有画就只有文字
+	# 事件插画（16 §5）：左边一张 4:3 的画，右边文字和选项；没有画就只有文字
 	var art := event_art(run.event, Vector2(560, 420))
 	if art: row.add_child(art)
 	var col := UIKit.vbox(10)

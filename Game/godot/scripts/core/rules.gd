@@ -20,7 +20,7 @@ static var AFFIX: Dictionary = _load_json(UNITS_PATH).get("affixes", {})
 static var BASE_RS: Dictionary = make_rs(DB)
 ## 目标物（14 §3.2.4）：玻璃球、蛛丝茧……
 static var OBJ: Dictionary = _load_json("res://data/objects.json")
-## 事件、房间给一场战斗加的全场规则（16 §2）：params 的说明文字、灾害定义
+## 事件、房间给一场战斗加的全场规则（16 §2、§3）：params 的说明文字、灾害定义
 static var MODS: Dictionary = _load_json("res://data/battle_mods.json")
 
 static func hazard_def(id: String) -> Dictionary:
@@ -612,7 +612,7 @@ func explode(c: Vector2i) -> void:
 		for d in D4: _crack(x + d)     # 爆炸震塌相邻的裂地板
 	if prm("explode_push") > 0: _shockwave(c, cells)
 	if s.hazards.size():
-		# 连环炸：爆炸范围里、旁边落着的炸弹跟着提前爆（16 §2）
+		# 连环炸：爆炸范围里、旁边落着的炸弹跟着提前爆（16 §3）
 		for x in cells:
 			for d in [Vector2i.ZERO] + D4:
 				var hz := s.hazard_at(x + d)
@@ -1725,7 +1725,7 @@ func fire_wings(u) -> void:
 		elif t and t.side == "hero" and unit_has_passive(u, "scales"): _scale_ally(u, t)
 		element_ground(c, "火")
 
-# ---------------------------------------------------------------- 灾害（16 §2，陷阵之志的环境效果）
+# ---------------------------------------------------------------- 灾害（16 §3，陷阵之志的环境效果）
 ## 场景回合一开始：落着的灾害按落下的顺序结算
 func hazard_phase() -> Array:
 	actor = null; ev = []; elec_hit = {}

@@ -260,7 +260,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 		"fear":
 			pass
 		"hazard":
-			# 灾害落下（16 §2）：每格一阵火花，落地后标记留在地上
+			# 灾害落下（16 §3）：每格一阵火花，落地后标记留在地上
 			Audio.sfx("whoosh", -6.0)
 			for c in e["cells"]:
 				FX.one_shot(m.board, FX.sparks(_hazard_col(e["id"]), 14, 2.0, 0.5, -6.0, 0.05), P(c, 0.3), 1.0)
