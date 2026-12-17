@@ -10,6 +10,7 @@ signal monster_changed(kind: String)   # 解锁、读碎片后刷新头顶气泡
 
 const W := 1440.0
 const H := 800.0
+const ASC_COL := Color(0.72, 0.78, 1.0)     # 长夜（32）的颜色：月光蓝
 
 var prof: Profile
 var root: Control
@@ -89,6 +90,12 @@ func show_monster(kind: String) -> void:
 	hv.add_child(UIKit.label(SortieCheck.name_of(kind), 26, Color("f5e6ca")))
 	var m := prof.member(kind)
 	hv.add_child(UIKit.label("技能 %d/%d　·　出征 %d 次" % [prof.unlocked(kind).size(), Profile.slot_ids(kind).size(), int(m["sorties"])], 16, UIKit.DIM))
+	var best := prof.asc_best_of(kind)
+	if best >= 0:     # 长夜贴纸（32 §4）：带着它通关过的最高等级
+		var bl := UIKit.hbox(6)
+		bl.add_child(UIKit.icon("nightsky", 18, ASC_COL))
+		bl.add_child(UIKit.label("带着它天亮过" if best == 0 else "带着它熬过了长夜 %d" % best, 15, ASC_COL))
+		hv.add_child(bl)
 	var lr: Dictionary = m["last_run"]
 	if lr.get("brought", false):
 		var t := "上一局：上场 %d 场" % int(lr["battles"]) if int(lr["battles"]) > 0 else "上一局：带了，但没上场"
@@ -190,6 +197,20 @@ func show_settlement(ls: Dictionary) -> void:
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(l)
 		v.add_child(row)
+	var asc: Dictionary = ls.get("asc", {})
+	if not asc.is_empty():     # 长夜（32）：第一次熬过这一级的奖励、下一级开放、贴纸
+		var al := UIKit.vbox(4)
+		var head2 := "熬过了%s" % ("这一夜" if int(asc["level"]) == 0 else "长夜 %d" % int(asc["level"]))
+		var ah := UIKit.hbox(8)
+		ah.add_child(UIKit.icon("nightsky", 24, ASC_COL))
+		ah.add_child(UIKit.label(head2, 20, ASC_COL))
+		al.add_child(ah)
+		if int(asc.get("unlocked", -1)) > 0:
+			al.add_child(UIKit.label("开放了 %s：%s" % [Ascension.level_name(int(asc["unlocked"])), Ascension.level_def(int(asc["unlocked"])).get("text", "")], 17, Color("f5e6ca")))
+		for t in asc.get("rewards", []): al.add_child(UIKit.label(str(t), 17, Color("f5e6ca")))
+		if asc.get("best", []).size():
+			al.add_child(UIKit.label("新贴纸：" + "、".join(asc["best"].map(func(k): return SortieCheck.name_of(k))), 16, UIKit.DIM))
+		v.add_child(al)
 	if prof.any_pending():
 		v.add_child(UIKit.label("头顶有 ! 的怪物想起了一件事：点它，或者直接点门", 16, UIKit.DIM))
 	var ok := UIKit.button("好", true)
@@ -702,6 +723,9 @@ func _step_review() -> void:
 		wl.add_child(UIKit.label("!", 18, Color(1, 0.75, 0.3)))
 		wl.add_child(UIKit.label(w, 16, Color(1, 0.85, 0.6)))
 		v.add_child(wl)
+	if prof.asc_unlocked() >= 1:
+		v.add_child(_asc_picker())
+		TipLayer.tip("ascension")
 	var back := UIKit.button("上一步")
 	back.pressed.connect(func():
 		if not _editable(flow_team).is_empty(): _step_loadout(_editable(flow_team), 0)
@@ -714,6 +738,41 @@ func _step_review() -> void:
 		close_modal(false)
 		depart.emit(flow_team.duplicate(), lo))
 	_buttons(v, [back, go])
+
+## 长夜选择（32 §3）：通关过一次以后出现在全队检查的底部；‹ › 换等级，悬停看累计的全部效果
+func _asc_picker() -> Control:
+	var p := UIKit.panel(0.9, ASC_COL * Color(1, 1, 1, 0.6))
+	var h := UIKit.hbox(12)
+	p.add_child(h)
+	h.add_child(UIKit.icon("nightsky", 30, ASC_COL))
+	var lv := clampi(prof.asc_pick, 0, prof.asc_unlocked())
+	var dn := UIKit.button("‹", false, 22)
+	dn.name = "asc_down"
+	dn.disabled = lv <= 0
+	dn.custom_minimum_size = Vector2(44, 40)
+	h.add_child(dn)
+	var col := UIKit.vbox(2)
+	col.custom_minimum_size = Vector2(760, 0)
+	col.add_child(UIKit.label(Ascension.level_name(lv) if lv > 0 else "普通的夜", 21, ASC_COL if lv > 0 else Color("f5e6ca")))
+	var txt := "和第一次一样" if lv == 0 else "%s　（共 %d 条，悬停看全部）" % [Ascension.level_def(lv).get("text", ""), lv]
+	var tl := UIKit.label(txt, 15, UIKit.DIM, true)
+	col.add_child(tl)
+	h.add_child(col)
+	var up := UIKit.button("›", false, 22)
+	up.name = "asc_up"
+	up.disabled = lv >= prof.asc_unlocked()
+	up.custom_minimum_size = Vector2(44, 40)
+	h.add_child(up)
+	var top := prof.asc_top
+	h.add_child(UIKit.label("最高：%s" % ("普通" if top <= 0 else "长夜 %d" % top), 14, UIKit.DIM))
+	p.tooltip_text = "长夜：通关以后更难的夜。等级累计生效，用长夜 N 通关开放 N+1。\n" + "\n".join(Ascension.lines(lv)) if lv > 0 else "长夜：通关以后更难的夜。用这一级通关开放下一级。"
+	dn.pressed.connect(func():
+		prof.asc_pick = maxi(0, lv - 1)
+		_step_review())
+	up.pressed.connect(func():
+		prof.asc_pick = mini(prof.asc_unlocked(), lv + 1)
+		_step_review())
+	return p
 
 # ---------------------------------------------------------------- 日记
 func open_diary(kind := "") -> void:

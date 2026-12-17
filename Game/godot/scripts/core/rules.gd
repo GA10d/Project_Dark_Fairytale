@@ -441,7 +441,7 @@ func atk_bonus(src, t, base: int) -> int:
 	if prm("first_turn_dmg") > 0 and s.turn_no == 1 and s.phase == "player":
 		b += prm("first_turn_dmg"); relic_ev("r_grumpy", t.pos)
 	if prm("big_foe_dmg") > 0 and (t.elite or t.boss):
-		b += prm("big_foe_dmg"); relic_ev("r_tin_soldier", t.pos)
+		b += prm("big_foe_dmg"); relic_ev("r_tin_soldier", t.pos); relic_ev("r_first_light", t.pos)
 	if prm("seal_dmg") > 0 and t.rooted > 0:
 		b += prm("seal_dmg"); relic_ev("r_wax_seal", t.pos)     # 火漆印章：打定身的敌人 +1
 	b += src.dmg_up      # 恋人同时上场、请战"憋着一口气"（21）
@@ -561,6 +561,7 @@ func damage(u, amount: int, kind: String) -> void:
 		u.max_hp = maxi(1, u.max_hp); u.hp = 1
 		ev.append({"t": "heal", "uid": u.uid, "amount": 1, "hp": u.hp, "max_hp": u.max_hp, "cell": u.pos})
 		relic_ev("r_old_teddy", u.pos)
+		relic_ev("r_old_quilt", u.pos)
 		relic_ev("r_gl_undo", u.pos)
 		return
 	if u.hp <= 0: kill(u)
@@ -3280,11 +3281,13 @@ func start_player_turn() -> Array:
 	if s.turn_no == 1 and prm("first_turn_move") > 0:
 		for u in s.alive_units("hero"): u.boost = prm("first_turn_move")
 		relic_ev("r_new_shoes")
+		relic_ev("r_glow_star")
 	if s.turn_no == 2 and prm("turn2_shield") > 0:
 		for u in s.alive_units("hero"):
 			u.shield += prm("turn2_shield")
 			status_ev(u, "shield")
 		relic_ev("r_wool_sweater")
+		relic_ev("r_midnight_snack")
 	if s.turn_no == 1:
 		for u in s.alive_units("hero"):
 			if unit_has_passive(u, "cotton"):
