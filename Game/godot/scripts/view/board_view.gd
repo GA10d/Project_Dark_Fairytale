@@ -12,6 +12,8 @@ var marks := {}       # layer -> Array[MeshInstance3D]
 var mark_pool: Array = []
 var fire_sounds := 0
 var labels := {}      # layer -> Array[Node3D]
+## 战斗可读性（棋盘提亮、格线、舞台光，见 stage.gd _readable）。安全屋关掉
+var readable := true
 
 func setup(state: GState) -> void:
 	s = state
@@ -32,6 +34,7 @@ func world_cell(p: Vector3) -> Vector2i:
 func _build_tiles() -> void:
 	var stage := preload("res://night/stage.gd").new()
 	add_child(stage)
+	stage.readable = readable
 	stage.build(s.w, s.room_type)
 	# 漂浮灰尘
 	var dust := FX.particles({"amount": 90, "life": 9.0, "box": Vector3(s.w * 0.6, 1.6, s.h * 0.6), "dir": Vector3(0.3, 0.2, 0.1),

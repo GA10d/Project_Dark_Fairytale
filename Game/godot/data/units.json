@@ -58,7 +58,14 @@
   "furnace": {"immune": ["火"], "reaction_immune": ["火"], "trait": {"icons": ["fire", "wet"], "text": "浑身是火：不受火伤害、不会燃烧。潮湿时泄压哑火；冻住它，它就宣告不了"}},
   "icebox": {"immune_on": ["冰面", "冰刺", "毒冰"], "immune": ["霜"], "reaction_immune": ["霜"], "trail": ["冰面"], "trait": {"icons": ["ice", "shield"], "text": "站在冰面、冰刺、毒冰上时不受伤：用火把它脚下的冰化掉，引到锅炉旁边，或者把它推下冰面。离开的空地结冰"}},
   "washer": {"immune": ["水"], "props": ["always_wet"], "trait": {"icons": ["wet", "zap"], "text": "洗涤：一直潮湿（电 ×2），不受水伤害；周围 8 格灌水。每 2 轮换成甩干"}},
-  "washer2": {"immune": ["霜"], "reaction_immune": ["霜"], "trait": {"icons": ["sweep", "ice"], "text": "甩干：转得飞快，冻不住、不受霜伤害；把周围 8 格的单位甩开，2 点。每 2 轮换回洗涤"}}
+  "washer2": {"immune": ["霜"], "reaction_immune": ["霜"], "trait": {"icons": ["sweep", "ice"], "text": "甩干：转得飞快，冻不住、不受霜伤害；把周围 8 格的单位甩开，2 点。每 2 轮换回洗涤"}},
+  "lamppost": {"props": ["lantern", "conductor"]},
+  "umbrella": {"props": ["flying"]},
+  "car": {"trait": {"icons": ["car", "headlight"], "text": "自己不走路：冲撞时沿直线冲到撞上东西为止。每 3 轮开远光灯（一条直线电攻 2）。血量降到一半爆胎，开始按喇叭把人掀开，车门里跳出一只野狗"}},
+  "car2": {"trait": {"icons": ["horn", "dog"], "text": "爆了胎：每 2 轮按喇叭，周围 8 格的人被掀开 1 格。车道上照样来车，把它引过去"}},
+  "light_green": {"trait": {"icons": ["traffic_light", "car"], "text": "绿灯：现在打得动。每 2 轮换灯；换成红灯的那一刻，所有车道一起亮车灯，下一轮车开过去"}},
+  "light_red": {"hurt_only": ["电"], "trait": {"icons": ["traffic_light", "zap"], "text": "红灯：打不动，只有电能让它短路。每 2 轮换回绿灯"}},
+  "streetman": {"dark_only": true, "trait": {"icons": ["lamp_post", "wave_hand"], "text": "站在灯底下打不动：周围 8 格有路灯、点灯者、天蛾人（都提着灯）、火或燃烧的单位时不受伤。把路灯打掉，或者把它推进黑处。每 3 轮招手叫来一根路灯"}}
  },
  "affixes": {
   "_doc": "精英词缀（15 §6）：精英生成时按房间的 elite_affixes 抽一个，字段和单位规则属性一样（合并进 Rules.unit_rule）。name / text / icon 给界面用。on_death = 死后在原地放的地形；props 里的 always_wet = 每个敌方回合开始重新变潮湿。",
@@ -72,6 +79,7 @@
   "thorny":  {"name": "带刺", "text": "离开的空地长荆棘", "icon": "thorns", "trail": ["荆棘"]},
   "frosty": {"name": "结霜", "text": "不受霜伤害，离开的空地结冰", "icon": "ice", "immune": ["霜"], "reaction_immune": ["霜"], "trail": ["冰面"]},
   "feathered": {"name": "长羽毛", "text": "会飞：不掉坑，推下屋檐也掉不下去", "icon": "feather", "props": ["flying"]},
-  "leaky": {"name": "漏水", "text": "离开的空地变成水洼", "icon": "drip", "trail": ["水洼"]}
+  "leaky": {"name": "漏水", "text": "离开的空地变成水洼", "icon": "drip", "trail": ["水洼"]},
+  "foggy": {"name": "起雾", "text": "离开的空地起雾", "icon": "fog", "trail": ["雾"]}
  }
 }

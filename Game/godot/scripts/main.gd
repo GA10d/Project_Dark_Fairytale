@@ -798,6 +798,12 @@ func refresh_intents() -> void:
 func refresh_hazards() -> void:
 	board.clear_marks("hazards")
 	if s == null: return
+	# 车道（22 §4）：一直淡淡地标着，车灯亮了再整条变亮
+	var rr := Rules.new(s)
+	for rule in s.hazard_rules:
+		if Rules.hazard_def(str(rule["id"])).get("on", "") != "lane": continue
+		for ln in rule.get("lanes", []):
+			board.mark("hazards", rr.lane_cells(ln).filter(func(c): return not s.blocked(c)), Color(0.95, 0.85, 0.35), 1, 0.35, 0.0, 0.022)
 	for hz in s.hazards:
 		var d := Rules.hazard_def(str(hz["id"]))
 		var col := Color(1, 0.5, 0.2)
@@ -1443,6 +1449,7 @@ func _unit_extra(u) -> Dictionary:
 		match r.guard_why(u):
 			"ward": ex["guard_now"] = "现在打不动：还有 %d 个护符" % r.wards_of(u).size()
 			"dark": ex["guard_now"] = "现在打不动：%s" % str(Rules.unit_rule(u).get("lit_word", "太暗了"))
+			"lit": ex["guard_now"] = "现在打不动：站在灯底下"
 			"ground": ex["guard_now"] = "现在打不动：站在草上"
 			_:
 				if Rules.unit_rule(u).has("warded_by") or Rules.unit_rule(u).has("lit_only") or Rules.unit_rule(u).has("immune_on"):

@@ -456,6 +456,12 @@ func damage(u, amount: int, kind: String) -> void:
 		var who: Array = s.hit_turn.get(u.uid, [])
 		if not who.has(actor.kind): who.append(actor.kind)
 		s.hit_turn[u.uid] = who
+	if kind == "撞击":
+		if u.side == "hero" and prm("hero_bump_guard") > 0:
+			amount -= prm("hero_bump_guard"); relic_ev("r_kneepads", u.pos)     # 护膝：我方受撞击 −1
+			if amount <= 0: return
+		elif u.side == "enemy" and prm("foe_bump_dmg") > 0:
+			amount += prm("foe_bump_dmg"); relic_ev("r_bumper", u.pos)          # 保险杠：敌人受撞击 +1
 	if u.shifting or immune(u, kind):     # 换阶段中（18 §6）：这次行动剩下的伤害都免疫
 		ev.append({"t": "immune", "uid": u.uid, "kind": kind})
 		return
@@ -559,6 +565,7 @@ func guard_why(u) -> String:
 	var wb: Array = ur.get("warded_by", [])
 	if wb.size() and wards_of(u).size() > 0: return "ward"
 	if ur.get("lit_only", false) and not lit(u): return "dark"
+	if ur.get("dark_only", false) and lit(u): return "lit"      # 路灯下等车的人（22 §4）：站在灯底下打不动
 	var io: Array = ur.get("immune_on", [])
 	if io.size() and s.g(u.pos) in io: return "ground"
 	return ""
@@ -577,8 +584,14 @@ func lit(u) -> bool:
 			if not s.in_bounds(c): continue
 			if gscene(s.g(c), "spread_fire"): return true
 			var o = s.unit_at(c)
-			if o != null and o != u and (o.burn > 0 or unit_has_prop(o, "lantern")): return true
+			if o != null and o != u and (o.burn > 0 or _lamp(o)): return true
 	return false
+
+## 提着灯：天蛾人、点灯者、歪脖子路灯；手电筒（遗物）让我方都提灯；停电通知（遗物）让敌方的灯都不亮
+func _lamp(o) -> bool:
+	if o.side == "hero" and prm("hero_lantern") > 0: return true
+	if o.side == "enemy" and prm("foe_lamp_off") > 0: return false
+	return unit_has_prop(o, "lantern")
 
 func heal(u, amount: int) -> void:
 	var before = u.hp
@@ -590,6 +603,8 @@ func kill(u) -> void:
 	u.alive = false; u.hp = 0
 	if u.side == "enemy":
 		s.bump("hand_kills" if s.phase == "player" else "env_kills")
+		if s.phase != "player" and prm("env_gold") > 0:
+			s.gold += prm("env_gold"); relic_ev("r_coin_jar", u.pos)     # 零钱罐：环境击杀（车、坑、火、爆炸……）+金
 		if s.phase == "player" and actor != null and actor.side == "hero":
 			s.kills_by[actor.kind] = int(s.kills_by.get(actor.kind, 0)) + 1     # 经验：亲手击杀记在出手的怪物上（14 §5.5）
 			if unit_has_passive(actor, "tooth_collect"):
@@ -1020,7 +1035,10 @@ func elec_at(c: Vector2i, dmg: int) -> void:
 				ev.append({"t": "immune", "uid": u.uid, "kind": "电"})
 				relic_ev("r_rubber_boots", x)
 				continue
-			var d := (dmg + atk_bonus(actor, u, dmg)) * (prm("wet_elec_mult") if u.wet else 1)
+			var wm := prm("wet_elec_mult") if u.wet else 1
+			if wm > 1 and u.side == "hero" and prm("hero_wet_guard") > 0:
+				wm = 1; relic_ev("r_tape", u.pos)       # 电工胶带：潮湿的我方被电不翻倍
+			var d := (dmg + atk_bonus(actor, u, dmg)) * wm
 			if u.wet and dmg > 0: react("潮湿翻倍", x)
 			if u.poison > 0 and dmg > 0 and prm("poison_elec_bonus") > 0:
 				d += prm("poison_elec_bonus")      # 神经毒
@@ -2739,6 +2757,10 @@ func _self_op(e, op: Dictionary) -> void:
 				if o.alive and o.burn > 0:
 					o.burn = 0
 					status_ev(o, "extinguish")
+		"cars":
+			# 红绿灯放行（22 §4）：这一场所有车道一起亮车灯，下一轮场景回合来车
+			for rule in s.hazard_rules:
+				if hazard_def(str(rule["id"])).get("on", "") == "lane": _drop_lanes(str(rule["id"]), rule.get("lanes", []))
 		"fog":
 			for dy in range(-1, 2):
 				for dx in range(-1, 2):
@@ -3034,6 +3056,10 @@ func resolve_hazard(hz: Dictionary) -> void:
 				elec_at(c, int(o.get("dmg", 1)))
 			"damage":
 				if u and u.side != "target": damage(u, int(o.get("dmg", 1)), str(o.get("kind", "砸")))
+			"car":
+				# 来车（22 §4）：车道上的单位被撞，往路边撞开；敌我都撞
+				ev.append({"t": "car", "cell": c, "dir": hz.get("dir", Vector2i.ZERO)})
+				if u and u.side != "target": _car_hit(u, c, hz.get("dir", Vector2i.ZERO), int(o.get("dmg", 2)))
 			"heal":
 				if u and u.side != "target": heal(u, int(o.get("n", 1)))
 			"status":
@@ -3049,10 +3075,20 @@ func drop_hazards(round_no: int) -> Array:
 	ev = []
 	for rule in s.hazard_rules:
 		var from := int(rule.get("from", 1))
-		if round_no < from or (round_no - from) % maxi(1, int(rule.get("every", 1))) != 0: continue
+		var every := 1 if prm("rush_hour") > 0 and hazard_def(str(rule["id"])).get("on", "") == "lane" else maxi(1, int(rule.get("every", 1)))
+		if round_no < from or (round_no - from) % every != 0: continue
 		var id: String = rule["id"]
 		var d := hazard_def(id)
 		if d.is_empty(): continue
+		if d.get("on", "open") == "lane":
+			# 车道（22 §4）：整条车道一起亮车灯，按种子抽 n 条（晚高峰多一条）
+			var lanes: Array = rule.get("lanes", []).duplicate()
+			var rl := RunSeed.rng(s.battle_seed, "hazard/%s/%d" % [id, round_no])
+			RunSeed.shuffle(rl, lanes)
+			var nl := int(rule.get("n", 1)) + prm("rush_hour")
+			if nl > 0 and prm("rush_hour") > 0: relic_ev("r_rush_hour")
+			_drop_lanes(id, lanes.slice(0, nl))
+			continue
 		var cand := []
 		for y in s.h:
 			for x in s.w:
@@ -3068,6 +3104,37 @@ func drop_hazards(round_no: int) -> Array:
 		for c in cells: s.hazards.append({"cell": c, "id": id})
 		ev.append({"t": "hazard", "cells": cells, "id": id})
 	return ev
+
+## 一条车道 {row, side} 或 {col, side} 的格子（整行 / 整列）和被撞开的方向（side：+1 往下 / 右，−1 往上 / 左）
+func lane_cells(ln: Dictionary) -> Array:
+	var out := []
+	if ln.has("row"):
+		for x in s.w: out.append(Vector2i(x, int(ln["row"])))
+	else:
+		for y in s.h: out.append(Vector2i(int(ln["col"]), y))
+	return out
+
+func lane_dir(ln: Dictionary) -> Vector2i:
+	var sd := 1 if int(ln.get("side", 1)) >= 0 else -1
+	return Vector2i(0, sd) if ln.has("row") else Vector2i(sd, 0)
+
+## 车灯照亮这几条车道：下一轮场景回合车开过去（障碍、坑洞上不落）
+func _drop_lanes(id: String, lanes: Array) -> void:
+	var cells := []
+	for ln in lanes:
+		for c in lane_cells(ln):
+			if s.blocked(c) or gprop(s.g(c), "fall") or s.hazard_at(c).size(): continue
+			s.hazards.append({"cell": c, "id": id, "dir": lane_dir(ln)})
+			cells.append(c)
+	if cells.size(): ev.append({"t": "hazard", "cells": cells, "id": id})
+
+## 被车撞：伤害按撞击算（护膝、保险杠也算进去），反光背心的我方不受伤也不被撞开；没倒下就往路边撞开
+func _car_hit(u, c: Vector2i, dir: Vector2i, dmg: int) -> void:
+	if u.side == "hero" and prm("car_guard") > 0:
+		relic_ev("r_hi_vis", c)
+		return
+	damage(u, dmg + prm("bump_dmg") - 1, "撞击")       # 撞击伤害的加成（晚高峰）也算在车上
+	if u.alive and dir != Vector2i.ZERO: push(u, dir, 1)
 
 func end_enemy_round() -> void:
 	# Boss 时钟（15 §7）：每轮末倒数 1，最少到 1（到 1 的那次宣告就是大招，放完由 Flow.execute 重置）

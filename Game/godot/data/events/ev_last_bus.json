@@ -1,0 +1,76 @@
+{
+ "schema": 1,
+ "id": "ev_last_bus",
+ "title": "末班车",
+ "rooms": [
+  "street"
+ ],
+ "room_weight": {},
+ "tags": [
+  "story"
+ ],
+ "weight": 3,
+ "appear": [],
+ "ready": true,
+ "text": "公交站的灯还亮着。站牌上写着末班车十一点四十，现在已经过了。可是远处好像真的有车灯过来了。",
+ "options": [
+  {
+   "id": "A",
+   "text": "等一等",
+   "preview": "+1 安稳度；下一场：晚高峰（车道每轮都来车，每次多一条）",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "rush_hour",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "不等了，往前走",
+   "preview": "+20 金（站牌下面有人掉的零钱）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让电系怪物把站牌的灯修好",
+   "preview": "从 2 件电类遗物里选 1",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare",
+     "tags": [
+      "电"
+     ],
+     "choices": 2
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

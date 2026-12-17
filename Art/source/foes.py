@@ -4377,3 +4377,679 @@ FOE_PARTS.update({
 
 MODELS.update(FOES)
 REQUIRED.update(FOE_PARTS)
+
+
+# ============================================================================
+# Street (门外的路, electric + fog) — the night road outside the child's home: sodium lamps,
+# traffic lights, a stray dog, the car that drove away. Lamp heads, headlights and signal lenses are
+# the bright parts; bodies stay ink-dark with a cold rim, like paper cut out against the fog.
+# ============================================================================
+from mathutils import Matrix
+
+
+def _rot_part(part, axis, ang, center):
+    """Rotate every vertex authored so far in `part` about an axis through center."""
+    part.xf(list(part.bm.verts), Matrix.Rotation(ang, 3, Vector(axis)), center)
+
+
+def _sparks(part, c, m, n=5, L=0.06, seed=0):
+    """A little burst of zigzag electric sparks round c."""
+    rng = random.Random(seed)
+    c = Vector(c)
+    for i in range(n):
+        a = rng.uniform(0, 2 * pi)
+        z = rng.uniform(-0.6, 0.8)
+        d = V(math.cos(a) * math.sqrt(1 - z * z), math.sin(a) * math.sqrt(1 - z * z), z)
+        u, v = _basis(d)
+        p0 = c + d * 0.015
+        p1 = p0 + d * L * 0.45 + u * L * 0.25
+        p2 = p1 + d * L * 0.3 - u * L * 0.3
+        p3 = p2 + d * L * 0.35 + u * L * 0.15
+        part.loft([p0, p1, p2, p3], [0.004, 0.004, 0.003, 0.0], m, sides=3, j=0.0)
+
+
+# ============================================================================
+# 野狗 stray — a thin black stray dog: ribs showing, hackles up, tail tucked, one torn ear,
+# green eyes, a frayed rope collar (Body, Head, Tail, LegFL, LegFR, LegBL, LegBR)
+# ============================================================================
+def m_stray():
+    FUR = mat('DogInk', '#141216', rough=0.85)
+    FUR2 = mat('DogInkGrey', '#2a2730', rough=0.85)
+    RIB = mat('DogRibShadow', '#3a3640', rough=0.9)
+    ROPE = mat('DogRopeFrayed', '#6e6250', rough=1.0)
+    PALE = mat('DogFangPale', '#c9c2b0', rough=0.5)
+    MOUTH = mat('DogMouthDark', '#3a141a', rough=0.6)
+    NOSE = mat('FaceVoid', '#050405')
+    EYE = mat('EyeDogGreen', '#52ff24', emit=5.0)
+
+    body = Part('Body', (0, 0, 0.4), None, jit=0.006)
+    spine = [V(0, -0.2, 0.43), V(0, -0.1, 0.45), V(0, 0.02, 0.43), V(0, 0.13, 0.43), V(0, 0.22, 0.42)]
+    body.loft(spine, [(0.07, 0.08), (0.075, 0.085), 0.058, 0.06, 0.065], FUR, sides=7)
+    body.ico(V(0, -0.15, 0.39), (0.072, 0.1, 0.1), FUR, sub=1, j=0.008)              # deep thin ribcage
+    body.ico(V(0, 0.18, 0.41), (0.07, 0.08, 0.075), FUR, sub=1, j=0.008)             # bony haunches
+    for s in (1, -1):                                                            # ribs showing through
+        for k in range(4):
+            y = -0.2 + 0.04 * k
+            body.loft([V(0.05 * s, y, 0.46), V(0.074 * s, y + 0.01, 0.4), V(0.06 * s, y + 0.02, 0.33)],
+                      [0.007, 0.008, 0.006], RIB, sides=3, j=0.0)
+        body.ico(V(0.06 * s, 0.2, 0.45), 0.018, FUR2, sub=0, j=0.0)                  # hip bones
+    for i in range(9):                                                           # hackles up along the back
+        p, tg = poly_at(spine, 0.05 + 0.1 * i)
+        L = 0.05 * (1.0 - abs(i - 2) / 9.0)
+        for sd in (-1, 1) if i % 2 else (0,):
+            b = p + V(0.02 * sd, 0, 0.05)
+            body.cone(b, b + V(0.02 * sd, 0.025, L), 0.016, FUR2 if (i + sd) % 2 else FUR, sides=3, j=0.003)
+    for k in range(5):                                                           # ragged belly fur
+        b = V(0.03 * (k % 2 * 2 - 1), -0.12 + 0.05 * k, 0.31)
+        body.cone(b, b + V(0.0, 0.02, -0.04), 0.012, FUR, sides=3, j=0.002)
+    # a frayed rope collar, its torn end hanging
+    ring = _ring_pts(V(0, -0.25, 0.47), V(0, -0.6, 0.8), 0.055, n=8, wob=0.05, seed=3)
+    body.loft(ring, [0.011] * len(ring), ROPE, sides=4, cap0=False, cap1=False)
+    body.loft([V(0.03, -0.3, 0.43), V(0.04, -0.31, 0.38), V(0.035, -0.3, 0.33)], [0.009, 0.008, 0.004], ROPE,
+              sides=3, j=0.0)
+
+    H = V(0, -0.36, 0.53)
+    hd = Part('Head', V(0, -0.24, 0.47), body, jit=0.004)
+    hd.loft([V(0, -0.2, 0.44), V(0, -0.28, 0.5), H + V(0, 0.03, -0.01)], [0.055, 0.05, 0.05], FUR, sides=6, cap0=False)
+    hd.ico(H, (0.06, 0.07, 0.06), FUR, sub=1)
+    hd.loft([H + V(0, -0.04, -0.01), H + V(0, -0.1, -0.025), H + V(0, -0.135, -0.03)], [(0.035, 0.032), 0.026, 0.02],
+            FUR2, sides=6)                                                       # long thin muzzle
+    hd.ico(H + V(0, -0.14, -0.022), (0.016, 0.012, 0.012), NOSE, sub=0, j=0.0)
+    hd.ico(H + V(0, -0.1, -0.055), (0.022, 0.04, 0.01), MOUTH, sub=0, j=0.0)         # mouth hanging open
+    hd.loft([H + V(0, -0.04, -0.045), H + V(0, -0.12, -0.06)], [0.02, 0.012], FUR2, sides=4)  # lower jaw
+    for s in (1, -1):
+        hd.cone(H + V(0.014 * s, -0.115, -0.045), H + V(0.015 * s, -0.118, -0.063), 0.005, PALE, sides=3, j=0.0)
+        e = H + V(0.032 * s, -0.05, 0.018)
+        hd.ico(e, (0.018, 0.012, 0.012), NOSE, sub=1, j=0.0)
+        hd.ico(e + V(0.002 * s, -0.006, 0.001), (0.013, 0.008, 0.009), EYE, sub=1, j=0.0)
+        hd.ico(H + V(0.03 * s, -0.04, 0.04), (0.03, 0.02, 0.01), FUR, sub=0, j=0.0)     # heavy brow
+    # ears: left up and pointed, right torn and flopped
+    hd.loft([H + V(0.035, 0.01, 0.04), H + V(0.05, 0.03, 0.1), H + V(0.055, 0.04, 0.14)], [0.03, 0.018, 0.0], FUR,
+            sides=3)
+    hd.loft([H + V(-0.035, 0.01, 0.04), H + V(-0.07, 0.03, 0.06), H + V(-0.09, 0.03, 0.03)], [0.028, 0.018, 0.006],
+            FUR, sides=3)
+    hd.cone(H + V(-0.08, 0.03, 0.045), H + V(-0.1, 0.05, 0.05), 0.006, FUR2, sides=3, j=0.0)
+
+    tl = Part('Tail', V(0, 0.24, 0.43), body, jit=0.004)
+    tpts = [V(0, 0.24, 0.43), V(0, 0.31, 0.4), V(0.01, 0.36, 0.33), V(0.015, 0.38, 0.25), V(0.01, 0.37, 0.19)]
+    tl.loft(tpts, [0.022, 0.02, 0.016, 0.012, 0.0], FUR, sides=5)
+    for t in (0.35, 0.6, 0.8):                                                    # matted tufts
+        p, tg = poly_at(tpts, t)
+        tl.cone(p, p + V(0.025, 0.02, -0.01), 0.01, FUR2, sides=3, j=0.002)
+
+    legs = (('LegFL', V(0.045, -0.16, 0.36), [V(0.05, -0.15, 0.22), V(0.05, -0.17, 0.06), V(0.05, -0.19, 0.02)]),
+            ('LegFR', V(-0.045, -0.16, 0.36), [V(-0.05, -0.15, 0.22), V(-0.05, -0.17, 0.06), V(-0.05, -0.19, 0.02)]),
+            ('LegBL', V(0.05, 0.18, 0.38), [V(0.055, 0.12, 0.25), V(0.055, 0.23, 0.12), V(0.055, 0.21, 0.02)]),
+            ('LegBR', V(-0.05, 0.18, 0.38), [V(-0.055, 0.12, 0.25), V(-0.055, 0.23, 0.12), V(-0.055, 0.21, 0.02)]))
+    for nm, hip, rest in legs:
+        lg = Part(nm, hip, body, jit=0.003)
+        back = 'B' in nm
+        lg.loft([hip] + rest, [0.04 if back else 0.032, 0.022, 0.016, 0.016], FUR, sides=5)
+        if back:
+            lg.ico(rest[0], (0.022, 0.03, 0.026), FUR, sub=0, j=0.0)
+        p = rest[-1]
+        lg.ico(p + V(0, -0.02, -0.002), (0.022, 0.032, 0.016), FUR2, sub=1, j=0.002)
+
+
+# ============================================================================
+# 歪脖子路灯 lamppost — a crooked old street lamp: fluted cast-iron foot, a bent pole, the neck
+# kinked over so the lamp hangs forward like a head; a buzzing sodium bulb under the shade, a small
+# sleepy face on the shade, a snapped cable spitting sparks
+# (Body, Head, LanternCore = the bulb, Spark = the sparks)
+# ============================================================================
+def m_lamppost():
+    IRON = mat('LampIronInk', '#1c1d22', rough=0.6)
+    IRON2 = mat('LampIronRust', '#33292a', rough=0.75)
+    GREEN = mat('LampPaintGreen', '#2b3a33', rough=0.7)
+    PAPER = mat('PosterPale', '#a8a295', rough=1.0)
+    PAPER2 = mat('PosterPaleTorn', '#7e7868', rough=1.0)
+    GLASS = mat('LampGlassLit', '#d9a24e', emit=1.3, rough=0.3)
+    BULB = mat('LampBulbSodium', '#ffc45a', emit=7.0)
+    HALO = mat('LampGlowWarm', '#ffb040', emit=2.2)
+    EYE = mat('EyeLampPale', '#fff2c8', emit=5.0)
+    VOID = mat('FaceVoid', '#050405')
+    SPARK = mat('SparkBlueWhite', '#c8ecff', emit=9.0)
+    CABLE = mat('CableInk', '#0e0e10', rough=0.6)
+
+    body = Part('Body', (0, 0, 0.0), None, jit=0.004)
+    body.lathe([(0.0, 0.14), (0.05, 0.135), (0.07, 0.11), (0.16, 0.085), (0.2, 0.07), (0.23, 0.05)], IRON, sides=8,
+               cap1=False, fm=lambda i, k: GREEN if (k % 2 and i in (2, 3)) else IRON)          # fluted foot
+    body.box(V(0, -0.085, 0.12), (0.06, 0.012, 0.07), IRON2, j=0.002)                 # inspection hatch
+    body.ico(V(0.02, -0.092, 0.12), 0.007, IRON, sub=0, j=0.0)
+    pole = [V(0, 0, 0.22), V(0.01, 0.01, 0.55), V(0.035, 0.02, 0.85), V(0.05, 0.02, 1.08)]
+    body.loft(pole, [0.042, 0.036, 0.032, 0.03], IRON, sides=6, fm=lambda i, k: GREEN if k % 3 == 0 else IRON)
+    body.lathe([(0.5, 0.045), (0.53, 0.045)], IRON2, sides=6, center=(0.012, 0.01, 0), cap0=False, cap1=False)   # collar
+    # torn posters and tape wrapped round the pole
+    for (z, h, a, m) in ((0.42, 0.12, 0.0, PAPER), (0.66, 0.09, 1.9, PAPER2), (0.33, 0.06, 3.6, PAPER)):
+        c = V(0.008, 0.012, z)
+        pts = []
+        for kk in range(4):
+            t = a + kk * 0.55
+            pts.append(c + V(math.cos(t) * 0.043, math.sin(t) * 0.043, 0))
+        body.rings([[p + V(0, 0, h * 0.5) for p in pts], [p + V(0, 0, -h * 0.5 + 0.01 * kk) for kk, p in enumerate(pts)]],
+                   m, closed=False, j=0.002)
+    body.loft([V(-0.035, 0.0, 0.38), V(-0.05, -0.01, 0.34), V(-0.045, -0.02, 0.3)], [(0.02, 0.002)] * 3, PAPER2,
+              sides=4, j=0.0)                                                    # a flap peeling off
+
+    # the kinked neck and the lamp: Head nods from the kink
+    hd = Part('Head', V(0.05, 0.02, 1.08), body, jit=0.003)
+    neck = [V(0.05, 0.02, 1.06), V(0.055, 0.0, 1.22), V(0.03, -0.08, 1.34), V(-0.01, -0.19, 1.37), V(-0.02, -0.28, 1.31)]
+    hd.loft(neck, [0.03, 0.027, 0.025, 0.024, 0.022], IRON, sides=6)
+    hd.ico(V(0.055, 0.0, 1.22), 0.04, IRON2, sub=1, j=0.004)                         # the cracked knuckle
+    for k in range(3):                                                           # curly iron bracket under the bend
+        a = 0.6 + k * 0.6
+        hd.loft([V(0.05, -0.01, 1.15), V(0.04, -0.1 + 0.02 * k, 1.2 + 0.02 * k),
+                 V(0.02, -0.14 + 0.03 * k, 1.27 - 0.01 * k), V(0.01, -0.11 + 0.03 * k, 1.29)],
+                [0.008, 0.008, 0.007, 0.004], IRON, sides=4, j=0.0)
+    L = V(-0.02, -0.32, 1.2)
+    tilt = lambda i, k, t, p: L + Matrix.Rotation(rad(-14), 3, V(1, 0, 0)) @ (p - L)
+    hd.lathe([(L.z + 0.115, 0.0), (L.z + 0.105, 0.03), (L.z + 0.08, 0.06), (L.z + 0.03, 0.12), (L.z + 0.0, 0.15),
+              (L.z - 0.012, 0.152)], GREEN, sides=10, center=(L.x, L.y, 0), pfn=tilt, cap1=False,
+             fm=lambda i, k: IRON if i in (0, 4) else GREEN)                      # the shade
+    hd.lathe([(L.z - 0.0, 0.12), (L.z - 0.06, 0.085), (L.z - 0.075, 0.0)], GLASS, sides=8, center=(L.x, L.y, 0),
+             pfn=tilt, cap0=False)                                               # smoked glass bowl
+    hd.ico(L + V(0, 0, 0.125), 0.02, IRON2, sub=0, j=0.0)                            # finial
+    # small sleepy face on the front of the shade
+    F = L + Matrix.Rotation(rad(-14), 3, V(1, 0, 0)) @ V(0, -0.125, 0.04)
+    for s in (1, -1):
+        e = F + V(0.042 * s, 0.0, 0.005 + 0.006 * s)
+        hd.ico(e, (0.019, 0.01, 0.011), VOID, sub=1, j=0.0)
+        hd.ico(e + V(0, -0.006, -0.002), (0.014, 0.006, 0.006), EYE, sub=1, j=0.0)        # half-shut eye
+        hd.bar(e + V(-0.02, -0.006, 0.01), e + V(0.02, -0.006, 0.01 - 0.008 * s), 0.004, IRON, sides=3, j=0.0)  # lid
+    hd.loft([F + V(-0.03, -0.004, -0.045), F + V(-0.005, -0.006, -0.05), F + V(0.02, -0.004, -0.042)],
+            [0.006, 0.007, 0.004], VOID, sides=3, j=0.0)                          # crooked mouth
+    # the bulb (its own part so the view can hang a light on it) and a warm halo inside the glass
+    core = Part('LanternCore', L + V(0, 0, -0.03), hd, jit=0.0)
+    core.ico(L + V(0, 0, -0.03), (0.045, 0.045, 0.055), BULB, sub=1)
+    core.ico(L + V(0, 0, -0.04), (0.08, 0.08, 0.04), HALO, sub=1)
+    # a snapped cable hanging from the knuckle, spitting sparks
+    cab = [V(0.08, 0.0, 1.2), V(0.12, -0.03, 1.08), V(0.13, -0.05, 0.96), V(0.115, -0.04, 0.9)]
+    hd.loft(cab, [0.009, 0.008, 0.008, 0.007], CABLE, sides=4, j=0.0)
+    for k in range(3):
+        hd.cone(cab[-1], cab[-1] + V(0.01 * (k - 1), -0.01, -0.025), 0.003, IRON2, sides=3, j=0.0)
+    sp = Part('Spark', cab[-1] + V(0, 0, -0.02), hd, jit=0.0)
+    _sparks(sp, cab[-1] + V(0, -0.005, -0.025), SPARK, n=6, L=0.07, seed=4)
+
+
+# ============================================================================
+# 黑雨伞 umbrella — a black umbrella that blew away: open, floating, canopy tipped forward like a
+# hood with two pale eyes under the rim, one rib snapped with a flapping torn panel,
+# the crook handle hanging like a tail (Body, Tail)
+# ============================================================================
+def m_umbrella():
+    CLOTH = mat('UmbrellaInk', '#16151b', rough=0.75)
+    CLOTH2 = mat('UmbrellaSheen', '#2a2936', rough=0.55)
+    UNDER = mat('UmbrellaUnderside', '#0c0b0f', rough=0.9)
+    RIBM = mat('UmbrellaRibSteel', '#6d6f76', rough=0.4)
+    TIP = mat('UmbrellaTipPale', '#a9aab0', rough=0.35)
+    WOOD = mat('UmbrellaHandleWood', '#3a2417', rough=0.6)
+    STRAP = mat('UmbrellaStrap', '#2b2a35', rough=0.8)
+    SNAP = mat('UmbrellaSnap', '#9a9480', rough=0.4)
+    EYE = mat('EyeUmbrellaPale', '#e4f2ff', emit=6.0)
+
+    C = V(0, 0, 0.72)
+    n = 16
+    tip_ang = rad(-16)                                                            # canopy tipped forward
+    R = Matrix.Rotation(tip_ang, 3, V(1, 0, 0))
+    P = lambda p: C + R @ (p - C)
+    body = Part('Body', C, None, jit=0.004)
+
+    def rim(i, k, t, p):
+        q = Vector(p)
+        if i >= 2 and k % 2 == 1:                                                # panel middles pulled up: scallops
+            q.z += 0.03 if i == 3 else 0.015
+            q.x *= 0.96
+            q.y *= 0.96
+        if k in (9, 10, 11) and i == 3:                                          # the broken rib's panel sags
+            q.z -= 0.06
+        return P(q)
+    prof = [(C.z + 0.2, 0.0), (C.z + 0.17, 0.12), (C.z + 0.08, 0.3), (C.z - 0.01, 0.4)]
+    body.lathe(prof, CLOTH, sides=n, pfn=rim, cap1=False, fm=lambda i, k: CLOTH2 if k % 4 == 0 and i < 2 else CLOTH)
+    body.lathe([(z - 0.008, r * 0.985) for z, r in prof], UNDER, sides=n, pfn=rim, cap1=False)   # dark underside
+    ribs = []
+    for k in range(0, n, 2):
+        t = 2 * pi * k / n
+        d = V(math.cos(t), math.sin(t), 0)
+        top = P(C + V(0, 0, 0.17) + d * 0.12)
+        mid = P(C + V(0, 0, 0.07) + d * 0.31)
+        end = P(C + V(0, 0, -0.02 - (0.06 if k == 10 else 0.0)) + d * (0.42 if k != 10 else 0.34))
+        if k == 10:                                                              # snapped rib, bent down
+            end = end + V(0, 0, -0.05)
+        body.loft([top, mid, end], [0.006, 0.006, 0.005], RIBM, sides=3, j=0.0)
+        body.ico(end, 0.011, TIP, sub=0, j=0.0)
+        ribs.append((k, end))
+        sh = P(C + V(0, 0, -0.08))                                               # stretchers to the runner
+        body.bar(sh, P(C + V(0, 0, 0.07) + d * 0.2), 0.004, RIBM, sides=3, j=0.0)
+    # a torn panel hanging off the snapped rib
+    t0 = 2 * pi * 10 / n
+    a = P(C + V(math.cos(t0) * 0.3, math.sin(t0) * 0.3, 0.02))
+    _leaf(body, a, a + V(-0.02, 0.06, -0.16), V(math.cos(t0), math.sin(t0), 0), 0.05, CLOTH2, fold=0.1, curl=0.03)
+    # ferrule on top, the runner and the shaft
+    body.cone(P(C + V(0, 0, 0.19)), P(C + V(0, 0, 0.3)), 0.012, TIP, sides=4, j=0.0)
+    body.bar(P(C + V(0, 0, 0.2)), C + V(0, 0, -0.3), 0.008, RIBM, sides=5, j=0.0)
+    body.lathe([(C.z - 0.1, 0.016), (C.z - 0.06, 0.016)], RIBM, sides=6, cap0=True, cap1=True, j=0.0)
+    # two pale eyes peering out from under the front rim
+    for s in (1, -1):
+        e = P(C + V(0.075 * s, -0.33, -0.03))
+        body.ico(e, (0.032, 0.012, 0.02), UNDER, sub=1, j=0.0)
+        body.ico(e + V(0, -0.004, 0.0), (0.022, 0.008, 0.012), EYE, sub=1, rot=(0, rad(12 * s), 0), j=0.0)
+    # the loose strap with its snap, fluttering
+    st = [P(C + V(0.16, 0.08, -0.04)), C + V(0.12, 0.1, -0.12), C + V(0.16, 0.14, -0.2), C + V(0.13, 0.16, -0.28)]
+    body.loft(st, [(0.022, 0.004)] * 4, STRAP, sides=4, j=0.0)
+    body.ico(st[-1], 0.012, SNAP, sub=0, j=0.0)
+
+    # the crook handle hanging under it like a tail
+    hb = C + V(0, 0, -0.3)
+    tl = Part('Tail', hb, body, jit=0.002)
+    tl.lathe([(hb.z - 0.015, 0.012), (hb.z + 0.01, 0.012)], TIP, sides=6, j=0.0)
+    hk = [hb, hb + V(0, 0.0, -0.1), hb + V(0, 0.015, -0.17), hb + V(0, 0.06, -0.21), hb + V(0, 0.1, -0.19),
+          hb + V(0, 0.115, -0.15), hb + V(0, 0.105, -0.12)]
+    tl.loft(hk, [0.019, 0.02, 0.02, 0.019, 0.018, 0.017, 0.016], WOOD, sides=6, j=0.0)
+    tl.ico(hk[-1], 0.017, WOOD, sub=0, j=0.0)
+
+
+# ============================================================================
+# 那辆开走的车 car / car2 — street boss, two phases: a small old rounded car, the one that drove
+# away. Headlights are the eyes, the chrome grille a mouth of teeth, a suitcase roped to the roof.
+#   car  : whole, headlights glowing warm (Body, Head, Door, WheelFL/FR/BL/BR)
+#   car2 : flat front-right tyre so it sags, door hanging ajar with green eyes in the dark inside,
+#          front bumper bent down to the road, one headlight cracked and dim, steam from the grille
+#          (+ Steam)
+# Sized so the boss scale 1.4 makes it about 1.3 tiles long.
+# ============================================================================
+def _sect(y, a, b, zc, n=12, p=2.8):
+    """A rounded-rectangle (superellipse) cross section at y, half width a, half height b."""
+    out = []
+    for k in range(n):
+        t = 2 * pi * k / n + pi / n
+        c, s = math.cos(t), math.sin(t)
+        out.append(V(a * math.copysign(abs(c) ** (2 / p), c), y, zc + b * math.copysign(abs(s) ** (2 / p), s)))
+    return out
+
+
+def _wheel(part, c, r, w, TYRE, HUB, PALE, flat=False):
+    c = Vector(c)
+    vs = part.loft([c + V(-w / 2, 0, 0), c + V(-w * 0.42, 0, 0), c + V(w * 0.42, 0, 0), c + V(w / 2, 0, 0)],
+                   [r * 0.84, r, r, r * 0.84], TYRE, sides=12, j=0.0)
+    for s in (1, -1):
+        hc = c + V((w / 2 + 0.003) * s, 0, 0)
+        vs += part.disc(hc, V(s, 0, 0), r * 0.58, HUB, sides=8, j=0.0)
+        vs += part.ico(hc + V(0.004 * s, 0, 0), (0.008, r * 0.2, r * 0.2), HUB, sub=1, j=0.0)
+        vs += part.bar(hc + V(0.004 * s, 0, r * 0.5), hc + V(0.004 * s, 0, -r * 0.5), 0.008, PALE, sides=4, j=0.0)
+    if flat:                                                                     # burst tyre: squashed on the road
+        for v in vs:
+            dz = v.co.z - c.z
+            if dz < -r * 0.25:
+                k = (-dz - r * 0.25) / (r * 0.75)
+                v.co.z = c.z - r * 0.25 - (r * 0.4) * k
+                v.co.y = c.y + (v.co.y - c.y) * (1.0 + 0.25 * k)
+                v.co.x = c.x + (v.co.x - c.x) * (1.0 + 0.3 * k)
+
+
+def _car(phase):
+    PAINT = mat('CarPaintDullTeal', '#2b3c42', rough=0.5)
+    PAINT2 = mat('CarPaintSheen', '#3f565d', rough=0.35)
+    RUST = mat('CarRust', '#4a2c22', rough=0.95)
+    CHROME = mat('CarChromeDull', '#9c9d9a', rough=0.3)
+    GLASS = mat('CarGlassNight', '#151c26', rough=0.15)
+    TYRE = mat('CarTyre', '#0f0e10', rough=0.9)
+    HUB = mat('CarHubcap', '#5f6264', rough=0.4)
+    PALE = mat('CarPlatePale', '#bcb6a4', rough=0.8)
+    VOID = mat('FaceVoid', '#050405')
+    LEATHER = mat('SuitcaseLeather', '#4a3324', rough=0.8)
+    ROPE = mat('DogRopeFrayed', '#6e6250', rough=1.0)
+    HEAD = mat('CarHeadlightWarm', '#ffc35a', emit=4.5)
+    HEADDIM = mat('CarHeadlightCracked', '#8a7346', emit=1.2)
+    TAIL = mat('CarTaillightRed', '#ff3a2a', emit=4.0)
+    CRACK = mat('GlassCrackPale', '#c8d4dc', rough=0.3)
+    STEAM = mat('CarSteamGrey', '#61656c', rough=1.0)
+    EYE = mat('EyeDogGreen', '#52ff24', emit=5.0)
+    broken = phase == 2
+
+    body = Part('Body', (0, 0, 0.25), None, jit=0.0025)
+    # main shell: rounded nose, hood, trunk
+    st = [(-0.44, 0.15, 0.05, 0.22), (-0.43, 0.19, 0.08, 0.225), (-0.39, 0.205, 0.095, 0.235), (-0.2, 0.215, 0.1, 0.24),
+          (0.2, 0.215, 0.1, 0.24), (0.38, 0.205, 0.095, 0.235), (0.425, 0.18, 0.08, 0.23), (0.44, 0.13, 0.05, 0.225)]
+    rings = [_sect(y, a, b, zc) for (y, a, b, zc) in st]
+    body.rings(rings, PAINT, cap0=True, cap1=True, fm=lambda i, k: PAINT2 if k in (3, 4) and 1 <= i <= 5 else PAINT)
+    # cabin: windscreen, side windows split by a pillar, rear window
+    def cab(y, zt, wb=0.19, wt=0.14):
+        zb, zs = 0.3, 0.35
+        return [V(wb, y, zb), V(wb * 0.97, y, zs), V(wt, y, zt), V(-wt, y, zt), V(-wb * 0.97, y, zs), V(-wb, y, zb)]
+    cs = [cab(-0.19, 0.36, 0.18, 0.17), cab(-0.07, 0.51), cab(0.05, 0.515), cab(0.075, 0.515), cab(0.19, 0.505),
+          cab(0.3, 0.37, 0.18, 0.17)]
+
+    def cfm(i, k):
+        if k in (1, 3) and i in (1, 3):
+            return GLASS                                                         # side windows
+        if k == 2 and i in (0, 4):
+            return GLASS                                                         # windscreen and rear window
+        return PAINT2 if k == 2 else PAINT
+    body.rings(cs, PAINT, cap0=True, cap1=True, fm=cfm)
+    for s in (1, -1):                                                            # four bulging fenders
+        for y in (-0.28, 0.28):
+            body.ico(V(0.2 * s, y, 0.22), (0.075, 0.155, 0.085), PAINT, sub=2, j=0.0)
+        body.box(V(0.215 * s, 0.0, 0.15), (0.03, 0.42, 0.02), PAINT2, j=0.0)           # running board
+        body.ico(V(0.205 * s, 0.31, 0.2), (0.03, 0.05, 0.025), RUST, sub=1, j=0.0)       # rust over the rear arch
+        body.box(V(0.2 * s, 0.4, 0.25), (0.035, 0.012, 0.03), TAIL, j=0.0)              # tail lights
+        body.ico(V(0.23 * s, -0.17, 0.37), (0.02, 0.012, 0.014), CHROME, sub=0, j=0.0)  # wing mirrors
+    # grille mouth: chrome teeth over the dark, a hood ornament, front and rear plates
+    body.ico(V(0, -0.43, 0.2), (0.09, 0.025, 0.055), VOID, sub=1, j=0.0)
+    for k in range(6):
+        x = -0.065 + 0.026 * k
+        body.bar(V(x, -0.448, 0.25 - 0.012 * abs(k - 2.5)), V(x, -0.448, 0.155 + 0.006 * abs(k - 2.5)), 0.007,
+                 CHROME, sides=4, j=0.0)
+    body.bar(V(-0.085, -0.446, 0.255), V(0.085, -0.446, 0.255), 0.008, CHROME, sides=4, j=0.0)
+    body.cone(V(0, -0.36, 0.33), V(0, -0.4, 0.355), 0.012, CHROME, sides=3, j=0.0)
+    body.box(V(0, 0.448, 0.17), (0.12, 0.01, 0.045), PALE, j=0.0)
+    for k in range(4):
+        body.box(V(-0.04 + 0.027 * k, 0.454, 0.17), (0.012, 0.004, 0.025), VOID, j=0.0)
+    body.bar(V(0.12, 0.42, 0.12), V(0.12, 0.48, 0.115), 0.013, CHROME, sides=6, j=0.0)    # exhaust
+    # rear bumper
+    body.loft([V(0.22, 0.42, 0.13), V(0.2, 0.462, 0.13), V(-0.2, 0.462, 0.13), V(-0.22, 0.42, 0.13)], [0.014] * 4,
+              CHROME, sides=4, j=0.0)
+    # front bumper (car2: one end torn loose and dragging on the road)
+    if broken:
+        fb = [V(0.22, -0.41, 0.13), V(0.2, -0.462, 0.14), V(0.0, -0.47, 0.12), V(-0.14, -0.475, 0.07),
+              V(-0.22, -0.47, 0.025), V(-0.27, -0.43, 0.016)]
+    else:
+        fb = [V(0.22, -0.41, 0.13), V(0.2, -0.462, 0.13), V(-0.2, -0.462, 0.13), V(-0.22, -0.41, 0.13)]
+    body.loft(fb, [0.015] * len(fb), CHROME, sides=4, j=0.0)
+    for s in (1, -1):
+        body.bar(V(0.1 * s, -0.43, 0.13), V(0.1 * s, -0.463, 0.13), 0.01, CHROME, sides=4, j=0.0)
+    # a suitcase roped to the roof
+    sc_c = V(0.02, 0.07, 0.56) if not broken else V(0.06, 0.1, 0.565)
+    sc_r = (0, 0, rad(8)) if not broken else (rad(6), rad(-10), rad(24))
+    body.box(sc_c, (0.24, 0.16, 0.08), LEATHER, rot=sc_r, j=0.003)
+    body.box(sc_c + V(0, 0, 0.044), (0.06, 0.012, 0.012), PALE, rot=sc_r, j=0.0)
+    for k in (-1, 1):
+        body.loft([V(0.155, 0.07 + 0.05 * k, 0.5), sc_c + V(0.12, 0.05 * k, 0.045), sc_c + V(-0.12, 0.05 * k, 0.045),
+                   V(-0.155, 0.07 + 0.05 * k, 0.5)], [0.006] * 4, ROPE, sides=3, j=0.0)
+    if broken:
+        _leaf(body, sc_c + V(-0.11, 0.0, 0.03), sc_c + V(-0.16, -0.05, 0.12), V(1, 0, 0), 0.05, LEATHER, fold=0.0)
+        body.dent(V(0.08, -0.33, 0.34), 0.1, 0.03, V(0, 0, -1))                  # dented hood
+        body.ico(V(0.09, -0.32, 0.31), (0.05, 0.04, 0.02), RUST, sub=1, j=0.002)
+        for a, b in ((V(-0.05, -0.135, 0.44), V(-0.11, -0.14, 0.4)), (V(-0.05, -0.135, 0.44), V(0.02, -0.1, 0.48)),
+                     (V(-0.05, -0.135, 0.44), V(-0.03, -0.16, 0.38))):
+            body.bar(a + V(0, -0.006, 0), b + V(0, -0.006, 0), 0.003, CRACK, sides=3, j=0.0)   # cracked windscreen
+        body.rings([[V(0.2245, -0.115, 0.165), V(0.2245, 0.055, 0.165), V(0.2245, 0.055, 0.305), V(0.19, 0.05, 0.35),
+                     V(0.148, 0.04, 0.5), V(0.148, -0.075, 0.5), V(0.19, -0.11, 0.35), V(0.2245, -0.115, 0.305)]],
+                   VOID, cap1=True, j=0.0)                                       # the dark gap behind the door
+        for k in (1, -1):
+            body.ico(V(0.2275, 0.0, 0.25 + 0.005 * k) + V(0, 0.022 * k, 0), (0.004, 0.011, 0.008), EYE, sub=1, j=0.0)
+
+    # Head: the front face — headlights on the fenders with chrome bezels and heavy lids
+    hd = Part('Head', V(0, -0.35, 0.25), body, jit=0.0)
+    for s in (1, -1):
+        c = V(0.19 * s, -0.43, 0.27)
+        hd.lathe([(0.0, 0.055), (0.035, 0.055), (0.042, 0.047)], CHROME, sides=10, center=(0, 0, 0),
+                 pfn=lambda i, k, t, p, c=c: c + V(p.x, -p.z + 0.03, p.y), cap0=False, cap1=False)
+        dim = broken and s > 0
+        hd.ico(c + V(0, -0.008, 0), (0.044, 0.02, 0.044), HEADDIM if dim else HEAD, sub=2, j=0.0)
+        hd.loft([c + V(-0.055, -0.01, 0.045 + 0.012 * s), c + V(0, -0.02, 0.06), c + V(0.055, -0.01, 0.045 - 0.012 * s)],
+                [0.015, 0.017, 0.015], PAINT2, sides=4, j=0.0)                    # lids over the eyes: a frown
+        if dim:
+            for d in (V(0.03, 0, 0.02), V(-0.02, 0, 0.03), V(0.01, 0, -0.035)):
+                hd.bar(c + V(0, -0.03, 0), c + V(0, -0.03, 0) + d, 0.0025, CRACK, sides=3, j=0.0)
+    # Door: the front-left door (car2: hanging open on its hinge)
+    hx = 0.219
+    dr = Part('Door', V(hx, -0.12, 0.24), body, jit=0.0)
+    dr.box(V(hx + 0.001, -0.03, 0.235), (0.01, 0.18, 0.13), PAINT, j=0.0)
+    dr.rings([[V(hx + 0.006, -0.12, 0.3), V(hx + 0.006, 0.06, 0.3)], [V(0.192, -0.115, 0.35), V(0.192, 0.055, 0.35)]],
+             PAINT, closed=False, j=0.0)
+    win = [V(0.192, -0.115, 0.35), V(0.192, 0.055, 0.35), V(0.151, 0.04, 0.5), V(0.151, -0.075, 0.5)]
+    dr.rings([win], GLASS, cap1=True, j=0.0)
+    dr.loft(win + [win[0]], [0.007] * 5, PAINT2, sides=4, j=0.0)
+    dr.bar(V(hx + 0.009, 0.02, 0.28), V(hx + 0.009, 0.045, 0.28), 0.006, CHROME, sides=4, j=0.0)
+    if broken:
+        _rot_part(dr, (0, 0, 1), rad(-38), V(hx, -0.12, 0.24))
+
+    whs = {}
+    for nm, x, y in (('WheelFL', 0.2, -0.28), ('WheelFR', -0.2, -0.28), ('WheelBL', 0.2, 0.28), ('WheelBR', -0.2, 0.28)):
+        c = V(x, y, 0.1)
+        w = Part(nm, c, body, jit=0.0)
+        _wheel(w, c, 0.1, 0.075, TYRE, HUB, PALE, flat=broken and nm == 'WheelFR')
+        whs[nm] = w
+
+    if broken:
+        # sagging onto the burst front-right tyre: the shell rolls right and pitches down at the nose
+        for prt in (body, hd, dr):
+            _rot_part(prt, (0, 1, 0), rad(-4.5), V(0.2, 0, 0.1))
+            _rot_part(prt, (1, 0, 0), rad(-2.5), V(0, 0.28, 0.1))
+        stm = Part('Steam', V(0, -0.46, 0.27), body, jit=0.006)
+        for k, (x, y, z, r) in enumerate(((0.0, -0.45, 0.28, 0.028), (0.025, -0.46, 0.33, 0.034), (-0.015, -0.46, 0.39, 0.04),
+                                         (0.015, -0.45, 0.45, 0.03))):
+            stm.ico(V(x, y, z), r, STEAM, sub=1)
+
+
+def m_car():
+    _car(1)
+
+
+def m_car2():
+    _car(2)
+
+
+# ============================================================================
+# 路口的红绿灯 light_green / light_red — street boss (mechanism): the pedestrian signal at the
+# crossing. Its two lenses side by side are its eyes (red standing man, green walking man), the
+# hoods its brows, a buzzer grille its mouth; a push-button box halfway up the crooked post.
+# Both forms share one mesh layout: Head holds both lenses dark, Glow is the lit lens laid over
+# one of them, so the swap reads as the light changing (Body, Head, Glow)
+# ============================================================================
+def _ped_man(part, c, walking, m, s=1.0):
+    """Little pedestrian-signal figure drawn on a lens facing -Y, centred at c."""
+    c = Vector(c)
+    P = lambda x, z: c + V(x * s, 0, z * s)
+    if walking:
+        part.ico(P(0.008, 0.05), (0.013 * s, 0.004, 0.013 * s), m, sub=1, j=0.0)
+        part.bar(P(0.004, 0.033), P(-0.004, -0.006), 0.009 * s, m, sides=4, j=0.0)
+        part.bar(P(0.0, 0.026), P(0.02, 0.006), 0.0055 * s, m, sides=4, j=0.0)
+        part.bar(P(0.0, 0.026), P(-0.022, 0.01), 0.0055 * s, m, sides=4, j=0.0)
+        part.bar(P(-0.004, -0.006), P(0.018, -0.03), 0.0065 * s, m, sides=4, j=0.0)
+        part.bar(P(0.018, -0.03), P(0.02, -0.055), 0.0065 * s, m, sides=4, j=0.0)
+        part.bar(P(-0.004, -0.006), P(-0.016, -0.03), 0.0065 * s, m, sides=4, j=0.0)
+        part.bar(P(-0.016, -0.03), P(-0.03, -0.05), 0.0065 * s, m, sides=4, j=0.0)
+    else:
+        part.ico(P(0.0, 0.052), (0.013 * s, 0.004, 0.013 * s), m, sub=1, j=0.0)
+        part.bar(P(0.0, 0.035), P(0.0, -0.008), 0.012 * s, m, sides=4, j=0.0)
+        for sd in (1, -1):
+            part.bar(P(0.014 * sd, 0.03), P(0.016 * sd, 0.0), 0.005 * s, m, sides=4, j=0.0)
+            part.bar(P(0.006 * sd, -0.008), P(0.007 * sd, -0.055), 0.0065 * s, m, sides=4, j=0.0)
+
+
+def _trafficlight(red):
+    BOX = mat('SignalHousingInk', '#1a2120', rough=0.6)
+    BOX2 = mat('SignalHousingGreen', '#27332f', rough=0.55)
+    POLE = mat('SignalPoleGrey', '#2a2d31', rough=0.55)
+    POLE2 = mat('SignalPoleStripe', '#8c8a7c', rough=0.7)
+    BTN = mat('SignalButtonOchre', '#7a6326', rough=0.6)
+    BTN2 = mat('SignalButtonPale', '#cfc9b4', rough=0.4)
+    LENS = mat('SignalLensDark', '#121615', rough=0.15)
+    FIG = mat('SignalFigureUnlit', '#323a36', rough=0.4)
+    VOID = mat('FaceVoid', '#050405')
+    TEETH = mat('SignalGrillePale', '#8e9088', rough=0.5)
+    PAPER = mat('PosterPale', '#a8a295', rough=1.0)
+    CABLE = mat('CableInk', '#0e0e10', rough=0.6)
+    if red:
+        LIT = mat('SignalLensRed', '#e81a10', emit=1.1, rough=0.2)
+        LITF = mat('SignalFigureRed', '#ff5236', emit=4.0)
+    else:
+        LIT = mat('SignalLensGreen', '#0fc850', emit=1.1, rough=0.2)
+        LITF = mat('SignalFigureGreen', '#4dff8c', emit=4.0)
+
+    body = Part('Body', (0, 0, 0.0), None, jit=0.003)
+    body.lathe([(0.0, 0.12), (0.04, 0.11), (0.06, 0.075), (0.14, 0.055)], POLE, sides=8, cap1=False)
+    pole = [V(0, 0, 0.12), V(0.0, 0.0, 0.5), V(-0.015, 0.0, 0.85), V(-0.035, 0.01, 1.1)]
+    body.loft(pole, [0.04, 0.038, 0.035, 0.033], POLE, sides=8,
+              fm=lambda i, k: POLE2 if i == 0 and k % 2 == 0 else POLE)          # scuffed stripes at the foot
+    for z in (0.2, 0.3):
+        body.lathe([(z, 0.043), (z + 0.03, 0.042)], POLE2, sides=8, cap0=False, cap1=False, j=0.0)
+    # push-button box with its round button and an arrow, a sticker half torn
+    B = V(-0.01, -0.055, 0.78)
+    body.box(B, (0.1, 0.05, 0.15), BTN, j=0.002)
+    body.lathe([(B.y - 0.028, 0.022), (B.y - 0.038, 0.016)], BTN2, sides=8,
+               pfn=lambda i, k, t, p: V(p.x + B.x, p.z, p.y + B.z + 0.02), cap0=False, j=0.0)
+    for a, b in ((V(-0.025, 0, -0.035), V(0.02, 0, -0.035)), (V(0.02, 0, -0.035), V(0.008, 0, -0.025)),
+                 (V(0.02, 0, -0.035), V(0.008, 0, -0.045))):
+        body.bar(B + V(0, -0.027, 0) + a, B + V(0, -0.027, 0) + b, 0.004, VOID, sides=3, j=0.0)
+    body.rings([[V(0.02, -0.03, 0.6), V(0.03, 0.02, 0.6), V(0.035, 0.03, 0.5), V(0.02, -0.03, 0.52)]], PAPER, cap1=True,
+               j=0.002)
+
+    # Head: the signal box on a bracket at the top of the post
+    hd = Part('Head', V(-0.035, 0.01, 1.1), body, jit=0.002)
+    hd.bar(V(-0.035, 0.01, 1.08), V(-0.035, 0.01, 1.18), 0.03, POLE, sides=6)
+    hd.box(V(-0.035, 0.0, 1.16), (0.12, 0.07, 0.035), POLE, j=0.0)
+    Hc = V(-0.035, -0.02, 1.32)
+    hd.box(Hc, (0.46, 0.15, 0.3), BOX, j=0.0)
+    hd.box(Hc + V(0, -0.002, 0.16), (0.47, 0.16, 0.025), BOX2, j=0.0)                  # cap
+    hd.box(Hc + V(0, -0.002, -0.155), (0.44, 0.15, 0.015), BOX2, j=0.0)
+    lenses = {}
+    for s, nm in ((-1, 'red'), (1, 'green')):
+        lc = Hc + V(0.11 * s, -0.078, 0.04)
+        lenses[nm] = lc
+        hd.disc(lc + V(0, 0.002, 0), V(0, -1, 0), 0.09, BOX2, sides=14, j=0.0)
+        hd.disc(lc, V(0, -1, 0), 0.08, LENS, sides=14, j=0.0)
+        _ped_man(hd, lc + V(0, -0.002, 0), nm == 'green', FIG, s=1.25)
+        # hood over the lens, tilted down at the inner end: a frowning brow
+        ring0, ring1 = [], []
+        for k in range(9):
+            a = pi * k / 8
+            q = V(math.cos(a) * 0.098, 0, math.sin(a) * 0.098)
+            q = Matrix.Rotation(rad(-12 * s), 3, V(0, 1, 0)) @ q
+            ring0.append(lc + q + V(0, 0.002, 0))
+            ring1.append(lc + q * 1.04 + V(0, -0.1 - 0.03 * math.sin(a), 0.01 * math.sin(a)))
+        hd.rings([ring0, ring1], BOX2, closed=False, j=0.0)
+    # the buzzer grille mouth with pale teeth
+    M = Hc + V(0, -0.078, -0.095)
+    hd.box(M, (0.2, 0.01, 0.05), VOID, j=0.0)
+    for k in range(7):
+        x = -0.085 + 0.0283 * k
+        hd.bar(M + V(x, -0.007, 0.022), M + V(x, -0.007, 0.004 - 0.006 * (k % 2)), 0.005, TEETH, sides=3, j=0.0)
+        hd.bar(M + V(x + 0.014, -0.007, -0.022), M + V(x + 0.014, -0.007, -0.006), 0.005, TEETH, sides=3, j=0.0)
+    # a cable sagging from the box down the post
+    hd.loft([Hc + V(0.2, 0.06, -0.1), Hc + V(0.23, 0.09, -0.25), Hc + V(0.12, 0.07, -0.37), V(0.0, 0.04, 0.9)],
+            [0.008] * 4, CABLE, sides=4, j=0.0)
+
+    lc = lenses['red' if red else 'green']
+    gl = Part('Glow', lc, hd, jit=0.0)
+    gl.disc(lc + V(0, -0.004, 0), V(0, -1, 0), 0.08, LIT, sides=14, j=0.0)
+    _ped_man(gl, lc + V(0, -0.007, 0), not red, LITF, s=1.25)
+
+
+def m_light_green():
+    _trafficlight(False)
+
+
+def m_light_red():
+    _trafficlight(True)
+
+
+# ============================================================================
+# 路灯下等车的人 streetman — street boss: a tall thin man with no face waiting for a bus that never
+# comes. Long dark coat with the collar up, a hat, very long legs, a briefcase in the right hand,
+# the left hand half raised to wave (Body, Head, Hat, Cloak, ArmL, ArmR, LegL, LegR)
+# ============================================================================
+def m_streetman():
+    COAT = mat('ManCoatInk', '#211f27', rough=0.9)
+    COAT2 = mat('ManCoatShadow', '#16141b', rough=0.95)
+    LINING = mat('ManCoatLining', '#3a2a2c', rough=0.9)
+    TROUS = mat('ManTrousers', '#121116', rough=0.9)
+    SHOE = mat('ManShoes', '#0b0a0d', rough=0.4)
+    SKIN = mat('ManFacePale', '#c6c2b8', rough=0.7)
+    SKIN2 = mat('ManFaceShadow', '#9d998f', rough=0.8)
+    HAT = mat('ManHatInk', '#19171d', rough=0.85)
+    BAND = mat('ManHatBand', '#3a3230', rough=0.8)
+    CASE = mat('BriefcaseLeather', '#3d2b1f', rough=0.7)
+    BRASS = mat('BriefcaseBrass', '#8f7a45', rough=0.4)
+    BTN = mat('ManButton', '#4a4440', rough=0.5)
+    PAPER = mat('PosterPale', '#a8a295', rough=1.0)
+
+    body = Part('Body', (0, 0, 1.0), None, jit=0.004)
+    # upper coat: narrow shoulders, chest, belt, the collar turned up
+    body.lathe([(0.98, 0.115, 0.085), (1.12, 0.12, 0.085), (1.28, 0.13, 0.09), (1.37, 0.15, 0.085), (1.41, 0.08, 0.06)],
+               COAT, sides=10, cap0=True, cap1=True, fm=lambda i, k: COAT2 if k in (3, 4, 5, 6) else COAT)
+    body.lathe([(1.0, 0.123, 0.092), (1.04, 0.123, 0.092)], COAT2, sides=10, cap0=False, cap1=False, j=0.0)   # belt
+    body.box(V(0.0, -0.093, 1.02), (0.035, 0.01, 0.03), BTN, j=0.0)
+    for k in range(3):                                                           # buttons
+        body.ico(V(0.018, -0.09, 1.1 + 0.08 * k), 0.008, BTN, sub=0, j=0.0)
+    for s in (1, -1):                                                            # lapels
+        body.rings([[V(0.0, -0.09, 1.1), V(0.06 * s, -0.095, 1.3), V(0.09 * s, -0.08, 1.38)],
+                    [V(0.0, -0.094, 1.14), V(0.03 * s, -0.1, 1.3), V(0.05 * s, -0.095, 1.38)]], COAT2, closed=False, j=0.0)
+    body.lathe([(1.36, 0.085, 0.07), (1.47, 0.075, 0.065), (1.5, 0.08, 0.072)], COAT, sides=9, cap0=False, cap1=False,
+               fm=lambda i, k: LINING if (i == 1 and k in (2, 3, 4)) else COAT)  # turned-up collar
+    body.rings([[V(0.04, -0.08, 1.32), V(0.065, -0.085, 1.32), V(0.065, -0.085, 1.27), V(0.04, -0.08, 1.27)]], PAPER,
+               cap1=True, j=0.0)                                                 # a bus ticket in the breast pocket
+
+    # lower coat: long skirt to below the knee, slit at the back
+    ck = Part('Cloak', V(0, 0, 1.0), body, jit=0.005)
+    hem = [0.0, 0.01, 0.0, -0.01, 0.0, 0.02, 0.0, 0.01, -0.01, 0.0, 0.01, 0.0]
+    ck.lathe([(1.0, 0.125, 0.093), (0.8, 0.14, 0.1), (0.58, 0.155, 0.115), (0.5, 0.16, 0.12)], COAT, sides=12,
+             cap0=False, cap1=False, pfn=lambda i, k, t, p: p + V(0, 0, hem[k] if i == 3 else 0.0),
+             fm=lambda i, k: COAT2 if k in (4, 5, 6, 7) else COAT)
+    ck.lathe([(1.0, 0.12, 0.088), (0.5, 0.155, 0.113)], LINING, sides=12, cap0=False, cap1=False, j=0.0)
+    ck.bar(V(0.0, -0.105, 0.99), V(0.005, -0.12, 0.52), 0.005, COAT2, sides=3, j=0.0)    # front opening
+
+    hd = Part('Head', V(0, 0, 1.44), body, jit=0.003)
+    hd.loft([V(0, 0, 1.4), V(0, -0.005, 1.5)], [0.035, 0.035], SKIN2, sides=6)
+    H = V(0, -0.012, 1.56)
+    hd.ico(H, (0.068, 0.075, 0.092), SKIN, sub=2)
+    for s in (1, -1):                                                            # no face, only the shallow shadows of one
+        hd.ico(H + V(0.026 * s, -0.062, 0.015), (0.018, 0.008, 0.012), SKIN2, sub=1, j=0.0)
+    hd.ico(H + V(0, -0.068, -0.03), (0.014, 0.006, 0.008), SKIN2, sub=0, j=0.0)
+    ht = Part('Hat', V(0, -0.01, 1.62), hd, jit=0.002)
+    tilt = lambda i, k, t, p: V(0, -0.01, 1.62) + Matrix.Rotation(rad(-7), 3, V(1, 0, 0)) @ (p - V(0, -0.01, 1.62))
+    ht.lathe([(1.6, 0.16, 0.15), (1.615, 0.165, 0.155), (1.625, 0.09, 0.09), (1.7, 0.085, 0.08), (1.73, 0.07, 0.06),
+              (1.72, 0.0, 0.0)], HAT, sides=12, pfn=tilt, cap0=True, center=(0, -0.01, 0),
+             fm=lambda i, k: BAND if i == 2 else HAT)
+    ht.lathe([(1.625, 0.093, 0.093), (1.65, 0.09, 0.088)], BAND, sides=12, pfn=tilt, cap0=False, cap1=False,
+             center=(0, -0.01, 0), j=0.0)
+
+    # legs: very long and thin, pointed shoes
+    for nm, s in (('LegL', 1), ('LegR', -1)):
+        hip = V(0.05 * s, 0.0, 0.98)
+        lg = Part(nm, hip, body, jit=0.002)
+        lg.loft([hip, V(0.055 * s, 0.005, 0.5), V(0.055 * s, 0.01, 0.06)], [0.045, 0.034, 0.03], TROUS, sides=6)
+        lg.loft([V(0.055 * s, 0.03, 0.03), V(0.057 * s, -0.04, 0.025), V(0.058 * s, -0.11, 0.015)],
+                [(0.032, 0.03), (0.03, 0.025), 0.0], SHOE, sides=6)
+
+    # arms: right hangs with the briefcase, left half raised from the elbow
+    for nm, s in (('ArmL', 1), ('ArmR', -1)):
+        sh = V(0.145 * s, 0.0, 1.35)
+        arm = Part(nm, sh, body, jit=0.003)
+        if s < 0:
+            el, wr = V(-0.175, 0.0, 1.1), V(-0.18, -0.01, 0.86)
+        else:
+            el, wr = V(0.175, -0.02, 1.1), V(0.15, -0.16, 1.16)
+        arm.loft([sh, el, wr], [0.045, 0.04, 0.038], COAT, sides=6)
+        arm.loft([wr, wr + (wr - el).normalized() * 0.03], [0.04, 0.044], COAT2, sides=6, cap0=False)  # cuff
+        hand = wr + (wr - el).normalized() * 0.06
+        arm.ico(hand, (0.022, 0.03, 0.035), SKIN, sub=1)
+        d = (wr - el).normalized()
+        for k in range(4):                                                       # long pale fingers
+            u = V(0.012 * (k - 1.5), 0, 0) if s < 0 else V(0.012 * (k - 1.5), 0, 0)
+            arm.bar(hand + u, hand + u + d * 0.06 + V(0, -0.01, 0), 0.006, SKIN, sides=3, j=0.0)
+        if s < 0:                                                                # the briefcase
+            bc = hand + V(0, 0, -0.17)
+            arm.box(bc, (0.07, 0.3, 0.22), CASE, j=0.003)
+            arm.box(bc + V(0, 0, 0.1), (0.075, 0.3, 0.02), CASE, j=0.0)
+            arm.loft([bc + V(0, -0.05, 0.11), hand + V(0, -0.04, -0.01), hand + V(0, 0.04, -0.01),
+                      bc + V(0, 0.05, 0.11)], [0.009] * 4, CASE, sides=4, j=0.0)
+            for k in (1, -1):
+                arm.box(bc + V(0.037, 0.09 * k, 0.09), (0.008, 0.03, 0.02), BRASS, j=0.0)
+
+
+FOES.update({'stray': m_stray, 'lamppost': m_lamppost, 'umbrella': m_umbrella, 'car': m_car, 'car2': m_car2,
+             'light_green': m_light_green, 'light_red': m_light_red, 'streetman': m_streetman})
+FOE_PARTS.update({
+    'stray': ['Body', 'Head', 'Tail', 'LegFL', 'LegFR', 'LegBL', 'LegBR'],
+    'lamppost': ['Body', 'Head', 'LanternCore', 'Spark'],
+    'umbrella': ['Body', 'Tail'],
+    'car': ['Body', 'Head', 'Door', 'WheelFL', 'WheelFR', 'WheelBL', 'WheelBR'],
+    'car2': ['Body', 'Head', 'Door', 'WheelFL', 'WheelFR', 'WheelBL', 'WheelBR', 'Steam'],
+    'light_green': ['Body', 'Head', 'Glow'],
+    'light_red': ['Body', 'Head', 'Glow'],
+    'streetman': ['Body', 'Head', 'Hat', 'Cloak', 'ArmL', 'ArmR', 'LegL', 'LegR'],
+})
+MODELS.update(FOES)
+REQUIRED.update(FOE_PARTS)

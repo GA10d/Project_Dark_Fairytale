@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "id": "ev_street_vending",
+ "title": "路边的自动售货机",
+ "rooms": [
+  "street"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "售货机在黑夜里嗡嗡地亮着，里面的饮料一排一排，有几瓶的颜色从来没见过。",
+ "options": [
+  {
+   "id": "A",
+   "text": "投币",
+   "preview": "−20 金；从 3 件普通遗物里选 1",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -20,
+     "clamp": true
+    },
+    {
+     "op": "relic",
+     "tier": "common",
+     "choices": 3
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "踹一脚",
+   "preview": "+15 金；选 1 只怪物得到 1 道伤痕（本局最大血量 −1）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "让电系怪物电它一下",
+   "preview": "+30 金（硬币哗啦啦全掉出来了）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}
