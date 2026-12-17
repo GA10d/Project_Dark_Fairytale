@@ -41,6 +41,8 @@ class GUnit:
 	var boost := 0            # 这回合额外的移动（新鞋子：每场第 1 回合），回合开始时重算
 	var tin := 0              # 铁皮（20 §4.5）：这一轮已经挡过几次伤害，我方回合开始时清零
 	var bubbled := false      # 困泡（20 §4.6）：身上的冻结其实是泡泡（画面画泡泡；破掉时触发浮起、连泡）
+	var link := -1            # 客厅的电器：雪花电视配对的另一台的 uid；-1 = 没有
+	var drift := Vector2i.ZERO  # 电器每个场景回合怎么动：电视往这个方向挪 1 格（挡住就掉头）；落地扇和这个方向轮流吹
 
 	## 下一个血量关卡（没有 = 0）
 	func next_gate() -> int:
@@ -48,7 +50,7 @@ class GUnit:
 
 	func clone() -> GUnit:
 		var u := GUnit.new()
-		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock", "phase", "shifting", "cyc", "boost", "dmg_up", "extra_acts", "tin", "bubbled"]:
+		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee", "chill", "frozen", "rooted", "affix", "clock", "phase", "shifting", "cyc", "boost", "dmg_up", "extra_acts", "tin", "bubbled", "link", "drift"]:
 			u.set(k, get(k))
 		u.gates = gates.duplicate()
 		u.intent = intent.duplicate(true)
