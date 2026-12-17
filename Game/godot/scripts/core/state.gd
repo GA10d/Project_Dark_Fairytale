@@ -135,11 +135,17 @@ func unit(uid: int) -> GUnit:
 func g(c: Vector2i) -> String:
 	return ground.get(c, "")
 
+## 走不进、推不进、挡射击：出界、家具，或者带 block 属性的地形（蜡块）
 func blocked(c: Vector2i) -> bool:
+	return not in_bounds(c) or props.has(c) or gprop(g(c), "block")
+
+## 地面本身不能改的格子（出界、家具）。蜡块这类阻挡地形仍然可以被元素改掉
+func solid(c: Vector2i) -> bool:
 	return not in_bounds(c) or props.has(c)
 
+## 能落脚：不阻挡、没有单位、不是会掉下去的坑（跳跃、瞬移、出生用）
 func is_free(c: Vector2i) -> bool:
-	return not blocked(c) and unit_at(c) == null
+	return not blocked(c) and unit_at(c) == null and not gprop(g(c), "fall")
 
 func alive_units(side: String) -> Array:
 	return units.filter(func(u): return u.alive and u.side == side)

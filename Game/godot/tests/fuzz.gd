@@ -6,9 +6,11 @@ extends Node
 ## 两个都要就写 relics+skills。
 ## 走的是和游戏一样的 Rules + Flow，不创建任何画面。
 
-const GROUNDS := ["", "低草", "高草", "火焰", "水洼", "毒池", "雾", "毒雾", "乌云", "荆棘"]
+static var GROUNDS: Array = [""] + Rules.DB["terrain"].keys()   # 规则表里的所有地形（加新地形不用改这里）
 var relic_mode := false
 var skill_mode := false
+var terrain_mode := false     # 地形模式：开局在空地上随机撒地形批次 A（P4-B），看推动、坠落、推送的不变式
+const BATCH_A := ["冰面", "冰刺", "水流↑", "水流→", "水流↓", "水流←", "熔蜡", "蜡块", "坑洞", "裂地板", "玩具轨道↑", "玩具轨道→", "玩具轨道↓", "玩具轨道←", "泥"]
 var skill_use := {}           # 技能模式：每个技能被带了几次
 var relic_use := {}           # 遗物模式：每件遗物被带了几局
 const HEROES := ["fire01", "poison01", "water01", "elec01"]
@@ -27,6 +29,7 @@ func _ready() -> void:
 	var seed0 := int(args[1]) if args.size() > 1 else 1
 	relic_mode = args.size() > 2 and "relics" in args[2]
 	skill_mode = args.size() > 2 and "skills" in args[2]
+	terrain_mode = args.size() > 2 and "terrain" in args[2]
 	var t0 := Time.get_ticks_msec()
 	ev_hash.start(HashingContext.HASH_MD5)
 	for gi in games:
@@ -82,6 +85,13 @@ func _play(li: int, team: Array, sd: int, rel := []) -> String:
 			var pick := pool.slice(0, 4)
 			for sid in pick: skill_use[sid] = skill_use.get(sid, 0) + 1
 			h.loadout = Profile.expand(h.kind, pick)
+	if terrain_mode:
+		for k in rng.randi_range(4, 10):
+			var c := Vector2i(rng.randi_range(0, s.w - 1), rng.randi_range(0, s.h - 1))
+			if s.blocked(c) or s.unit_at(c) != null or c in s.spawn_points or s.ground.has(c): continue
+			var gname: String = BATCH_A[rng.randi_range(0, BATCH_A.size() - 1)]
+			s.ground[c] = gname
+			if s.has_dur(gname): s.gtime[c] = s.dur(gname)
 	flow = Flow.new(s, L)
 	step_log = []
 	globe_pos = {}
@@ -229,6 +239,9 @@ func _check(where: String) -> bool:
 		seen[u.pos] = true
 		if not s.in_bounds(u.pos): return _fail("%s：单位出界 %s#%d %s" % [where, u.kind, u.uid, u.pos])
 		if s.props.has(u.pos): return _fail("%s：单位站在障碍上 %s#%d %s" % [where, u.kind, u.uid, u.pos])
+		if s.blocked(u.pos): return _fail("%s：单位站在阻挡地形上 %s#%d %s %s" % [where, u.kind, u.uid, u.pos, s.g(u.pos)])
+		if s.gprop(s.g(u.pos), "fall") and not (u.elite or u.boss or u.side == "target") and not Rules.unit_has_prop(u, "flying"):
+			return _fail("%s：单位站在坑洞上没有掉下去 %s#%d %s" % [where, u.kind, u.uid, u.pos])
 		if u.hp < 1 or u.hp > u.max_hp: return _fail("%s：血量不合法 %s#%d hp=%d/%d" % [where, u.kind, u.uid, u.hp, u.max_hp])
 		if u.shield < 0 or u.burn < 0: return _fail("%s：护盾或燃烧为负 %s#%d" % [where, u.kind, u.uid])
 		var burst_at := int(s.params["poison_burst_at"])

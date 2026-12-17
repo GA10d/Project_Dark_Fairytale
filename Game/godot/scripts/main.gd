@@ -482,7 +482,11 @@ func _preview(t) -> void:
 		if e["t"] == "ground":
 			var gi := {"低草": "grass", "高草": "grass", "火焰": "fire", "水洼": "puddle", "毒池": "pool", "雾": "fog", "毒雾": "fog", "乌云": "cloud", "荆棘": "thorns", "": "self"}
 			var gc := {"火焰": Color(1, 0.5, 0.15), "水洼": Color(0.4, 0.7, 1), "毒池": Color(0.6, 0.9, 0.2), "雾": Color(0.85, 0.85, 0.9), "毒雾": Color(0.6, 0.9, 0.3), "乌云": Color(0.6, 0.65, 0.85), "荆棘": Color(0.8, 0.3, 0.4), "高草": Color(0.4, 0.7, 0.2), "": Color(0.6, 0.6, 0.6)}
-			_float_icons("preview", board.cell_pos(e["cell"], 0.35), [[gi.get(e["to"], "self"), gc.get(e["to"], Color.WHITE), ""]], 0.0032)
+			var tui: Dictionary = Rules.terrain(e["to"]).get("ui", {})
+			var tc = tui.get("col", [1, 1, 1])
+			_float_icons("preview", board.cell_pos(e["cell"], 0.35), [[gi.get(e["to"], tui.get("icon", "self")), gc.get(e["to"], Color(tc[0], tc[1], tc[2])), ""]], 0.0032)
+		if e["t"] == "fall":
+			_float_icons("preview", board.cell_pos(e["cell"], 0.6), [["pit", Color(1, 0.4, 0.4), ""]], 0.0035)
 		if e["t"] == "bump":
 			var c: Vector2i = sim.unit(e["uid"]).pos if sim.unit(e["uid"]) else e["cell"]
 			_float_icons("preview", board.cell_pos(e["cell"], 0.5) + Vector3(e["dir"].x, 0, e["dir"].y) * 0.4, [["area", Color(1, 0.9, 0.6), ""]], 0.0025)

@@ -73,6 +73,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 			if not opt.is_empty():
 				e.intent = opt
 				if blind_here and opt["skill"] in RANGED: continue
+				if r.intent_path(e).any(func(pc): return s.gprop(s.g(pc), "fall")): continue   # 不滚进坑
 				var hit_cells := r.intent_cells(e)
 				if hit_cells.is_empty() or not s.in_bounds(hit_cells[0]): continue
 				var t = s.unit_at(hit_cells[0])
