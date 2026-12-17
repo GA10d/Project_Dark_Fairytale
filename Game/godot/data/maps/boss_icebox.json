@@ -1,0 +1,85 @@
+{
+ "schema": 2,
+ "id": "boss_icebox",
+ "room": "",
+ "room_type": "basement",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "冰柜",
+ "sub": "冰柜里的东西站在冰上就打不动：用火把冰化掉，把它引到锅炉旁边，或者推下冰面。",
+ "music_base": 2,
+ "map": [
+  "#S.ii.S#",
+  ".iiiiii.",
+  ".i.B..i.",
+  "S.iiii..",
+  ".i..B.i.",
+  "..i..i..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {},
+ "hazards": [
+  {
+   "id": "cold_snap",
+   "n": 99,
+   "from": 2,
+   "every": 3
+  }
+ ]
+}

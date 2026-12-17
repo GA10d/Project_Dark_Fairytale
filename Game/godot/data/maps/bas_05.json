@@ -1,0 +1,143 @@
+{
+ "schema": 2,
+ "id": "bas_05",
+ "room": "",
+ "room_type": "basement",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "储藏架之间",
+ "sub": "架子之间只有一条窄道，地上全是水。有个东西想从门缝溜出去。",
+ "music_base": 1,
+ "map": [
+  "##S..S##",
+  "#..~~..#",
+  ".#.~~.#.",
+  ".#.~~.#.",
+  ".#....#.",
+  "..~~~~..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "assassinate",
+   "rounds": 4
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    2,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   7,
+   3
+  ]
+ ],
+ "goal": "survive",
+ "rounds": 5,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    2,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    5,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    7,
+    2
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "hazards": [
+  {
+   "id": "cold_snap",
+   "n": 99,
+   "from": 2,
+   "every": 3
+  }
+ ],
+ "zones": {
+  "exit": [
+   [
+    0,
+    2
+   ],
+   [
+    0,
+    3
+   ],
+   [
+    0,
+    4
+   ]
+  ]
+ },
+ "runner": [
+  7,
+  4
+ ]
+}

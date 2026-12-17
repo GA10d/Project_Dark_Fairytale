@@ -2812,6 +2812,101 @@ func test_doll01_stuff_tinder_mend_link_puppet() -> void:
 	ok(b.hp < 9, "傀儡：攻击打在另一个敌人身上")
 	Rules._rule_cache.clear()
 
+# ---------------------------------------------------------------- 地下室（策划案 27）
+func test_basement_enemies_from_config() -> void:
+	for kind in ["slug", "leakpipe", "freezer", "furnace", "icebox", "washer", "washer2"]:
+		var nm := EnemyAI.skill_of(kind)
+		ok(nm != "" and EnemyAI.is_skill(nm), "%s 的普攻 %s 在技能配置和 skill_fx 里" % [kind, nm])
+		ok(HUD.UNIT_NAME.has(kind), "%s 应该有中文名" % kind)
+	ok(EnemyAI.elem("滋水") == "水" and EnemyAI.elem("冷气") == "霜" and EnemyAI.elem("泄压") == "火", "滋水水攻、冷气霜攻、泄压火攻")
+	ok(int(EnemyAI.DB["units"]["freezer"].get("max", 0)) == 1, "老冰柜一场最多 1 只")
+	var room: Dictionary = Expedition.ROOMS.get("basement", {})
+	ok(room.get("mvp", false) and room["enemies"].size() == 7 and room["bosses"].size() == 3, "地下室进房间表：7 种敌人、3 个 Boss")
+	for a in room.get("elite_affixes", []): ok(Rules.AFFIX.has(a), "词缀 %s 存在" % a)
+
+func test_cold_snap_marks_water_only() -> void:
+	var s := board()
+	for c in [Vector2i(1, 1), Vector2i(2, 1), Vector2i(5, 5), Vector2i(6, 5)]: ground_(s, c, "水洼")
+	ground_(s, Vector2i(3, 3), "水流↓")
+	ground_(s, Vector2i(6, 6), "锅炉")      # (5,5)、(6,5) 挨着锅炉：冻不到
+	ground_(s, Vector2i(0, 7), "冰面")
+	s.hazard_rules = [{"id": "cold_snap", "n": 99, "from": 2, "every": 3}]
+	var r := Rules.new(s)
+	ok(r.drop_hazards(1).is_empty(), "寒潮第 1 轮不落")
+	r.drop_hazards(2)
+	var cells := s.hazards.map(func(h): return h["cell"])
+	cells.sort()
+	ok(cells == [Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 3)], "寒潮只标水（锅炉旁边 8 格除外），实际 %s" % [cells])
+	s.hazards.clear()
+	ok(r.drop_hazards(3).is_empty() and r.drop_hazards(5).size() == 1, "从第 2 轮起每 3 轮：第 5 轮再来一次")
+
+func test_cold_snap_freezes_units_in_water() -> void:
+	var s := board()
+	var h := s.add_unit("water01", "hero", Vector2i(2, 2))
+	var e := s.add_unit("crawler", "enemy", Vector2i(4, 2))
+	ground_(s, Vector2i(2, 2), "水洼"); ground_(s, Vector2i(4, 2), "水洼"); ground_(s, Vector2i(6, 2), "水洼")
+	h.wet = true; e.wet = true
+	intent_(e, "撕咬", Vector2i(0, 1))
+	s.hazard_rules = [{"id": "cold_snap", "n": 99, "from": 1, "every": 3}]
+	Rules.new(s).drop_hazards(1)
+	Rules.new(s).hazard_phase()
+	ok(s.g(Vector2i(6, 2)) == "冰面" and s.g(Vector2i(2, 2)) == "冰面", "寒潮：水变冰面")
+	ok(h.frozen > 0 and e.frozen > 0, "站在水里（潮湿）的单位冻结，敌我都算")
+	ok(e.intent.is_empty(), "冻住的敌人宣告作废")
+
+func test_boiler_terrain() -> void:
+	var s := board()
+	ground_(s, Vector2i(3, 3), "锅炉")
+	ground_(s, Vector2i(4, 4), "冰面"); ground_(s, Vector2i(2, 3), "冰刺"); ground_(s, Vector2i(6, 6), "冰面")
+	ok(s.blocked(Vector2i(3, 3)), "锅炉挡路")
+	Rules.new(s).scene_phase()
+	ok(s.g(Vector2i(4, 4)) == "水洼" and s.g(Vector2i(2, 3)) == "水洼", "锅炉四周 8 格的冰融回水洼")
+	ok(s.g(Vector2i(6, 6)) == "冰面", "远处的冰不融")
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 5))
+	Rules.new(s).push(h, Vector2i(0, -1), 2)
+	ok(h.burn >= 1, "推上锅炉：烫（燃烧）")
+
+func test_basement_enemy_skills() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 2))
+	var lp := s.add_unit("leakpipe", "enemy", Vector2i(3, 5))
+	intent_(lp, "滋水", Vector2i(0, -1))
+	Rules.new(s).execute_intent(lp)
+	ok(h.wet and h.pos == Vector2i(3, 1), "滋水：潮湿，被冲开 1 格，实际 %s" % h.pos)
+	ok(s.g(Vector2i(3, 2)) == "水洼", "原地留一摊水")
+	var fz := s.add_unit("freezer", "enemy", Vector2i(3, 0))
+	intent_(fz, "冷气", Vector2i(0, 1))
+	Rules.new(s).execute_intent(fz)
+	ok(h.frozen > 0, "老冰柜冷气：潮湿的冻结")
+	var sl := s.add_unit("slug", "enemy", Vector2i(6, 6))
+	Rules.new(s).walk(sl, [Vector2i(6, 5), Vector2i(6, 4)])
+	ok(s.g(Vector2i(6, 6)) == "水洼" and s.g(Vector2i(6, 5)) == "水洼", "鼻涕虫爬过的地方留水洼")
+
+func test_icebox_immune_on_ice() -> void:
+	var s := board()
+	var ib := Flow.place_enemy(s, "icebox", Vector2i(3, 3), {"boss": true})
+	ground_(s, Vector2i(3, 3), "冰面")
+	var hp0 := ib.hp
+	Rules.new(s).damage(ib, 2, "物理")
+	ok(ib.hp == hp0, "站在冰上：不受伤")
+	Rules.new(s).element_ground(Vector2i(3, 3), "火")
+	ok(s.g(Vector2i(3, 3)) == "水洼", "火把脚下的冰化掉")
+	Rules.new(s).damage(ib, 2, "物理")
+	ok(ib.hp == hp0 - 2, "脚下没冰：受伤")
+
+func test_washer_cycle() -> void:
+	var s := board()
+	var w := Flow.place_enemy(s, "washer", Vector2i(3, 3), {"boss": true})
+	ok(w.wet and w.cyc == 2, "洗涤：一直潮湿，2 轮后换")
+	var fl := Flow.new(s, {"goal": "boss"})
+	fl.boss_round(); fl.boss_round()
+	ok(w.kind == "washer2" and not w.wet, "第 2 轮末换成甩干、擦干")
+	var hp0 := w.hp
+	Rules.new(s).damage(w, 1, "霜")
+	ok(w.hp == hp0, "甩干不受霜伤害")
+	fl.boss_round(); fl.boss_round()
+	ok(w.kind == "washer" and w.wet, "再过 2 轮换回洗涤")
+
 # ---------------------------------------------------------------- 25 阁楼和主卧
 func test_attic_master_foes_from_config() -> void:
 	for kind in ["fan", "lights", "radio", "perfume", "sheep", "slipper", "sleeper", "mirror", "mirror2", "hatstand"]:

@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 159, "遗物池应为 159 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 25 故障 10 件 + 28 主卧 6 件进池以后），实际 %d" % ids.size())
-	var want := {"common": 44, "rare": 39, "legendary": 12, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4, "glitch": 10}
+	ok(ids.size() == 167, "遗物池应为 167 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 25 故障 10 件 + 27 地下室 8 件 + 28 主卧 6 件进池以后），实际 %d" % ids.size())
+	var want := {"common": 48, "rare": 42, "legendary": 13, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4, "glitch": 10}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -1323,6 +1323,80 @@ func test_g_glitch_relics() -> void:
 	for i in 30:
 		for id in Relics.offer(run3, 2, run3.team, run3.reward_slots()):
 			ok(Relics.def(id)["rarity"] != "glitch", "故障遗物不进普通房间的奖励")
+
+# ---------------------------------------------------------------- 地下室（策划案 27 §6）
+func _cold(s: GState) -> void:
+	s.hazard_rules = [{"id": "cold_snap", "n": 99, "from": 1, "every": 3}]
+	Rules.new(s).drop_hazards(1)
+
+func test_basement_mop() -> void:
+	for pair in [[[], "冰面"], [["r_mop"], "水洼"]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(3, 3)] = "冰面"
+		Rules.new(s).element_ground(Vector2i(3, 3), "水")
+		ok(s.g(Vector2i(3, 3)) == pair[1], "拖把 %s：水攻打冰面 → %s，实际 %s" % [pair[0], pair[1], s.g(Vector2i(3, 3))])
+
+func test_basement_bucket() -> void:
+	var s := rb(["r_bucket"])
+	Relics.battle_start(s)
+	var n := s.ground.values().filter(func(g): return g == "水洼").size()
+	ok(n == 4, "水桶：开局 4 格水洼，实际 %d" % n)
+
+func test_basement_hot_water_bottle() -> void:
+	for pair in [[[], true], [["r_hot_water_bottle"], false]]:
+		var s := rb(pair[0])
+		var h := s.add_unit("elec01", "hero", Vector2i(2, 2))
+		s.ground[Vector2i(2, 2)] = "水洼"; h.wet = true
+		_cold(s)
+		var r := Rules.new(s)
+		r.hazard_phase()
+		ok((h.frozen > 0) == pair[1] and s.g(Vector2i(2, 2)) == "冰面", "热水袋 %s：我方冻住 = %s，水照样结冰" % [pair[0], pair[1]])
+		if pair[0].size(): ok(has_ev(r.ev, "relic", "id", "r_hot_water_bottle"), "热水袋发遗物事件")
+
+func test_basement_draft_stopper() -> void:
+	for pair in [[[], 4], [["r_draft_stopper"], 5]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(2, 2)] = "水洼"
+		s.hazard_rules = [{"id": "cold_snap", "n": 99, "from": 1, "every": 3}]
+		var hit := -1
+		for rnd in range(2, 7):
+			if Rules.new(s).drop_hazards(rnd).size(): hit = rnd; break
+		ok(hit == pair[1], "门缝条 %s：下一次寒潮在第 %d 轮，实际 %d" % [pair[0], pair[1], hit])
+
+func test_basement_ice_axe() -> void:
+	for pair in [[[], 1], [["r_ice_axe"], 2]]:
+		var s := rb(pair[0])
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+		s.ground[Vector2i(4, 3)] = "冰刺"
+		Rules.new(s).push(e, Vector2i(1, 0), 1)
+		ok(10 - e.hp == pair[1], "冰镐 %s：冰刺 %d 点，实际 %d" % [pair[0], pair[1], 10 - e.hp])
+
+func test_basement_boiler_key() -> void:
+	for pair in [[[], "冰面"], [["r_boiler_key"], "水洼"]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(3, 3)] = "锅炉"
+		s.ground[Vector2i(5, 5)] = "冰面"
+		Rules.new(s).scene_phase()
+		ok(s.g(Vector2i(5, 5)) == pair[1], "锅炉房钥匙 %s：隔一格的冰 → %s，实际 %s" % [pair[0], pair[1], s.g(Vector2i(5, 5))])
+
+func test_basement_frostbite() -> void:
+	for pair in [[[], 0], [["r_frostbite"], 2]]:
+		var s := rb(pair[0])
+		var e := tough(s, "crawler", "enemy", Vector2i(2, 2))
+		s.ground[Vector2i(2, 2)] = "水洼"; e.wet = true
+		_cold(s)
+		Rules.new(s).hazard_phase()
+		ok(e.frozen > 0 and 10 - e.hp == pair[1], "冻裂 %s：寒潮冻住、受 %d 点，实际 %d" % [pair[0], pair[1], 10 - e.hp])
+
+func test_basement_deep_freeze() -> void:
+	for pair in [[[], false], [["r_deep_freeze"], true]]:
+		var s := rb(pair[0])
+		var e := tough(s, "crawler", "enemy", Vector2i(6, 6))
+		e.wet = true
+		s.ground[Vector2i(1, 1)] = "水洼"
+		_cold(s)
+		Rules.new(s).hazard_phase()
+		ok((e.frozen > 0) == pair[1], "速冻 %s：干地上潮湿的敌人冻住 = %s" % [pair[0], pair[1]])
 
 # ---------------------------------------------------------------- 主卧（策划案 28）
 func test_master_eye_mask() -> void:

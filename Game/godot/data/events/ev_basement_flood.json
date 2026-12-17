@@ -1,0 +1,123 @@
+{
+ "schema": 1,
+ "id": "ev_basement_flood",
+ "title": "地下室进水了",
+ "rooms": [
+  "basement"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "楼梯下面全是水，已经没过了第三级台阶。水面上漂着一只拖鞋，还有一盏小夜灯，一直没灭。",
+ "options": [
+  {
+   "id": "A",
+   "text": "蹚水过去",
+   "preview": "下一场开局 8 格空地变成水洼",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 8,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把水往地漏里扫",
+   "preview": "−15 金；下一场开局只多 2 格水洼",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 2,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 15
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把电线扔进水里",
+   "preview": "下一场敌人开局全部潮湿；敌人一侧 4 格空地变成水洼",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "wet",
+       "n": 1
+      },
+      {
+       "op": "ground_add",
+       "ground": "水洼",
+       "n": 4,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "捞起小夜灯",
+   "preview": "+1 安稳度；下一场的寒潮从第 1 轮起、每 2 轮一次",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hazard",
+       "id": "cold_snap",
+       "n": 99,
+       "from": 1,
+       "every": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

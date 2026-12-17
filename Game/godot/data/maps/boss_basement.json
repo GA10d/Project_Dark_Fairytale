@@ -1,0 +1,85 @@
+{
+ "schema": 2,
+ "id": "boss_basement",
+ "room": "",
+ "room_type": "basement",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "锅炉房深处",
+ "sub": "老锅炉烧红了，不怕火。每 3 轮泄压，烫周围 8 格；把它打湿就泄不了压，冻住它就宣告不了。",
+ "music_base": 2,
+ "map": [
+  "#S.~~.S#",
+  ".~....~.",
+  ".~.~~.~.",
+  "S.......",
+  ".~.~~.~.",
+  "..~..~..",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {},
+ "hazards": [
+  {
+   "id": "cold_snap",
+   "n": 99,
+   "from": 2,
+   "every": 3
+  }
+ ]
+}

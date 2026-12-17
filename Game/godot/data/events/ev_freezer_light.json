@@ -3,7 +3,8 @@
  "id": "ev_freezer_light",
  "title": "冰柜里的灯",
  "rooms": [
-  "kitchen"
+  "kitchen",
+  "basement"
  ],
  "room_weight": {},
  "tags": [

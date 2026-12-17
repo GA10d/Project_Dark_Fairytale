@@ -542,7 +542,11 @@ static func auto_terrain(ground: String) -> Dictionary:
 	if "slide" in pr: rows.append([[["slide", col]], "易滑：被推上来会一直滑，直到离开这种地面或撞上东西"])
 	if "stop" in pr: rows.append([[["stop", col]], "停步：被推、滑进来会停在这一格"])
 	if "fall" in pr: rows.append([[["pit", col], "→", ["skull", C_BAD]], "坠落：掉进去就离开战斗（精英、首领受 %d 伤并退回）；不会自己走进去" % Rules.param("fall_big_dmg")])
-	if "block" in pr: rows.append([[["wax", col], ["move", C_BAD], ["shot", C_BAD], "✕"], "阻挡：挡住移动和射击；被撞一次就碎一层"])
+	if "block" in pr: rows.append([[[ui.get("icon", "wax"), col], ["move", C_BAD], ["shot", C_BAD], "✕"], "阻挡：挡住移动和射击；被撞一次就碎一层" if "fragile" in pr else "阻挡：挡住移动和射击"])
+	for b in td.get("bump", []):
+		if b.has("apply"): rows.append([[["move", Color(0.8, 0.85, 1)], "✕", EL_ICON.get(str(b["apply"]), ["self", col]), "+%d" % int(b.get("n", 1))], "被推、滑着撞上去：%s %d 层" % [{"火": "燃烧"}.get(str(b["apply"]), str(b["apply"])), int(b.get("n", 1))]])
+	for nt in ui.get("notes", []):
+		rows.append([[[str(nt[0]), col]], str(nt[1])])
 	if "crack" in pr: rows.append([[["crack", col], "→", ["pit", Color(0.55, 0.5, 0.65)]], "被推上来、受到带伤害的攻击、旁边爆炸：塌成坑洞"])
 	if "conveyor" in pr:
 		var dv = td.get("conveyor", [0, 1])
@@ -592,6 +596,8 @@ const UNIT_NAME := {"crawler": "爬行者", "spitter": "吐丝者", "roller": "�
 	"snowking": "堆了一冬的雪人", "snowball": "雪球", "blackcat": "屋顶上的黑猫",
 	"fan": "旧电扇", "lights": "灯串", "radio": "旧收音机", "perfume": "香水瓶", "sheep": "数羊", "slipper": "毛绒拖鞋",
 	"sleeper": "被子里的大人", "mirror": "镜子里的妈妈", "mirror2": "镜子里的妈妈", "hatstand": "衣帽架",
+	"slug": "鼻涕虫", "leakpipe": "漏水管", "freezer": "老冰柜", "furnace": "烧红的老锅炉", "icebox": "冰柜里的东西",
+	"washer": "洗衣机·洗涤", "washer2": "洗衣机·甩干",
 	"stray": "野狗", "lamppost": "歪脖子路灯", "umbrella": "黑雨伞", "car": "那辆开走的车", "car2": "爆了胎的车",
 	"light_green": "路口的红绿灯·绿灯", "light_red": "路口的红绿灯·红灯", "streetman": "路灯下等车的人"}
 ## 单位的中文名：表里没有就读技能配置的 name，再退回目标物的 name（19 的新 Boss 都走配置）

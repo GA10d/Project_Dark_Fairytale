@@ -58,6 +58,12 @@
   "mirror": {"twin": "mirror2", "trait": {"icons": ["heart"], "text": "两面镜子一对：一面先碎，这一轮结束时会被另一面照回来（一半血）。同一轮里把两面都打碎"}},
   "mirror2": {"twin": "mirror", "trait": {"icons": ["heart"], "text": "两面镜子一对：一面先碎，这一轮结束时会被另一面照回来（一半血）。同一轮里把两面都打碎"}},
   "hatstand": {"immune_on": ["雾", "毒雾"], "trail": ["雾"], "trait": {"icons": ["fog", "shield"], "text": "站在雾、毒雾里时不受伤：把它推出雾，或者把雾吹走、点着、冻住。离开的空地变雾"}},
+  "slug": {"trail": ["水洼"]},
+  "freezer": {"immune": ["霜"], "reaction_immune": ["霜"]},
+  "furnace": {"immune": ["火"], "reaction_immune": ["火"], "trait": {"icons": ["fire", "wet"], "text": "浑身是火：不受火伤害、不会燃烧。潮湿时泄压哑火；冻住它，它就宣告不了"}},
+  "icebox": {"immune_on": ["冰面", "冰刺", "毒冰"], "immune": ["霜"], "reaction_immune": ["霜"], "trail": ["冰面"], "trait": {"icons": ["ice", "shield"], "text": "站在冰面、冰刺、毒冰上时不受伤：用火把它脚下的冰化掉，引到锅炉旁边，或者把它推下冰面。离开的空地结冰"}},
+  "washer": {"immune": ["水"], "props": ["always_wet"], "trait": {"icons": ["wet", "zap"], "text": "洗涤：一直潮湿（电 ×2），不受水伤害；周围 8 格灌水。每 2 轮换成甩干"}},
+  "washer2": {"immune": ["霜"], "reaction_immune": ["霜"], "trait": {"icons": ["sweep", "ice"], "text": "甩干：转得飞快，冻不住、不受霜伤害；把周围 8 格的单位甩开，2 点。每 2 轮换回洗涤"}},
   "lamppost": {"props": ["lantern", "conductor"]},
   "umbrella": {"props": ["flying"]},
   "car": {"trait": {"icons": ["car", "headlight"], "text": "自己不走路：冲撞时沿直线冲到撞上东西为止。每 3 轮开远光灯（一条直线电攻 2）。血量降到一半爆胎，开始按喇叭把人掀开，车门里跳出一只野狗"}},
@@ -84,6 +90,7 @@
   "feathered": {"name": "长羽毛", "text": "会飞：不掉坑，推下屋檐也掉不下去", "icon": "feather", "props": ["flying"]},
   "dusty": {"name": "积灰", "text": "倒下时扬起一团雾（挡住远程）", "icon": "fog", "on_death": {"ground": "雾"}},
   "perfumed": {"name": "香喷喷", "text": "倒下时原地变毒雾", "icon": "gas", "on_death": {"ground": "毒雾"}},
+  "leaky": {"name": "漏水", "text": "离开的空地变成水洼", "icon": "drip", "trail": ["水洼"]},
   "foggy": {"name": "起雾", "text": "离开的空地起雾", "icon": "fog", "trail": ["雾"]}
  }
 }

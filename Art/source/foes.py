@@ -3593,6 +3593,788 @@ FOE_PARTS.update({
     'snowball': ['Body', 'Head'],
     'blackcat': ['Body', 'Head', 'Tail', 'LegFL', 'LegFR', 'LegBL', 'LegBR'],
 })
+
+
+# ============================================================================
+# Basement (地下室, cold + water) — "冷，而且门只能从外面开". A dark basement with a boiler, a chest
+# freezer, a washing machine and leaking pipes. Wet sheen, frost and cold blue light are the pale parts.
+# ============================================================================
+def _since(part, n0):
+    """Fresh refs to the verts a part gained since it had n0 (take them right before transforming)."""
+    part.bm.verts.ensure_lookup_table()
+    return part.bm.verts[n0:]
+
+
+def _sq(cx, cy, e=0.25):
+    """lathe pfn: push an elliptic ring out to a rounded rectangle (superellipse) about (cx, cy)."""
+    def f(i, k, t, p):
+        c, s = math.cos(t), math.sin(t)
+        fx = abs(c) ** (e - 1.0) if abs(c) > 1e-5 else 0.0
+        fy = abs(s) ** (e - 1.0) if abs(s) > 1e-5 else 0.0
+        return V(cx + (p.x - cx) * fx, cy + (p.y - cy) * fy, p.z)
+    return f
+
+
+def _tilt_all(M, c):
+    """Rotate every part's geometry and pivot about c (a posed variant of a whole model)."""
+    from rig_base import PARTS
+    c = Vector(c)
+    for P in PARTS:
+        P.xf(P.bm.verts[:], M, c)
+        P.pivot = c + M @ (P.pivot - c)
+
+
+# ============================================================================
+# 鼻涕虫 slug — a fat glistening basement slug: wet blue-green back, a ridged mantle, two eye stalks
+# with tiny glowing tips, a slime trail behind and a drip of slime off its chin
+# ============================================================================
+def m_slug():
+    SLUG = mat('SlugWetTeal', '#2b5049', rough=0.12)
+    SLUG2 = mat('SlugSpotDark', '#132522', rough=0.15)
+    MANTLE = mat('SlugMantle', '#2e524b', rough=0.12)
+    FOOT = mat('SlugFootPale', '#62766a', rough=0.3)
+    SHEEN = mat('SlugSheen', '#a8e2d6', emit=0.7, rough=0.04)
+    SLIME = mat('SlimeClear', '#86d2c0', alpha=0.45, rough=0.04)
+    VOID = mat('FaceVoid', '#050405')
+    EYE = mat('EyeSlugGreen', '#d8ff9c', emit=5.5)
+
+    N = 12
+
+    def ring(y, w, h, zc, foot=1.12):
+        out = []
+        for k in range(N):
+            a = 2 * pi * k / N
+            s = math.sin(a)
+            x = math.cos(a) * w * (foot if s < 0.05 else 1.0)
+            z = zc + s * h * (0.3 if s < 0 else 1.0)
+            out.append(V(x, y, z))
+        return out
+    st = [(0.22, 0.1, 0.07, 0.04), (0.12, 0.135, 0.12, 0.045), (0.02, 0.15, 0.15, 0.05),
+          (-0.07, 0.145, 0.15, 0.06), (-0.14, 0.125, 0.13, 0.085), (-0.2, 0.1, 0.105, 0.12),
+          (-0.25, 0.07, 0.075, 0.145)]
+    body = Part('Body', (0, 0, 0.1), None, jit=0.004)
+    rings = [ring(*s) for s in st] + [[V(0, -0.28, 0.15)]]
+    body.rings(rings, SLUG, cap0=True, fm=lambda i, k: FOOT if k >= 6 else (SLUG2 if (i * 5 + k) % 7 == 0 else SLUG),
+               cap_mat=SLUG)
+    # the mantle: a ridged saddle over the middle of the back, breathing hole on the right
+    body.ico(V(0, -0.01, 0.17), (0.12, 0.15, 0.06), MANTLE, sub=2, j=0.004)
+    for k in range(5):
+        y = -0.1 + 0.05 * k
+        body.bar(V(-0.09, y, 0.185), V(0.09, y + 0.01, 0.19), 0.006, SLUG2, sides=3, j=0.003)
+    body.ico(V(-0.125, 0.0, 0.15), (0.012, 0.02, 0.016), VOID, sub=1, j=0.0)
+    # dark spots and wet glints along the back
+    for (x, y, z, r) in ((0.08, 0.12, 0.13, 0.025), (-0.07, 0.1, 0.14, 0.02), (0.11, -0.06, 0.15, 0.018),
+                         (-0.1, -0.1, 0.16, 0.022), (0.03, 0.17, 0.1, 0.016)):
+        body.ico(V(x, y, z), (r, r * 1.2, r * 0.5), SLUG2, sub=1, j=0.0)
+    for (x, y, z, r) in ((0.04, -0.03, 0.235, 0.02), (-0.03, 0.06, 0.225, 0.014), (0.05, 0.12, 0.16, 0.012),
+                         (-0.02, -0.17, 0.21, 0.014), (0.09, -0.12, 0.17, 0.01), (-0.08, 0.15, 0.12, 0.01)):
+        body.ico(V(x, y, z), (r, r * 1.6, r * 0.45), SHEEN, sub=1, j=0.0)
+    # face: a dark mouth slit, two short feelers, a slime drip off the chin
+    body.bar(V(-0.03, -0.27, 0.115), V(0.03, -0.27, 0.115), 0.006, VOID, sides=3, j=0.0)
+    for s in (1, -1):
+        b = V(0.035 * s, -0.255, 0.12)
+        body.loft([b, b + V(0.02 * s, -0.04, -0.01), b + V(0.035 * s, -0.06, -0.03)], [0.014, 0.009, 0.0], SLUG,
+                  sides=5, j=0.0)
+    body.loft([V(0, -0.245, 0.11), V(0, -0.255, 0.085), V(0, -0.258, 0.066)], [0.014, 0.008, 0.0], SLIME, sides=5,
+              j=0.0)
+    body.ico(V(0, -0.259, 0.058), (0.013, 0.013, 0.018), SLIME, sub=1, j=0.0)
+    body.ico(V(0, -0.27, 0.004), (0.06, 0.05, 0.005), SLIME, sub=1, j=0.0)          # little puddle
+
+    tl = Part('Tail', (0, 0.18, 0.05), body, jit=0.003)
+    tl.rings([ring(0.16, 0.12, 0.1, 0.042), ring(0.27, 0.085, 0.06, 0.035), ring(0.35, 0.04, 0.025, 0.025),
+              [V(0, 0.41, 0.02)]], SLUG, cap0=True, fm=lambda i, k: FOOT if k >= 6 else SLUG)
+    tl.bar(V(0, 0.2, 0.135), V(0, 0.38, 0.05), 0.006, MANTLE, sides=3, j=0.0)         # keel ridge
+    tl.ico(V(0.03, 0.3, 0.075), (0.012, 0.02, 0.006), SHEEN, sub=1, j=0.0)
+    # the trail: a glossy wavy ribbon on the floor behind
+    tr = []
+    for k in range(6):
+        y = 0.34 + 0.05 * k
+        x = 0.02 * math.sin(k * 1.3)
+        w = 0.09 - 0.01 * k
+        tr.append([V(x - w, y, 0.004), V(x, y, 0.007), V(x + w, y, 0.004)])
+    tl.rings(tr, SLIME, closed=False, j=0.0)
+
+    for s, nm in ((1, 'EyeL'), (-1, 'EyeR')):
+        b = V(0.035 * s, -0.215, 0.2)
+        ey = Part(nm, b, body, jit=0.002)
+        tip = V(0.085 * s, -0.27, 0.398)
+        ey.loft([b + V(0, 0, -0.02), b + V(0.012 * s, -0.02, 0.07), b.lerp(tip, 0.7) + V(0.0, 0.01, 0.0), tip],
+                [0.024, 0.016, 0.012, 0.011], SLUG, sides=6)
+        ey.ico(tip, (0.022, 0.022, 0.02), SLUG2, sub=1, j=0.0)
+        ey.ico(tip + V(0.004 * s, -0.013, 0.004), (0.017, 0.013, 0.017), EYE, sub=1, j=0.0)
+
+
+# ============================================================================
+# 漏水管 leakpipe — a rusty gooseneck of cast-iron pipe stomping about on two flange feet; a burst
+# crack in its chest sprays water, a red gate valve on top with one cold glowing eye in the bonnet
+# ============================================================================
+def m_leakpipe():
+    IRON = mat('PipeIron', '#3b3634', rough=0.6)
+    IRON2 = mat('PipeIronDark', '#242120', rough=0.6)
+    RUST = mat('PipeRust', '#4a2e1e', rough=0.9)
+    RUST2 = mat('PipeRustOrange', '#74401f', rough=0.95)
+    WHEEL = mat('ValveWheelRed', '#7a231c', rough=0.5)
+    BRASS = mat('TapBrassDark', '#4a3a1c', rough=0.45)
+    VOID = mat('FaceVoid', '#050405')
+    WATER = mat('SprayWater', '#8ec9ef', alpha=0.5, rough=0.05)
+    FOAM = mat('SprayFoam', '#d4efff', emit=0.9, alpha=0.75, rough=0.05)
+    EYE = mat('EyePipeBlue', '#a6e6ff', emit=5.5)
+    R = 0.085
+
+    body = Part('Body', (0, 0, 0.22), None, jit=0.003)
+    # hip: a tee lying across, couplings at both ends
+    body.loft([V(-0.14, 0, 0.2), V(0.14, 0, 0.2)], [0.075, 0.075], IRON, sides=8)
+    # torso pipe rising, then a gooseneck bending forward into a flanged snout
+    neck = [V(0, 0, 0.16), V(0, 0, 0.3), V(0, 0, 0.42)]
+    for k in range(1, 5):
+        f = rad(22.5 * k)
+        neck.append(V(0, -0.13 * (1 - math.cos(f)), 0.42 + 0.13 * math.sin(f)))
+    neck.append(V(0, -0.2, 0.55))
+    body.loft(neck, [R] * len(neck), IRON, sides=9, cap0=True,
+              fm=lambda i, k: RUST if (i * 3 + int(k)) % 7 == 0 else IRON)
+    body.lathe([(0.26, 0.098), (0.3, 0.098)], IRON2, sides=6, cap0=True, cap1=True)      # coupling nut
+    body.lathe([(0.27, 0.1), (0.29, 0.1)], RUST, sides=6, cap0=False, cap1=False, j=0.0)
+    # snout: bolted blind flange, a slow drip under it
+    body.loft([V(0, -0.2, 0.55), V(0, -0.235, 0.55)], [0.11, 0.11], IRON2, sides=10)
+    for k in range(6):
+        a = 2 * pi * k / 6 + 0.3
+        body.ico(V(math.cos(a) * 0.088, -0.24, 0.55 + math.sin(a) * 0.088), 0.013, BRASS, sub=0, j=0.0)
+    body.ico(V(0, -0.237, 0.55), (0.03, 0.01, 0.03), RUST2, sub=1, j=0.0)
+    body.loft([V(0.02, -0.225, 0.42), V(0.02, -0.225, 0.38), V(0.02, -0.225, 0.35)], [0.008, 0.006, 0.0], WATER,
+              sides=4, j=0.0)
+    body.ico(V(0.02, -0.225, 0.34), (0.012, 0.012, 0.016), FOAM, sub=1, j=0.0)
+    # rust blooms and streaks
+    for (a, z, r) in ((-35, 0.4, 0.04), (150, 0.24, 0.035), (90, 0.36, 0.05), (20, 0.3, 0.03), (-150, 0.44, 0.03)):
+        d = V(math.cos(rad(a)), math.sin(rad(a)), 0)
+        body.disc(d * (R + 0.003) + V(0, 0, z), d, (r * 0.8, r), RUST2, sides=7, j=0.003)
+    for x in (0.05, -0.04):
+        body.loft([V(x, -0.082, 0.26), V(x * 1.1, -0.086, 0.2), V(x * 1.2, -0.07, 0.15)], [0.012, 0.01, 0.0], RUST,
+                  sides=3, j=0.0)
+    # the burst: a torn split in the chest with metal petals peeled out
+    C = V(0, -0.085, 0.35)
+    body.ico(C + V(0, -0.002, 0), (0.035, 0.012, 0.065), VOID, sub=1, j=0.0)
+    for (dx, dz, ox, oz) in ((0.03, 0.05, 0.04, 0.02), (-0.03, 0.04, -0.045, 0.02), (0.03, -0.05, 0.035, -0.03),
+                             (-0.025, -0.05, -0.04, -0.03), (0.0, 0.07, 0.0, 0.04)):
+        b = C + V(dx, 0.0, dz)
+        body.cone(b, b + V(ox, -0.04, oz), 0.016, IRON2, sides=3, j=0.0)
+    body.ico(V(0.02, -0.3, 0.003), (0.17, 0.12, 0.005), WATER, sub=1, j=0.0)            # puddle
+
+    sp = Part('Spray', C, body, jit=0.0)
+    for (ex, ez, L) in ((0.0, 0.06, 0.45), (0.12, 0.0, 0.38), (-0.11, 0.02, 0.4), (0.05, -0.06, 0.3),
+                        (-0.05, -0.08, 0.28)):
+        pts = [C, C + V(ex * 0.4, -0.12, ez + 0.03), C + V(ex * 0.8, -0.25, ez - 0.03),
+               C + V(ex * 1.2, -L * 0.85, ez - 0.16), C + V(ex * 1.4, -L, -0.3)]
+        sp.loft(pts, [0.008, 0.016, 0.022, 0.026, 0.0], WATER, sides=5)
+        sp.loft(pts[:3] + [pts[2].lerp(pts[3], 0.5)], [0.004, 0.008, 0.01, 0.0], FOAM, sides=4)
+        for u in (0.45, 0.75, 0.95):
+            p, _t = poly_at(pts, u)
+            sp.ico(p + V(0.02 * math.sin(u * 9), -0.02, 0.025), 0.014, FOAM, sub=0)
+    for (p, r) in ((C + V(0.0, -0.03, 0.0), 0.035), (C + V(0.04, -0.06, 0.03), 0.025),
+                   (C + V(-0.04, -0.05, -0.02), 0.028)):
+        sp.ico(p, r, FOAM, sub=1)
+
+    # gate valve on top of the bend: bonnet with one eye, stem, red handwheel
+    vp = V(0, -0.08, 0.6)
+    vl = Part('Valve', vp, body, jit=0.002)
+    vl.lathe([(0.56, 0.06), (0.6, 0.066), (0.73, 0.064), (0.77, 0.05), (0.79, 0.03)], IRON, sides=8,
+             center=(0, -0.08, 0))
+    vl.lathe([(0.61, 0.076), (0.635, 0.076)], IRON2, sides=6, center=(0, -0.08, 0))
+    vl.lathe([(0.79, 0.012), (0.84, 0.012)], BRASS, sides=5, center=(0, -0.08, 0), cap0=False)
+    EC = V(0, -0.144, 0.69)
+    vl.ico(EC + V(0, 0.006, 0), (0.042, 0.014, 0.036), VOID, sub=1, j=0.0)
+    vl.ico(EC + V(0, -0.004, 0.002), (0.029, 0.01, 0.024), EYE, sub=1, j=0.0)
+    vl.bar(EC + V(-0.04, -0.004, 0.035), EC + V(0.04, -0.004, 0.03), 0.008, IRON2, sides=3, j=0.0)   # brow
+    W = V(0, -0.08, 0.84)
+    vl.torus(W, 0.1, 0.014, WHEEL, axis='Z', segs=10, sides=4)
+    for k in range(5):
+        a = 2 * pi * k / 5
+        vl.bar(W, W + V(math.cos(a) * 0.095, math.sin(a) * 0.095, 0.0), 0.009, WHEEL, sides=3, j=0.0)
+        vl.ico(W + V(math.cos(a) * 0.1, math.sin(a) * 0.1, 0.0), 0.017, WHEEL, sub=0, j=0.0)
+    vl.ico(W + V(0, 0, 0.012), (0.026, 0.026, 0.018), IRON2, sub=1, j=0.0)
+    vl.ico(W + V(0.06, 0.05, 0.012), (0.03, 0.02, 0.01), RUST2, sub=1, j=0.0)
+
+    for s, nm in ((1, 'LegL'), (-1, 'LegR')):
+        Hp = V(0.15 * s, 0, 0.2)
+        leg = Part(nm, Hp, body, jit=0.003)
+        leg.loft([V(0.12 * s, 0, 0.2), V(0.17 * s, 0, 0.2), V(0.2 * s, -0.01, 0.17), V(0.21 * s, -0.02, 0.12),
+                  V(0.21 * s, -0.02, 0.05)], [0.065, 0.065, 0.062, 0.06, 0.06], IRON, sides=8)
+        leg.lathe([(0.13, 0.075), (0.16, 0.075)], IRON2, sides=6, center=(0.21 * s, -0.02, 0))
+        F = V(0.21 * s, -0.04, 0.0)
+        leg.lathe([(0.0, 0.115), (0.035, 0.115), (0.045, 0.08), (0.06, 0.068)], IRON2, sides=10,
+                  center=(F.x, F.y, 0))
+        for k in range(6):
+            a = 2 * pi * k / 6
+            leg.ico(F + V(math.cos(a) * 0.09, math.sin(a) * 0.09, 0.04), 0.014, BRASS, sub=0, j=0.0)
+        leg.ico(F + V(0.05 * s, -0.06, 0.03), (0.03, 0.03, 0.012), RUST2, sub=1, j=0.0)
+
+
+# ============================================================================
+# 老冰柜 freezer — a small old chest freezer: grimy enamel, rust at the feet, the lid a mouth held
+# slightly open on icicle teeth, cold blue light and one pale eye inside, frost crusted on top
+# ============================================================================
+def m_freezer():
+    from mathutils import Matrix
+    ENAMEL = mat('FreezerEnamel', '#535b58', rough=0.5)
+    ENAMEL2 = mat('FreezerEnamelGrime', '#373d3a', rough=0.7)
+    LINER = mat('FreezerLiner', '#6f7a78', rough=0.4)
+    RUST = mat('PipeRust', '#4a2e1e', rough=0.9)
+    CHROME = mat('FreezerChromeDull', '#7e8386', rough=0.3)
+    RUB = mat('RubberSealBlack', '#141315', rough=0.8)
+    VOID = mat('IceDarkInside', '#16202c', rough=0.4)
+    COLD = mat('FreezerColdLight', '#2a74c8', emit=1.1)
+    FROST = mat('FreezerFrost', '#c6d8e4', emit=0.25, rough=0.9)
+    ICE = mat('FreezerIcicle', '#9cc8e4', emit=0.5, rough=0.15)
+    MIST = mat('ColdMist', '#b8d6ee', alpha=0.2, rough=0.3)
+    EYE = mat('EyeIceBlue', '#c8f0ff', emit=6.0)
+
+    W2, D2, Z0, Z1 = 0.33, 0.25, 0.05, 0.6
+    body = Part('Body', (0, 0, 0.3), None, jit=0.003)
+    body.lathe([(Z0, W2 - 0.02, D2 - 0.02), (Z0 + 0.02, W2, D2), (Z1 - 0.01, W2, D2), (Z1, W2 - 0.01, D2 - 0.01),
+                (Z1 + 0.005, W2 - 0.035, D2 - 0.035), (Z1 - 0.05, W2 - 0.04, D2 - 0.04)], ENAMEL, sides=16,
+               pfn=_sq(0, 0), cap0=False, cap1=True, cap_mat=COLD,
+               fm=lambda i, k: ENAMEL2 if i == 0 else (LINER if i >= 3 else ENAMEL))
+    body.lathe([(Z0 + 0.06, W2 + 0.004, D2 + 0.004), (Z0 + 0.1, W2 + 0.004, D2 + 0.004)], ENAMEL2, sides=16,
+               pfn=_sq(0, 0), cap0=False, cap1=False, j=0.0)                    # grimy kick band
+    body.lathe([(Z1 - 0.005, W2 - 0.012, D2 - 0.012), (Z1 + 0.01, W2 - 0.012, D2 - 0.012)], RUB, sides=16,
+               pfn=_sq(0, 0), cap0=False, cap1=False, j=0.0)                    # door seal
+    body.dent(V(0.2, -0.26, 0.3), 0.1, 0.03, V(-0.4, 1, 0))
+    body.dent(V(-0.34, 0.05, 0.42), 0.08, 0.02, V(1, 0, 0))
+    # rust creeping up from the feet, streaks below the rim
+    for sx in (1, -1):
+        for sy in (1, -1):
+            body.ico(V(sx * 0.29, sy * 0.21, 0.08), (0.05, 0.05, 0.04), RUST, sub=1, j=0.004)
+            body.box(V(sx * 0.27, sy * 0.19, 0.025), (0.05, 0.05, 0.05), RUB, j=0.002)
+    for x in (-0.18, 0.05, 0.24):
+        body.loft([V(x, -0.253, 0.6), V(x + 0.01, -0.256, 0.5), V(x, -0.254, 0.4)], [0.015, 0.01, 0.0], RUST,
+                  sides=3, j=0.0)
+    # front: a faded chrome badge, a thermostat dial, a vent grille
+    body.box(V(-0.12, -D2 - 0.004, 0.52), (0.16, 0.01, 0.04), CHROME, j=0.0)
+    body.box(V(-0.12, -D2 - 0.008, 0.52), (0.12, 0.008, 0.012), ENAMEL2, j=0.0)
+    body.loft([V(0.22, -D2, 0.5), V(0.22, -D2 - 0.02, 0.5)], [0.035, 0.035], CHROME, sides=8)
+    body.bar(V(0.22, -D2 - 0.022, 0.5), V(0.22, -D2 - 0.022, 0.53), 0.006, RUB, sides=3, j=0.0)
+    for k in range(5):
+        z = 0.14 + 0.025 * k
+        body.box(V(0.0, -D2 - 0.004, z), (0.3, 0.01, 0.01), VOID, j=0.0)
+    # inside: dark, cold light, one pale eye watching from under the lid
+    body.ico(V(0.03, -0.15, Z1 + 0.06), (0.085, 0.04, 0.06), VOID, sub=1, j=0.0)
+    body.ico(V(0.03, -0.18, Z1 + 0.065), (0.058, 0.018, 0.042), EYE, sub=1, j=0.0)
+    body.ico(V(0.03, -0.196, Z1 + 0.065), (0.011, 0.004, 0.034), VOID, sub=1, j=0.0)     # slit pupil
+    # cold mist spilling over the front rim and down
+    for (p, r) in ((V(-0.17, -0.27, Z1 + 0.01), 0.045), (V(0.2, -0.28, Z1 - 0.02), 0.04)):
+        body.ico(p, (r * 1.4, r, r * 0.8), MIST, sub=1, j=0.006)
+    body.ico(V(0.0, -0.3, 0.003), (0.16, 0.05, 0.003), ICE, sub=1, j=0.0)                # frozen drips on the floor
+    # frost patches on the sides
+    for (p, r) in ((V(0.335, -0.1, 0.52), 0.05), (V(-0.335, 0.12, 0.54), 0.06)):
+        body.ico(p, (r * 0.3, r, r * 0.6), FROST, sub=1, j=0.004)
+
+    hinge = V(0, D2, Z1 + 0.01)
+    M = Matrix.Rotation(rad(-30), 3, 'X')
+    lid = Part('Lid', hinge, body, jit=0.003)
+    lid.lathe([(Z1 + 0.01, W2 + 0.005, D2 + 0.005), (Z1 + 0.07, W2 + 0.005, D2 + 0.005),
+               (Z1 + 0.095, W2 - 0.02, D2 - 0.02), (Z1 + 0.1, W2 - 0.06, D2 - 0.06)], ENAMEL, sides=16,
+              pfn=_sq(0, 0), cap0=True, cap1=True, cap_mat=ENAMEL, fm=lambda i, k: ENAMEL)
+    lid.lathe([(Z1 + 0.0, W2 - 0.04, D2 - 0.04), (Z1 + 0.012, W2 - 0.04, D2 - 0.04)], LINER, sides=16,
+              pfn=_sq(0, 0), cap0=True, cap1=False, j=0.0)                       # inner liner
+    lid.lathe([(Z1 + 0.003, W2 - 0.01, D2 - 0.01), (Z1 + 0.012, W2 - 0.01, D2 - 0.01)], RUB, sides=16,
+              pfn=_sq(0, 0), cap0=False, cap1=False, j=0.0)
+    lid.box(V(0, -D2 - 0.02, Z1 + 0.045), (0.16, 0.035, 0.03), CHROME, j=0.0)        # handle
+    lid.box(V(0, -D2 - 0.035, Z1 + 0.035), (0.12, 0.01, 0.01), RUB, j=0.0)
+    for x in (-0.2, 0.2):                                                         # hinge knuckles at the back
+        lid.loft([V(x - 0.04, D2 + 0.012, Z1 + 0.01), V(x + 0.04, D2 + 0.012, Z1 + 0.01)], [0.014, 0.014], CHROME,
+                 sides=6)
+    lid.xf(lid.bm.verts[:], M, hinge)
+
+    fr = Part('Frost', hinge, lid, jit=0.004)
+    for (x, y, rx, ry) in ((-0.15, -0.08, 0.13, 0.1), (0.12, 0.04, 0.14, 0.12), (0.0, -0.17, 0.2, 0.06),
+                           (0.24, -0.15, 0.08, 0.07), (-0.24, 0.12, 0.08, 0.1)):
+        fr.ico(V(x, y, Z1 + 0.1), (rx, ry, 0.025), FROST, sub=1)
+    for (x, y) in ((-0.1, -0.06), (0.15, 0.02), (0.02, -0.15)):
+        fr.cone(V(x, y, Z1 + 0.11), V(x + 0.01, y, Z1 + 0.16), 0.02, ICE, sides=4, j=0.0)
+    # icicle teeth along the front edge and the sides of the lid
+    for k in range(9):
+        x = -0.27 + 0.0675 * k
+        L = 0.06 + 0.035 * ((k * 5) % 3) + (0.03 if k in (2, 6) else 0.0)
+        _icicle(fr, V(x, -D2 - 0.012, Z1 + 0.03), L, 0.017, ICE, lean=(0.0, 0.006), sides=4)
+    for sx in (1, -1):
+        for y in (-0.15, -0.05):
+            _icicle(fr, V(sx * (W2 + 0.01), y, Z1 + 0.03), 0.05, 0.013, ICE, sides=4)
+    fr.ico(V(0, -D2 - 0.01, Z1 + 0.06), (0.3, 0.02, 0.025), FROST, sub=1, j=0.003)
+    fr.xf(fr.bm.verts[:], M, hinge)
+
+
+# ============================================================================
+# 烧红的老锅炉 furnace — basement boss: a squat old cast-iron sectional boiler on claw feet, its
+# firebox grille a red-hot grinning mouth, a pressure gauge on a pipe neck for its one eye,
+# two lagged steam pipes for arms ending in valve-wheel fists, a flue going up the back
+# ============================================================================
+def m_furnace():
+    IRON = mat('BoilerCastIron', '#352d2a', rough=0.7)
+    IRON2 = mat('BoilerIronDark', '#171312', rough=0.7)
+    SCORCH = mat('BoilerScorch', '#4a1f16', rough=0.8)
+    RUST = mat('BoilerRust', '#4e2a1a', rough=0.95)
+    LAG = mat('PipeLaggingRag', '#7a7064', rough=1.0)
+    LAG2 = mat('PipeLaggingDirty', '#544c43', rough=1.0)
+    BRASS = mat('BrassKitchen', '#7a6432', rough=0.45)
+    WHEEL = mat('ValveWheelRed', '#7a231c', rough=0.5)
+    DIAL = mat('GaugeFaceGlow', '#d88a3a', emit=0.9, rough=0.5)
+    NEEDLE = mat('GaugeNeedleInk', '#120c0a')
+    GLOW = mat('BoilerSeamGlow', '#ff5a1e', emit=4.5)
+    COALS = mat('FireboxCoals', '#ff7a2a', emit=5.0)
+    FLAME = mat('FireboxFlame', '#ff6a1a', emit=5.0)
+    FLAME2 = mat('FireboxFlameCore', '#ffd070', emit=6.5)
+    EYE = mat('EyeGaugeRed', '#ff3a22', emit=6.0)
+    SOOT = mat('SootInk', '#0e0c0d')
+
+    body = Part('Body', (0, 0, 0.5), None, jit=0.005)
+    prof = [(0.1, 0.36), (0.12, 0.43), (0.18, 0.43), (0.2, 0.4), (0.86, 0.41), (0.9, 0.44), (0.96, 0.44),
+            (0.99, 0.4), (1.08, 0.34), (1.15, 0.22), (1.18, 0.1), (1.19, 0.0)]
+    body.lathe(prof, IRON, sides=14, cap0=True)
+    # cast sections: raised ribs round the belly, rivets on the top band
+    for z in (0.34, 0.5, 0.66, 0.8):
+        body.lathe([(z - 0.012, 0.425), (z + 0.012, 0.425)], IRON2, sides=14, cap0=False, cap1=False, j=0.002)
+    for kk in range(14):
+        t = 2 * pi * kk / 14
+        body.ico(V(math.cos(t) * 0.445, math.sin(t) * 0.445, 0.93), 0.016, IRON2, sub=0, j=0.0)
+    # heat: glowing cracks up the iron, scorching round the firebox
+    for (a, z0, h) in ((-60, 0.6, 0.2), (-125, 0.45, 0.25), (20, 0.5, 0.18), (160, 0.55, 0.22), (230, 0.62, 0.15)):
+        t = rad(a)
+        d = V(math.cos(t), math.sin(t), 0)
+        tn = V(-math.sin(t), math.cos(t), 0)
+        pts = [d * 0.412 + V(0, 0, z0) + tn * w + V(0, 0, dz) for (dz, w) in ((0, 0), (h * 0.35, 0.02),
+                                                                             (h * 0.7, -0.015), (h, 0.01))]
+        body.loft(pts, [0.009, 0.008, 0.006, 0.0], GLOW, sides=3, j=0.0)
+    for (a, z, r) in ((-130, 0.75, 0.05), (40, 0.42, 0.045), (100, 0.74, 0.06)):
+        t = rad(a)
+        d = V(math.cos(t), math.sin(t), 0)
+        body.disc(d * 0.432 + V(0, 0, z), d, (r * 0.8, r), RUST, sides=7, j=0.004)
+    # firebox mouth: an iron frame with a brow, glowing coals behind grille-bar teeth
+    FY = -0.43
+    body.box(V(0, FY + 0.05, 0.68), (0.5, 0.14, 0.06), IRON2, j=0.002)                         # brow
+    body.box(V(0, FY + 0.05, 0.24), (0.48, 0.14, 0.05), IRON2, j=0.002)                         # sill
+    for s in (1, -1):
+        body.box(V(0.22 * s, FY + 0.05, 0.46), (0.05, 0.14, 0.42), IRON2, j=0.002)
+        body.ico(V(0.22 * s, FY - 0.025, 0.62), 0.016, BRASS, sub=0, j=0.0)
+        body.ico(V(0.22 * s, FY - 0.025, 0.3), 0.016, BRASS, sub=0, j=0.0)
+    body.box(V(0, FY + 0.005, 0.46), (0.4, 0.01, 0.4), SOOT, j=0.0)
+    body.box(V(0, FY - 0.003, 0.36), (0.38, 0.004, 0.18), COALS, j=0.0)
+    for k in range(6):
+        x = -0.15 + 0.06 * k
+        body.ico(V(x, FY + 0.0, 0.3 + 0.03 * ((k * 7) % 3)), (0.03, 0.02, 0.025), COALS, sub=0, j=0.004)
+    for k in range(7):                                                            # grille bars = teeth
+        x = -0.165 + 0.055 * k
+        top = 0.62 - 0.02 * abs(k - 3)
+        body.bar(V(x, FY - 0.02, top + 0.04), V(x, FY - 0.02, top - 0.08), 0.014, IRON2, sides=4, j=0.001)
+        body.cone(V(x, FY - 0.02, top - 0.08), V(x, FY - 0.03, top - 0.15), 0.016, IRON2, sides=4, j=0.0)
+        body.cone(V(x + 0.027, FY - 0.02, 0.27), V(x + 0.027, FY - 0.03, 0.36), 0.015, IRON2, sides=4, j=0.0)
+    # ash-pit door below, hanging open a crack
+    body.box(V(0.0, FY - 0.01, 0.16), (0.3, 0.03, 0.08), IRON, rot=(rad(-12), 0, 0), j=0.002)
+    body.box(V(0.0, FY - 0.007, 0.2), (0.26, 0.004, 0.025), COALS, j=0.0)
+    # claw feet
+    for k in range(4):
+        t = rad(45 + 90 * k)
+        d = V(math.cos(t), math.sin(t), 0)
+        body.loft([d * 0.33 + V(0, 0, 0.14), d * 0.4 + V(0, 0, 0.08), d * 0.43 + V(0, 0, 0.02)],
+                  [0.05, 0.045, 0.04], IRON2, sides=6)
+        for c in (-1, 0, 1):
+            tn = V(-d.y, d.x, 0)
+            body.cone(d * 0.43 + V(0, 0, 0.03), d * 0.5 + tn * 0.035 * c + V(0, 0, 0.0), 0.02, IRON2, sides=3, j=0.0)
+    # flue up the back, soot round its collar
+    fl = [V(0, 0.18, 1.1), V(0, 0.2, 1.25), V(0, 0.26, 1.36), V(0, 0.38, 1.42), V(0, 0.48, 1.43)]
+    body.loft(fl, [0.075, 0.07, 0.07, 0.07, 0.07], IRON2, sides=8, cap1=False)
+    body.lathe([(1.12, 0.09, 0.09, 0.18), (1.16, 0.085, 0.085, 0.19)], IRON, sides=8)
+    body.loft([V(0, 0.44, 1.43), V(0, 0.48, 1.43)], [0.085, 0.085], IRON, sides=8)
+    # coal spilled at its feet
+    for (x, y, r) in ((0.15, -0.55, 0.04), (0.22, -0.5, 0.03), (-0.2, -0.56, 0.035), (0.05, -0.6, 0.03)):
+        body.ico(V(x, y, r * 0.6), (r, r * 0.9, r * 0.7), SOOT, sub=0, j=0.006)
+    body.ico(V(-0.06, -0.58, 0.02), (0.025, 0.02, 0.02), COALS, sub=0, j=0.004)
+
+    fi = Part('Fire', V(0, FY - 0.02, 0.3), body, jit=0.0)
+    for k, (x, h, r) in enumerate(((-0.13, 0.2, 0.035), (-0.05, 0.28, 0.045), (0.04, 0.24, 0.04),
+                                   (0.12, 0.18, 0.035))):
+        _flame(fi, V(x, FY - 0.01, 0.3), h, r, FLAME, FLAME2, lean=(0.02 * (k - 1.5), -0.05), seed=k + 1)
+    for (x, z) in ((-0.2, 0.75), (0.17, 0.8), (0.03, 0.88)):
+        fi.ico(V(x, FY - 0.05, z), 0.012, FLAME2, sub=0)
+    _flame(fi, V(0.0, FY + 0.0, 0.14), 0.08, 0.03, FLAME, FLAME2, lean=(0.0, -0.06), seed=7)
+
+    # the gauge: a brass-rimmed dial on a pipe neck with a siphon loop, needle in the red
+    hd = Part('Head', V(0, -0.12, 1.15), body, jit=0.003)
+    hd.loft([V(0, -0.1, 1.12), V(0, -0.14, 1.2), V(0, -0.16, 1.26)], [0.04, 0.035, 0.035], IRON, sides=6)
+    hd.torus(V(0.05, -0.15, 1.22), 0.035, 0.012, BRASS, axis='Y', segs=8, sides=4)
+    hd.lathe([(1.11, 0.07), (1.14, 0.07)], IRON2, sides=6, center=(0, -0.1, 0))
+    G = V(0, -0.17, 1.33)
+    hd.loft([G + V(0, 0.05, 0), G + V(0, -0.03, 0)], [0.12, 0.12], BRASS, sides=14, cap0=True, cap1=False)
+    hd.torus(G + V(0, -0.032, 0), 0.115, 0.014, BRASS, axis='Y', segs=14, sides=4)
+    hd.disc(G + V(0, -0.028, 0), V(0, -1, 0), 0.104, DIAL, sides=14, j=0.0)
+    hd.rings([[G + V(math.cos(a) * 0.098, -0.031, math.sin(a) * 0.098) for a in
+               [rad(-50 + 10 * q) for q in range(9)]],
+              [G + V(math.cos(a) * 0.07, -0.031, math.sin(a) * 0.07) for a in
+               [rad(-50 + 10 * q) for q in range(9)]]], EYE, closed=False, j=0.0)   # red zone arc
+    for q in range(9):
+        a = rad(220 - 30 * q)
+        hd.bar(G + V(math.cos(a) * 0.09, -0.032, math.sin(a) * 0.09), G + V(math.cos(a) * 0.075, -0.032,
+               math.sin(a) * 0.075), 0.004, NEEDLE, sides=3, j=0.0)
+    hd.ico(G + V(0, -0.036, 0), (0.034, 0.012, 0.034), EYE, sub=1, j=0.0)            # glowing pupil hub
+    hd.bar(G + V(0, -0.04, 0), G + V(0.075, -0.04, 0.03), 0.007, NEEDLE, sides=3, j=0.0)
+    hd.bar(G + V(-0.09, -0.045, 0.1), G + V(0.08, -0.045, 0.12), 0.012, IRON2, sides=3, j=0.0)   # brow
+
+    for s, nm in ((1, 'ArmL'), (-1, 'ArmR')):
+        S = V(0.4 * s, 0.0, 0.86)
+        arm = Part(nm, S, body, jit=0.003)
+        arm.loft([V(0.36 * s, 0, 0.86), V(0.47 * s, 0, 0.86)], [0.07, 0.07], IRON2, sides=6)    # flange stub
+        pts = [S + V(0.05 * s, 0, 0), S + V(0.13 * s, -0.01, -0.02), S + V(0.17 * s, -0.04, -0.1),
+               S + V(0.18 * s, -0.08, -0.25), S + V(0.16 * s, -0.13, -0.38)]
+        arm.loft(pts, [0.045] * 5, IRON, sides=7)
+        arm.loft(pts[1:4], [0.062, 0.065, 0.06], LAG, sides=7, fm=lambda i, k: LAG2 if k % 3 == 0 else LAG)
+        for u in (0.3, 0.55):
+            p, tg = poly_at(pts[1:4], u)
+            arm.loft([p - tg * 0.008, p + tg * 0.008], [0.068, 0.068], LAG2, sides=7, j=0.0)
+        E = pts[2]
+        arm.ico(E, 0.065, IRON2, sub=1, j=0.002)                                       # elbow fitting
+        Wr = pts[-1]
+        arm.loft([Wr, Wr + V(0, -0.02, -0.06)], [0.06, 0.06], IRON2, sides=6)            # union nut = fist
+        Hc = Wr + V(0.0, -0.03, -0.12)
+        arm.lathe([(Hc.z - 0.03, 0.04), (Hc.z + 0.05, 0.05)], IRON, sides=8, center=(Hc.x, Hc.y, 0))
+        WC = Hc + V(0.0, -0.08, 0.0)
+        arm.loft([Hc + V(0, -0.02, 0), WC], [0.012, 0.012], BRASS, sides=4)
+        arm.torus(WC, 0.065, 0.012, WHEEL, axis='Y', segs=8, sides=4)
+        for k in range(4):
+            a = 2 * pi * k / 4 + 0.4
+            arm.bar(WC, WC + V(math.cos(a) * 0.06, 0, math.sin(a) * 0.06), 0.007, WHEEL, sides=3, j=0.0)
+        arm.ico(E + V(0.05 * s, -0.03, 0.04), (0.02, 0.02, 0.02), GLOW, sub=0, j=0.0)  # a hot leak at the elbow
+
+
+# ============================================================================
+# 冰柜里的东西 icebox — basement boss: a big chest freezer standing open, frozen mist pouring over
+# the rim, and a gaunt frosted thing rising out of it: lank black hair, two pale-blue eyes,
+# one long arm hooked over the front rim, the other reaching out for you
+# ============================================================================
+def m_icebox():
+    from mathutils import Matrix
+    ENAMEL = mat('FreezerEnamel', '#505855', rough=0.5)
+    ENAMEL2 = mat('FreezerEnamelGrime', '#363c39', rough=0.7)
+    LINER = mat('FreezerLiner', '#6a7573', rough=0.4)
+    RUST = mat('PipeRust', '#4a2e1e', rough=0.9)
+    CHROME = mat('FreezerChromeDull', '#7e8386', rough=0.3)
+    RUB = mat('RubberSealBlack', '#141315', rough=0.8)
+    COLD = mat('FreezerColdLight', '#2a74c8', emit=1.4)
+    FROST = mat('FreezerFrost', '#c6d8e4', emit=0.25, rough=0.9)
+    ICE = mat('FreezerIcicle', '#9cc8e4', emit=0.5, rough=0.15)
+    MIST = mat('ColdMist', '#b8d6ee', alpha=0.2, rough=0.3)
+    SKIN = mat('FrozenSkin', '#64707e', rough=0.6)
+    SKIN2 = mat('FrozenSkinBruise', '#48505e', rough=0.7)
+    HAIR = mat('WetHairBlack', '#14161c', rough=0.3)
+    VOID = mat('FaceVoid', '#050405')
+    EYE = mat('EyeIceBlue', '#c8f0ff', emit=6.5)
+
+    W2, D2, Z0, Z1 = 0.42, 0.3, 0.05, 0.6
+    body = Part('Body', (0, 0, 0.3), None, jit=0.004)
+    body.lathe([(Z0, W2 - 0.02, D2 - 0.02), (Z0 + 0.02, W2, D2), (Z1 - 0.01, W2, D2), (Z1, W2 - 0.012, D2 - 0.012),
+                (Z1 - 0.015, W2 - 0.03, D2 - 0.03), (Z1 - 0.2, W2 - 0.035, D2 - 0.035)], ENAMEL, sides=16,
+               pfn=_sq(0, 0), cap0=False, cap1=True, cap_mat=COLD,
+               fm=lambda i, k: ENAMEL2 if i == 0 else (LINER if i >= 3 else ENAMEL))
+    body.lathe([(Z0 + 0.06, W2 + 0.004, D2 + 0.004), (Z0 + 0.1, W2 + 0.004, D2 + 0.004)], ENAMEL2, sides=16,
+               pfn=_sq(0, 0), cap0=False, cap1=False, j=0.0)
+    body.dent(V(-0.25, -0.31, 0.35), 0.12, 0.035, V(0.3, 1, 0))
+    for sx in (1, -1):
+        for sy in (1, -1):
+            body.ico(V(sx * 0.38, sy * 0.27, 0.08), (0.05, 0.05, 0.045), RUST, sub=1, j=0.004)
+            body.box(V(sx * 0.35, sy * 0.24, 0.025), (0.06, 0.06, 0.05), RUB, j=0.002)
+    for x in (-0.3, -0.05, 0.28):
+        body.loft([V(x, -D2 - 0.003, 0.56), V(x + 0.01, -D2 - 0.006, 0.44), V(x, -D2 - 0.004, 0.32)],
+                  [0.018, 0.012, 0.0], RUST, sides=3, j=0.0)
+    body.box(V(0.2, -D2 - 0.004, 0.48), (0.18, 0.01, 0.045), CHROME, j=0.0)
+    body.box(V(0.2, -D2 - 0.008, 0.48), (0.14, 0.008, 0.014), ENAMEL2, j=0.0)
+    for k in range(5):
+        body.box(V(-0.05, -D2 - 0.004, 0.14 + 0.025 * k), (0.4, 0.01, 0.01), VOID, j=0.0)
+    # frost crust along the rim, icicles hanging off it
+    for (x, y, rx, ry) in ((-0.3, -0.27, 0.12, 0.05), (0.0, -0.28, 0.16, 0.04), (0.3, -0.27, 0.12, 0.05),
+                           (0.4, 0.0, 0.04, 0.2), (-0.4, 0.05, 0.04, 0.2), (0.0, 0.28, 0.3, 0.04)):
+        body.ico(V(x, y, Z1 + 0.005), (rx, ry, 0.025), FROST, sub=1, j=0.004)
+    for k in range(11):
+        x = -0.36 + 0.072 * k
+        if abs(x - 0.23) < 0.1:
+            continue                                                            # the gripping hand is there
+        _icicle(body, V(x, -D2 - 0.012, Z1 - 0.005), 0.06 + 0.04 * ((k * 7) % 3), 0.017, ICE, sides=4)
+    for sx in (1, -1):
+        for y in (-0.15, 0.0, 0.15):
+            _icicle(body, V(sx * (W2 + 0.012), y, Z1 - 0.005), 0.05 + 0.03 * ((int(y * 20) + sx) % 2), 0.014, ICE,
+                    sides=4)
+    # frozen mist pouring over the front and pooling on the floor
+    for (p, r) in ((V(-0.28, -0.32, 0.6), 0.06), (V(0.05, -0.33, 0.59), 0.05), (V(0.43, 0.1, 0.63), 0.05),
+                   (V(-0.44, -0.1, 0.64), 0.06)):
+        body.ico(p, (r * 1.4, r, r * 0.8), MIST, sub=1, j=0.008)
+    body.ico(V(0.0, -0.37, 0.003), (0.3, 0.07, 0.003), ICE, sub=1, j=0.0)
+    # the torso coming up out of the box: gaunt, hunched, ribs showing, ice on the spine
+    tor = [V(0, 0.04, 0.42), V(0, 0.04, 0.66), V(0, 0.0, 0.85), V(0, -0.05, 0.98), V(0, -0.08, 1.06)]
+    body.loft(tor, [(0.16, 0.12), (0.15, 0.11), (0.17, 0.11), (0.19, 0.11), (0.1, 0.08)], SKIN, sides=10,
+              fm=lambda i, k: SKIN2 if (i == 1 and k % 3 == 0) else SKIN)
+    for k in range(4):
+        z = 0.72 + 0.06 * k
+        y = 0.0 - 0.012 * k
+        for s in (1, -1):
+            body.loft([V(0.03 * s, y - 0.11, z), V(0.11 * s, y - 0.08, z - 0.015), V(0.155 * s, y - 0.02, z - 0.03)],
+                      [0.01, 0.009, 0.0], SKIN2, sides=3, j=0.0)
+    for k in range(5):
+        p = V(0.0, 0.11 - 0.025 * k, 0.72 + 0.07 * k)
+        body.cone(p, p + V(0.02 * math.sin(k * 2.0), 0.07, 0.04), 0.022, ICE, sides=4, j=0.0)
+    for (p, r) in ((V(0.12, -0.02, 0.95), 0.05), (V(-0.14, 0.0, 0.93), 0.045), (V(0.05, 0.06, 0.62), 0.05)):
+        body.ico(p, (r, r, r * 0.6), FROST, sub=1, j=0.004)
+
+    # the open lid standing up behind, frosted on its underside
+    hinge = V(0, D2, Z1 + 0.01)
+    M = Matrix.Rotation(rad(-102), 3, 'X')
+    lid = Part('Lid', hinge, body, jit=0.003)
+    n0 = len(lid.bm.verts)
+    lid.lathe([(Z1 + 0.01, W2 + 0.005, D2 + 0.005), (Z1 + 0.07, W2 + 0.005, D2 + 0.005),
+               (Z1 + 0.09, W2 - 0.03, D2 - 0.03), (Z1 + 0.095, W2 - 0.07, D2 - 0.07)], ENAMEL, sides=16,
+              pfn=_sq(0, 0), cap0=True, cap1=True)
+    lid.lathe([(Z1 - 0.005, W2 - 0.04, D2 - 0.04), (Z1 + 0.012, W2 - 0.04, D2 - 0.04)], LINER, sides=16,
+              pfn=_sq(0, 0), cap0=True, cap1=False, j=0.0)
+    lid.box(V(0, -D2 - 0.02, Z1 + 0.045), (0.2, 0.035, 0.03), CHROME, j=0.0)
+    for (x, y, rx, ry) in ((-0.2, -0.1, 0.15, 0.12), (0.15, 0.05, 0.18, 0.14), (0.0, -0.2, 0.25, 0.06)):
+        lid.ico(V(x, y, Z1 - 0.008), (rx, ry, 0.02), FROST, sub=1)
+    lid.xf(_since(lid, n0), M, hinge)
+
+    # head: hunched forward, lank black hair over the face, two pale eyes through it
+    H = V(0, -0.15, 1.29)
+    hd = Part('Head', V(0, -0.08, 1.06), body, jit=0.004)
+    hd.loft([V(0, -0.07, 1.03), V(0, -0.11, 1.13), H + V(0, 0.01, -0.06)], [0.06, 0.055, 0.06], SKIN, sides=7)
+    hd.ico(H, (0.105, 0.1, 0.125), SKIN, sub=2)
+    hd.ico(H + V(0, -0.065, -0.02), (0.075, 0.05, 0.085), SKIN2, sub=1, j=0.002)
+    for s in (1, -1):
+        hd.ico(H + V(0.038 * s, -0.095, 0.0), (0.03, 0.02, 0.026), VOID, sub=1, j=0.0)
+        hd.ico(H + V(0.038 * s, -0.108, 0.002), (0.019, 0.01, 0.017), EYE, sub=1, j=0.0)
+    hd.ico(H + V(0, -0.1, -0.075), (0.035, 0.012, 0.022), VOID, sub=1, j=0.0)             # mouth
+    hd.ico(H + V(0, 0.01, 0.04), (0.115, 0.11, 0.11), HAIR, sub=2, j=0.004)                 # hair cap
+    for k in range(13):
+        a = rad(-170 + 340 * k / 12)
+        if abs(math.sin(a) + 1.0) < 0.12:
+            continue
+        r = 0.11
+        b = H + V(math.cos(a) * r, math.sin(a) * r * 0.95, 0.06)
+        front = math.sin(a) < -0.5
+        L = 0.2 + 0.08 * ((k * 5) % 3) + (0.12 if not front else -0.02)
+        tip = b + V(math.cos(a) * 0.04, math.sin(a) * 0.03 - 0.02, -L)
+        if front and abs(math.cos(a)) < 0.35:
+            continue                                                            # parted over the eyes
+        hd.loft([b, b + V(math.cos(a) * 0.035, math.sin(a) * 0.03, -L * 0.4), tip],
+                [(0.03, 0.012), (0.026, 0.01), 0.0], HAIR, sides=4, j=0.0)
+    hd.ico(H + V(0.03, 0.0, 0.14), (0.05, 0.04, 0.012), FROST, sub=1, j=0.002)
+
+    for s, nm in ((1, 'ArmL'), (-1, 'ArmR')):
+        S = V(0.17 * s, -0.04, 0.98)
+        arm = Part(nm, S, body, jit=0.003)
+        arm.ico(S, (0.065, 0.06, 0.06), SKIN, sub=1)
+        if s > 0:   # hooked over the front rim, long fingers hanging down the front
+            E = V(0.32, -0.16, 0.86)
+            Wr = V(0.24, -0.3, 0.66)
+            arm.loft([S, E, Wr], [0.048, 0.036, 0.03], SKIN, sides=6)
+            arm.ico(E, 0.04, SKIN2, sub=1, j=0.002)
+            arm.ico(Wr + V(0, -0.02, -0.005), (0.045, 0.035, 0.03), SKIN, sub=1)
+            for f in range(4):
+                b = Wr + V(-0.04 + 0.027 * f, -0.035, -0.01)
+                arm.loft([b, b + V(0.0, -0.025, -0.02), b + V(0.003 * (f - 1.5), -0.025, -0.11),
+                          b + V(0.006 * (f - 1.5), -0.015, -0.16)], [0.011, 0.01, 0.008, 0.0], SKIN, sides=4, j=0.0)
+        else:       # reaching out at you, fingers splayed
+            E = V(-0.36, -0.24, 0.98)
+            Wr = V(-0.36, -0.5, 0.86)
+            arm.loft([S, E, Wr], [0.048, 0.036, 0.03], SKIN, sides=6)
+            arm.ico(E, 0.04, SKIN2, sub=1, j=0.002)
+            arm.ico(Wr + V(0, -0.03, 0.0), (0.04, 0.045, 0.022), SKIN, sub=1)
+            for f in range(5):
+                a = rad(-60 + 30 * f)
+                d = V(math.sin(a) * 0.6, -1.0, math.cos(a) * 0.25 - 0.05).normalized()
+                b = Wr + V(0, -0.05, 0) + d * 0.02
+                L = 0.13 if f in (1, 2, 3) else 0.08
+                arm.loft([b, b + d * L * 0.5, b + d * L + V(0, 0, -0.025)], [0.01, 0.008, 0.0], SKIN, sides=4, j=0.0)
+        arm.ico(E + V(0, 0, 0.02), (0.035, 0.035, 0.012), FROST, sub=1, j=0.002)
+
+
+# ============================================================================
+# 洗衣机 washer — basement boss, two forms: a grimy front-loading washing machine on corrugated
+# hose legs, its round door one huge eye. 洗涤 (1): soapy water sloshing in the drum (blue glow),
+# a sock swirling in it like a pupil, suds frothing out. 甩干 (2): the drum spinning flat out, water
+# flung off in arcs, the door glowing white, the whole machine shaking and walking off one foot.
+# ============================================================================
+def _washer(phase):
+    from mathutils import Matrix
+    ENAMEL = mat('WasherEnamel', '#545b58', rough=0.45)
+    ENAMEL2 = mat('WasherEnamelGrime', '#383e3b', rough=0.6)
+    PANEL = mat('WasherPanel', '#2a2e2d', rough=0.5)
+    CHROME = mat('WasherChromeDull', '#80868a', rough=0.3)
+    RUB = mat('RubberSealBlack', '#141315', rough=0.8)
+    RUST = mat('PipeRust', '#4a2e1e', rough=0.9)
+    HOSE = mat('WasherHoseGrey', '#5a5e60', rough=0.7)
+    VOID = mat('DrumVoid', '#0a1218', rough=0.4)
+    SOCK = mat('SockRed', '#6a2224', rough=0.95)
+    SOCK2 = mat('SockBlackWet', '#140c10', rough=0.5)
+    SUDS = mat('SoapSuds', '#d6e6ef', emit=0.35, rough=0.6)
+    DROP = mat('WaterDrop', '#8ec9ef', alpha=0.6, rough=0.05)
+    if phase == 1:
+        WATER = mat('WasherWaterBlue', '#2a84d8', emit=1.8, rough=0.05)
+        WATER2 = mat('WasherWaterFoam', '#8ccfff', emit=1.3, rough=0.05)
+        GLASS = mat('WasherGlass', '#9cc8e0', alpha=0.25, rough=0.02)
+        LED = mat('WasherLedBlue', '#6ad0ff', emit=5.0)
+    else:
+        WATER = mat('WasherSpinWhite', '#e8f4ff', emit=4.5, rough=0.05)
+        WATER2 = mat('WasherSpinBlue', '#6ac0ff', emit=3.0, rough=0.05)
+        GLASS = mat('WasherGlassGlow', '#e6f2ff', emit=1.4, alpha=0.45, rough=0.02)
+        LED = mat('WasherLedWhite', '#f0f8ff', emit=6.0)
+
+    W2, D2, Z0, Z1 = 0.31, 0.29, 0.3, 1.25
+    body = Part('Body', (0, 0, 0.6), None, jit=0.003)
+    body.lathe([(Z0, W2 - 0.02, D2 - 0.02), (Z0 + 0.02, W2, D2), (Z1 - 0.02, W2, D2), (Z1, W2 - 0.015, D2 - 0.015)],
+               ENAMEL, sides=16, pfn=_sq(0, 0, 0.2), cap0=True, cap1=True, cap_mat=PANEL,
+               fm=lambda i, k: ENAMEL2 if i == 0 else ENAMEL)
+    body.lathe([(Z0 + 0.03, W2 + 0.004, D2 + 0.004), (Z0 + 0.09, W2 + 0.004, D2 + 0.004)], ENAMEL2, sides=16,
+               pfn=_sq(0, 0, 0.2), cap0=False, cap1=False, j=0.0)              # grimy kick plate
+    body.box(V(0, -0.0, Z0 - 0.01), (0.5, 0.46, 0.04), RUB, j=0.002)            # underside
+    # control panel along the top front: detergent drawer, programme dial (one small light), buttons
+    PZ = Z1 - 0.1
+    body.box(V(0, -D2 - 0.005, PZ), (0.6, 0.02, 0.16), PANEL, j=0.001)
+    body.box(V(0, -D2 - 0.01, PZ - 0.085), (0.6, 0.01, 0.008), RUB, j=0.0)
+    body.box(V(-0.16, -D2 - 0.02, PZ), (0.2, 0.025, 0.1), ENAMEL, j=0.001)             # drawer
+    body.box(V(-0.16, -D2 - 0.034, PZ - 0.01), (0.1, 0.006, 0.02), RUB, j=0.0)
+    body.ico(V(-0.2, -D2 - 0.02, PZ + 0.055), (0.05, 0.015, 0.012), SUDS, sub=1, j=0.0)  # dried soap crust
+    body.loft([V(0.17, -D2 - 0.01, PZ), V(0.17, -D2 - 0.04, PZ)], [0.05, 0.045], CHROME, sides=10)
+    body.bar(V(0.17, -D2 - 0.042, PZ - 0.02), V(0.17, -D2 - 0.042, PZ + 0.03), 0.008, RUB, sides=3, j=0.0)
+    body.ico(V(0.05, -D2 - 0.017, PZ + 0.03), (0.012, 0.006, 0.012), LED, sub=1, j=0.0)
+    for k in range(3):
+        body.box(V(0.0 + 0.04 * k, -D2 - 0.018, PZ - 0.03), (0.025, 0.01, 0.018), CHROME, j=0.0)
+    # rust round the bottom, a dent, water stains under the door
+    for sx in (1, -1):
+        body.ico(V(sx * 0.28, -0.26, Z0 + 0.05), (0.06, 0.05, 0.05), RUST, sub=1, j=0.006)
+    body.dent(V(0.3, -0.1, 0.56), 0.1, 0.025, V(-1, 0, 0))
+    for x in (-0.06, 0.08):
+        body.loft([V(x, -D2 - 0.003, 0.46), V(x + 0.01, -D2 - 0.004, 0.4), V(x, -D2 - 0.003, 0.34)],
+                  [0.014, 0.01, 0.0], RUST, sides=3, j=0.0)
+    # the door ring is set in a recessed bezel
+    DC = V(0, -D2, 0.68)
+    body.loft([DC + V(0, 0.0, 0), DC + V(0, -0.012, 0)], [0.255, 0.25], ENAMEL2, sides=20, cap0=False,
+              cap1=False)
+    # drain hose curled behind like a tail, the inlet hose up the back
+    body.loft([V(0.15, D2 - 0.01, 0.5), V(0.2, D2 + 0.07, 0.47), V(0.2, D2 + 0.13, 0.38), V(0.13, D2 + 0.14, 0.3),
+               V(0.05, D2 + 0.1, 0.3), V(0.04, D2 + 0.07, 0.36)], [0.026] * 6, HOSE, sides=6,
+              fm=lambda i, k: RUB if i % 2 else HOSE)
+    body.loft([V(-0.15, D2 - 0.01, Z1 - 0.12), V(-0.15, D2 + 0.06, Z1 - 0.05), V(-0.12, D2 + 0.1, Z1 + 0.02)],
+              [0.02] * 3, RUB, sides=5)
+    # suds / water around its feet
+    body.ico(V(0.0, -0.34, 0.004), (0.3, 0.16, 0.005), DROP, sub=1, j=0.0)
+    if phase == 1:
+        for (p, r) in ((V(-0.12, -D2 - 0.04, 0.44), 0.045), (V(0.0, -D2 - 0.05, 0.42), 0.055),
+                       (V(0.13, -D2 - 0.04, 0.45), 0.04), (V(0.06, -D2 - 0.07, 0.36), 0.035),
+                       (V(-0.05, -D2 - 0.07, 0.05), 0.05), (V(0.15, -0.42, 0.04), 0.04), (V(-0.2, -0.4, 0.035), 0.035)):
+            body.ico(p, r, SUDS, sub=1, j=0.006)
+    else:
+        # water flung off in curved sheets and drops all round the door
+        for k in range(8):
+            a0 = 2 * pi * k / 8 + 0.3
+            pts = []
+            for q in range(5):
+                a = a0 + 0.22 * q
+                r = 0.27 + 0.06 * q
+                pts.append(DC + V(math.cos(a) * r, -0.04 - 0.035 * q, math.sin(a) * r))
+            body.loft(pts, [0.012, 0.016, 0.016, 0.012, 0.0], WATER2 if k % 2 else DROP, sides=4, j=0.0)
+            body.ico(pts[-1] + V(math.cos(a0 + 1.1) * 0.04, -0.02, math.sin(a0 + 1.1) * 0.04), 0.016, DROP, sub=0,
+                     j=0.0)
+        for (p, r) in ((V(0.36, -0.05, 1.1), 0.018), (V(-0.38, 0.0, 0.9), 0.016), (V(0.4, -0.15, 0.4), 0.02),
+                       (V(-0.36, -0.2, 0.3), 0.018), (V(0.05, -0.1, 1.26), 0.015)):
+            body.ico(p, r, DROP, sub=0, j=0.0)
+
+    # door: chrome ring, rubber gasket, domed glass, handle on the right, hinge on the left
+    dr = Part('Door', DC + V(0, -0.02, 0), body, jit=0.002)
+    dr.torus(DC + V(0, -0.03, 0), 0.215, 0.035, CHROME, axis='Y', segs=20, sides=5, sb=1.0)
+    dr.torus(DC + V(0, -0.025, 0), 0.18, 0.018, RUB, axis='Y', segs=20, sides=4)
+    dr.loft([DC + V(0, -0.03, 0), DC + V(0, -0.06, 0), DC + V(0, -0.075, 0)], [0.185, 0.15, 0.09], GLASS, sides=20,
+            cap0=False, cap1=True)
+    dr.box(DC + V(0.235, -0.05, 0.0), (0.05, 0.03, 0.12), PANEL, j=0.0)
+    dr.box(DC + V(-0.235, -0.02, 0.0), (0.04, 0.03, 0.08), CHROME, j=0.0)
+    dr.bar(DC + V(-0.15, -0.065, 0.2), DC + V(0.15, -0.065, 0.22), 0.016, PANEL, sides=3, j=0.0)  # heavy brow
+    if phase == 2:
+        dr.torus(DC + V(0, -0.055, 0), 0.24, 0.01, WATER, axis='Y', segs=20, sides=3, j=0.0)      # glowing rim
+
+    # drum: what you see through the glass. 1 = water sloshing in the lower half, sock pupil;
+    # 2 = everything plastered round the wall by the spin, a bright ring, the sock a smear
+    du = Part('Drum', DC + V(0, 0.0, 0), body, jit=0.0)
+    du.disc(DC + V(0, -0.004, 0), V(0, -1, 0), 0.19, VOID, sides=20)
+    for k in range(12):
+        a = 2 * pi * k / 12
+        du.ico(DC + V(math.cos(a) * 0.16, -0.006, math.sin(a) * 0.16), 0.008, PANEL, sub=0)
+    for k in range(3):                                                           # drum paddles
+        a = 2 * pi * k / 3 + 0.5
+        du.box(DC + V(math.cos(a) * 0.165, -0.01, math.sin(a) * 0.165), (0.05, 0.02, 0.02), PANEL,
+               rot=(0, -a, 0))
+    if phase == 1:
+        pts = []
+        for q in range(11):
+            x = -0.18 + 0.036 * q
+            pts.append(DC + V(x, -0.01, 0.03 + 0.03 * math.sin(q * 1.1)))
+        for q in range(1, 10):
+            a = pi + pi * q / 10
+            pts.append(DC + V(-math.cos(a) * 0.18, -0.01, math.sin(a) * 0.18))
+        _poly(du, pts, WATER)
+        for q in range(9):
+            x = -0.16 + 0.04 * q
+            du.ico(DC + V(x, -0.016, 0.04 + 0.03 * math.sin(q * 1.1 + 0.3)), 0.022 + 0.006 * (q % 2), WATER2, sub=0)
+        for (x, z, r) in ((-0.05, 0.1, 0.02), (0.08, 0.12, 0.015), (0.1, -0.08, 0.018), (-0.1, -0.09, 0.015)):
+            du.ico(DC + V(x, -0.016, z), r, SUDS, sub=0)
+        # a balled-up dark sock turning in the middle: the pupil
+        du.ico(DC + V(0.0, -0.03, 0.0), (0.07, 0.03, 0.07), SOCK2, sub=2)
+        du.loft([DC + V(0.04, -0.035, -0.04), DC + V(0.08, -0.04, -0.08), DC + V(0.1, -0.036, -0.12)],
+                [0.03, 0.028, 0.02], SOCK, sides=6)
+        du.ico(DC + V(-0.02, -0.06, 0.025), (0.016, 0.008, 0.016), WATER2, sub=1)        # a hole worn in the heel
+    else:
+        du.torus(DC + V(0, -0.02, 0), 0.155, 0.03, WATER, axis='Y', segs=20, sides=4)
+        du.torus(DC + V(0, -0.02, 0), 0.11, 0.012, WATER2, axis='Y', segs=16, sides=3)
+        for k in range(5):                                                       # swirl streaks
+            a = 2 * pi * k / 5
+            pts = [DC + V(math.cos(a + 0.35 * q) * (0.06 + 0.025 * q), -0.02, math.sin(a + 0.35 * q) *
+                          (0.06 + 0.025 * q)) for q in range(4)]
+            du.loft(pts, [0.006, 0.01, 0.01, 0.0], WATER, sides=3)
+        sk = [DC + V(math.cos(a) * 0.15, -0.03, math.sin(a) * 0.15) for a in (1.2, 1.7, 2.2, 2.6)]
+        du.loft(sk, [0.025, 0.03, 0.028, 0.018], SOCK, sides=5)
+
+    for s, nm in ((1, 'LegL'), (-1, 'LegR')):
+        Hp = V(0.17 * s, -0.04, Z0 + 0.01)
+        leg = Part(nm, Hp, body, jit=0.002)
+        F = V(0.25 * s, -0.09, 0.03)
+        pts = [Hp + V(0, 0, 0.02), Hp + V(0.04 * s, -0.02, -0.06), F + V(0.0, 0.03, 0.09), F + V(0, 0, 0.045)]
+        rr = []
+        prs = []
+        for q in range(13):
+            p, _t = poly_at(pts, q / 12)
+            prs.append(p)
+            rr.append(0.04 if q % 2 else 0.033)
+        leg.loft(prs, rr, HOSE, sides=7, fm=lambda i, k: RUB if i % 4 == 0 else HOSE)
+        leg.lathe([(Hp.z - 0.01, 0.05), (Hp.z + 0.02, 0.05)], CHROME, sides=8, center=(Hp.x, Hp.y, 0))
+        leg.ico(F + V(0, -0.01, 0.0), (0.06, 0.07, 0.03), RUB, sub=1)
+
+    if phase == 2:
+        # shaking itself across the floor: rolled onto the right foot, left foot up
+        _tilt_all(Matrix.Rotation(rad(-6), 3, 'Y'), V(-0.25, 0, 0))
+
+
+def m_washer():
+    _washer(1)
+
+
+def m_washer2():
+    _washer(2)
+
+
+FOES.update({'slug': m_slug, 'leakpipe': m_leakpipe, 'freezer': m_freezer, 'furnace': m_furnace,
+             'icebox': m_icebox, 'washer': m_washer, 'washer2': m_washer2})
+FOE_PARTS.update({
+    'slug': ['Body', 'EyeL', 'EyeR', 'Tail'],
+    'leakpipe': ['Body', 'Valve', 'Spray', 'LegL', 'LegR'],
+    'freezer': ['Body', 'Lid', 'Frost'],
+    'furnace': ['Body', 'Head', 'ArmL', 'ArmR', 'Fire'],
+    'icebox': ['Body', 'Head', 'ArmL', 'ArmR', 'Lid'],
+    'washer': ['Body', 'Door', 'Drum', 'LegL', 'LegR'],
+    'washer2': ['Body', 'Door', 'Drum', 'LegL', 'LegR'],
+})
+
+
 # ============================================================================
 # Attic (阁楼, electric + wind) — things put away and forgotten: dust, frayed cords, old bulbs.
 # Master bedroom (主卧, fog + perfume) — the parents' room a child rarely enters: dusky violet,
