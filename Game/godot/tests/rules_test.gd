@@ -857,6 +857,95 @@ func test_enemy_kind_from_skill_config() -> void:
 	ok(EnemyAI.intent_shape("吐丝") == "line" and EnemyAI.intent_shape("滚撞") == "roll" and EnemyAI.intent_shape("撕咬") == "cell", "意图形状读 skill_fx")
 	ok(EnemyAI.elem("抛灯") == "火" and EnemyAI.ranged("抛灯") and not EnemyAI.ranged("撕咬"), "元素和远程读技能配置")
 
+# ---------------------------------------------------------------- 25：敌人会用元素反应和场景（模拟结算打分）
+func _wet_in(s: GState, u, c: Vector2i) -> void:
+	s.ground[c] = "水洼"; u.wet = true
+
+func test_ai_react_lights_oil_under_target() -> void:
+	# 两个目标一样能打：站在油渍上的那个，抛灯会把油点着
+	var s := board()
+	var e := s.add_unit("lamplighter", "enemy", Vector2i(3, 3))
+	var a := s.add_unit("poison01", "hero", Vector2i(3, 1))
+	var b := s.add_unit("water01", "hero", Vector2i(5, 3))
+	for c in [Vector2i(5, 3), Vector2i(6, 3), Vector2i(5, 4)]: s.ground[c] = "油渍"
+	var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+	ok(res["victim"] == b.uid, "抛灯：打站在油上的，实际 %d（油上的 %d）" % [res["victim"], b.uid])
+
+func test_ai_react_zaps_water_chain() -> void:
+	var s := board()
+	var e := s.add_unit("sparker", "enemy", Vector2i(0, 4))
+	var a := s.add_unit("poison01", "hero", Vector2i(0, 2))
+	var b := s.add_unit("water01", "hero", Vector2i(2, 4))
+	var c := s.add_unit("fire01", "hero", Vector2i(2, 5))
+	_wet_in(s, b, b.pos); _wet_in(s, c, c.pos)
+	_with_tags("sparker", [], func():
+		var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+		ok(res["victim"] == b.uid and res["intent"]["dir"] == Vector2i(1, 0), "漏电：不挑偏好时也会去电水里连着的两只，实际 %s" % res["intent"]))
+
+func test_ai_react_push_into_pit() -> void:
+	var s := board()
+	var e := s.add_unit("windup", "enemy", Vector2i(3, 3))
+	var a := s.add_unit("poison01", "hero", Vector2i(3, 2))
+	var b := s.add_unit("water01", "hero", Vector2i(4, 3))
+	s.ground[Vector2i(5, 3)] = "坑洞"
+	var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+	ok(res["victim"] == b.uid, "上弦拳：把背后是坑的那只推下去，实际 %d" % res["victim"])
+
+func test_ai_react_combo_with_earlier_intent() -> void:
+	# 吹泡先宣告打 b（会变潮湿），后想的漏电就去打 b（潮湿翻倍）
+	var s := board()
+	var bub := s.add_unit("bubbler", "enemy", Vector2i(5, 1))
+	var e := s.add_unit("sparker", "enemy", Vector2i(3, 4))
+	var a := s.add_unit("fire01", "hero", Vector2i(3, 2))
+	var b := s.add_unit("poison01", "hero", Vector2i(5, 4))
+	bub.intent = {"skill": "吹泡", "dir": Vector2i(0, 1), "offset": Vector2i(0, 3)}
+	_with_tags("sparker", [], func():
+		var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+		ok(res["victim"] == b.uid, "漏电：算上吹泡的宣告，打会被泼湿的那只，实际 %d" % res["victim"]))
+	ok(not b.wet and s.units.size() == 4, "模拟不改真棋盘")
+
+func test_ai_react_terrain_only_shot() -> void:
+	# 没有人在射线上，但射程尽头的水洼连着一只泡在水里的我方：电水洼
+	var s := board()
+	var e := s.add_unit("sparker", "enemy", Vector2i(0, 0))
+	var h := s.add_unit("water01", "hero", Vector2i(3, 1))
+	s.ground[Vector2i(3, 0)] = "水洼"; _wet_in(s, h, h.pos)
+	s.props[Vector2i(0, 1)] = "box"
+	var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+	ok(not res["intent"].is_empty() and res["intent"]["dir"] == Vector2i(1, 0), "漏电：电射程尽头的水洼，实际 %s" % res["intent"])
+	var w0 := EnemyAI.weights("sparker").duplicate()
+	EnemyAI._w_cache["sparker"] = w0.merged({"react_dmg": 0, "react_status": 0}, true)
+	var off := EnemyAI.plan(s, e, {}, {}, {}, false)
+	EnemyAI._w_cache.clear()
+	ok(off["intent"].is_empty(), "模拟权重关掉 = 旧 AI：没人可打就不宣告")
+
+func test_ai_react_avoids_frying_friends() -> void:
+	# 水里连着一只我方和一只自己人：宁可去打旁边干的那只
+	var s := board()
+	var e := s.add_unit("sparker", "enemy", Vector2i(0, 4))
+	var a := s.add_unit("poison01", "hero", Vector2i(0, 6))
+	var b := s.add_unit("water01", "hero", Vector2i(2, 4))
+	var f := s.add_unit("crawler", "enemy", Vector2i(2, 5))
+	f.hp = 2; f.max_hp = 2
+	_wet_in(s, b, b.pos); _wet_in(s, f, f.pos)
+	s.ground[Vector2i(2, 6)] = "水洼"
+	var f2 := s.add_unit("crawler", "enemy", Vector2i(2, 6))
+	f2.wet = true
+	_with_tags("sparker", [], func():
+		var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+		ok(res["victim"] == a.uid, "漏电：不为了电一只我方把两只自己人一起电了，实际 %d" % res["victim"]))
+
+func test_ai_judge_api() -> void:
+	# 给别的系统用（故障房模仿我方技能）：克隆、结算、打分
+	var s := board()
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 2))
+	var after := s.clone()
+	Rules.new(after).damage(after.unit(h.uid), 2, "物理")
+	var m := EnemyAI.metrics(s, after)
+	ok(m["hero_loss"] == 2 and m["loss"].get(h.uid, 0) == 2 and m["hero_down"] == 0, "metrics：我方掉 2")
+	ok(EnemyAI.judge(s, after, EnemyAI.weights("crawler")) == 12 and EnemyAI.judge(s, after, EnemyAI.weights("crawler"), {h.uid: 2}) == 0, "judge：直接伤害不重复算")
+
 # ---------------------------------------------------------------- 15：儿童房、浴室的新敌人和新规则
 func intent_(e, skill: String, d: Vector2i, off := Vector2i(99, 99)) -> void:
 	e.intent = {"skill": skill, "dir": d, "offset": d if off == Vector2i(99, 99) else off}
