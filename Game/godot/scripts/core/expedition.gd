@@ -147,6 +147,53 @@ static func boss_of(t: String, id: String) -> Dictionary:
 static func boss_def(run: RunState) -> Dictionary:
 	return boss_of(str(run.room().get("type", "")), str(run.room().get("boss", "")))
 
+# ================================================================ 串门的首领（16 §7，事件 ev_guest_boss）
+## 能来别人 Boss 图串门的首领：[[房子, Boss 定义]]，按房子、Boss 的顺序。
+## 不来的：rooms.json 里 guest = false（机制靠自己的图或者要照亮）、两只一起上的（partners）、逃跑者、故障房
+static func guest_pool() -> Array:
+	var out := []
+	for t in ROOMS:
+		if ROOMS[t].get("secret", false): continue
+		for b in ROOMS[t].get("bosses", []):
+			if not b.get("guest", true) or b.get("partners", []).size() or b.get("flee", false): continue
+			out.append([str(t), b])
+	return out
+
+## 抽一只串门的首领（键 boss_guest/<房间序号>，不动别的随机）：不和本房间的 Boss 重样。{} = 没得抽
+static func pick_guest(run: RunState) -> Dictionary:
+	var host := boss_def(run)
+	var pool := guest_pool().filter(func(p): return str(p[1].get("id", "")) != str(host.get("id", "")) and str(p[1].get("kind", "")) != str(host.get("kind", "")))
+	if pool.is_empty(): return {}
+	var r := RunSeed.rng(run.seed_value, "boss_guest/%d" % run.room_index)
+	var p: Array = pool[r.randi_range(0, pool.size() - 1)]
+	return {"id": str(p[1]["id"]), "house": p[0], "name": str(p[1].get("name", "首领")), "kind": str(p[1].get("kind", "crawler"))}
+
+## 把串门的首领放上 Boss 卡：血量、精英和本房间的 Boss 一样算（boss_hp），再加 md.hp；
+## 站在离本房间 Boss 最近、隔开至少 2 格、离部署区至少 3 格的空地上
+static func _mod_boss_guest(run: RunState, card: Dictionary, m: Dictionary, md: Dictionary) -> void:
+	if not card.get("boss", false) or str(md.get("id", "")) == "": return
+	var b := boss_of(str(md.get("house", "")), str(md["id"]))
+	if b.is_empty(): return
+	var bp: Array = m.get("boss_pos", [3, 1])
+	var host := Vector2i(int(bp[0]), int(bp[1]))
+	var deploy := _deploy(m)
+	var taken := _taken(card, m)
+	var best := Vector2i(-1, -1)
+	var bd := 999
+	for y in m["map"].size():
+		for x in str(m["map"][y]).length():
+			var c := Vector2i(x, y)
+			if taken.has("%d,%d" % [x, y]) or not _is_floor(card, m, c) or _dist(c, deploy) < 3: continue
+			var d := maxi(absi(c.x - host.x), absi(c.y - host.y))
+			if d < 2: continue
+			if d < bd: bd = d; best = c
+	if best == Vector2i(-1, -1): return
+	card["enemies"].append({"kind": str(b.get("kind", "crawler")), "pos": [best.x, best.y], "boss": true, "hp": boss_hp(run, b) + int(md.get("hp", 0)),
+		"name": str(b.get("name", "首领")), "elite": boss_elite(run), "guest": true})
+	var gs: Array = card.get("guests", [])
+	gs.append({"house": str(md["house"]), "boss": str(md["id"])})
+	card["guests"] = gs
+
 static func choose_door(run: RunState, i: int) -> void:
 	var d: Dictionary = run.door_offer[i].duplicate(true)
 	run.room_index += 1
@@ -637,6 +684,8 @@ static func apply_mods(run: RunState, card: Dictionary, m: Dictionary, mods: Arr
 			"boss_boost":
 				for e in card["enemies"]:
 					if e.get("boss", false): e["hp"] = maxi(1, int(e.get("hp", 5)) + int(md.get("hp", 1)))
+			"boss_guest":
+				_mod_boss_guest(run, card, m, md)
 			var x:
 				push_warning("未知的战斗修正：%s" % x)
 		notes.append("%s：%s" % [md.get("src", "事件"), RunEvents.mod_text(md)])
@@ -810,6 +859,16 @@ static func _mod_enemy_add(run: RunState, card: Dictionary, m: Dictionary, md: D
 	e["pos"] = pos
 	card["enemies"].append(e)
 
+## 这个房间的首领血量加成：Boss 自己的加成 + 每个房间的成长 + 长夜（串门的首领也这么算）
+static func boss_hp(run: RunState, b: Dictionary) -> int:
+	var ri := run.room_index
+	var hp := int(b.get("hp", 5)) + int(DIFF.get("boss_hp_per_room", 1)) * ri + Ascension.of(run, "boss_hp_add")
+	if ri + 1 >= rooms_per_run(): hp += Ascension.of(run, "final_boss_hp_add")      # 长夜 12：最后一站的首领
+	return hp
+
+static func boss_elite(run: RunState) -> bool:
+	return run.room_index + 1 >= int(DIFF.get("boss_elite_from_room", 3)) or Ascension.of(run, "boss_elite") > 0
+
 ## Boss 节点的卡（选门时就定了 Boss，14 §2.1）。临时首领 = 房间敌人的首领版（R6 §4）
 static func boss_card(run: RunState) -> Dictionary:
 	var ri := run.room_index
@@ -823,9 +882,8 @@ static func boss_card(run: RunState) -> Dictionary:
 	var r := RunSeed.rng(run.seed_value, "enemies/%d/boss" % ri)
 	var pool: Array = rd.get("enemies", ["crawler"]).slice(0, int(DIFF["enemy_pool_size"][ri]))
 	var bp: Array = m.get("boss_pos", [3, 1])
-	var hp := int(b.get("hp", 5)) + int(DIFF.get("boss_hp_per_room", 1)) * ri + Ascension.of(run, "boss_hp_add")
-	if ri + 1 >= rooms_per_run(): hp += Ascension.of(run, "final_boss_hp_add")      # 长夜 12：最后一站的首领
-	var elite := ri + 1 >= int(DIFF.get("boss_elite_from_room", 3)) or Ascension.of(run, "boss_elite") > 0
+	var hp := boss_hp(run, b)
+	var elite := boss_elite(run)
 	var enemies := [{"kind": b.get("kind", "crawler"), "pos": bp, "boss": true, "hp": hp, "name": b.get("name", "首领"), "elite": elite}]
 	if b.get("flee", false): enemies[0]["flee"] = true      # Boss 本身是逃跑者（阁楼鼠王，19 §2）
 	var partners: Array = b.get("partners", [])
@@ -1041,6 +1099,8 @@ static func battle_done(run: RunState, outcome: Dictionary) -> Dictionary:
 	run.stats["wins"] += 1
 	if card.get("boss", false):
 		run.beaten.append({"house": str(run.room().get("type", "")), "boss": str(card.get("boss_id", "")), "noted": false})
+		for gb in card.get("guests", []):     # 串门的首领也算打败过（新怪物的解锁、一夜回顾）
+			run.beaten.append({"house": str(gb["house"]), "boss": str(gb["boss"]), "noted": false})
 	var g := int(card.get("base_gold", 0))
 	if g > 0:
 		add_gold(run, g)

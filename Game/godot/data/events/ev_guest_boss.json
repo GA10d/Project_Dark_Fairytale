@@ -1,0 +1,106 @@
+{
+ "schema": 1,
+ "id": "ev_guest_boss",
+ "title": "串门的礼物",
+ "_note": "高风险高回报（策划案 16 §7，owner 2026-12-17）：大量金币 + 3 件遗物，代价是本房间的首领战多来一只首领，从所有房子的首领池里抽（Expedition.pick_guest，选的时候就定下是谁）。数值都在这里改：gold v、relic tier、boss_guest hp（在它自己的血量上再加）。",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "room_index",
+   "v": 1,
+   "op": ">="
+  }
+ ],
+ "ready": true,
+ "text": "门口放着一个系缎带的大盒子，沉得要两只怪物一起抬。卡片上写：“给最勇敢的孩子。今晚我也来。”没有署名。盒子上有一股别的房间的味道：也许是潮湿的地下室，也许是外面的夜风。",
+ "options": [
+  {
+   "id": "A",
+   "text": "收下整个盒子",
+   "preview": "+150 金；得到 3 件遗物（1 件传说、2 件稀有）；本房间首领战：多来一只随机首领（从所有房子的首领里抽，两只都要打倒）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 150
+    },
+    {
+     "op": "relic",
+     "tier": "legendary"
+    },
+    {
+     "op": "relic",
+     "tier": "rare"
+    },
+    {
+     "op": "relic",
+     "tier": "rare"
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "boss_guest",
+       "hp": 0
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "只解下缎带上挂的金币",
+   "preview": "+40 金；本房间首领战：首领血量 +2（它知道有人动过它的礼物）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 40
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "boss_boost",
+       "hp": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "在卡片背面画个笑脸，连盒子一起送回去",
+   "preview": "得到 1 件稀有遗物（盒子里掉出来一件，它没回来要）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "rare"
+    }
+   ],
+   "requires": [
+    {
+     "k": "calm",
+     "v": 5,
+     "op": ">="
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "把盒子推回门外",
+   "preview": "什么也不发生",
+   "effects": [],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}
