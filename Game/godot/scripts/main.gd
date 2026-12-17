@@ -724,7 +724,7 @@ func refresh_intents() -> void:
 		var path := r.intent_path(e)
 		if path.size(): board.mark("intent_path", path, Color(1.0, 0.5, 0.2), 3, 1.0, 0.0, 0.022)
 		for c in cells:
-			var icon: String = {"撕咬": "claw", "吐丝": "web", "滚撞": "roll", "抛灯": "lantern"}.get(e.intent["skill"], "claw")
+			var icon: String = str(Rules.FX.get(e.intent["skill"], {}).get("icon", "claw"))
 			var dmg: int = EnemyAI.dmg(e.intent["skill"])
 			var dtxt := "?" if e.intent.get("masked", false) else str(dmg)    # 夜惊：第 1 回合不显示伤害
 			_float_icons("intent", board.cell_pos(c, 0.55), [[icon, Color(1, 0.35, 0.3), dtxt]], 0.0034)
@@ -1254,7 +1254,6 @@ func _terrain_reach(c: Vector2i) -> void:
 	elif Rules.has_prop(g, "conductor"):
 		board.mark("terrain", r.conductor_net(c), Color(1, 0.9, 0.35), 0, 0.9, 1.0, 0.045)
 
-const INTENT_ICON := {"撕咬": "claw", "吐丝": "web", "滚撞": "roll", "抛灯": "lantern"}
 
 ## 悬停单位时要给面板的额外信息（规则相关的都在这里算）
 func _unit_extra(u) -> Dictionary:
@@ -1270,7 +1269,7 @@ func _unit_extra(u) -> Dictionary:
 				tgt = HUD.HERO_ICON.get(t.kind, "globe" if t.side == "target" else "skull")
 				break
 		var sk: String = u.intent["skill"]
-		ex["intent"] = {"icon": INTENT_ICON.get(sk, "claw"), "dmg": EnemyAI.dmg(sk), "name": sk,
+		ex["intent"] = {"icon": str(Rules.FX.get(sk, {}).get("icon", "claw")), "dmg": EnemyAI.dmg(sk), "name": sk,
 			"effect": str(Data.skill(u.kind, sk).get("effect", "")), "target": tgt}
 	elif u.side != "enemy":
 		var inc := 0

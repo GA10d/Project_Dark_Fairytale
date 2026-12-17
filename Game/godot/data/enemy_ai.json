@@ -1,0 +1,30 @@
+{
+ "schema": 1,
+ "_doc": "敌人 AI（P3，06 §5，R7）。敌人的攻击是技能配置里它的普攻（伤害、范围、tag 都读技能配置），怎么宣告读 data/skill_fx.json 的 intent（cell = 选一格打 / line = 沿直线打第一个单位 / roll = 沿直线滚到撞上）。这里只写打分：weights 是默认权重，tags 是行为标签（在默认权重上覆盖），units 给每种敌人挂标签。打分的顺序：不在危险格 > 分数 > 站位 > 离目标的距离（dist 权重）。",
+ "weights": {
+  "hit_new": 10,
+  "hit_again": 4,
+  "lethal": 3,
+  "friendly_fire": -4,
+  "edge": -2,
+  "approach": -1,
+  "dist": -1,
+  "guard_attackers_max": 2,
+  "avoid_danger": 1,
+  "prefer": {}
+ },
+ "tags": {
+  "sniper": {"_note": "远程：宣告后尽量离目标远一点", "dist": 1},
+  "finisher": {"_note": "补刀：能打死就更想打", "lethal": 8},
+  "fireproof": {"_note": "不怕火：不把火焰、燃烧会蔓延到的格子当危险格", "avoid_danger": 0},
+  "hunter_wet": {"_note": "专打潮湿的（电系敌人）", "prefer": {"wet": 4}},
+  "hunter_burning": {"_note": "专打燃烧的", "prefer": {"burning": 4}},
+  "bully": {"_note": "专打血少的：目标每少 1 点血 +1", "prefer": {"low_hp": 1}}
+ },
+ "units": {
+  "crawler": {"tags": []},
+  "spitter": {"tags": []},
+  "roller": {"tags": []},
+  "lamplighter": {"tags": []}
+ }
+}

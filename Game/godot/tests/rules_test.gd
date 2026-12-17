@@ -269,8 +269,9 @@ func test_hud_heart_follows_params() -> void:
 
 # ---------------------------------------------------------------- B3：敌人伤害只有一份（技能配置）
 func test_enemy_damage_single_source() -> void:
-	for kind in EnemyAI.SKILL:
-		var name: String = EnemyAI.SKILL[kind]
+	for kind in ["crawler", "spitter", "roller", "lamplighter"]:
+		var name: String = EnemyAI.skill_of(kind)
+		ok(name != "", "%s 应该从技能配置里找到普攻" % kind)
 		ok(EnemyAI.dmg(name) == int(Data.hits_of(Data.skill(kind, name))[0]), "%s 的伤害应该等于技能配置" % name)
 	var s := board()
 	var h := s.add_unit("elec01", "hero", Vector2i(3, 3))
@@ -807,3 +808,51 @@ func test_sleet_and_seal_skills() -> void:
 	ok(e2.rooted == 1, "封口：定身")
 	var pools := Profile.slot_ids("water01")
 	ok(pools.has("n_water01_sleet") and Profile.slot_ids("poison01").has("n_poison01_seal"), "冻雨、封口进了技能池")
+
+# ---------------------------------------------------------------- P3：敌人 AI 行为标签（data/enemy_ai.json）
+func _with_tags(kind: String, tags: Array, f: Callable) -> void:
+	var units: Dictionary = EnemyAI.DB["units"]
+	var old = units.get(kind, {}).duplicate()
+	units[kind] = {"tags": tags}
+	EnemyAI._w_cache.clear()
+	f.call()
+	units[kind] = old
+	EnemyAI._w_cache.clear()
+
+func test_ai_tag_hunter_wet() -> void:
+	# 两个目标一样近：默认打先遍历到的；带 hunter_wet 时打潮湿的
+	var s := board()
+	var a := s.add_unit("poison01", "hero", Vector2i(2, 3))
+	var b := s.add_unit("elec01", "hero", Vector2i(4, 3))
+	b.wet = true
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	_with_tags("crawler", ["hunter_wet"], func():
+		var res := EnemyAI.plan(s, e, {}, {}, {}, false)
+		ok(res["victim"] == b.uid, "hunter_wet：优先打潮湿的目标"))
+
+func test_ai_tag_sniper_keeps_distance() -> void:
+	var s := board()
+	var h := s.add_unit("poison01", "hero", Vector2i(3, 1))
+	var e := s.add_unit("spitter", "enemy", Vector2i(3, 5))
+	var near := EnemyAI.plan(s, e, {}, {}, {}, true)
+	var d0 := Rules.manhattan(near["cell"], h.pos)
+	_with_tags("spitter", ["sniper"], func():
+		var far := EnemyAI.plan(s, e, {}, {}, {}, true)
+		ok(far["victim"] == h.uid and Rules.manhattan(far["cell"], h.pos) > d0, "sniper：同样能打到时站得更远（%d → %d）" % [d0, Rules.manhattan(far["cell"], h.pos)]))
+
+func test_ai_tag_fireproof_ignores_danger() -> void:
+	var s := board()
+	var h := s.add_unit("poison01", "hero", Vector2i(3, 1))
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	s.ground[Vector2i(3, 2)] = "火焰"; s.gtime[Vector2i(3, 2)] = 2
+	s.props[Vector2i(2, 1)] = "box"; s.props[Vector2i(4, 1)] = "box"
+	var res := EnemyAI.plan(s, e, {}, {}, {}, true)
+	ok(res["cell"] != Vector2i(3, 2), "默认不停在火焰上")
+	_with_tags("crawler", ["fireproof"], func():
+		var r2 := EnemyAI.plan(s, e, {}, {}, {}, true)
+		ok(r2["cell"] == Vector2i(3, 2) and r2["victim"] == h.uid, "fireproof：可以站在火焰上咬人，实际 %s" % r2["cell"]))
+
+func test_enemy_kind_from_skill_config() -> void:
+	ok(Data.kind_of_id("u_crawler") == "crawler" and Data.kind_of_id("x") == "", "单位 id → 种类名")
+	ok(EnemyAI.intent_shape("吐丝") == "line" and EnemyAI.intent_shape("滚撞") == "roll" and EnemyAI.intent_shape("撕咬") == "cell", "意图形状读 skill_fx")
+	ok(EnemyAI.elem("抛灯") == "火" and EnemyAI.ranged("抛灯") and not EnemyAI.ranged("撕咬"), "元素和远程读技能配置")

@@ -2,47 +2,108 @@ class_name EnemyAI
 extends RefCounted
 ## 敌人 AI（06 第 5 节）：枚举"移动到哪 × 宣告什么攻击"打分，完全确定。
 
-const SKILL := {"crawler": "撕咬", "spitter": "吐丝", "roller": "滚撞", "lamplighter": "抛灯"}
+## 敌人的攻击 = 技能配置里它的普攻（P3）。打分权重和行为标签读 data/enemy_ai.json
+static var DB: Dictionary = Rules._load_json("res://data/enemy_ai.json")
+static var _skill_cache := {}
+
+## 这种敌人宣告用的技能名：enemy_ai.json 里写了 skill 就用它，否则取技能配置里它的第一个普攻
+static func skill_of(kind: String) -> String:
+	if _skill_cache.has(kind): return _skill_cache[kind]
+	var nm: String = str(DB.get("units", {}).get(kind, {}).get("skill", ""))
+	if nm == "":
+		for sk in Data.skills_of(kind):
+			if sk.get("kind") == "普攻": nm = sk["name"]; break
+	_skill_cache[kind] = nm
+	return nm
+
+## 技能名 -> 技能配置（敌人技能名在所有单位里唯一）
+static var _data_cache := {}
+static func skill_data(skill: String) -> Dictionary:
+	if not _data_cache.has(skill):
+		var found := {}
+		for kind in Data.units:
+			var d: Dictionary = Data.skill(kind, skill)
+			if not d.is_empty(): found = d; break
+		_data_cache[skill] = found
+	return _data_cache[skill]
+
 ## 敌人攻击伤害只有一份：读技能配置里的 damage / hits（B3）。execute_intent、AI 打分、HUD 预告都走 dmg()
 static var _dmg_cache := {}
 static func dmg(skill: String) -> int:
 	if not _dmg_cache.has(skill):
 		var v := 1
-		for kind in SKILL:
-			if SKILL[kind] == skill:
-				var data: Dictionary = Data.skill(kind, skill)
-				if data.is_empty(): push_error("技能配置里找不到敌人技能：%s/%s" % [kind, skill])
-				else: v = int(Data.hits_of(data)[0])
-				break
+		var data := skill_data(skill)
+		if data.is_empty(): push_error("技能配置里找不到敌人技能：%s" % skill)
+		else: v = int(Data.hits_of(data)[0])
 		_dmg_cache[skill] = v
 	return _dmg_cache[skill]
 
 static func is_skill(skill: String) -> bool:
-	return skill in SKILL.values()
-const ELEM := {"抛灯": "火"}
-const RANGED := ["吐丝", "抛灯"]   # 射击 / 抛射：受致盲、隐匿影响（D32）
+	return skill != "" and Rules.FX.get(skill, {}).has("intent")
+
+## 宣告的形状：cell / line / roll（data/skill_fx.json 的 intent）
+static func intent_shape(skill: String) -> String:
+	return str(Rules.FX.get(skill, {}).get("intent", "cell"))
+
+## 敌人攻击的元素（技能配置的 tag）
+static func elem(skill: String) -> String:
+	return Data.elem_of(skill_data(skill).get("tag", ""))
+
+## 射击 / 抛射：受致盲、隐匿影响（D32）
+static func ranged(skill: String) -> bool:
+	return skill_data(skill).get("type", "") in ["射击", "抛射"]
+
+## 这种敌人的打分权重：默认权重 + 行为标签覆盖
+static var _w_cache := {}
+static func weights(kind: String) -> Dictionary:
+	if _w_cache.has(kind): return _w_cache[kind]
+	var w: Dictionary = DB.get("weights", {}).duplicate(true)
+	for tag in DB.get("units", {}).get(kind, {}).get("tags", []):
+		var td: Dictionary = DB.get("tags", {}).get(tag, {})
+		for k in td:
+			if k == "prefer":
+				var pr: Dictionary = w.get("prefer", {}).duplicate()
+				for c in td[k]: pr[c] = int(pr.get(c, 0)) + int(td[k][c])
+				w["prefer"] = pr
+			elif not k.begins_with("_"): w[k] = td[k]
+	_w_cache[kind] = w
+	return w
 
 ## 这一下对 t 实际能造成多少伤害（算免疫）
 static func dmg_on(t, skill: String) -> int:
 	if t.side == "target" or t.side == "enemy": return dmg(skill)
-	var el: String = ELEM.get(skill, "")
+	var el := elem(skill)
 	if el != "" and Rules.unit_immune(t, el): return 0
 	return dmg(skill)
 
 static func options(e) -> Array:
-	var sk: String = SKILL.get(e.kind, "")
+	var sk := skill_of(e.kind)
 	var out := []
-	match sk:
-		"吐丝", "滚撞":
+	if sk == "": return out
+	match intent_shape(sk):
+		"line", "roll":
 			for d in Rules.D4: out.append({"skill": sk, "dir": d, "offset": d})
 		_:
-			var data: Dictionary = Data.skill(e.kind, sk)
-			var cells: Array = data.get("target", {}).get("cells", [])
+			var cells: Array = skill_data(sk).get("target", {}).get("cells", [])
 			if cells.is_empty(): cells = [[0, -1], [1, 0], [0, 1], [-1, 0]]
 			for p in cells:
 				var off := Vector2i(int(p[0]), int(p[1]))
 				out.append({"skill": sk, "dir": Rules.dominant(off), "offset": off})
 	return out
+
+## 行为标签的目标偏好：prefer = {wet / burning / poisoned / chilled / low_hp: 加分}
+static func _prefer_bonus(w: Dictionary, t) -> int:
+	var pr: Dictionary = w.get("prefer", {})
+	if pr.is_empty(): return 0
+	var b := 0
+	for c in pr:
+		match c:
+			"wet": if t.wet: b += int(pr[c])
+			"burning": if t.burn > 0: b += int(pr[c])
+			"poisoned": if t.poison > 0: b += int(pr[c])
+			"chilled": if t.chill > 0 or t.frozen > 0: b += int(pr[c])
+			"low_hp": b += int(pr[c]) * maxi(0, t.max_hp - t.hp)
+	return b
 
 ## 为一个敌人决定终点和意图。planned: uid -> 已被宣告的伤害；lethal: 已处于致死威胁的 uid 集合；claimed: 已被宣告攻击的格子
 static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed: Dictionary, can_move := true) -> Dictionary:
@@ -56,14 +117,15 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 	var best_key := []
 	var home: Vector2i = e.pos
 	var home_intent: Dictionary = e.intent
+	var w := weights(e.kind)
 	for c in cells:
 		# 06 §5：危险格、会被友军打到的格、出生点直接排除。原地也一样，只有无处可去时才留在原地
-		var vetoed: bool = danger.has(c) or claimed.has(c) or s.spawn_points.has(c)
+		var vetoed: bool = (danger.has(c) and int(w["avoid_danger"]) > 0) or claimed.has(c) or s.spawn_points.has(c)
 		if vetoed and c != home: continue
 		if not can_move: vetoed = false   # 刚钻出来、不能动：原地就是唯一选择
 		var blind_here: bool = Rules.has_prop(s.g(c), "blind")
 		var pos_score := 0
-		if c.x == 0 or c.y == 0 or c.x == s.w - 1 or c.y == s.h - 1: pos_score -= 2
+		if c.x == 0 or c.y == 0 or c.x == s.w - 1 or c.y == s.h - 1: pos_score += int(w["edge"])
 		var near := 999
 		for t in targets: near = mini(near, Rules.manhattan(c, t.pos))
 		e.pos = c
@@ -72,18 +134,18 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 			var victim = null
 			if not opt.is_empty():
 				e.intent = opt
-				if blind_here and opt["skill"] in RANGED: continue
+				if blind_here and ranged(opt["skill"]): continue
 				if r.intent_path(e).any(func(pc): return s.gprop(s.g(pc), "fall")): continue   # 不滚进坑
 				var hit_cells := r.intent_cells(e)
 				if hit_cells.is_empty() or not s.in_bounds(hit_cells[0]): continue
 				var t = s.unit_at(hit_cells[0])
 				if t == null or t == e: continue
-				if opt["skill"] in RANGED and t.side == "hero" and r.hidden(t): continue   # 高草里隐匿
+				if ranged(opt["skill"]) and t.side == "hero" and r.hidden(t): continue   # 高草里隐匿
 				if t.side == "enemy":
-					score -= 4
+					score += int(w["friendly_fire"])
 				elif t.side == "target" and Rules.obj_role(t) != "guard":
 					continue  # 摧毁目标：敌人不瞄准（误伤照算）
-				elif t.side == "target" and int(planned.get("n%d" % t.uid, 0)) >= 2:
+				elif t.side == "target" and int(planned.get("n%d" % t.uid, 0)) >= int(w["guard_attackers_max"]):
 					continue  # 守护目标每轮最多被 2 个敌人瞄准
 				else:
 					var dmg: int = dmg_on(t, opt["skill"])
@@ -92,16 +154,17 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 					var remain: int = t.hp + t.shield - before
 					if remain <= 0: score += 0
 					else:
-						score += 4 if before > 0 else 10
+						score += int(w["hit_again"]) if before > 0 else int(w["hit_new"])
 						if dmg >= remain:
 							if not lethal.is_empty() and not lethal.has(t.uid): continue  # 致死上限
-							score += 3
+							score += int(w["lethal"])
+						score += _prefer_bonus(w, t)
 					victim = t
 				if score <= 0: continue
 			else:
 				score = 0
 			var dist_to_victim := Rules.manhattan(c, victim.pos) if victim else 0
-			var key := [0 if vetoed else 1, score, pos_score if score > 0 else pos_score - near, -dist_to_victim]
+			var key := [0 if vetoed else 1, score, pos_score if score > 0 else pos_score + int(w["approach"]) * near, int(w["dist"]) * dist_to_victim]
 			if best_key.is_empty() or _better(key, best_key):
 				best_key = key
 				best = {"cell": c, "intent": opt, "victim": victim.uid if victim else -1, "path": reach.get(c, [])}

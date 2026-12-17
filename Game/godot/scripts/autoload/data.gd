@@ -4,10 +4,10 @@ extends Node
 const TOOL_SKILLS := "../../工具/怪物技能配置/data/技能配置.json"
 const TOOL_MATRIX := "../../工具/元素反应矩阵/data/元素反应.json"
 
-const UNIT_KIND := {
-	"u_fire01": "fire01", "u_poison01": "poison01", "u_water01": "water01", "u_elec01": "elec01",
-	"u_crawler": "crawler", "u_spitter": "spitter", "u_roller": "roller", "u_lamplighter": "lamplighter",
-}
+## 单位 id "u_xxx" -> 种类名 "xxx"（技能配置里加新单位不用改代码）
+static func kind_of_id(id: String) -> String:
+	return id.substr(2) if id.begins_with("u_") else ""
+
 
 var units := {}        # kind -> unit dict（含 skills）
 var tag_names := {}    # tag id -> 名字
@@ -20,7 +20,7 @@ func _ready() -> void:
 		for t in e.get("tags", []):
 			tag_names[t["id"]] = t["name"]
 	for u in skills.get("units", []):
-		var kind: String = UNIT_KIND.get(u["id"], "")
+		var kind: String = kind_of_id(u["id"])
 		if kind != "":
 			units[kind] = u
 
