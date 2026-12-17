@@ -584,7 +584,8 @@ func _row(items: Array, caption: String) -> void:
 
 const UNIT_NAME := {"crawler": "爬行者", "spitter": "吐丝者", "roller": "滚动者", "lamplighter": "点灯者", "globe": "玻璃球", "cocoon": "蛛丝茧",
 	"puffball": "蒲公英", "windup": "发条兵", "moldbear": "霉熊", "bubbler": "泡泡", "sparker": "火花虫", "soapbug": "肥皂虫",
-	"bedbeast": "床底的大家伙", "drainer": "排水口里的东西"}
+	"bedbeast": "床底的大家伙", "drainer": "排水口里的东西",
+	"oilcan": "油壶", "kettle": "水壶", "bellows": "风箱", "cook": "灶台上的老妈子"}
 ## Boss 的被动（15 §7）：图标 + 一句话
 const BOSS_TRAIT := {"bedbeast": [["burn"], "厚被子：不会燃烧（火伤害照吃）"],
 	"drainer": [["wet", "pool"], "一直潮湿、不受水伤害；电伤害翻倍"]}

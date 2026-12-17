@@ -90,7 +90,7 @@ static func skill_now(e) -> String:
 	if not ck.is_empty() and e.clock == 1: return str(ck.get("skill", ""))
 	return skill_of(e.kind)
 
-static func options(e) -> Array:
+static func options(e, r: Rules = null) -> Array:
 	var sk := skill_now(e)
 	var out := []
 	if sk == "": return out
@@ -99,6 +99,9 @@ static func options(e) -> Array:
 			for d in Rules.D4: out.append({"skill": sk, "dir": d, "offset": d})
 		"burst":
 			out.append({"skill": sk, "dir": Vector2i.ZERO, "offset": Vector2i.ZERO})
+		"ground":
+			# 宣告时就锁定格子（17 §4）：之后地形再变，打的还是宣告时标出来的格子
+			if r != null: out.append({"skill": sk, "dir": Vector2i.ZERO, "offset": Vector2i.ZERO, "cells": r.ground_cells(sk)})
 		_:
 			var cells: Array = skill_data(sk).get("target", {}).get("cells", [])
 			if cells.is_empty(): cells = [[0, -1], [1, 0], [0, 1], [-1, 0]]
@@ -146,7 +149,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 		var near := 999
 		for t in targets: near = mini(near, Rules.manhattan(c, t.pos))
 		e.pos = c
-		for opt in options(e) + ([] if special else [{}]):
+		for opt in options(e, r) + ([] if special else [{}]):
 			var score := 0
 			var victim = null
 			var vids := []     # 范围攻击打中的我方单位（登记已计划伤害用）
@@ -156,7 +159,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 				if r.intent_path(e).any(func(pc): return s.gprop(s.g(pc), "fall")): continue   # 不滚进坑
 				var hit_cells := r.intent_cells(e)
 				if hit_cells.is_empty() or not s.in_bounds(hit_cells[0]): continue
-				var burst := intent_shape(opt["skill"]) == "burst"
+				var burst := intent_shape(opt["skill"]) in ["burst", "ground"]
 				var ts := []
 				if burst:
 					for hc in hit_cells:

@@ -33,6 +33,10 @@
   "sparker": {"tags": ["hunter_wet"]},
   "soapbug": {"tags": []},
   "bedbeast": {"tags": ["finisher"], "clock": {"every": 3, "skill": "翻身"}},
-  "drainer": {"tags": [], "clock": {"every": 3, "skill": "倒灌"}}
+  "drainer": {"tags": [], "clock": {"every": 3, "skill": "倒灌"}},
+  "oilcan": {"tags": ["sniper"]},
+  "kettle": {"tags": []},
+  "bellows": {"tags": [], "max": 1},
+  "cook": {"tags": ["fireproof"], "clock": {"every": 3, "skill": "开大火"}}
  }
 }

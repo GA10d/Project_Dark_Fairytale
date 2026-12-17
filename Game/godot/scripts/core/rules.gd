@@ -333,6 +333,9 @@ func set_ground(c: Vector2i, gname: String, why := "", dur := 0) -> void:
 		gname = str(s.tdef(gname).get("occupied_to", old))
 		for u in s.units_at(c):
 			if u.side != "target": run_fx(u, encase, c)
+	# 油渍（17 §2）：点着以后烧得更久（burn_dur），不管是被火攻点着、蔓延过来还是燃烧的单位走进来
+	if gname != "" and old != "" and s.tdef(old).has("burn_dur") and gscene(gname, "spread_fire"):
+		dur = maxi(dur if dur > 0 else s.dur(gname), int(s.tdef(old)["burn_dur"]))
 	if old == gname:
 		if s.has_dur(gname): s.gtime[c] = dur if dur > 0 else s.dur(gname)
 		return
@@ -1450,6 +1453,7 @@ func dot_phase() -> Array:
 
 ## 光环（units.json 的 aura，15 §5）：敌方回合开始、DoT 之前结算。
 ## aura = {heal: n, on: [地形]}：站在这些地形上的其他同阵营单位回 n 血（霉熊的霉菌）
+## aura = {stoke: n, on: [地形]}：场上所有这些地形持续时间 +n（风箱的旺火）
 func aura_phase() -> void:
 	# 一直潮湿（湿身词缀、排水口里的东西）：每个敌方回合开始重新变潮湿
 	for u in s.units:
@@ -1461,6 +1465,16 @@ func aura_phase() -> void:
 		if not a.alive: continue
 		var au: Dictionary = unit_rule(a).get("aura", {})
 		if au.is_empty(): continue
+		if au.has("stoke"):
+			# 旺火（风箱，17 §3）：场上所有 on 地形持续时间 +stoke
+			var fed := false
+			var cells: Array = s.gtime.keys()
+			cells.sort()
+			for c in cells:
+				if s.g(c) in au.get("on", []):
+					s.gtime[c] += int(au["stoke"]); fed = true
+			if fed: passive_ev(str(au.get("name", "光环")), a.uid, a.pos)
+		if not au.has("heal"): continue
 		var healed := false
 		for o in s.units:
 			if o == a or not o.alive or o.side != a.side or o.hp >= o.max_hp: continue
@@ -1473,6 +1487,9 @@ func intent_cells(e) -> Array:
 	if e.intent.is_empty() or not e.alive: return []
 	var d: Vector2i = e.intent["dir"]
 	match EnemyAI.intent_shape(e.intent["skill"]):
+		"ground":
+			# 宣告时锁定的格子（开大火，17 §4）
+			return e.intent.get("cells", []).filter(func(c): return s.in_bounds(c) and not s.solid(c))
 		"burst":
 			# 同时打技能配置里所有可点格（相对自己，15 §5）
 			var out := []
@@ -1495,6 +1512,22 @@ func intent_cells(e) -> Array:
 			return [c + d] if s.in_bounds(c + d) else []
 		_:
 			return [e.pos + e.intent["offset"]]
+
+## 宣告形状 ground 的格子：场上所有 on 地形；stove = 再加每个火炉四周能点火的空位（17 §4）
+func ground_cells(skill: String) -> Array:
+	var fx: Dictionary = Rules.FX.get(skill, {})
+	var on: Array = fx.get("on", [])
+	var out := []
+	var keys: Array = s.ground.keys()
+	keys.sort()
+	for c in keys:
+		if s.g(c) in on and not s.solid(c): out.append(c)
+		if fx.get("stove", false) and gscene(s.g(c), "stove"):
+			for d in D4:
+				var n: Vector2i = c + d
+				if not s.in_bounds(n) or s.blocked(n) or out.has(n): continue
+				if s.g(n) == "" or gprop(s.g(n), "flammable"): out.append(n)
+	return out
 
 static var _range_cache := {}
 func _intent_range(skill: String) -> int:
@@ -1527,6 +1560,11 @@ func execute_intent(e) -> Array:
 		ev.append({"t": "fizzle", "uid": e.uid})
 		ev.append({"t": "end"})
 		return ev
+	if str(Rules.FX.get(sk, {}).get("fizzle_if", "")) == "wet" and e.wet:
+		# 潮湿时哑火（老妈子的开大火，17 §6）
+		ev.append({"t": "fizzle", "uid": e.uid, "why": "wet"})
+		ev.append({"t": "end"})
+		return ev
 	var el := EnemyAI.elem(sk)
 	var tp: String = EnemyAI.skill_data(sk).get("type", "")
 	wind_dir = d
@@ -1542,7 +1580,7 @@ func execute_intent(e) -> Array:
 				var dist := manhattan(t.pos, e.pos) - 1
 				if dist > 0: push(t, -d, dist)
 			else: _intent_push(e, sk, t, d)
-		"burst":
+		"burst", "ground":
 			var cells := intent_cells(e)
 			ev.append({"t": "area", "cells": cells, "el": el, "center": e.pos, "skill": sk, "uid": e.uid})
 			var hit := []
@@ -1585,6 +1623,12 @@ func execute_intent(e) -> Array:
 			var t = s.unit_at(c)
 			_intent_hit(e, sk, c, el, true)
 			_intent_push(e, sk, t, dominant(e.intent["offset"]))
+			# 溅射（老妈子的倒油，17 §4）：落点四周的空地也放地形
+			var spl := str(Rules.FX.get(sk, {}).get("splash", ""))
+			if spl != "":
+				for dd in D4:
+					var n: Vector2i = c + dd
+					if s.in_bounds(n) and not s.blocked(n) and s.g(n) == "": set_ground(n, spl, sk)
 	wind_dir = Vector2i.ZERO
 	ev.append({"t": "end"})
 	return ev
@@ -1622,6 +1666,7 @@ func _intent_hit(e, sk: String, c: Vector2i, el: String, with_ground: bool) -> v
 func _stove_phase(spread: Dictionary) -> void:
 	var stoves: Array = s.ground.keys().filter(func(c): return gscene(s.g(c), "stove"))
 	stoves.sort()
+	if prm("stove_every") > 1 and s.turn_no % prm("stove_every") != 0: return   # 厨房定时器：隔几轮才点一次
 	for c in stoves:
 		var free := []
 		for d in D4:
@@ -1629,12 +1674,14 @@ func _stove_phase(spread: Dictionary) -> void:
 			if not s.in_bounds(n) or s.blocked(n) or s.unit_at(n) != null: continue
 			var g := s.g(n)
 			if g == "" or gprop(g, "flammable"): free.append(n)
-		if free.is_empty(): continue
 		var r := RunSeed.rng(s.battle_seed, "stove/%d,%d/%d" % [c.x, c.y, s.turn_no])
-		var n: Vector2i = free[r.randi_range(0, free.size() - 1)]
-		ev.append({"t": "stove", "cell": c, "to": n})
-		set_ground(n, "灶火", "灶火")
-		spread[n] = "灶火"      # 持续时间从下一轮开始算
+		for k in 1 + prm("stove_extra"):       # 灶王爷的画像：每次多点一格
+			if free.is_empty(): break
+			var n: Vector2i = free[r.randi_range(0, free.size() - 1)]
+			free.erase(n)
+			ev.append({"t": "stove", "cell": c, "to": n})
+			set_ground(n, "灶火", "灶火")
+			spread[n] = "灶火"      # 持续时间从下一轮开始算
 
 ## 场景回合：spread_fire（火焰蔓延和引爆）→ zap（乌云放电）→ 站立效果（stand）→ 持续时间（duration / expire_to）
 func scene_phase() -> Array:

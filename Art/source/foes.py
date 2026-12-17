@@ -508,9 +508,409 @@ def m_drainer():
                 sides=4)
 
 
+# ============================================================================
+# Kitchen (策划案 17 §3, §6)
+# ============================================================================
+def _rotp(c, eul):
+    """pfn for lathe(): rotate every ring point about c (author tilted parts without keeping vert lists)."""
+    M = Euler(eul).to_matrix()
+    c = Vector(c)
+    return lambda i, k, t, p: c + M @ (p - c)
+
+
+# ============================================================================
+# 油壶 oilcan — a dented tin oiler on two wire legs, its long spout a neck with one eye
+# ============================================================================
+def m_oilcan():
+    TIN = mat('TinSooty', '#1c1a1d', rough=0.45)
+    TIN2 = mat('TinSootyDark', '#100e11', rough=0.5)
+    BRASS = mat('BrassKitchen', '#6e5a2e', rough=0.45)
+    LABEL = mat('LabelRustOchre', '#432a1d')
+    OIL = mat('OilGloss', '#1f1205', rough=0.06)
+    OIL2 = mat('OilAmber', '#6a3a0c', rough=0.05)
+    EYE = mat('EyeOilAmber', '#ffb030', emit=4.5)
+    INK = mat('InkBlack', '#121014')
+
+    body = Part('Body', (0, 0, 0.1), None, jit=0.004)
+    # classic pump oiler: squat drum, conical shoulder
+    body.lathe([(0.085, 0.0), (0.085, 0.13), (0.1, 0.145), (0.2, 0.145), (0.215, 0.13), (0.29, 0.05),
+                (0.31, 0.04)], TIN, sides=12, cap0=False)
+    body.lathe([(0.082, 0.15), (0.105, 0.152)], BRASS, sides=12, cap0=False, cap1=False)   # base rim
+    body.lathe([(0.13, 0.149), (0.17, 0.149)], LABEL, sides=12, cap0=False, cap1=False, j=0.002)  # faded label
+    body.lathe([(0.215, 0.135), (0.225, 0.126)], TIN2, sides=12, cap0=False, cap1=False, j=0.002)
+    # dents (one deep on the front-left, one on the back)
+    body.dent(V(0.1, -0.11, 0.16), 0.08, 0.028, V(-0.7, 0.7, 0))
+    body.dent(V(-0.08, 0.12, 0.2), 0.06, 0.018, V(0.6, -0.8, 0))
+    # oil runs down the side from the shoulder
+    for (a, L) in ((-70, 0.11), (-115, 0.07), (200, 0.09)):
+        t = rad(a)
+        d = V(math.cos(t), math.sin(t), 0)
+        top = d * 0.12 + V(0, 0, 0.245)
+        body.loft([top, d * 0.152 + V(0, 0, 0.2), d * 0.153 + V(0, 0, 0.2 - L)], [0.012, 0.01, 0.0], OIL, sides=4,
+                  j=0.0)
+        body.ico(d * 0.154 + V(0, 0, 0.2 - L + 0.012), 0.012, OIL2, sub=1, j=0.0)
+    # thumb pump on the back + a loop handle
+    body.bar(V(0, 0.02, 0.3), V(0, 0.11, 0.37), 0.012, BRASS, sides=4)
+    body.ico(V(0, 0.12, 0.375), (0.025, 0.03, 0.012), BRASS, sub=1, j=0.0)
+    body.torus(V(0, 0.15, 0.2), 0.065, 0.012, TIN2, axis='X', segs=10, sides=4, sa=0.8)
+
+    sp = Part('Spout', (0, 0, 0.31), body, jit=0.002)
+    neck = [V(0, 0, 0.29), V(0, -0.015, 0.37), V(0, -0.05, 0.44), V(0, -0.1, 0.49), V(0, -0.13, 0.5)]
+    sp.loft(neck, [0.032, 0.022, 0.018, 0.017, 0.02], TIN, sides=7)
+    sp.lathe([(0.3, 0.036), (0.33, 0.034)], BRASS, sides=8, cap0=False, cap1=False)   # collar
+    sp.ico(V(0, -0.14, 0.505), (0.038, 0.042, 0.034), TIN, sub=1)          # little head on the spout
+    sp.ico(V(0, -0.168, 0.522), (0.026, 0.012, 0.02), INK, sub=1, j=0.0)
+    sp.ico(V(0, -0.177, 0.524), (0.017, 0.008, 0.014), EYE, sub=1, j=0.0)    # the one eye
+    sp.bar(V(-0.024, -0.168, 0.545), V(0.024, -0.168, 0.54), 0.005, TIN2, sides=3, j=0.0)   # brow
+    nz = [V(0, -0.16, 0.49), V(0, -0.21, 0.475), V(0, -0.25, 0.455)]
+    sp.loft(nz, [0.012, 0.008, 0.006], BRASS, sides=5)
+
+    drip = Part('Drip', (0, -0.252, 0.45), sp, jit=0.0)
+    drip.loft([V(0, -0.252, 0.455), V(0, -0.254, 0.425), V(0, -0.255, 0.405)], [0.006, 0.004, 0.0], OIL, sides=4)
+    drip.ico(V(0, -0.255, 0.4), (0.011, 0.011, 0.015), OIL2, sub=1)
+
+    for s, nm in ((1, 'LegL'), (-1, 'LegR')):
+        Hp = V(0.065 * s, -0.01, 0.1)
+        leg = Part(nm, Hp, body, jit=0.002)
+        K = V(0.12 * s, -0.03, 0.06)
+        F = V(0.11 * s, -0.05, 0.012)
+        leg.loft([Hp, K, F], [0.016, 0.012, 0.011], INK, sides=5)
+        leg.ico(F + V(0, -0.02, 0.0), (0.03, 0.045, 0.014), TIN2, sub=1, j=0.002)
+
+
+# ============================================================================
+# 水壶 kettle — a squat soot-black kettle; lid worn as a hat, spout a nose,
+# the bottom still glowing from the burner
+# ============================================================================
+def m_kettle():
+    SOOT = mat('KettleSoot', '#171416', rough=0.6)
+    SOOT2 = mat('KettleSootDark', '#0d0b0c', rough=0.7)
+    COPPER = mat('CopperDull', '#6a3f26', rough=0.45)
+    GLOW = mat('BurnerGlow', '#ff6a1e', emit=4.0)
+    STEAM = mat('SteamWhite', '#cfd7dd', alpha=0.3, rough=0.3)
+    EYE = mat('EyeKettleOrange', '#ffa53c', emit=4.5)
+
+    def r_at(z, prof):
+        for (z0, r0), (z1, r1) in zip(prof, prof[1:]):
+            if z0 <= z <= z1:
+                return lerp(r0, r1, (z - z0) / (z1 - z0))
+        return prof[-1][1]
+    prof = [(0.05, 0.17), (0.075, 0.205), (0.13, 0.228), (0.22, 0.218), (0.3, 0.175), (0.345, 0.125),
+            (0.355, 0.11)]
+    body = Part('Body', (0, 0, 0.2), None, jit=0.004)
+    body.lathe(prof, SOOT, sides=14)
+    body.lathe([(0.15, 0.231), (0.175, 0.229)], COPPER, sides=14, cap0=False, cap1=False, j=0.002)  # belly band
+    body.lathe([(0.045, 0.165), (0.055, 0.18)], GLOW, sides=14, cap0=True, cap1=False, j=0.0)       # hot base
+    # glowing heat seams creeping up from the base
+    for k in range(10):
+        a = rad(36 * k + 11)
+        d = V(math.cos(a), math.sin(a), 0)
+        tn = V(-math.sin(a), math.cos(a), 0)
+        h = 0.05 + 0.03 * ((k * 7) % 3)
+        pts = []
+        for q, (z, w) in enumerate(((0.058, 0.0), (0.06 + h * 0.4, 0.012), (0.06 + h * 0.75, -0.008),
+                                    (0.06 + h, 0.006))):
+            pts.append(d * (r_at(z, prof) + 0.003) + tn * w + V(0, 0, z))
+        body.loft(pts, [0.006, 0.005, 0.004, 0.0], GLOW, sides=3, j=0.0)
+    # soot smudges
+    for (a, z) in ((-60, 0.2), (150, 0.24), (40, 0.12)):
+        t = rad(a)
+        body.ico(V(math.cos(t) * 0.215, math.sin(t) * 0.215, z), (0.05, 0.05, 0.03), SOOT2, sub=1, j=0.005)
+    # eyes peering out from under the lid brim
+    for s in (1, -1):
+        body.ico(V(0.062 * s, -0.162, 0.29), (0.034, 0.014, 0.02), SOOT2, sub=1, j=0.0)
+        body.ico(V(0.062 * s, -0.171, 0.29), (0.023, 0.009, 0.013), EYE, sub=1, j=0.0)
+    # back handle
+    body.loft([V(0, 0.19, 0.3), V(0, 0.27, 0.31), V(0, 0.3, 0.22), V(0, 0.27, 0.13), V(0, 0.21, 0.11)],
+              [0.018, 0.02, 0.02, 0.02, 0.018], SOOT2, sides=5)
+    body.bar(V(0, 0.26, 0.29), V(0, 0.29, 0.2), 0.024, COPPER, sides=5)   # wrapped grip
+    # back feet
+    for s in (1, -1):
+        body.ico(V(0.11 * s, 0.09, 0.03), (0.04, 0.045, 0.03), SOOT2, sub=1, j=0.003)
+
+    nose = Part('Spout', (0, -0.19, 0.15), body, jit=0.003)
+    sp = [V(0, -0.17, 0.13), V(0, -0.25, 0.17), V(0, -0.3, 0.24), V(0, -0.315, 0.29)]
+    nose.loft(sp, [0.055, 0.035, 0.025, 0.022], SOOT, sides=7)
+    nose.lathe([(0.285, 0.028), (0.3, 0.028)], COPPER, sides=7, center=(0, -0.315, 0), cap0=False, cap1=False)
+    nose.disc(V(0, -0.315, 0.3005), V(0, 0, 1), 0.017, SOOT2, sides=7, j=0.0)
+
+    steam = Part('Steam', (0, -0.315, 0.31), nose, jit=0.006)
+    for (p, r) in ((V(-0.01, -0.325, 0.335), 0.018), (V(-0.04, -0.335, 0.39), 0.024), (V(-0.08, -0.33, 0.45), 0.028)):
+        steam.ico(p, r, STEAM, sub=1)
+
+    lid = Part('Lid', (0, 0, 0.355), body, jit=0.003)
+    tilt = _rotp((0, 0, 0.355), (rad(-9), rad(6), 0))
+    lid.lathe([(0.348, 0.19), (0.36, 0.2), (0.372, 0.13), (0.39, 0.115), (0.41, 0.07), (0.418, 0.03)], SOOT,
+              sides=14, pfn=tilt)
+    lid.lathe([(0.37, 0.135), (0.385, 0.122)], COPPER, sides=14, pfn=tilt, cap0=False, cap1=False, j=0.001)
+    lid.lathe([(0.415, 0.022), (0.43, 0.035), (0.46, 0.04), (0.475, 0.02)], COPPER, sides=8, pfn=tilt)  # knob
+    # a wisp leaking from under the lid
+    lid.ico(V(0.16, 0.05, 0.4), 0.03, STEAM, sub=1)
+    lid.ico(V(0.19, 0.06, 0.45), 0.022, STEAM, sub=1)
+
+    for s, nm in ((1, 'LegL'), (-1, 'LegR')):
+        Hp = V(0.11 * s, -0.07, 0.06)
+        leg = Part(nm, Hp, body, jit=0.003)
+        leg.ico(V(0.11 * s, -0.09, 0.03), (0.042, 0.05, 0.03), SOOT2, sub=1)
+
+
+# ============================================================================
+# 风箱 bellows — fireplace bellows standing on its two handles, nozzle up like a beak,
+# ember eyes glowing out of the leather folds
+# ============================================================================
+def m_bellows():
+    WOOD = mat('BellowsWood', '#3b2618')
+    WOOD2 = mat('BellowsWoodDark', '#26180f')
+    LEATHER = mat('LeatherBlack', '#1d1715', rough=0.7)
+    LEATHER2 = mat('LeatherFold', '#2e231d', rough=0.7)
+    BRASS = mat('BrassKitchen', '#6e5a2e', rough=0.45)
+    EYE = mat('EyeEmberOrange', '#ff7a24', emit=5.0)
+    EMBER = mat('EmberSpark', '#ffa040', emit=6.0)
+    SOOT = mat('SootInk', '#0e0c0d')
+
+    ZC, R = 0.32, 0.13
+    ZTOP = ZC + R * 1.7
+    ZBOT = ZC - R
+
+    def egg(th, f=1.0):
+        c = math.cos(th)
+        y = R * math.sin(th) * (1 - 0.5 * max(0.0, c) ** 1.4)
+        z = R * c * (1 + 0.7 * max(0.0, c))
+        return y * f, ZC + z * f
+
+    def hw(z):
+        return 0.025 + 0.12 * max(0.0, min(1.0, (ZTOP - z) / (ZTOP - ZBOT)))
+    N = 18
+    ths = [2 * pi * k / N for k in range(N)]
+
+    # leather accordion between the boards
+    body = Part('Body', (0, 0, ZC), None, jit=0.003)
+    rings = []
+    us = [-1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0]
+    for i, u in enumerate(us):
+        f = 0.93 if i % 2 == 0 else 0.8
+        ring = []
+        for th in ths:
+            y, z = egg(th, f)
+            ring.append(V(u * hw(z) * 0.98, y, z))
+        rings.append(ring)
+    body.rings(rings, LEATHER, fm=lambda i, k: LEATHER if i % 2 else LEATHER2)
+    # ember eyes in the front folds, a stitched slit between them
+    for s in (1, -1):
+        body.ico(V(0.04 * s, -0.124, 0.35), (0.022, 0.012, 0.016), SOOT, sub=1, j=0.0)
+        body.ico(V(0.04 * s, -0.131, 0.352), (0.015, 0.008, 0.011), EYE, sub=1, j=0.0)
+    for k in range(4):
+        x = -0.03 + 0.02 * k
+        body.bar(V(x, -0.123, 0.3), V(x + 0.008, -0.125, 0.285), 0.003, BRASS, sides=3, j=0.0)
+    # soot round the valve at the back
+    body.ico(V(0, 0.12, 0.3), (0.05, 0.02, 0.05), SOOT, sub=1, j=0.004)
+
+    # boards + turned handles = legs, hinged at the nozzle end
+    k_spl = 0.12 / (ZTOP - ZBOT)
+    for s, nm in ((1, 'LegL'), (-1, 'LegR')):
+        leg = Part(nm, (0.03 * s, 0, ZTOP - 0.04), None, jit=0.003)
+        board = []
+        for t_off in (0.0, 0.024):
+            ring = []
+            for th in ths:
+                y, z = egg(th, 1.08)
+                ring.append(V(s * (hw(z) + t_off), y, z))
+            board.append(ring)
+        leg.rings(board, WOOD, cap0=True, cap1=True)
+        # brass studs round the rim, a brass plate in the middle
+        nrm = V(s, 0, k_spl).normalized()
+        for k, th in enumerate(ths):
+            if k % 2:
+                continue
+            y, z = egg(th, 0.98)
+            leg.ico(V(s * (hw(z) + 0.026), y, z), 0.009, BRASS, sub=1, j=0.0)
+        zp = ZC + 0.03
+        leg.disc(V(s * (hw(zp) + 0.026), 0, zp), nrm, (0.045, 0.06), WOOD2, sides=8, j=0.0)
+        leg.disc(V(s * (hw(zp) + 0.029), 0, zp + 0.01), nrm, 0.022, BRASS, sides=6, j=0.0)
+        # turned handle down to the floor
+        b0 = V(s * (hw(ZBOT) + 0.012), 0.0, ZBOT - 0.02)
+        g = [b0, b0 + V(0.01 * s, 0, -0.04), b0 + V(0.015 * s, 0, -0.08), b0 + V(0.02 * s, 0, -0.12),
+             V(s * (hw(ZBOT) + 0.035), 0.0, 0.03)]
+        leg.loft(g, [0.03, 0.02, 0.026, 0.019, 0.024], WOOD, sides=6)
+        leg.ico(V(s * (hw(ZBOT) + 0.036), -0.005, 0.022), (0.03, 0.034, 0.022), WOOD2, sub=1, j=0.002)
+        leg.lathe([(ZBOT - 0.035, 0.026), (ZBOT - 0.02, 0.026)], BRASS, sides=6,
+                  center=(s * (hw(ZBOT) + 0.017), 0, 0), cap0=False, cap1=False)
+
+    # brass nozzle pointing up and forward, an ember at its tip
+    noz = Part('Nozzle', (0, 0, ZTOP - 0.02), None, jit=0.002)
+    tip = V(0, -0.11, ZTOP + 0.1)
+    noz.loft([V(0, 0.0, ZTOP - 0.04), V(0, -0.02, ZTOP + 0.01), V(0, -0.06, ZTOP + 0.06), tip],
+             [0.034, 0.026, 0.016, 0.01], BRASS, sides=6)
+    noz.torus(V(0, -0.012, ZTOP), 0.032, 0.008, WOOD2, segs=8, sides=4)
+    noz.ico(tip + V(0, -0.012, 0.006), 0.014, EMBER, sub=1, j=0.0)
+    for d in (V(0.03, -0.05, 0.04), V(-0.025, -0.06, 0.05), V(0.0, -0.08, 0.02)):
+        noz.cone(tip, tip + d, 0.004, EMBER, sides=3, j=0.0)
+
+
+# ============================================================================
+# 灶台上的老妈子 cook — kitchen boss: a tall hunched faceless old cook, apron and headscarf,
+# very long thin arms with a ladle and a little pot of oil, embers smouldering through the apron hem
+# ============================================================================
+def m_cook():
+    DRESS = mat('DressInk', '#151216')
+    DRESS2 = mat('DressPatch', '#211b20')
+    APRON = mat('ApronGrease', '#48423a', rough=0.9)
+    APRON2 = mat('ApronStain', '#2e2a24', rough=0.95)
+    SCARF = mat('ScarfRust', '#3f211b', rough=0.95)
+    SCARF2 = mat('ScarfRustDark', '#2b1610', rough=0.95)
+    VOID = mat('FaceVoid', '#050405')
+    SKIN = mat('GreyHand', '#4a4448')
+    HAIR = mat('GreyHair', '#5e5853')
+    IRON = mat('IronPot', '#2a2624', rough=0.5)
+    IRON2 = mat('IronLadle', '#3e3732', rough=0.4)
+    OIL = mat('OilGloss', '#1f1205', rough=0.06)
+    OIL2 = mat('OilAmber', '#6a3a0c', rough=0.05)
+    EMBER = mat('EmberHem', '#ff6a1a', emit=5.0)
+    EYE = mat('EyeCoalRed', '#ff3418', emit=5.5)
+
+    def hem(i, k, t, p):
+        if i == 0:
+            return p + V(0, 0, [0.03, -0.01, 0.02, 0.0, 0.04, -0.005, 0.01, 0.035, -0.01, 0.02, 0.0, 0.03,
+                                -0.005, 0.015][k % 14])
+        return p
+    body = Part('Body', (0, 0, 0.6), None, jit=0.008)
+    # long skirt into a hunched torso leaning forward
+    prof = [(0.0, 0.27, 0.25, 0.0), (0.2, 0.25, 0.23, 0.0), (0.45, 0.2, 0.18, -0.01), (0.7, 0.15, 0.13, -0.02),
+            (0.82, 0.16, 0.13, -0.03), (0.97, 0.18, 0.15, -0.07), (1.08, 0.17, 0.145, -0.15),
+            (1.16, 0.13, 0.11, -0.24), (1.21, 0.07, 0.06, -0.29)]
+    body.lathe(prof, DRESS, sides=14, pfn=hem, cap0=False, fm=lambda i, k: DRESS2 if (i == 1 and k % 5 == 2) else DRESS)
+    body.dent(V(0, 0.08, 1.06), 0.22, 0.08, V(0, 0.8, 0.6))   # the hump
+    # embers glowing under the hem
+    body.lathe([(0.005, 0.24, 0.22), (0.03, 0.2, 0.19)], EMBER, sides=14, cap0=True, cap1=False, j=0.0)
+    # pointed shoes poking out at the front
+    for s in (1, -1):
+        body.loft([V(0.07 * s, -0.17, 0.03), V(0.08 * s, -0.27, 0.025), V(0.085 * s, -0.33, 0.012)],
+                  [(0.035, 0.03), (0.025, 0.02), 0.0], VOID, sides=5, j=0.002)
+
+    # apron: a curved panel over the front of the skirt, burnt through at the hem
+    ap = Part('Apron', (0, -0.16, 0.72), body, jit=0.004)
+
+    def r_skirt(z):
+        for a, b in zip(prof, prof[1:]):
+            if a[0] <= z <= b[0]:
+                u = (z - a[0]) / (b[0] - a[0])
+                return lerp(a[1], b[1], u), lerp(a[2], b[2], u), lerp(a[3], b[3], u)
+        return prof[-1][1:4]
+    rings = []
+    zs = [0.72, 0.6, 0.45, 0.3, 0.16]
+    for i, z in enumerate(zs):
+        rx, ry, yo = r_skirt(z)
+        ring = []
+        for k in range(8):
+            a = rad(-155 + 130 * k / 7)
+            dz = (0.02 * math.sin(k * 2.1) - 0.02) if i == len(zs) - 1 else 0.0
+            ring.append(V(math.cos(a) * (rx + 0.015), math.sin(a) * (ry + 0.015) + yo, z + dz))
+        rings.append(ring)
+    ap.rings(rings, APRON, closed=False, fm=lambda i, k: APRON2 if (i, k) in ((2, 2), (3, 5), (1, 4)) else APRON)
+    # bib up the chest
+    rings = []
+    for z, w in ((0.72, 1.0), (0.86, 0.9), (0.98, 0.8)):
+        rx, ry, yo = r_skirt(z)
+        ring = []
+        for k in range(5):
+            a = rad(-90 - 40 * w + 80 * w * k / 4)
+            ring.append(V(math.cos(a) * (rx + 0.015), math.sin(a) * (ry + 0.015) + yo, z))
+        rings.append(ring)
+    ap.rings(rings, APRON, closed=False)
+    # waist tie and neck strap
+    ap.lathe([(0.7, 0.158, 0.138, -0.02), (0.74, 0.157, 0.137, -0.02)], APRON2, sides=14, cap0=False, cap1=False)
+    for s in (1, -1):
+        ap.loft([V(0.07 * s, -0.2, 0.98), V(0.07 * s, -0.25, 1.1), V(0.035 * s, -0.3, 1.18)], [0.011] * 3, APRON2,
+                sides=3, j=0.0)
+    for s in (1, -1):
+        ap.ico(V(0.035 * s, 0.155, 0.72), (0.04, 0.018, 0.025), APRON2, sub=1, j=0.004)
+        ap.loft([V(0.01 * s, 0.155, 0.71), V(0.03 * s, 0.165, 0.6), V(0.045 * s, 0.17, 0.5)], [(0.022, 0.006),
+                (0.02, 0.006), 0.0], APRON2, sides=4, j=0.004)
+    # burnt holes along the hem with embers showing through
+    for k, (a, z) in enumerate(((-140, 0.18), (-118, 0.24), (-100, 0.17), (-78, 0.21), (-58, 0.17), (-40, 0.26),
+                                (-95, 0.3))):
+        t = rad(a)
+        rx, ry, yo = r_skirt(z)
+        p = V(math.cos(t) * (rx + 0.022), math.sin(t) * (ry + 0.022) + yo, z)
+        n = V(math.cos(t), math.sin(t), 0)
+        ap.ico(p, (0.032, 0.032, 0.026), VOID, sub=1, j=0.004)
+        ap.ico(p + n * 0.022, (0.017, 0.017, 0.014), EMBER, sub=1, j=0.002)
+
+    # head: a void under the headscarf, two coal-red pinpricks
+    hd = Part('Head', (0, -0.3, 1.2), body, jit=0.006)
+    hd.loft([V(0, -0.27, 1.17), V(0, -0.33, 1.22), V(0, -0.37, 1.25)], [0.05, 0.045, 0.045], DRESS, sides=6)
+    HC = V(0, -0.4, 1.27)
+    hd.ico(HC, (0.1, 0.105, 0.11), SCARF, sub=2)
+    hd.ico(HC + V(0, -0.075, -0.025), (0.062, 0.05, 0.078), VOID, sub=1, j=0.002)
+    for s in (1, -1):
+        hd.ico(HC + V(0.024 * s, -0.118, -0.012), (0.009, 0.005, 0.007), EYE, sub=1, j=0.0)
+    # scarf hood edge round the face, side flaps tied in a knot under the chin, two short tails
+    hd.lathe([(HC.z + 0.06, 0.085, 0.09), (HC.z + 0.075, 0.09, 0.095), (HC.z + 0.09, 0.07, 0.075)], SCARF2,
+             sides=10, pfn=_rotp((0, HC.y, HC.z + 0.075), (rad(-35), 0, 0)), center=(0, HC.y, 0), cap0=False,
+             cap1=False)
+    for s in (1, -1):
+        hd.loft([HC + V(0.075 * s, -0.06, 0.02), HC + V(0.07 * s, -0.08, -0.06), HC + V(0.03 * s, -0.1, -0.12)],
+                [(0.022, 0.03), (0.02, 0.026), (0.018, 0.02)], SCARF, sides=5, j=0.003)
+    K = HC + V(0, -0.1, -0.13)
+    hd.ico(K, (0.032, 0.026, 0.026), SCARF2, sub=1, j=0.004)
+    for s in (1, -1):
+        hd.loft([K, K + V(0.03 * s, -0.02, -0.05), K + V(0.04 * s, -0.01, -0.11)], [(0.022, 0.006), (0.024, 0.006),
+                0.0], SCARF, sides=4, j=0.004)
+    # a few grey hairs escaping at the temples
+    for s in (1, -1):
+        b = HC + V(0.07 * s, -0.08, 0.03)
+        hd.loft([b, b + V(0.025 * s, -0.015, -0.035), b + V(0.035 * s, -0.01, -0.06)], [0.006, 0.004, 0.0], HAIR,
+                sides=3, j=0.0)
+
+    arms = {}
+    for s, nm in ((1, 'ArmL'), (-1, 'ArmR')):
+        S = V(0.15 * s, -0.17, 1.1)
+        arm = Part(nm, S, body, jit=0.004)
+        arms[nm] = arm
+        E = V(0.26 * s, -0.25, 0.82)
+        W = V(0.28 * s, -0.35, 0.54)
+        arm.loft([S + V(-0.03 * s, 0.01, 0.02), S, E, W.lerp(E, 0.3)], [0.05, 0.045, 0.035, 0.032], DRESS, sides=6,
+                 cap1=False)
+        arm.loft([W.lerp(E, 0.35), W], [0.024, 0.021], SKIN, sides=5, j=0.002)
+        arm.ico(W + V(0, -0.005, -0.03), (0.026, 0.03, 0.038), SKIN, sub=1, j=0.002)
+        # long knuckled fingers curled round the handle
+        for f in range(4):
+            b = W + V(0.0, -0.012 * (f - 1.5), -0.05)
+            arm.loft([b, b + V(-0.03 * s, -0.008 * (f - 1.5), -0.03), b + V(-0.04 * s, -0.01 * (f - 1.5), 0.0)],
+                     [0.008, 0.006, 0.004], SKIN, sides=4, j=0.0)
+
+    # right hand: an iron ladle, bowl down, dripping oil
+    WR = V(-0.28, -0.35, 0.54)
+    ld = Part('Ladle', WR + V(0, 0, -0.05), arms['ArmR'], jit=0.002)
+    top = WR + V(0.01, 0.02, 0.12)
+    bowl = WR + V(-0.02, -0.06, -0.3)
+    ld.loft([top, WR + V(0, 0, -0.05), bowl + V(0, 0, 0.06)], [0.01, 0.01, 0.009], IRON2, sides=4)
+    ld.torus(top + V(0, 0.0, 0.025), 0.022, 0.006, IRON2, axis='X', segs=8, sides=3)
+    ld.lathe([(bowl.z + 0.05, 0.07), (bowl.z + 0.02, 0.068), (bowl.z - 0.01, 0.05), (bowl.z - 0.025, 0.02)],
+             IRON2, sides=10, center=(bowl.x, bowl.y, 0), cap0=False)
+    ld.disc(bowl + V(0, 0, 0.04), V(0, 0, 1), 0.064, OIL, sides=10, j=0.0)
+    ld.loft([bowl + V(0.05, -0.04, 0.045), bowl + V(0.058, -0.046, 0.0), bowl + V(0.06, -0.048, -0.05)],
+            [0.008, 0.006, 0.0], OIL, sides=4, j=0.0)
+    ld.ico(bowl + V(0.06, -0.048, -0.06), (0.011, 0.011, 0.015), OIL2, sub=1, j=0.0)
+
+    # left hand: a small iron pot hanging from its bail, oil glinting inside
+    WL = V(0.28, -0.35, 0.54)
+    pt = Part('Pot', WL + V(0, 0, -0.05), arms['ArmL'], jit=0.003)
+    PC = WL + V(0.0, -0.01, -0.24)
+    pt.lathe([(PC.z - 0.07, 0.07), (PC.z - 0.08, 0.06), (PC.z - 0.065, 0.085), (PC.z + 0.02, 0.095),
+              (PC.z + 0.05, 0.09), (PC.z + 0.06, 0.098), (PC.z + 0.065, 0.098), (PC.z + 0.06, 0.085)],
+             IRON, sides=12, center=(PC.x, PC.y, 0), cap1=False)
+    pt.disc(PC + V(0, 0, 0.045), V(0, 0, 1), 0.086, OIL, sides=12, j=0.0)
+    pt.ico(PC + V(0.03, -0.02, 0.048), (0.025, 0.02, 0.004), OIL2, sub=1, j=0.0)
+    pt.ico(PC + V(0.0, 0.0, -0.085), (0.06, 0.06, 0.012), EMBER, sub=1, j=0.0)     # still hot underneath
+    pt.loft([PC + V(0.098, 0, 0.055), WL + V(0.03, 0, -0.03), WL + V(0, 0, -0.06), WL + V(-0.03, 0, -0.03),
+             PC + V(-0.098, 0, 0.055)], [0.006] * 5, IRON2, sides=3, j=0.0)
+
+
 FOES = {'puffball': m_puffball, 'windup': m_windup, 'moldbear': m_moldbear,
         'bubbler': m_bubbler, 'sparker': m_sparker, 'soapbug': m_soapbug,
-        'bedbeast': m_bedbeast, 'drainer': m_drainer}
+        'bedbeast': m_bedbeast, 'drainer': m_drainer,
+        'oilcan': m_oilcan, 'kettle': m_kettle, 'bellows': m_bellows, 'cook': m_cook}
 FOE_PARTS = {
     'puffball': ['Body', 'Stem', 'Seeds'],
     'windup': ['Body', 'Key', 'Head', 'Hat', 'ArmL', 'ArmR', 'LegL', 'LegR'],
@@ -520,6 +920,10 @@ FOE_PARTS = {
     'soapbug': ['Body', 'Shell', 'Head', 'EyeL', 'EyeR'],
     'bedbeast': ['Body', 'Head', 'ArmL', 'ArmR'],
     'drainer': ['Body', 'Tentacles', 'Head'],
+    'oilcan': ['Body', 'Spout', 'Drip', 'LegL', 'LegR'],
+    'kettle': ['Body', 'Spout', 'Steam', 'Lid', 'LegL', 'LegR'],
+    'bellows': ['Body', 'LegL', 'LegR', 'Nozzle'],
+    'cook': ['Body', 'Apron', 'Head', 'ArmL', 'ArmR', 'Ladle', 'Pot'],
 }
 MODELS.update(FOES)
 REQUIRED.update(FOE_PARTS)

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "房间类型（14 §2.3）。enemies 按登场顺序（15 §4.3：3 种专属 + 4 种通用，专属的第一种排第 2 位）；intro_late 的敌人在房间 1 只出现在增援里。boss：首领（儿童房、浴室是 15 §7 的真 Boss；其他房间暂时是房间敌人的首领版，R6 §4），hp 是血量加成。elite_affixes：这个房间的精英从这几个词缀里抽（15 §6）。first_run_ok：账号第一局的房间 1 只从带水洼或雾的模板里抽（D69）。",
+ "_doc": "房间类型（14 §2.3）。enemies 按登场顺序（15 §4.3：3 种专属 + 4 种通用，专属的第一种排第 2 位）；intro_late 的敌人在房间 1 只出现在增援里。boss：首领（儿童房、浴室是 15 §7 的真 Boss；厨房是 17 §6 的真 Boss；其他房间暂时是房间敌人的首领版，R6 §4），hp 是血量加成。elite_affixes：这个房间的精英从这几个词缀里抽（15 §6）。first_run_ok：账号第一局的房间 1 只从带水洼或雾的模板里抽（D69）。",
  "rooms": [
   {"id": "nursery", "name": "儿童房", "element": "草", "element2": "风", "color": "7fbf6a", "icon": "grass", "mvp": true,
    "line": "孩子最熟悉、也最先变形的地方",
@@ -16,10 +16,10 @@
    "boss": {"id": "boss_drain", "name": "排水口里的东西", "kind": "drainer", "hp": 2, "map": "boss_bathroom"}},
   {"id": "kitchen", "name": "厨房", "element": "火", "element2": "雾", "color": "ff8a3c", "icon": "fire", "mvp": true,
    "line": "大人做饭的地方，孩子不许进",
-   "enemies": ["lamplighter", "crawler", "roller", "spitter"],
+   "enemies": ["crawler", "oilcan", "roller", "kettle", "bellows", "spitter", "lamplighter"],
    "mods": ["dry", "stingy", "lullaby", "seep", "echo"],
-   "elite_affixes": ["ember"],
-   "boss": {"id": "boss_stove", "name": "灶台上的老妈子", "kind": "lamplighter", "hp": 5, "map": "boss_kitchen"}},
+   "elite_affixes": ["ember", "greasy", "steamy"],
+   "boss": {"id": "boss_stove", "name": "灶台上的老妈子", "kind": "cook", "hp": 2, "map": "boss_kitchen"}},
   {"id": "garden", "name": "花园", "element": "毒", "element2": "草", "color": "a6e05a", "icon": "poison", "mvp": true,
    "line": "花开得太好了",
    "enemies": ["spitter", "crawler", "roller", "lamplighter"],

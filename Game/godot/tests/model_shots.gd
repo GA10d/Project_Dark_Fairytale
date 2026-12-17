@@ -46,12 +46,20 @@ func _ready() -> void:
 		tile.material_override = m2
 		tile.position.y = 0.002
 		row.add_child(tile)
+		var zoom := maxf(1.0, _height(n) / 1.05)   # 高个子（Boss）拉远一点，矮的照旧
 		for v in [["front", 0.0, 0.45], ["three", 0.8, 0.75], ["back", PI + 0.5, 0.45]]:
 			n.rotation.y = v[1]
-			cam.position = Vector3(0, 0.45 + 2.6 * v[2], 2.6)
-			cam.look_at(Vector3(0, 0.42, 0))
+			cam.position = Vector3(0, 0.45 + 2.6 * v[2], 2.6) * zoom
+			cam.look_at(Vector3(0, 0.42 * zoom, 0))
 			await get_tree().create_timer(0.25).timeout
 			await RenderingServer.frame_post_draw
 			var img := get_viewport().get_texture().get_image()
 			img.save_png(ProjectSettings.globalize_path("res://../_shots/model_%s_%s.png" % [nm, v[0]]))
 	get_tree().quit()
+
+func _height(n: Node3D) -> float:
+	var top := 0.0
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var bb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		top = maxf(top, bb.end.y)
+	return top
