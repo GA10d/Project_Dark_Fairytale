@@ -1,0 +1,16 @@
+{
+ "schema": 1,
+ "id": "ev_freezer_cake",
+ "title": "冰柜里的生日蛋糕",
+ "rooms": [
+  "kitchen"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": false,
+ "text": "旧冰柜还在嗡嗡地响。里面只有一个生日蛋糕，蜡烛已经插好了。数一数，比孩子的年龄多一根。",
+ "options": [],
+ "_note": "用到冰冷和冰面，P4-B 做完再写选项（14 §4.4 E11）"
+}

@@ -215,8 +215,10 @@ static func roll_rarity(rng: RandomNumberGenerator, room: int, legend_bonus := 0
 ## 一次遗物提供（战后奖励 / 商店格）：返回遗物 id 列表，可能少于 slots（池子空了）。
 ## slots 里每一格是 "general"（掷稀有度）、"theme"（本房间元素加权）或 "special"（专属，没有就共鸣，再没有就当 general）。
 ## at_least_rare：噩梦战的"稀有或以上"（13 §3.1），掷出普通时改成稀有
-static func offer(run: RunState, room: int, party: Array, slots: Array, theme := "", at_least_rare := false) -> Array:
-	var rng := run.next_rng("relic")
+## theme 格只从带 theme 元素的遗物里抽（商店的"房间主题"格，14 §5.2），抽空了当 general。
+## rng：不给就用本局的"relic"流；商店这类要求无状态的传 RunSeed.rng(种子, 键)
+static func offer(run: RunState, room: int, party: Array, slots: Array, theme := "", at_least_rare := false, rng: RandomNumberGenerator = null) -> Array:
+	if rng == null: rng = run.next_rng("relic")
 	var out := []
 	var party_el := party_elems(party)
 	for slot in slots:
@@ -231,10 +233,16 @@ static func offer(run: RunState, room: int, party: Array, slots: Array, theme :=
 			if at_least_rare and want == "common": want = "rare"
 			var order := [want] + GENERAL.filter(func(x): return x != want and not (at_least_rare and x == "common"))
 			if want == "legendary": order = ["legendary", "rare", "common"]
-			for rar in order:
-				pool = all_ids().filter(func(id): return def(id)["rarity"] == rar and eligible(id, run.relics, party) and not out.has(id) \
-					and _elem_ok(id, out))
-				if pool.size(): break
+			if slot == "theme" and theme != "":
+				for rar in order:
+					pool = all_ids().filter(func(id): return def(id)["rarity"] == rar and elems(id).has(theme) \
+						and eligible(id, run.relics, party) and not out.has(id))
+					if pool.size(): break
+			if pool.is_empty():
+				for rar in order:
+					pool = all_ids().filter(func(id): return def(id)["rarity"] == rar and eligible(id, run.relics, party) and not out.has(id) \
+						and _elem_ok(id, out))
+					if pool.size(): break
 		pool.sort()
 		var id := _pick(rng, pool, pool.map(func(x): return weight(x, run, party, theme if slot == "theme" else "")))
 		if id != "": out.append(id)

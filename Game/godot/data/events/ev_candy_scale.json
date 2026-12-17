@@ -1,0 +1,120 @@
+{
+ "schema": 1,
+ "id": "ev_candy_scale",
+ "title": "糖果屋的秤",
+ "rooms": [
+  "kitchen"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "灶台上摆着一台秤，秤盘上写着：“太瘦的孩子不许走。”指针一直在抖，好像在等什么东西放上去。",
+ "options": [
+  {
+   "id": "A",
+   "text": "喂它",
+   "preview": "−30 金；获得 1 件普通遗物",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -30
+    },
+    {
+     "op": "relic",
+     "tier": "common"
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 30
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把最重的放上去",
+   "preview": "选 1 只怪物，它本房间剩下的战斗都不能上场（含首领）；获得它的专属遗物三选一",
+   "effects": [
+    {
+     "op": "bench",
+     "target": "pick",
+     "until": "room_end"
+    },
+    {
+     "op": "relic",
+     "pool": "exclusive",
+     "unit": "$picked",
+     "choices": 3
+    }
+   ],
+   "requires": [
+    {
+     "k": "fieldable",
+     "op": ">=",
+     "v": 4
+    }
+   ],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "砸了秤",
+   "preview": "+15 金；糖浆流了一地、发了酵：下一场开局，敌人那一半 2 格空地变成毒池",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "毒池",
+       "n": 2,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "往糖里下毒",
+   "preview": "下一场所有开局敌人带 2 层中毒；巫婆生气了：本房间商店少 1 个遗物格",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_status",
+       "status": "poison",
+       "n": 2
+      }
+     ]
+    },
+    {
+     "op": "shop_mod",
+     "slot_remove": 1,
+     "scope": "room"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "毒"
+    }
+   ],
+   "blue": true
+  }
+ ],
+ "_note": "原稿 A 是 +4 经验、C 是泥（P4-B）"
+}

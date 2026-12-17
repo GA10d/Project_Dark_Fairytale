@@ -1,0 +1,110 @@
+{
+ "schema": 1,
+ "id": "ev_fireflies",
+ "title": "罐子里的萤火虫",
+ "rooms": [
+  "attic"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "阁楼的窗缝在漏雨。架子上有个果酱罐，里面关着几十只萤火虫，一闪一闪，像在打雷。罐子上贴着孩子写的字：“不许打开”。",
+ "options": [
+  {
+   "id": "A",
+   "text": "打开罐子",
+   "preview": "+25 金；下一场开局 3 格空地变成乌云（每个场景回合电一次，敌我不分）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "乌云",
+       "n": 3,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把罐子带走",
+   "preview": "−1 安稳度（它每晚都亮着）；获得 1 件普通的电类遗物",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "relic",
+     "tier": "common",
+     "tags": [
+      "电"
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "给萤火虫充电",
+   "preview": "下一场开局心力 +2；电属性怪物下一场开局潮湿",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": 2
+      },
+      {
+       "op": "hero_status",
+       "target": "$elem:电",
+       "status": "wet",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "再缠一圈胶带",
+   "preview": "玻璃割了手：选 1 只怪物，下一场开局 −1 血",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_hp",
+       "target": "pick",
+       "v": -1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  }
+ ]
+}

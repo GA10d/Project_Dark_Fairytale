@@ -1,0 +1,108 @@
+{
+ "schema": 1,
+ "id": "ev_family_photo",
+ "title": "剪掉一角的全家福",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "flag",
+   "v": "family_burned",
+   "is": false
+  }
+ ],
+ "ready": true,
+ "text": "相框里是一家人在海边。照片右边被剪掉了一条，剪口很齐。剩下的人都在笑，只有孩子看着被剪掉的那一边。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把剪掉的那条找回来",
+   "preview": "−1 安稳度；获得 1 段剧情碎片；下一场所有附加目标的奖励 ×2",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "story",
+     "id": "frag_photo_01"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "bonus_mult",
+       "v": 2
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "烧掉它",
+   "preview": "+1 安稳度；本局不再出现“家人”的事件；下一场开局，离部署区最近的 2 格可燃地形变成火焰",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "flag",
+     "v": "family_burned"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_convert",
+       "from": [
+        "[可燃]"
+       ],
+       "to": "火焰",
+       "n": 2,
+       "where": "near_deploy"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "照片里的人转过头来",
+   "preview": "安稳度回到 3；下一个房间的首领更强（+2 血、精英）",
+   "effects": [
+    {
+     "op": "calm_set",
+     "v": 3
+    },
+    {
+     "op": "chain",
+     "at": "next_room_boss",
+     "mods": [
+      {
+       "op": "boss_boost",
+       "hp": 2
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "calm",
+     "op": "<=",
+     "v": 2
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

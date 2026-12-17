@@ -1,0 +1,117 @@
+{
+ "schema": 1,
+ "id": "ev_under_bed",
+ "title": "床底下的手",
+ "rooms": [
+  "nursery"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "床单垂到地上。床底下伸出一只很白的手，手心朝上，像在等人放点什么进去。你们都知道它要的是一个名字。",
+ "options": [
+  {
+   "id": "A",
+   "text": "给它一个名字",
+   "preview": "选 1 只怪物，它在本房间剩下的常规战里不能上场（首领战可以）；获得 1 件稀有遗物",
+   "effects": [
+    {
+     "op": "bench",
+     "target": "pick",
+     "until": "before_boss"
+    },
+    {
+     "op": "relic",
+     "tier": "rare"
+    }
+   ],
+   "requires": [
+    {
+     "k": "fieldable",
+     "op": ">=",
+     "v": 4
+    }
+   ],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "B",
+   "text": "给它一段记忆",
+   "preview": "选 1 只怪物得到 1 道伤痕；+1 安稳度，+20 金",
+   "effects": [
+    {
+     "op": "scar",
+     "target": "pick",
+     "v": 1
+    },
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "gold",
+     "v": 20
+    }
+   ],
+   "requires": [],
+   "blue": false,
+   "pick": "hero"
+  },
+  {
+   "id": "C",
+   "text": "让噤声婆和它说话",
+   "preview": "它们是老相识：+30 金；下一场开局多 1 只爬行者（它不太高兴）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "crawler",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "poison01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "拒绝",
+   "preview": "被拖进床底：+25 金（床底下全是硬币）；下一场开局多 1 只精英爬行者",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "crawler",
+       "elite": true,
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ],
+ "_note": "原稿 B/C 读等级，D 是立刻开打的小战斗；经验系统和事件战斗之前按现在的写法"
+}

@@ -109,4 +109,23 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 	for e in L["enemies"]:
 		if e.size() > 2: Flow.place_enemy(s, e[0], e[1], e[2])
 		else: s.add_unit(e[0], "enemy", e[1])
+	# 一局里的伤痕和事件给的开局状态（14 §4.2、§5.4）
+	var hm: Dictionary = L.get("hero_mods", {})
+	for u in s.alive_units("hero"):
+		for key in ["*", u.kind]:
+			var d: Dictionary = hm.get(key, {})
+			if d.is_empty(): continue
+			if d.has("max_hp"):
+				u.max_hp = maxi(1, u.max_hp + int(d["max_hp"]))
+				u.hp = mini(u.hp, u.max_hp)
+			if d.has("hp"): u.hp = clampi(u.hp + int(d["hp"]), 1, u.max_hp)
+			for st in ["shield", "burn", "poison"]:
+				if d.has(st): u.set(st, int(u.get(st)) + int(d[st]))
+			if int(d.get("wet", 0)) > 0: u.wet = true
+	var es: Dictionary = L.get("enemy_status", {})
+	if es.size():
+		for u in s.alive_units("enemy"):
+			for st in es:
+				if st == "wet": u.wet = true
+				else: u.set(st, int(u.get(st)) + int(es[st]))
 	return s

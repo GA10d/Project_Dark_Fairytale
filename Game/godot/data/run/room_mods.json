@@ -10,7 +10,7 @@
   "lullaby":    {"name": "摇篮曲", "text": "每场第 1 轮，敌人只移动不攻击；常规战基础金 −5", "ops": [{"op": "add_param", "key": "opening_no_attack", "value": 1}], "gold_base_add": -5, "ready": true},
   "seep":       {"name": "噩梦渗入", "text": "常规战多 1 只精英；常规战基础金 +10", "elite_add": 1, "gold_base_add": 10, "ready": true},
   "echo":       {"name": "回声", "text": "每次增援最多 3 只（原来 2 只）", "spawn_max_add": 1, "ready": true},
-  "stingy":     {"name": "吝啬的房东", "text": "本房间商店价格 ×1.2；附加目标的金币奖励每个 +5", "shop_mult": 1.2, "bonus_gold_add": 5, "ready": false, "needs": "商店（S7）"},
+  "stingy":     {"name": "吝啬的房东", "text": "本房间商店价格 ×1.2；附加目标的金币奖励每个 +5", "shop_mult": 1.2, "bonus_gold_add": 5, "ready": true},
   "static":     {"name": "静电", "text": "电攻每段伤害 +1，敌我都算", "ready": false, "needs": "电攻加成参数"},
   "thin_ice":   {"name": "薄冰", "text": "每场开局，3 格空地变成冰面", "ready": false, "needs": "P4-B"},
   "wax_drip":   {"name": "蜡泪", "text": "每场开局，2 格空地变成熔蜡", "ready": false, "needs": "P4-B"}

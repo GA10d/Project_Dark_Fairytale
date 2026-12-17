@@ -1,0 +1,112 @@
+{
+ "schema": 1,
+ "id": "ev_tooth_fairy",
+ "title": "牙仙的账本",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "room_index",
+   "op": "<=",
+   "v": 2
+  }
+ ],
+ "ready": true,
+ "text": "枕头底下压着一本账，字歪歪扭扭的：“欠 3 颗。欠 5 颗。欠 9 颗。”最后一行还没写完。",
+ "options": [
+  {
+   "id": "A",
+   "text": "还债",
+   "preview": "−40 金；+1 安稳度",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -40
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 40
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "赊账",
+   "preview": "+50 金，拿到「牙仙硬币」；下一个房间的首领战多 1 只精英爬行者（牙仙来收账）",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 50
+    },
+    {
+     "op": "relic",
+     "id": "r_tooth_coin"
+    },
+    {
+     "op": "chain",
+     "at": "next_room_boss",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "crawler",
+       "elite": true,
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "给她看空空的牙床",
+   "preview": "+1 安稳度；本局之后每家商店的服务价格 +10",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "shop_mod",
+     "service_add": 10,
+     "scope": "run"
+    }
+   ],
+   "requires": [
+    {
+     "k": "calm",
+     "op": "<=",
+     "v": 2
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "撕掉这一页",
+   "preview": "本房间商店所有价格 ×1.25",
+   "effects": [
+    {
+     "op": "shop_mod",
+     "price_mult": 1.25,
+     "scope": "room"
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

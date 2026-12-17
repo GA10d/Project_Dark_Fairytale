@@ -1,0 +1,127 @@
+{
+ "schema": 1,
+ "id": "ev_mirror",
+ "title": "镜子里的另一支队伍",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {
+  "master": 2
+ },
+ "tags": [],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "room_index",
+   "op": ">=",
+   "v": 1
+  }
+ ],
+ "ready": true,
+ "text": "走廊尽头的穿衣镜里也有一支队伍。它们和你们一模一样，只是都在笑。你们抬手，它们晚一点才抬。",
+ "options": [
+  {
+   "id": "A",
+   "text": "和倒影打一场",
+   "preview": "遗物三选一；下一场开局多 2 只敌人（它们从镜子里跟出来了）",
+   "effects": [
+    {
+     "op": "relic",
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "start"
+      },
+      {
+       "op": "enemy_add",
+       "kind": "$room",
+       "when": "wave1"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "打碎镜子",
+   "preview": "−1 安稳度；下一场上场的怪物开局各 +1 护盾",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "往镜子上哈一口气",
+   "preview": "下一场开局，每个出生点上生成雾（新钻出的敌人看不清）；本房间首领战多 1 只吐丝者",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "where": "spawns"
+      }
+     ]
+    },
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "spitter",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "relic_tag",
+     "v": "雾",
+     "op": ">=",
+     "n": 1
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "用布盖上",
+   "preview": "−10 金",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10,
+     "clamp": true
+    }
+   ],
+   "requires": [],
+   "blue": false
+  }
+ ],
+ "_note": "原稿 A 是和影子打一场小战斗、B 是 +2 经验"
+}
