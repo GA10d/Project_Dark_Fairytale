@@ -311,7 +311,7 @@ func _update_goal() -> void:
 			hud.set_goal("%d/%d" % [maxi(1, s.turn_no), flow.rounds()], Color(0.9, 0.85, 1.0))
 			hud.set_round(maxi(1, s.turn_no), flow.rounds())
 		"guard":
-			var g := s.alive_units("target")
+			var g := s.alive_units("target").filter(func(o): return Rules.obj_role(o) == "guard")
 			hud.set_goal("%d" % (g[0].hp if g.size() else 0), Color(0.7, 0.9, 1.0))
 			hud.set_round(maxi(1, s.turn_no), flow.rounds())
 		"terraform":

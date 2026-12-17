@@ -1231,7 +1231,7 @@ func test_new_element_relics() -> void:
 	ok(z.pos == Vector2i(3, 1), "风铃：风攻推 2 格，实际 %s" % z.pos)
 	ok(Relics.eligible("r_wind_chime", [], ["wind01"]), "风铃：带了风系怪物进池")
 
-# ---------------------------------------------------------------- 客厅（策划案 26 §6）
+# ---------------------------------------------------------------- 客厅（策划案 28 §9）
 func _tv_pair(s: GState, a: Vector2i, fa: Vector2i, b: Vector2i, fb: Vector2i) -> Array:
 	var t1 := s.add_unit("tv", "target", a); t1.facing = fa
 	var t2 := s.add_unit("tv", "target", b); t2.facing = fb

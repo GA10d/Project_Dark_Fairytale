@@ -74,6 +74,28 @@
    ],
    "requires": [],
    "blue": false
+  },
+  {
+   "id": "D",
+   "text": "往购物热线里放电",
+   "preview": "线路烧了，货照样送到：一件普通遗物 + 15 金",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common"
+    },
+    {
+     "op": "gold",
+     "v": 15
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
   }
  ]
 }

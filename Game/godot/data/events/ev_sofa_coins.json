@@ -64,6 +64,24 @@
    ],
    "requires": [],
    "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让毒雾钻进最深的缝",
+   "preview": "35 金，手不用伸进去",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 35
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "毒"
+    }
+   ],
+   "blue": true
   }
  ]
 }

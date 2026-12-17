@@ -64,6 +64,25 @@
    ],
    "requires": [],
    "blue": false
+  },
+  {
+   "id": "D",
+   "text": "给手柄充上电，打通关",
+   "preview": "选一只怪物 +5 经验",
+   "effects": [
+    {
+     "op": "xp",
+     "target": "pick",
+     "v": 5
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
   }
  ]
 }

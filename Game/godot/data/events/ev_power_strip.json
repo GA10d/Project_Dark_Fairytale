@@ -99,6 +99,24 @@
    ],
    "requires": [],
    "blue": false
+  },
+  {
+   "id": "D",
+   "text": "用蜡把冒火花的插孔封上",
+   "preview": "15 金，下一场没有多出来的电线",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "蜡"
+    }
+   ],
+   "blue": true
   }
  ]
 }

@@ -62,6 +62,24 @@
    ],
    "requires": [],
    "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让风把坐垫全吹起来",
+   "preview": "25 金，不惊动坐垫底下的东西",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "风"
+    }
+   ],
+   "blue": true
   }
  ]
 }
