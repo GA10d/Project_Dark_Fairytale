@@ -151,7 +151,7 @@ func execute(e) -> Array:
 	if not e.alive or e.intent.is_empty(): return []
 	var was: String = str(e.intent.get("skill", ""))
 	var ev := Rules.new(s).execute_intent(e)
-	if was != "" and was == str(EnemyAI.clock_of(e.kind).get("skill", "")):
+	if was != "" and was == str(EnemyAI.clock_of(e.kind).get("skill", "")) and e.alive:
 		e.clock = int(EnemyAI.clock_of(e.kind).get("every", 3))    # 放完大招，时钟重新开始
 	e.intent = {}
 	return ev
@@ -242,9 +242,78 @@ static func place_enemy(st: GState, kind: String, c: Vector2i, extra := {}) -> G
 	if not ck.is_empty(): u.clock = int(ck.get("every", 3))
 	if bonus != 0:
 		u.max_hp = maxi(1, u.max_hp + bonus); u.hp = u.max_hp
+	# 多阶段 Boss（18 §6）：按 phase 链算好每个血量关卡（开场血量 × at）
+	var k := kind
+	var guard := 0
+	while guard < 8:
+		guard += 1
+		var ph: Dictionary = EnemyAI.phase_of(k)
+		if ph.is_empty(): break
+		u.gates.append(maxi(1, roundi(u.max_hp * float(ph.get("at", 0.5)))))
+		k = str(ph.get("to", ""))
 	return u
 
 const ELITE_HP := 2
+
+# ---------------------------------------------------------------- 多阶段 Boss（18 §6）
+## 卡在血量关卡上的 Boss 换阶段：换种类（技能、移动、时钟、免疫跟着换）、清掉宣告，
+## 地图 phases.<新种类> 的地形和增援同时生效；我方回合里换的，Boss 和新来的敌人原地重新宣告（敌方回合里换的，等移动宣告那一步）。
+## 每次行动结算完调用（main._check_end、BattleSim._check），两边的调用点一样，读档回放一致。
+func resolve_phases() -> Array:
+	var out := []
+	while s.phase_queue.size():
+		var u := s.unit(int(s.phase_queue.pop_front()))
+		if u == null or not u.alive: continue
+		var ph: Dictionary = EnemyAI.phase_of(u.kind)
+		var to := str(ph.get("to", ""))
+		u.shifting = false
+		if to == "": continue
+		var r := Rules.new(s)
+		r.ev.append({"t": "phase", "uid": u.uid, "from": u.kind, "to": to, "phase": u.phase,
+			"name": str(ph.get("name", "")), "text": str(ph.get("text", "")), "cell": u.pos})
+		u.kind = to
+		u.move = int(Data.unit_def(to).get("move", u.move))
+		u.intent = {}
+		var ck: Dictionary = EnemyAI.clock_of(to)
+		u.clock = int(ck.get("every", 3)) if not ck.is_empty() else 0
+		var ops: Dictionary = L.get("phases", {}).get(to, {})
+		var gs: Dictionary = ops.get("ground", {})
+		var gnames: Array = gs.keys()
+		gnames.sort()
+		for gname in gnames:
+			for p in gs[gname]:
+				var c := Vector2i(int(p[0]), int(p[1]))
+				if not s.in_bounds(c) or s.solid(c) or s.unit_at(c) != null: continue   # 有人站着的格子不塌
+				r.set_ground(c, str(gname), "阶段")
+		for sp in ops.get("spawn", []):
+			var c := _free_near(Vector2i(int(sp["pos"][0]), int(sp["pos"][1])))
+			if c == Vector2i(-1, -1): continue
+			var e := place_enemy(s, str(sp["kind"]), c, sp)
+			r.ev.append({"t": "phase_spawn", "uid": e.uid, "cell": c, "kind": e.kind})
+			r.enter(e, c)
+		if int(s.params.get("phase_heal", 0)) > 0:
+			# 蝉蜕：Boss 每换一次阶段，我方所有单位回血
+			r.relic_ev("r_cicada_shell", u.pos)
+			for h in s.alive_units("hero"): r.heal(h, int(s.params["phase_heal"]))
+		for k in ["heal", "shield"]:
+			if int(ops.get(k, 0)) > 0:
+				if k == "heal": r.heal(u, int(ops[k]))
+				else: u.shield += int(ops[k])
+		out.append_array(r.ev)
+	if out.size() and s.phase != "enemy": plan_new()
+	return out
+
+## 离 c 最近的空地（能站人、不是坑、没有单位）；找不到返回 (-1, -1)
+func _free_near(c: Vector2i) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var bd := 999
+	for y in s.h:
+		for x in s.w:
+			var n := Vector2i(x, y)
+			if not s.is_free(n) or s.spawn_points.has(n): continue
+			var d := Rules.manhattan(c, n)
+			if d < bd: best = n; bd = d
+	return best
 
 # ---------------------------------------------------------------- 场景回合
 ## 火焰蔓延、乌云落雷、站在危险地形上的效果、持续时间；然后狂怒倒计时

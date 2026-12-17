@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Room enemies for the nursery and the bathroom (策划案 15 §4).
+"""Room enemies for the nursery, the bathroom, the kitchen and the backyard (策划案 15 §4, 17).
 
 Same conventions as rig_base.py: metres, 1 tile = 1 m, origin = feet centre on the ground,
 front = Blender -Y (Godot +Z), rigid parts parented under a root empty named like the model.
@@ -907,10 +907,660 @@ def m_cook():
              PC + V(-0.098, 0, 0.055)], [0.006] * 5, IRON2, sides=3, j=0.0)
 
 
+# ============================================================================
+# Backyard (后院, grass element) — shared helpers
+# ============================================================================
+def _leaf(part, base, tip, side, w, m, fold=0.25, j=0.0, curl=0.0):
+    """A flat low-poly leaf: diamond outline, raised midrib (fold), optional tip curl along the normal."""
+    base, tip = Vector(base), Vector(tip)
+    ax = tip - base
+    axn = ax.normalized()
+    s = Vector(side)
+    s = (s - axn * s.dot(axn)).normalized()
+    n = axn.cross(s).normalized()
+    tip = tip + n * curl
+    L1 = base + ax * 0.3 + s * w * 0.9
+    L2 = base + ax * 0.66 + s * w * 0.75 + n * curl * 0.3
+    R1 = base + ax * 0.3 - s * w * 0.9
+    R2 = base + ax * 0.66 - s * w * 0.75 + n * curl * 0.3
+    M1 = base + ax * 0.3 + n * w * fold
+    M2 = base + ax * 0.66 + n * w * fold * 0.7 + n * curl * 0.3
+    vs = [part._newv(c, j) for c in (base, L1, L2, tip, R2, R1, M1, M2)]
+    b, l1, l2, t, r2, r1, m1, m2 = vs
+    idx = part.mi(m)
+    for f in ((b, l1, m1), (l1, l2, m2, m1), (l2, t, m2), (b, m1, r1), (m1, m2, r2, r1), (m2, t, r2)):
+        try:
+            part.bm.faces.new(f).material_index = idx
+        except ValueError:
+            pass
+
+
+def _thorns(part, pts, ts, L, r, m, rfun=lambda t: 0.0, spin=2.4, rake=0.45):
+    """Small 3-sided cones sticking out of a polyline (a vine), spiralling round it."""
+    from mathutils import Matrix
+    for i, t in enumerate(ts):
+        p, tg = poly_at(pts, t)
+        ref = V(0, 0, 1) if abs(tg.z) < 0.9 else V(1, 0, 0)
+        d = Matrix.Rotation(i * spin, 3, tg) @ tg.cross(ref).normalized()
+        b = p + d * rfun(t) * 0.85
+        part.cone(b, b + d * L + tg * L * rake, r, m, sides=3, j=0.0)
+
+
+def _basis(n):
+    """Two unit vectors perpendicular to n (u roughly horizontal, v roughly up)."""
+    n = Vector(n).normalized()
+    u = n.cross(V(0, 0, 1))
+    if u.length < 1e-4:
+        u = V(1, 0, 0)
+    u.normalize()
+    v = u.cross(n).normalized()
+    if v.z < 0:
+        u, v = -u, -v
+    return u, v
+
+
+# ============================================================================
+# 藤蔓 vine — a knot of thorny vines standing up like a small hunched creature,
+# one long whip-vine arm for grabbing and pulling
+# ============================================================================
+def m_vine():
+    VINE = mat('VineInk', '#151c12')
+    VINE2 = mat('VineDark', '#232d1b')
+    LEAF = mat('LeafDullGreen', '#4a5b2a', rough=0.8)
+    LEAF2 = mat('LeafShadowGreen', '#334020', rough=0.8)
+    THORN = mat('ThornBone', '#6e5c40', rough=0.6)
+    INK = mat('InkBlack', '#121014')
+    EYE = mat('EyeSapGreen', '#d6f25a', emit=5.0)
+
+    body = Part('Body', (0, 0, 0.22), None, jit=0.004)
+    body.ico(V(0, 0.01, 0.27), (0.15, 0.14, 0.2), VINE, sub=1, j=0.01)       # dark core the vines wrap
+    # strands spiral up from the floor and knot together at the hunched shoulders
+    strands = []
+    N = 7
+    for k in range(N):
+        a0 = 2 * pi * k / N + 0.3
+        pts = []
+        for q in range(6):
+            u = q / 5
+            a = a0 + u * 1.7
+            r = lerp(0.24, 0.12, u ** 0.8)
+            pts.append(V(math.cos(a) * r, math.sin(a) * r * 0.9 - 0.13 * u * u, 0.01 + 0.44 * u + 0.03 * math.sin(k + u * 3)))
+        rr = [0.032, 0.03, 0.028, 0.026, 0.022, 0.015]
+        body.loft(pts, rr, VINE2 if k % 2 else VINE, sides=5, j=0.004)
+        strands.append(pts)
+        _thorns(body, pts, (0.3, 0.55, 0.8), 0.04, 0.008, THORN, rfun=lambda t: 0.028, spin=2.1 + k)
+    # root-tendrils splayed on the floor (it creeps on these)
+    for k in range(6):
+        a = 2 * pi * k / 6 + 0.75
+        d = V(math.cos(a), math.sin(a), 0)
+        body.loft([d * 0.18 + V(0, 0, 0.05), d * 0.28 + V(0, 0, 0.02), d * 0.36 + V(0.02, 0, 0.0)],
+                  [0.025, 0.016, 0.0], VINE, sides=4, j=0.003)
+    # left "knuckle": a short vine propping it up like a hunched ape
+    kn = [V(0.12, -0.06, 0.38), V(0.22, -0.13, 0.32), V(0.25, -0.2, 0.16), V(0.23, -0.22, 0.02)]
+    body.loft(kn, [0.04, 0.034, 0.03, 0.026], VINE2, sides=5)
+    body.ico(V(0.23, -0.23, 0.025), (0.04, 0.045, 0.025), VINE, sub=1, j=0.004)
+    _thorns(body, kn, (0.3, 0.6), 0.05, 0.009, THORN, rfun=lambda t: 0.034)
+    # leaves sprouting off the strands
+    for k, (t, side) in enumerate(((0.45, 1), (0.7, -1), (0.35, -1), (0.8, 1), (0.55, 1), (0.6, -1))):
+        pts = strands[(k * 3) % N]
+        p, tg = poly_at(pts, t)
+        out = V(p.x, p.y, 0).normalized()
+        tip = p + out * 0.13 + V(0, 0, 0.06 if k % 2 else -0.02)
+        _leaf(body, p + out * 0.02, tip, tg.cross(out) * side, 0.04, LEAF if k % 2 else LEAF2, fold=0.3, curl=-0.02)
+
+    # head: a tight knot at the front of the hump, leaf hood, two sap-green eyes
+    HC = V(0, -0.17, 0.5)
+    hd = Part('Head', HC + V(0, 0.05, -0.02), body, jit=0.004)
+    hd.ico(HC, (0.085, 0.075, 0.07), VINE, sub=1)
+    for s in (1, -1):
+        hd.loft([HC + V(0.07 * s, 0.03, -0.03), HC + V(0.06 * s, -0.04, 0.04), HC + V(0.0, -0.06, 0.07)],
+                [0.02, 0.018, 0.012], VINE2, sides=4)                         # vine brows crossing
+        hd.ico(HC + V(0.034 * s, -0.062, 0.0), (0.028, 0.014, 0.022), INK, sub=1, j=0.0)
+        hd.ico(HC + V(0.034 * s, -0.071, 0.002), (0.02, 0.009, 0.015), EYE, sub=1, j=0.0)
+    for k in range(4):                                                          # thorn teeth under the eyes
+        x = -0.03 + 0.02 * k
+        hd.cone(HC + V(x, -0.06, -0.035), HC + V(x * 1.2, -0.075, -0.07), 0.007, THORN, sides=3, j=0.0)
+    _leaf(hd, HC + V(0, 0.02, 0.06), HC + V(0.02, -0.1, 0.13), V(1, 0, 0), 0.06, LEAF, fold=0.35, curl=0.03)
+    _leaf(hd, HC + V(0.03, 0.03, 0.05), HC + V(0.12, -0.02, 0.1), V(0, -1, 0.3), 0.04, LEAF2, fold=0.3)
+    _leaf(hd, HC + V(-0.03, 0.03, 0.05), HC + V(-0.12, 0.0, 0.11), V(0, 1, 0.3), 0.04, LEAF2, fold=0.3)
+
+    # whip: one long thorny vine arm off the right shoulder, ending in a curled hook
+    S = V(-0.13, -0.06, 0.43)
+    wp = Part('Whip', S, body, jit=0.003)
+    path = [S + V(0.03, 0.01, 0.0), S, V(-0.27, -0.12, 0.5), V(-0.36, -0.26, 0.47), V(-0.38, -0.4, 0.37),
+            V(-0.32, -0.5, 0.26), V(-0.22, -0.52, 0.22), V(-0.17, -0.47, 0.26), V(-0.19, -0.43, 0.31)]
+    rr = [0.045, 0.042, 0.034, 0.028, 0.023, 0.018, 0.013, 0.009, 0.0]
+    wp.loft(path, rr, VINE2, sides=5)
+    wp.loft([S + V(0.0, 0.02, 0.0), V(-0.24, -0.08, 0.47), V(-0.31, -0.2, 0.47)], [0.02, 0.016, 0.0], VINE,
+            sides=4, j=0.002)                                                  # a second strand twisted round it
+    _thorns(wp, path, [0.12 + 0.075 * i for i in range(11)], 0.045, 0.008, THORN,
+            rfun=lambda t: lerp(0.04, 0.01, t), spin=2.4, rake=0.6)
+    for (t, sd) in ((0.25, 1), (0.48, -1)):
+        p, tg = poly_at(path, t)
+        _leaf(wp, p, p + V(0, 0, 0.09) + tg * 0.05, tg.cross(V(0, 0, 1)) * sd, 0.035, LEAF, fold=0.3)
+
+
+# ============================================================================
+# 捕蝇草 flytrap — a venus-flytrap head on a thick stalk, potted in a cracked clay pot;
+# two lobed jaws with tooth-like cilia, sickly pink-red inside
+# ============================================================================
+def m_flytrap():
+    POT = mat('PotClayDark', '#33201a', rough=0.9)
+    POT2 = mat('PotClayShadow', '#22140f', rough=0.95)
+    SOIL = mat('SoilBlack', '#16110e', rough=1.0)
+    STALK = mat('StalkInkGreen', '#1c2716')
+    GREEN = mat('TrapDullGreen', '#3b4b23', rough=0.75)
+    GREEN2 = mat('TrapDarkGreen', '#2c3a1c', rough=0.75)
+    INSIDE = mat('TrapInsideSickly', '#86283a', emit=0.3, rough=0.5)
+    TEETH = mat('CiliaBone', '#b0a27c', rough=0.6)
+    VOID = mat('FaceVoid', '#050405')
+    EYE = mat('EyeSapGreen', '#d6f25a', emit=5.0)
+
+    body = Part('Body', (0, 0, 0.12), None, jit=0.003)
+    prof = [(0.0, 0.12), (0.02, 0.13), (0.2, 0.17), (0.215, 0.19), (0.26, 0.19), (0.265, 0.17)]
+    body.lathe(prof, POT, sides=10, cap0=True, cap1=False,
+               fm=lambda i, k: POT2 if (i == 1 and k in (2, 3)) else POT)
+    body.dent(V(0.15, -0.09, 0.24), 0.08, 0.03, V(-1, 0.6, -0.3))             # chipped rim
+    body.disc(V(0, 0, 0.245), V(0, 0, 1), 0.168, SOIL, sides=10, j=0.004)
+    body.ico(V(0.04, 0.05, 0.25), (0.07, 0.06, 0.025), SOIL, sub=1, j=0.006)
+    # cracks running down the pot
+    for (a, z0, L) in ((-60, 0.25, 0.17), (150, 0.24, 0.12), (40, 0.25, 0.09)):
+        t = rad(a)
+        pts = []
+        for q in range(4):
+            u = q / 3
+            z = z0 - L * u
+            r = lerp(0.12, 0.17, z / 0.2) + 0.006 if z < 0.2 else 0.193
+            tt = t + 0.12 * math.sin(q * 2.3)
+            pts.append(V(math.cos(tt) * r, math.sin(tt) * r, z))
+        body.loft(pts, [0.009, 0.007, 0.005, 0.0], VOID, sides=3, j=0.0)
+    # a missing shard at the base with roots poking out
+    body.ico(V(-0.12, 0.08, 0.06), (0.05, 0.045, 0.04), SOIL, sub=1, j=0.004)
+    for d in (V(-0.2, 0.1, 0.0), V(-0.17, 0.17, 0.02)):
+        body.loft([V(-0.12, 0.08, 0.06), V(-0.12, 0.08, 0.06).lerp(d, 0.5) + V(0, 0, 0.02), d], [0.012, 0.008, 0.0],
+                  STALK, sides=3, j=0.002)
+    # little baby traps drooping over the rim
+    for k, a in enumerate((40, 140, 215, 320)):
+        t = rad(a)
+        d = V(math.cos(t), math.sin(t), 0)
+        b = d * 0.06 + V(0, 0, 0.25)
+        e = d * 0.24 + V(0, 0, 0.27 + 0.02 * (k % 2))
+        body.loft([b, b.lerp(e, 0.5) + V(0, 0, 0.04), e], [0.012, 0.01, 0.008], GREEN2, sides=4, j=0.002)
+        c = e + d * 0.035
+        body.ico(c + V(0, 0, 0.012), (0.032, 0.03, 0.014), GREEN, sub=1, j=0.002)
+        body.ico(c - V(0, 0, 0.008), (0.032, 0.03, 0.012), INSIDE, sub=1, j=0.002)
+
+    st = Part('Stem', (0, 0, 0.25), body, jit=0.003)
+    spine = [V(0, 0.01, 0.24), V(0.02, 0.03, 0.38), V(0.0, 0.0, 0.5), V(0, -0.05, 0.58), V(0, -0.06, 0.61)]
+    st.loft(spine, [0.055, 0.045, 0.042, 0.045, 0.05], STALK, sides=6)
+    for (t, s) in ((0.35, 1), (0.55, -1)):
+        p, tg = poly_at(spine, t)
+        _leaf(st, p, p + V(0.14 * s, 0.02, 0.06), V(0, -1, 0), 0.035, GREEN2, fold=0.3, curl=-0.02)
+
+    H = V(0, -0.06, 0.63)                                                       # jaw hinge
+    hd = Part('Head', H, st, jit=0.003)
+    hd.ico(H + V(0, 0.02, 0.0), (0.07, 0.06, 0.06), STALK, sub=1)
+    hd.lathe([(H.z - 0.012, 0.055, 0.05), (H.z + 0.012, 0.055, 0.05)], GREEN2, sides=8, center=(0, H.y + 0.02, 0),
+             cap0=False, cap1=False)
+
+    def lobe(part, sign, ang, Lg=0.3, W=0.135, Hh=0.08):
+        from mathutils import Matrix
+        M = Matrix.Rotation(rad(ang), 3, 'X')
+        P = lambda q: H + M @ (q - H)
+        rings = [[P(H + V(0, 0.01, 0))]]
+        us = [0.08, 0.22, 0.4, 0.58, 0.75, 0.9]
+        ths = [pi * i / 6 for i in range(7)]
+        for u in us:
+            w = W * math.sin(pi * (0.08 + 0.92 * u)) ** 0.6
+            h = Hh * math.sin(pi * (0.08 + 0.92 * u)) ** 0.8
+            y = H.y - Lg * u
+            outer = [V(math.cos(th) * w, y, H.z + sign * math.sin(th) * h) for th in ths]
+            inner = [V(math.cos(th) * (w - 0.014), y, H.z + sign * (math.sin(th) * (h - 0.016) + 0.004))
+                     for th in reversed(ths)]
+            rings.append([P(q) for q in outer + inner])
+        rings.append([P(V(0, H.y - Lg * 0.99, H.z + sign * 0.006))])
+        part.rings(rings, GREEN, closed=True, fm=lambda i, k: INSIDE if 7 <= k < 13 else (GREEN2 if k in (0, 5, 6) else GREEN))
+        # cilia teeth along the rim, raking outward and toward the bite
+        for u in (0.15, 0.3, 0.45, 0.6, 0.75, 0.88):
+            w = W * math.sin(pi * (0.08 + 0.92 * u)) ** 0.6
+            y = H.y - Lg * u
+            for sx in (1, -1):
+                b = V(sx * w, y, H.z)
+                tip = b + V(sx * 0.04, -0.012, sign * 0.055)
+                part.cone(P(b), P(tip), 0.009, TEETH, sides=3, j=0.0)
+        # three trigger hairs inside
+        for u in (0.3, 0.5, 0.7):
+            b = V(0.02 * math.sin(u * 9), H.y - Lg * u, H.z + sign * 0.02)
+            part.cone(P(b), P(b + V(0, 0, -sign * 0.03)), 0.004, TEETH, sides=3, j=0.0)
+        return P
+
+    ju = Part('JawU', H, hd, jit=0.002)
+    P = lobe(ju, 1, -24)
+    for s in (1, -1):                                                           # small eyes on the upper lobe
+        c = P(V(0.05 * s, H.y - 0.1, H.z + 0.07))
+        ju.ico(c, (0.022, 0.02, 0.016), VOID, sub=1, j=0.0)
+        ju.ico(c + V(0, -0.01, 0.006), (0.017, 0.015, 0.013), EYE, sub=1, j=0.0)
+    jl = Part('JawL', H, hd, jit=0.002)
+    lobe(jl, -1, 18, Lg=0.28, Hh=0.07)
+
+
+# ============================================================================
+# 向日葵 sunflower — a tall drooping sunflower; the seed-face is a dark disc with faint glowing
+# seed eyes, dull yellow petals wilting, two big leaves for arms
+# ============================================================================
+def m_sunflower():
+    STEM = mat('SunStemInk', '#1f2a17')
+    STEM2 = mat('SunStemMoss', '#2f3d20')
+    LEAF = mat('SunLeafDull', '#3f5024', rough=0.8)
+    LEAF2 = mat('SunLeafShadow', '#2c3a1a', rough=0.8)
+    DISC = mat('SeedDiscInk', '#17100b', rough=0.95)
+    SEED = mat('SeedDiscBrown', '#2c1e12', rough=0.95)
+    GLOW = mat('SeedGlowFaint', '#e0a03a', emit=1.6)
+    PETAL = mat('PetalDullYellow', '#8f7526', rough=0.8)
+    PETAL2 = mat('PetalWiltOchre', '#6a5120', rough=0.85)
+    SOIL = mat('SoilBlack', '#16110e', rough=1.0)
+    EYE = mat('EyeSunAmber', '#ffc85a', emit=5.0)
+
+    body = Part('Body', (0, 0, 0.04), None, jit=0.004)
+    body.ico(V(0, 0, 0.02), (0.17, 0.15, 0.06), SOIL, sub=1, j=0.008)           # a clod of earth it walks in
+    for k in range(6):
+        a = 2 * pi * k / 6 + 0.4
+        d = V(math.cos(a), math.sin(a), 0)
+        body.loft([V(0, 0, 0.06), d * 0.12 + V(0, 0, 0.05), d * 0.22 + V(0, 0, 0.01), d * 0.27],
+                  [0.03, 0.02, 0.012, 0.0], STEM, sides=4, j=0.003)
+
+    st = Part('Stem', (0, 0, 0.05), body, jit=0.003)
+    spine = [V(0, 0, 0.04), V(0.015, 0.02, 0.3), V(0.0, 0.05, 0.58), V(-0.01, 0.04, 0.78), V(0.0, -0.01, 0.9),
+             V(0, -0.06, 0.93)]
+    st.loft(spine, [0.045, 0.038, 0.033, 0.03, 0.028, 0.03], STEM2, sides=6)
+    # little bristly leaflets on the stem
+    for (t, s) in ((0.25, 1), (0.62, -1), (0.8, 1)):
+        p, tg = poly_at(spine, t)
+        _leaf(st, p, p + V(0.08 * s, -0.01, 0.05), V(0, 1, 0), 0.025, LEAF2, fold=0.3)
+
+    # the face: tilted forward and down, as if it is looking at you
+    nrm = V(0, -0.82, -0.5).normalized()
+    C = V(0, -0.13, 0.86)
+    u, v = _basis(nrm)
+    hd = Part('Head', V(0, -0.06, 0.92), st, jit=0.003)
+    hd.loft([C - nrm * 0.07, C - nrm * 0.03, C + nrm * 0.005, C + nrm * 0.012], [0.07, 0.16, 0.18, 0.155], STEM,
+            sides=12, cap0=True, cap1=False)
+    hd.disc(C + nrm * 0.012, nrm, 0.16, DISC, sides=12, j=0.0)
+    hd.loft([V(0, -0.06, 0.93), C - nrm * 0.06], [0.03, 0.05], STEM, sides=6)
+    # seed spiral (golden angle), a few glowing faintly; two bigger seed-eyes
+    golden = pi * (3 - math.sqrt(5))
+    eyes = [C + nrm * 0.02 + u * 0.045 * s + v * 0.035 for s in (1, -1)]
+    for i in range(34):
+        r = 0.145 * math.sqrt((i + 1.5) / 35)
+        a = i * golden
+        p = C + nrm * 0.016 + u * math.cos(a) * r + v * math.sin(a) * r
+        if min((p - e).length for e in eyes) < 0.035:
+            continue
+        hd.ico(p, (0.011, 0.011, 0.011), GLOW if i % 7 == 3 else SEED, sub=0 if i % 7 != 3 else 1, j=0.0)
+    for e in eyes:
+        hd.ico(e - nrm * 0.004, 0.026, DISC, sub=1, j=0.0)
+        hd.ico(e + nrm * 0.006, (0.016, 0.016, 0.016), EYE, sub=1, j=0.0)
+    hd.ico(C + nrm * 0.018 - v * 0.06, (0.04, 0.01, 0.012), DISC, sub=1, j=0.0)   # a slack seed mouth
+
+    pt = Part('Petals', C, hd, jit=0.002)
+    for layer, (R0, L, back, nP, m0) in enumerate(((0.155, 0.16, 0.05, 15, PETAL), (0.135, 0.14, 0.09, 13, PETAL2))):
+        for k in range(nP):
+            a = 2 * pi * (k + 0.5 * layer) / nP
+            d = u * math.cos(a) + v * math.sin(a)
+            if layer == 0 and k in (4, 11):
+                continue                                                         # a couple of petals fell off
+            wilt = 0.06 if math.sin(a) < -0.3 else 0.0                          # bottom petals hang down
+            b = C + d * R0 - nrm * (0.01 + 0.02 * layer)
+            tip = C + d * (R0 + L) - nrm * back + V(0, 0, -0.04 - wilt - 0.02 * layer)
+            _leaf(pt, b, tip, d.cross(nrm), 0.032, m0 if k % 4 else PETAL2, fold=0.18, curl=-0.012)
+
+    for s, nm in ((1, 'LeafL'), (-1, 'LeafR')):
+        p, tg = poly_at(spine, 0.42 if s > 0 else 0.5)
+        lf = Part(nm, p, st, jit=0.003)
+        pet = p + V(0.12 * s, -0.04, 0.03)
+        lf.loft([p, p + V(0.06 * s, -0.02, 0.03), pet], [0.018, 0.014, 0.011], STEM2, sides=4)
+        tip = pet + V(0.24 * s, -0.08, -0.08)
+        _leaf(lf, pet, tip, V(0, 0.3, 1), 0.11, LEAF, fold=0.22, curl=-0.03)
+        _leaf(lf, pet + V(0, 0.005, -0.004), pet + V(0.2 * s, -0.04, -0.11), V(0, 0.3, 1), 0.08, LEAF2,
+              fold=0.15, curl=-0.02)
+
+
+# ============================================================================
+# 老橡树 oak — final boss in the treehouse. One generator, three phases:
+#   1 敲窗: rooted, full crown, knocking with one branch arm
+#   2 地板裂了: ripped out of the floor, walks on root legs, crown half bare, planks hanging loose
+#   3 最后一片叶子: nearly leafless, cracked bark with a glowing amber heart seam, twisted
+# ============================================================================
+def _oak(phase):
+    from mathutils import Matrix
+    import random as _r
+    rng = _r.Random(77 + phase)
+    BARK = mat('OakBarkInk', '#1e1814', rough=0.95)
+    BARK2 = mat('OakBarkRidge', '#2d241c', rough=0.95)
+    WOOD = mat('OakRawWood', '#4a3626', rough=0.9)
+    MOSS = mat('OakMossDull', '#3a4a22', rough=1.0)
+    LEAVES = [mat('OakLeafDark', '#142010', rough=0.9), mat('OakLeafMid', '#1d2c14', rough=0.9),
+              mat('OakLeafDull', '#2a3a1a', rough=0.9)]
+    SOIL = mat('SoilBlack', '#16110e', rough=1.0)
+    PLANK = mat('TreehousePlank', '#54412c', rough=0.9)
+    PLANK2 = mat('TreehousePlankDark', '#3b2d1f', rough=0.9)
+    ROPE = mat('RopeHemp', '#6c5b3c', rough=1.0)
+    NAIL = mat('NailRust', '#4a3426', rough=0.5)
+    VOID = mat('FaceVoid', '#050405')
+    EYE = mat('EyeOakEmber', '#ff7a22', emit=5.5)
+    HEART = mat('OakHeartAmber', '#ff9028', emit=4.6)
+    LAST = mat('LastLeafAmber', '#a5761f', emit=0.6, rough=0.7)
+
+    B0 = 0.0 if phase == 1 else 0.3           # bottom of the trunk
+    TOP = 1.4
+    twist = (0.6, 0.9, 1.6)[phase - 1]
+    lean = (V(0.0, 0.03, 0), V(0.0, 0.05, 0), V(0.09, 0.02, 0))[phase - 1]
+    if phase == 1:
+        rprof = [(0.0, 0.47), (0.07, 0.36), (0.2, 0.3), (0.5, 0.27), (0.8, 0.26), (1.0, 0.22), (1.06, 0.17),
+                 (1.1, 0.09)]
+    else:
+        rprof = [(0.0, 0.17), (0.06, 0.25), (0.25, 0.3), (0.6, 0.27), (0.85, 0.26), (1.0, 0.22), (1.06, 0.17),
+                 (1.1, 0.09)]
+
+    def cen(z):
+        uu = max(0.0, min(1.0, (z - B0) / (TOP - B0)))
+        c = lean * uu * uu
+        if phase == 3:
+            c = c + V(-0.05 * math.sin(uu * 4.0), 0.03 * math.sin(uu * 3.0), 0)
+        return V(c.x, c.y, z)
+
+    def rad_at(a, z):
+        uu = max(0.0, min(1.1, (z - B0) / (TOP - B0)))
+        r = 0.0
+        for (u0, r0), (u1, r1) in zip(rprof, rprof[1:]):
+            if u0 <= uu <= u1:
+                r = lerp(r0, r1, (uu - u0) / (u1 - u0))
+        n = 1 + 0.09 * math.cos(5 * a + z * twist * 4) + 0.05 * math.sin(3 * a - z * 2.3 + 1) \
+            + 0.04 * math.cos(9 * a + 0.7)
+        return r * n
+
+    def surf(a, z, out=0.0):
+        return cen(z) + V(math.cos(a), math.sin(a), 0) * (rad_at(a, z) + out)
+
+    FRONT = -pi / 2
+    body = Part('Body', (0, 0, B0 + 0.5), None, jit=0.008)
+    zs = [B0 + (TOP - B0) * (i / 13) ** 1.15 for i in range(14)] + [B0 + (TOP - B0) * 1.06, B0 + (TOP - B0) * 1.1]
+    body.lathe([(z, 1.0) for z in zs], BARK, sides=12, pfn=lambda i, k, t, p: surf(t, zs[i]),
+               cap0=(phase != 1), cap1=True, cap_mat=WOOD if phase == 1 else SOIL,
+               fm=lambda i, k: BARK2 if (k % 3 == 0 and i % 4 != 2) else BARK)
+    FZ = 1.0 if phase == 1 else 1.05
+    body.dent(surf(FRONT, FZ), 0.24, 0.08, V(0, 1, 0.1))                        # the face hollow
+    # bark ridges climbing the trunk
+    for k in range(7):
+        a0 = 2 * pi * k / 7 + 0.2
+        if abs(math.sin(a0) + 1) < 0.25:
+            continue                                                             # keep the face clear
+        pts = [surf(a0 + 0.25 * twist * (z - B0), z, 0.005) for z in (B0 + 0.04, B0 + 0.35, 0.8, 1.1, 1.3)]
+        body.loft(pts, [0.03, 0.025, 0.022, 0.02, 0.0], BARK2, sides=3, j=0.006)
+    # moss patches on the shady side
+    for (a, z, sz) in ((2.4, 0.55, 0.1), (0.9, 0.95, 0.08), (2.0, 1.2, 0.07), (-2.6, 0.4, 0.07)):
+        if phase == 3 and z > 0.5:
+            continue
+        p = surf(a, z, -0.01)
+        body.ico(p, (sz, sz, sz * 0.6), MOSS, sub=1, j=0.01)
+
+    if phase == 1:
+        # roots flare out and sink into the floor, splintering the boards
+        for k in range(7):
+            a = 2 * pi * k / 7 + 0.35
+            d = V(math.cos(a), math.sin(a), 0)
+            p0 = surf(a, 0.18, -0.04)
+            body.loft([p0, d * 0.42 + V(0, 0, 0.06), d * 0.58 + V(0, 0, 0.0), d * 0.66 + V(0, 0, -0.06)],
+                      [0.09, 0.07, 0.05, 0.03], BARK if k % 2 else BARK2, sides=5, j=0.008)
+            sp = d * 0.6 + d.cross(V(0, 0, 1)) * 0.05
+            body.box(sp + V(0, 0, 0.02), (0.13, 0.03, 0.012), PLANK2, rot=(0.0, rad(25 + 9 * k), a + 0.5), j=0.004)
+    else:
+        # torn root stubs and dangling rootlets under the lifted trunk, clods of earth
+        for k in range(6):
+            a = 2 * pi * k / 6 + 0.6
+            p0 = surf(a, B0 + 0.03, -0.05)
+            d = V(math.cos(a), math.sin(a), 0)
+            body.loft([p0, p0 + d * 0.06 + V(0, 0, -0.08), p0 + d * 0.04 + V(0.02, 0, -0.17)],
+                      [0.025, 0.015, 0.0], BARK2, sides=4, j=0.004)
+        body.ico(cen(B0) + V(0.03, 0.0, 0.01), (0.15, 0.14, 0.07), SOIL, sub=1, j=0.012)
+
+    # cracks: dark in phase 2, an amber heart seam splitting the front in phase 3
+    if phase >= 2:
+        seams = [[(FRONT + 0.5, 0.45), (FRONT + 0.6, 0.7), (FRONT + 0.75, 0.88)],
+                 [(pi * 0.15, 0.5), (pi * 0.2, 0.8), (pi * 0.1, 1.1)],
+                 [(pi * 0.8, 0.6), (pi * 0.85, 0.9), (pi * 0.95, 1.15)]]
+        if phase == 3:
+            seams.append([(FRONT, B0 + 0.05), (FRONT - 0.12, 0.5), (FRONT + 0.06, 0.66), (FRONT - 0.05, 0.84)])
+            seams.append([(FRONT + 0.06, 0.66), (FRONT + 0.45, 0.78), (FRONT + 0.55, 1.0), (FRONT + 0.48, 1.22)])
+            seams.append([(FRONT - 0.12, 0.5), (FRONT - 0.5, 0.62), (FRONT - 0.62, 0.95), (FRONT - 0.5, 1.25)])
+        for k, sm in enumerate(seams):
+            pts = [surf(a, z, 0.004) for a, z in sm]
+            glow = phase == 3
+            body.loft(pts, [0.028] * (len(pts) - 1) + [0.0], HEART if glow else VOID, sides=3, j=0.0)
+            if glow:
+                body.loft([q - (q - cen(q.z)).normalized() * 0.008 for q in pts], [0.045] * (len(pts) - 1) + [0.0],
+                          VOID, sides=3, j=0.0)
+        if phase == 3:
+            hp = surf(FRONT, 0.66, -0.01)
+            body.ico(hp, (0.09, 0.05, 0.12), VOID, sub=1, j=0.006)
+            body.ico(hp + V(0, -0.022, 0), (0.05, 0.03, 0.08), HEART, sub=1, j=0.004)
+
+    # ---- treehouse remains: nailed steps, platform planks, a rope ladder ----
+    for k, z in enumerate((0.42, 0.62, 0.82)):
+        if phase == 3 and k != 1:
+            continue
+        if phase == 2 and k == 0:
+            continue
+        a = pi * 0.72
+        p = surf(a, z, 0.01)
+        tilt = rad(18) if (phase == 2 and k == 1) else rad(rng.uniform(-4, 4))
+        body.box(p, (0.19, 0.035, 0.05), PLANK, rot=(0, tilt, a + pi / 2), j=0.004)
+        for s in (1, -1):
+            body.ico(p + Matrix.Rotation(a + pi / 2, 3, 'Z') @ V(0.07 * s, -0.02, 0), 0.008, NAIL, sub=0, j=0.0)
+    PA = pi * 0.3                                                               # platform side: back-left
+    pz = 1.3
+    pbase = surf(PA, pz, -0.03)
+    out = V(math.cos(PA), math.sin(PA), 0)
+    tng = V(-math.sin(PA), math.cos(PA), 0)
+    planks = [(-0.1, 0.42, 0), (0.0, 0.34, 1), (0.1, 0.46, 0), (0.2, 0.22, 1)]
+    for k, (off, L, dk) in enumerate(planks):
+        if phase == 3 and k != 2:
+            continue
+        c0 = pbase + tng * off
+        if phase == 1:
+            c = c0 + out * (L / 2) + V(0, 0, -0.01 * k)
+            rot = Euler((0, rad(4 - 3 * k), PA)).to_matrix()
+        else:
+            hang = rad(55 + 12 * k)                                              # torn loose, hanging off one nail
+            c = c0 + out * (L / 2 * math.cos(hang)) + V(0, 0, -L / 2 * math.sin(hang))
+            rot = Euler((0, hang, PA)).to_matrix()
+        body.box(c, (L, 0.085, 0.022), PLANK2 if dk else PLANK, rot=rot.to_euler(), j=0.004)
+        body.ico(c0 + out * 0.03 + V(0, 0, 0.012), 0.01, NAIL, sub=0, j=0.0)
+    if phase == 1:
+        body.ico(pbase + out * 0.04 + V(0, 0, 0.02), (0.11, 0.2, 0.06), BARK2, sub=1, rot=(0, 0, PA), j=0.01)
+        body.box(pbase + out * 0.42 + V(0, 0, -0.07), (0.03, 0.03, 0.18), PLANK2, rot=(0, rad(12), PA), j=0.004)
+    # rope ladder down the left flank (grown into the bark in phase 1, torn and swinging later)
+    LA = pi * 0.12
+    zr = [1.26, 1.02, 0.78, 0.54, 0.32] if phase == 1 else ([1.26, 1.0, 0.76] if phase == 2 else [1.26, 1.08])
+    ropes = []
+    for s in (1, -1):
+        pts = []
+        for i, z in enumerate(zr):
+            if phase == 1:
+                pts.append(surf(LA + s * 0.17, z, 0.02))
+            else:
+                sw = 0.05 * i * i
+                pts.append(surf(LA + s * 0.17, 1.26, 0.03) + V(sw, -0.02 * i, z - 1.26))
+        if phase >= 2 and s == -1:
+            pts = pts[:2]                                                        # one side snapped
+        ropes.append(pts)
+        body.loft(pts, [0.011] * len(pts), ROPE, sides=4, j=0.002)
+        body.cone(pts[-1], pts[-1] + V(0.01, 0, -0.06), 0.012, ROPE, sides=3, j=0.003)   # frayed end
+    for i in range(1, len(zr)):
+        if i >= len(ropes[1]):
+            a, b = ropes[0][i], ropes[0][i] + V(-0.05, -0.12, -0.1)              # rung hanging off the good rope
+        else:
+            a, b = ropes[0][i], ropes[1][i]
+        body.bar(a, b, 0.016, PLANK, sides=4, j=0.002)
+    if phase == 1:
+        body.ico(surf(LA, 0.9, -0.01), (0.1, 0.07, 0.14), BARK2, sub=1, rot=(0, 0, LA), j=0.012)  # bark swallowed it
+
+    # ---- face ----
+    F = surf(FRONT, FZ, -0.055)
+    hd = Part('Head', F, body, jit=0.004)
+    hd.ico(F + V(0, 0.02, 0.0), (0.16, 0.045, 0.19), VOID, sub=1, j=0.006)
+    eye_y = -0.035
+    for s in (1, -1):
+        e = F + V(0.065 * s, eye_y, 0.055)
+        hd.ico(e + V(0, 0.012, 0), (0.046, 0.018, 0.034), VOID, sub=1, j=0.0)
+        hd.ico(e, (0.036, 0.014, 0.022 if phase < 3 else 0.028), EYE, sub=1, j=0.0)
+        # heavy brow knot sloping down to the middle (angry)
+        hd.loft([F + V(0.15 * s, -0.01, 0.14), F + V(0.08 * s, -0.05, 0.11), F + V(0.0, -0.055, 0.075)],
+                [0.04, 0.035, 0.025], BARK2, sides=5, j=0.006)
+        # cheek ridges
+        hd.loft([F + V(0.12 * s, -0.01, 0.05), F + V(0.1 * s, -0.04, -0.06), F + V(0.05 * s, -0.03, -0.17)],
+                [0.03, 0.026, 0.0], BARK, sides=4, j=0.006)
+    hd.ico(F + V(0, -0.06, 0.0), (0.03, 0.035, 0.05), BARK2, sub=1, j=0.004)  # nose knot
+    M = F + V(0, -0.02, -0.11)
+    hd.torus(M, 0.06, 0.022, BARK2, axis='Y', segs=8, sides=4, sa=1.25, sb=0.65, j=0.004)
+    hd.ico(M + V(0, 0.005, 0), (0.07, 0.03, 0.035 if phase == 1 else 0.05), VOID, sub=1, j=0.004)
+    if phase >= 2:
+        for k in range(5):                                                       # splinter teeth
+            x = -0.05 + 0.025 * k
+            hd.cone(M + V(x, -0.025, 0.035), M + V(x * 0.9, -0.03, 0.0), 0.008, WOOD, sides=3, j=0.0)
+
+    # ---- arms ----
+    if phase == 1:
+        arms = {'ArmR': [V(-0.42, -0.1, 1.3), V(-0.5, -0.32, 1.24), V(-0.42, -0.5, 1.1)],
+                'ArmL': [V(0.45, -0.02, 1.02), V(0.55, -0.12, 0.74), V(0.5, -0.2, 0.52)]}
+    elif phase == 2:
+        arms = {'ArmR': [V(-0.5, -0.08, 1.25), V(-0.64, -0.28, 1.1), V(-0.58, -0.45, 0.9)],
+                'ArmL': [V(0.5, -0.08, 1.25), V(0.64, -0.28, 1.1), V(0.58, -0.45, 0.9)]}
+    else:
+        arms = {'ArmR': [V(-0.44, -0.1, 1.42), V(-0.55, -0.3, 1.6), V(-0.46, -0.44, 1.7)],
+                'ArmL': [V(0.48, -0.12, 1.15), V(0.56, -0.38, 1.06), V(0.5, -0.56, 0.98)]}
+    for nm, path in arms.items():
+        s = 1 if nm == 'ArmL' else -1
+        S = surf(0 if s > 0 else pi, 1.16, -0.06)
+        arm = Part(nm, S, body, jit=0.007)
+        pts = [S] + path
+        arm.loft(pts, [0.105, 0.085, 0.07, 0.055], BARK, sides=7, fm=lambda i, k: BARK2 if k % 3 == 0 else BARK)
+        p, tg = poly_at(pts, 0.45)
+        arm.ico(p + V(0, 0, 0.03), (0.07, 0.06, 0.06), BARK2, sub=1, j=0.008)       # a burl at the elbow
+        arm.cone(p, p + V(0.12 * s, 0.05, 0.14), 0.025, BARK, sides=4, j=0.004)     # snapped side twig
+        if phase == 1:
+            arm.ico(p + V(0.0, 0.0, 0.07), (0.1, 0.09, 0.07), LEAVES[rng.randrange(3)], sub=1, j=0.01)
+        W = path[-1]
+        tg = (path[-1] - path[-2]).normalized()
+        side = tg.cross(V(0, 0, 1)).normalized()
+        if side.length < 0.1:
+            side = V(1, 0, 0)
+        knock = phase == 1 and nm == 'ArmR'
+        for f in range(4):
+            sp = (f - 1.5) * 0.045
+            b = W + side * sp
+            if knock:                                                            # curled knuckles, knocking
+                m1 = b + tg * 0.08 + V(0, 0, -0.03)
+                e = m1 + V(0, 0.04, -0.07) - tg * 0.02
+            else:                                                                # long splayed twig claws
+                m1 = b + tg * 0.11 + side * sp * 1.4 + V(0, 0, 0.02 if phase == 3 and s < 0 else -0.02)
+                e = m1 + tg * 0.1 + side * sp * 1.2 + V(0, 0, 0.05 if phase == 3 and s < 0 else -0.06)
+            arm.loft([b, m1, e], [0.026, 0.018, 0.0], BARK2 if f % 2 else BARK, sides=4, j=0.004)
+
+    # ---- crown: limbs, leaf clumps / bare twigs ----
+    T = cen(TOP)
+    cr = Part('Crown', T, body, jit=0.008)
+    limbs = [V(0.42, 0.12, 1.78), V(-0.4, 0.1, 1.74), V(0.05, 0.38, 1.85), V(0.14, -0.12, 1.92), V(-0.16, -0.05, 1.7)]
+    for k, L in enumerate(limbs):
+        mid = T.lerp(L, 0.5) + V(0.04 * math.sin(k * 2), 0.04 * math.cos(k * 3), 0.05)
+        cr.loft([T + V(0, 0, -0.05), mid, L], [0.15 if k < 2 else 0.12, 0.08, 0.035], BARK if k % 2 else BARK2,
+                sides=6, j=0.008)
+
+    def twig(a, b, r, depth, ang0):
+        mid = a.lerp(b, 0.5) + V(0.02 * math.sin(ang0 * 3), 0.02 * math.cos(ang0 * 5), 0.03)
+        cr.loft([a, mid, b], [r, r * 0.7, 0.0], BARK2, sides=4, j=0.004)
+        if depth <= 0:
+            return
+        d = (b - a)
+        for s in (1, -1):
+            ax = d.cross(V(0, 0, 1)).normalized() if abs(d.normalized().z) < 0.95 else V(1, 0, 0)
+            nd = Matrix.Rotation(rad(38) * s, 3, ax) @ Matrix.Rotation(ang0 + s, 3, d.normalized()) @ (d * 0.6)
+            twig(mid.lerp(b, 0.4), mid.lerp(b, 0.4) + nd, r * 0.6, depth - 1, ang0 + 1.3 * s)
+
+    clumps = [V(0.48, 0.1, 1.72), V(0.34, -0.14, 1.9), V(0.36, 0.36, 1.82), V(0.02, 0.4, 1.95), V(0.1, 0.06, 2.0),
+              V(-0.36, 0.3, 1.82), V(-0.5, 0.05, 1.7), V(-0.32, -0.16, 1.88), V(-0.06, -0.2, 1.9), V(0.6, 0.2, 1.58),
+              V(-0.6, 0.18, 1.56), V(0.0, 0.2, 1.68)]
+    for k, c in enumerate(clumps):
+        if phase == 2 and c.x < 0.05:
+            continue                                                             # the torn side is bare
+        if phase == 3:
+            continue
+        sz = 0.26 + 0.06 * ((k * 5) % 3)
+        cr.ico(c, (sz, sz * 0.9, sz * (0.62 + 0.1 * (k % 3))), LEAVES[k % 3], sub=1, rot=(0.2 * (k % 2), 0, k * 0.7), j=0.045)
+        if k % 2 == 0:                                                           # a few loose leaves on the edge
+            d = (c - T)
+            d.z = 0
+            d = d.normalized()
+            b = c + d * sz * 0.85 + V(0, 0, -sz * 0.3)
+            _leaf(cr, b, b + d * 0.12 + V(0, 0, -0.04), d.cross(V(0, 0, 1)), 0.045, LEAVES[(k + 1) % 3], fold=0.3)
+    bare = [k for k in range(len(limbs))] if phase == 3 else ([1, 4] if phase == 2 else [])
+    for k in bare:
+        L = limbs[k]
+        d = (L - T).normalized()
+        twig(L, L + d * 0.3 + V(0, 0, 0.12), 0.04, 2, k * 1.7)
+    if phase == 2:
+        for c in (V(-0.45, 0.1, 1.78), V(-0.2, -0.05, 1.82)):
+            cr.ico(c, (0.08, 0.07, 0.05), LEAVES[0], sub=1, j=0.02)              # last shreds on the bare side
+    if phase == 3:
+        for c in (V(0.5, 0.2, 1.92), V(-0.3, 0.45, 2.0), V(0.15, 0.4, 2.05)):
+            cr.ico(c, (0.07, 0.06, 0.05), LEAVES[1], sub=1, j=0.02)
+        # the last leaf: one amber oak leaf hanging off a front twig, catching the light
+        L = limbs[3]
+        stem_end = L + V(0.1, -0.16, 0.02)
+        cr.loft([L, L.lerp(stem_end, 0.5) + V(0, 0, 0.04), stem_end], [0.02, 0.012, 0.006], BARK2, sides=4)
+        _leaf(cr, stem_end, stem_end + V(0.04, -0.06, -0.17), V(1, 0, 0), 0.07, LAST, fold=0.2, curl=-0.02)
+        _leaf(cr, stem_end + V(0.0, -0.01, -0.03), stem_end + V(0.08, -0.05, -0.11), V(0.4, 1, 0), 0.04, LAST,
+              fold=0.2)
+
+    # ---- root legs (phase 2/3): ripped out of the floor ----
+    if phase >= 2:
+        legs = (('LegL', -0.85), ('LegR', -pi + 0.85), ('Root_1', 0.75), ('Root_2', pi - 0.75))
+        for nm, a in legs:
+            d = V(math.cos(a), math.sin(a), 0)
+            P0 = surf(a, B0 + 0.2, -0.07)
+            leg = Part(nm, P0, body, jit=0.007)
+            hip = P0 + d * 0.16 + V(0, 0, 0.03)
+            K = V(0, 0, 0) + d * 0.46 + V(0, 0, B0 - 0.02)
+            Fp = d * 0.6 + V(0, 0, 0.03)
+            leg.loft([P0 - d * 0.04, hip, K, Fp + V(0, 0, 0.1), Fp], [0.13, 0.11, 0.085, 0.065, 0.055], BARK,
+                     sides=6, fm=lambda i, k: BARK2 if k % 3 == 0 else BARK)
+            for s in (1, -1, 0):                                                 # splayed rootlet toes
+                td = (d + d.cross(V(0, 0, 1)) * 0.6 * s).normalized()
+                leg.loft([Fp, Fp + td * 0.09 + V(0, 0, -0.01), Fp + td * 0.16 + V(0, 0, -0.03)],
+                         [0.03, 0.02, 0.0], BARK2, sides=4, j=0.004)
+            leg.ico(K.lerp(Fp, 0.6), (0.065, 0.065, 0.05), SOIL, sub=1, j=0.012)   # clod of earth
+            if phase == 2:
+                leg.ico(hip + V(0, 0, 0.06), (0.07, 0.07, 0.035), MOSS, sub=1, j=0.01)
+
+
+def m_oak():
+    _oak(1)
+
+
+def m_oak2():
+    _oak(2)
+
+
+def m_oak3():
+    _oak(3)
+
+
 FOES = {'puffball': m_puffball, 'windup': m_windup, 'moldbear': m_moldbear,
         'bubbler': m_bubbler, 'sparker': m_sparker, 'soapbug': m_soapbug,
         'bedbeast': m_bedbeast, 'drainer': m_drainer,
-        'oilcan': m_oilcan, 'kettle': m_kettle, 'bellows': m_bellows, 'cook': m_cook}
+        'oilcan': m_oilcan, 'kettle': m_kettle, 'bellows': m_bellows, 'cook': m_cook,
+        'vine': m_vine, 'flytrap': m_flytrap, 'sunflower': m_sunflower,
+        'oak': m_oak, 'oak2': m_oak2, 'oak3': m_oak3}
 FOE_PARTS = {
     'puffball': ['Body', 'Stem', 'Seeds'],
     'windup': ['Body', 'Key', 'Head', 'Hat', 'ArmL', 'ArmR', 'LegL', 'LegR'],
@@ -924,6 +1574,12 @@ FOE_PARTS = {
     'kettle': ['Body', 'Spout', 'Steam', 'Lid', 'LegL', 'LegR'],
     'bellows': ['Body', 'LegL', 'LegR', 'Nozzle'],
     'cook': ['Body', 'Apron', 'Head', 'ArmL', 'ArmR', 'Ladle', 'Pot'],
+    'vine': ['Body', 'Head', 'Whip'],
+    'flytrap': ['Body', 'Stem', 'Head', 'JawU', 'JawL'],
+    'sunflower': ['Body', 'Stem', 'Head', 'Petals', 'LeafL', 'LeafR'],
+    'oak': ['Body', 'Head', 'ArmL', 'ArmR', 'Crown'],
+    'oak2': ['Body', 'Head', 'ArmL', 'ArmR', 'Crown', 'LegL', 'LegR', 'Root_1', 'Root_2'],
+    'oak3': ['Body', 'Head', 'ArmL', 'ArmR', 'Crown', 'LegL', 'LegR', 'Root_1', 'Root_2'],
 }
 MODELS.update(FOES)
 REQUIRED.update(FOE_PARTS)

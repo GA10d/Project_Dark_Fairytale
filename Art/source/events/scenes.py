@@ -636,6 +636,66 @@ def ev_greenhouse(sc=None):
 	return sc
 
 
+@scene
+def ev_mower(sc=None):
+	sc = Scene("garden", 57, light=(500, 260), light_r=500, light_col="#e8f0c8")
+	sc.wall(moon(780, 130, 55, "#f0f0d0"))
+	sc.add_far(fence(0, 960, FLOOR, 130))
+	# 右半边：草长到孩子的腰；左半边：割平的草茬和飞起来的草屑
+	sc.add(grass(470, 960, FLOOR + 150, 190, sc.rng, density=5))
+	sc.add(grass(0, 470, FLOOR + 160, 14, sc.rng, density=4))
+	# 割草机：车身、扶手、两个轮子，刀片的风在车身下面转
+	sc.add(g(rr(-90, -60, 180, 60, 14) + path("M60 -60 l70 -150 h18 l-72 152z") + rr(118, -224, 60, 14, 5) + circ(-60, 0, 26) + circ(60, 0, 26), 330, FLOOR + 150, 1.0))
+	sc.fore('<ellipse cx="330" cy="%d" rx="140" ry="18" fill="none" stroke="#dff0b0" stroke-opacity="0.5" stroke-width="3" stroke-dasharray="20 14"/>' % (FLOOR + 158))
+	sc.glow(300, FLOOR + 110, 90, "#ffcf6a", 0.45)
+	for i in range(40):
+		x, y = 330 + sc.rng.uniform(-260, 260), FLOOR + sc.rng.uniform(-260, 120)
+		sc.fore('<rect x="%s" y="%s" width="3" height="9" fill="#cfe8a0" opacity="0.55" transform="rotate(%d %s %s)"/>' % (_f(x), _f(y), sc.rng.randint(0, 180), _f(x), _f(y)))
+	party(sc, 760, FLOOR + 200, 0.48, ("rabbit", "ghost"), 110)
+	return sc
+
+
+@scene
+def ev_dandelion_wind(sc=None):
+	sc = Scene("garden", 58, light=(480, 220), light_r=520, light_col="#f4f8e8")
+	sc.wall(moon(200, 140, 60, "#f4f4e0"))
+	sc.add_far(fence(0, 960, FLOOR, 120))
+	for i in range(9):
+		x = 120 + i * 90 + sc.rng.uniform(-20, 20)
+		hh = 120 + sc.rng.uniform(0, 70)
+		sc.add(path("M%s %d q8 -%s -4 -%s" % (_f(x), FLOOR + 150, _f(hh / 2), _f(hh))))
+		sc.fore('<circle cx="%s" cy="%s" r="20" fill="#f4f4ec" opacity="0.55"/>' % (_f(x - 4), _f(FLOOR + 150 - hh)))
+	for i in range(70):
+		x, y = sc.rng.uniform(0, 960), sc.rng.uniform(60, FLOOR + 100)
+		sc.fore('<g transform="translate(%s %s) rotate(%d)" opacity="0.7"><line x1="0" y1="0" x2="0" y2="9" stroke="#f4f4ec" stroke-width="1"/><circle cx="0" cy="0" r="3" fill="#ffffff"/></g>' % (_f(x), _f(y), sc.rng.randint(-40, 40)))
+	sc.add(grass(0, 960, FLOOR + 160, 30, sc.rng))
+	sc.glow(480, 260, 220, "#f4f8e8", 0.3)
+	party(sc, 760, FLOOR + 200, 0.48, ("moth", "hag"), 120)
+	return sc
+
+
+@scene
+def ev_treehouse_sign(sc=None):
+	sc = Scene("garden", 59, light=(560, 200), light_r=460, light_col="#ffd890")
+	sc.wall(moon(160, 110, 50, "#f0ecd0"))
+	sc.add_far(tree(600, FLOOR + 40, 1.9, bare=False))
+	# 树屋：树冠里的小木屋，窗户亮着一盏灯
+	sc.add(rr(440, 120, 240, 150, 6) + path("M420 130 l140 -80 l140 80z"))
+	sc.wall('<rect x="530" y="160" width="60" height="50" fill="#ffd890"/>')
+	sc.glow(560, 185, 70, "#ffd890", 0.75)
+	sc.add(g(path("M-12 -10 q-30 -20 -20 -50 q14 -10 26 6 q-6 -30 16 -40 q10 20 -4 50 q20 -10 30 6 q-10 30 -48 28z"), 600, 175, 0.9))   # 敲窗的树枝
+	# 绳梯
+	for k in range(9):
+		sc.add(rr(500, 280 + k * 34, 70, 7, 2))
+	sc.add(rr(498, 270, 5, 310, 2) + rr(567, 270, 5, 310, 2))
+	# 牌子：蜡笔字
+	sc.add(g(rr(-80, -40, 160, 70, 6) + rr(-5, 30, 10, 70, 2), 380, FLOOR + 40, 1.0, rot=-6))
+	sc.fore('<text x="380" y="%d" font-family="WenQuanYi Zen Hei" font-size="20" fill="#ff6a5a" text-anchor="middle" transform="rotate(-6 380 %d)">大人禁止入内</text>' % (FLOOR + 32, FLOOR + 32))
+	sc.add(grass(0, 960, FLOOR + 170, 30, sc.rng))
+	party(sc, 760, FLOOR + 200, 0.48, ("moth", "hag", "ghost"), 105)
+	return sc
+
+
 # ===================================================================== 阁楼
 @scene
 def ev_attic_storm(sc=None):

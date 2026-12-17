@@ -84,6 +84,10 @@ static func dmg_on(t, skill: String) -> int:
 static func clock_of(kind: String) -> Dictionary:
 	return DB.get("units", {}).get(kind, {}).get("clock", {})
 
+## 多阶段 Boss 的下一阶段（18 §6）：enemy_ai.json 的 units.<种类>.phase = {at, to, name, text}；没有 = {}
+static func phase_of(kind: String) -> Dictionary:
+	return DB.get("units", {}).get(kind, {}).get("phase", {})
+
 ## 这一次宣告该用的技能：时钟到 1 就是大招，否则是普攻
 static func skill_now(e) -> String:
 	var ck := clock_of(e.kind)

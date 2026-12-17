@@ -368,7 +368,7 @@ func immune(u, kind: String) -> bool:
 
 func damage(u, amount: int, kind: String) -> void:
 	if u == null or not u.alive or amount <= 0: return
-	if immune(u, kind):
+	if u.shifting or immune(u, kind):     # 换阶段中（18 §6）：这次行动剩下的伤害都免疫
 		ev.append({"t": "immune", "uid": u.uid, "kind": kind})
 		return
 	if u.frozen > 0:
@@ -393,7 +393,15 @@ func damage(u, amount: int, kind: String) -> void:
 	u.hp -= a
 	if u.hp > u.max_hp: u.hp = u.max_hp
 	if u.side == "hero" and a > 0: s.bump("hero_dmg", a)
+	var gate: int = u.next_gate()
+	if gate > 0 and u.hp <= gate:
+		# 多阶段 Boss 的血量关卡（18 §6）：卡在关卡上，多出来的伤害作废；换阶段在这次行动结算完以后（Flow.resolve_phases）
+		u.hp = mini(gate, maxi(1, u.max_hp))
+		u.phase += 1
+		u.shifting = true
+		s.phase_queue.append(u.uid)
 	ev.append({"t": "damage", "uid": u.uid, "amount": amount, "absorbed": absorbed, "kind": kind, "hp": u.hp, "max_hp": u.max_hp, "shield": u.shield})
+	if u.shifting: ev.append({"t": "phase_gate", "uid": u.uid, "cell": u.pos, "phase": u.phase})
 	if u.hp <= 0: kill(u)
 
 func heal(u, amount: int) -> void:
@@ -845,7 +853,9 @@ func _crack(c: Vector2i) -> void:
 func _fall(u, from: Vector2i) -> void:
 	if not u.alive: return
 	ev.append({"t": "fall", "uid": u.uid, "cell": u.pos})
-	if u.elite or u.boss or u.side == "target":
+	var guard: bool = u.side == "hero" and prm("pit_guard") > 0     # 绳梯：我方掉坑和精英一样退回、受伤
+	if guard: relic_ev("r_rope_ladder", u.pos)
+	if u.elite or u.boss or u.side == "target" or guard:
 		var back: Vector2i = from if s.is_free(from) or from == u.pos else u.pos
 		if back != u.pos:
 			ev.append({"t": "push", "uid": u.uid, "from": u.pos, "to": back, "dir": back - u.pos})
@@ -1460,6 +1470,12 @@ func aura_phase() -> void:
 	for u in s.units:
 		if u.alive and not u.wet and unit_has_prop(u, "always_wet"):
 			u.wet = true; status_ev(u, "wet")
+	if prm("grass_regen") > 0:
+		# 树屋的钥匙：站在高草里的我方单位回血
+		for u in s.alive_units("hero"):
+			if s.g(u.pos) == "高草" and u.hp < u.max_hp:
+				relic_ev("r_treehouse_key", u.pos)
+				heal(u, prm("grass_regen"))
 	if prm("enemy_regen") > 0:
 		for u in s.alive_units("enemy"): heal(u, prm("enemy_regen"))     # 事件规则：敌人每轮回血（16 §2）
 	for a in s.units.duplicate():
@@ -1475,6 +1491,13 @@ func aura_phase() -> void:
 				if s.g(c) in au.get("on", []):
 					s.gtime[c] += int(au["stoke"]); fed = true
 			if fed: passive_ev(str(au.get("name", "光环")), a.uid, a.pos)
+		if au.has("grow"):
+			# 光合（向日葵，18 §3）：场上所有「从」地形变成「到」
+			var gw: Dictionary = au["grow"]
+			var gcells: Array = s.ground.keys().filter(func(c): return gw.has(s.g(c)))
+			gcells.sort()
+			for c in gcells: set_ground(c, str(gw[s.g(c)]), str(au.get("name", "光合")))
+			if gcells.size(): passive_ev(str(au.get("name", "光环")), a.uid, a.pos)
 		if not au.has("heal"): continue
 		var healed := false
 		for o in s.units:
@@ -1581,6 +1604,7 @@ func execute_intent(e) -> Array:
 				var dist := manhattan(t.pos, e.pos) - 1
 				if dist > 0: push(t, -d, dist)
 			else: _intent_push(e, sk, t, d)
+			_intent_root(sk, t)
 		"burst", "ground":
 			var cells := intent_cells(e)
 			ev.append({"t": "area", "cells": cells, "el": el, "center": e.pos, "skill": sk, "uid": e.uid})
@@ -1593,6 +1617,7 @@ func execute_intent(e) -> Array:
 			hit.sort_custom(func(a, b): return manhattan(a.pos, e.pos) > manhattan(b.pos, e.pos))
 			for t in hit:
 				if t.alive: _intent_push(e, sk, t, dominant(t.pos - e.pos))
+			for t in hit: _intent_root(sk, t)
 		"roll":
 			var path := intent_path(e)
 			var from: Vector2i = e.pos
@@ -1624,6 +1649,7 @@ func execute_intent(e) -> Array:
 			var t = s.unit_at(c)
 			_intent_hit(e, sk, c, el, true)
 			_intent_push(e, sk, t, dominant(e.intent["offset"]))
+			_intent_root(sk, t)
 			# 溅射（老妈子的倒油，17 §4）：落点四周的空地也放地形
 			var spl := str(Rules.FX.get(sk, {}).get("splash", ""))
 			if spl != "":
@@ -1644,6 +1670,17 @@ func _intent_push(e, sk: String, t, d: Vector2i) -> void:
 		relic_ev("r_pinwheel", t.pos)       # 纸风车：敌人的风攻推不动我方
 		return
 	push(t, dir, int(Rules.FX.get(sk, {}).get("push_dist", 1)) + (prm("wind_push_add") if EnemyAI.elem(sk) == "风" else 0))
+
+## 敌人攻击带定身（skill_fx 的 root，18 §4）：推、拉都结算完以后再上，免得被推动解除
+func _intent_root(sk: String, t) -> void:
+	var n := int(Rules.FX.get(sk, {}).get("root", 0))
+	if n <= 0 or t == null or not t.alive or t.side == "target": return
+	if t.side == "hero" and prm("root_guard") > 0:
+		relic_ev("r_shears", t.pos)      # 园艺剪：敌人的攻击不会让我方定身
+		return
+	if t.rooted < n:
+		t.rooted = n
+		status_ev(t, "rooted")
 
 ## 敌人攻击打中一格：伤害（类型 = 元素，没有元素 = 物理），再上元素；with_ground = 也对地面结算元素
 func _intent_hit(e, sk: String, c: Vector2i, el: String, with_ground: bool) -> void:

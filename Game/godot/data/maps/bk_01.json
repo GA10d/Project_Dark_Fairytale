@@ -1,0 +1,84 @@
+{
+ "schema": 2,
+ "id": "bk_01",
+ "room": "",
+ "room_type": "backyard",
+ "scene": "backyard",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "草长到膝盖",
+ "sub": "高草里的东西看得见你，你看不见它。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  ".\"\",.\",.",
+  ".,\"..\",.",
+  "...\"\"...",
+  ".,.#..,.",
+  "..,..\",.",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

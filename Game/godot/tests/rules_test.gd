@@ -1346,3 +1346,134 @@ func test_stove_relic_params() -> void:
 	for d in Rules.D4:
 		if s2.g(Vector2i(3, 3) + d) == "灶火": any = true
 	ok(not any, "stove_every 2：单数回合不点")
+
+# ---------------------------------------------------------------- 后院和最终 Boss（18）
+func test_backyard_enemies_from_config() -> void:
+	for kind in ["vine", "flytrap", "sunflower", "oak", "oak2", "oak3"]:
+		var nm := EnemyAI.skill_of(kind)
+		ok(nm != "" and EnemyAI.is_skill(nm), "%s 的普攻 %s 在技能配置和 skill_fx 里" % [kind, nm])
+		ok(HUD.UNIT_NAME.has(kind), "%s 应该有中文名" % kind)
+	ok(EnemyAI.elem("缠") == "草" and EnemyAI.elem("合拢") == "草" and EnemyAI.elem("横扫") == "", "缠、合拢是草攻，横扫没有元素")
+	ok(int(EnemyAI.DB["units"]["sunflower"].get("max", 0)) == 1, "向日葵是光环敌人：一场最多 1 只")
+
+func test_vine_pulls_and_roots() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 1))
+	var v := s.add_unit("vine", "enemy", Vector2i(3, 4))
+	intent_(v, "缠", Vector2i(0, -1))
+	var hp0 := h.hp
+	Rules.new(s).execute_intent(v)
+	ok(h.pos == Vector2i(3, 3), "缠：拉到面前，实际 %s" % h.pos)
+	ok(hp0 - h.hp == 1, "缠：1 点")
+	ok(h.rooted == 2, "缠：拉过来以后定身 2 轮（推拉不解除），实际 %d" % h.rooted)
+	Rules.new(s).scene_phase()
+	ok(h.rooted == 1 and Rules.new(s).reachable(h).is_empty(), "场景回合以后还定身 1 轮：我方回合不能移动")
+
+func test_flytrap_grows_grass() -> void:
+	var s := board()
+	var f := s.add_unit("flytrap", "enemy", Vector2i(3, 3))
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 2))
+	ground_(s, Vector2i(4, 3), "低草")
+	intent_(f, "合拢", Vector2i.ZERO)
+	var hp0 := h.hp
+	Rules.new(s).execute_intent(f)
+	ok(hp0 - h.hp == 2, "合拢：2 点")
+	ok(s.g(Vector2i(2, 3)) == "低草" and s.g(Vector2i(4, 3)) == "高草", "合拢：空地长低草，低草长成高草")
+
+func test_sunflower_aura_grows() -> void:
+	var s := board()
+	var sf := s.add_unit("sunflower", "enemy", Vector2i(1, 1))
+	ground_(s, Vector2i(4, 4), "低草")
+	ground_(s, Vector2i(5, 5), "火焰")
+	Rules.new(s).dot_phase()
+	ok(s.g(Vector2i(4, 4)) == "高草", "光合：低草长成高草")
+	ok(s.g(Vector2i(5, 5)) == "火焰", "别的地形不变")
+	sf.alive = false
+	ground_(s, Vector2i(2, 2), "低草")
+	Rules.new(s).dot_phase()
+	ok(s.g(Vector2i(2, 2)) == "低草", "向日葵死了就不再长")
+
+func test_thorny_affix() -> void:
+	var s := board()
+	var e := Flow.place_enemy(s, "crawler", Vector2i(1, 1), {"elite": true, "affix": "thorny"})
+	Rules.new(s).walk(e, [Vector2i(2, 1), Vector2i(3, 1)])
+	ok(s.g(Vector2i(1, 1)) == "荆棘", "带刺：走过留荆棘")
+
+func _oak_level() -> Dictionary:
+	return {"goal": "boss", "phases": {
+		"oak2": {"ground": {"坑洞": [[1, 1], [6, 6]]}, "spawn": [{"kind": "vine", "pos": [0, 0]}]},
+		"oak3": {"ground": {"低草": [[2, 6]]}}}}
+
+func test_oak_phase_gates() -> void:
+	var s := board()
+	s.phase = "player"
+	var h := s.add_unit("elec01", "hero", Vector2i(6, 6))     # 站在会塌的格子上：那一格不塌
+	var o := Flow.place_enemy(s, "oak", Vector2i(3, 3), {"boss": true, "hp": 2})
+	var flow := Flow.new(s, _oak_level())
+	ok(o.max_hp == 18 and o.gates == [12, 6], "老橡树 18 血，关卡 12 / 6，实际 %d %s" % [o.max_hp, str(o.gates)])
+	ok(o.move == 0 and o.clock == 3, "第一阶段不动，时钟 3")
+	var r := Rules.new(s)
+	r.damage(o, 10, "物理")
+	ok(o.hp == 12 and o.alive, "一下打 10：卡在 12，多出来的作废，实际 %d" % o.hp)
+	ok(o.shifting and s.phase_queue == [o.uid], "卡住以后等换阶段")
+	r.damage(o, 3, "物理")
+	ok(o.hp == 12, "换阶段之前免疫")
+	ok(r.ev.any(func(x): return x["t"] == "phase_gate"), "有卡关卡的事件")
+	var ev := flow.resolve_phases()
+	ok(o.kind == "oak2" and o.move == 1 and not o.shifting, "换成第二阶段：拔根，移动 1，实际 %s %d" % [o.kind, o.move])
+	ok(ev.any(func(x): return x["t"] == "phase" and x["to"] == "oak2"), "有换阶段的事件")
+	ok(s.g(Vector2i(1, 1)) == "坑洞" and s.g(Vector2i(6, 6)) == "", "地图写的格子塌成坑洞，有人站的格子不塌")
+	var vines := s.alive_units("enemy").filter(func(u): return u.kind == "vine")
+	ok(vines.size() == 1 and vines[0].pos == Vector2i(0, 0), "第二阶段来了一只藤蔓")
+	ok(not o.intent.is_empty() and not vines[0].intent.is_empty() or Rules.new(s).intent_cells(o).is_empty(), "我方回合里换的：原地重新宣告")
+	ok(o.clock == 3, "换阶段后时钟重新开始")
+	# 第二阶段：横扫把人掀开
+	var s2 := board()
+	var a := s2.add_unit("elec01", "hero", Vector2i(3, 2))
+	var o2 := s2.add_unit("oak2", "enemy", Vector2i(3, 3))
+	intent_(o2, "横扫", Vector2i.ZERO)
+	Rules.new(s2).execute_intent(o2)
+	ok(a.pos == Vector2i(3, 1), "横扫把人往外掀 1 格，实际 %s" % a.pos)
+	# 第三阶段：会燃烧，打到 0 才死
+	r.damage(o, 6, "物理")
+	ok(o.hp == 6 and o.kind == "oak2", "第二阶段也卡在 6")
+	flow.resolve_phases()
+	ok(o.kind == "oak3" and o.next_gate() == 0, "最后一个阶段没有关卡")
+	ok(s.g(Vector2i(2, 6)) == "低草", "第三阶段：落叶")
+	Rules.new(s).element_unit(o, "火")
+	ok(o.burn > 0, "第三阶段树干透了，会燃烧")
+	Rules.new(s).damage(o, 99, "物理")
+	ok(not o.alive and Flow.new(s, _oak_level()).result() == "win", "第三阶段打到 0：赢")
+
+func test_oak_roots_on_grass() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(2, 2))
+	var h2 := s.add_unit("water01", "hero", Vector2i(5, 5))
+	ground_(s, Vector2i(2, 2), "低草")
+	var o := Flow.place_enemy(s, "oak", Vector2i(3, 6), {"boss": true})
+	o.clock = 1
+	var res := EnemyAI.plan(s, o, {}, {}, {}, false)
+	ok(res["intent"].get("skill", "") == "扎根", "时钟到 1：宣告扎根，实际 %s" % str(res["intent"]))
+	o.intent = res["intent"]
+	var hp0 := h.hp
+	Rules.new(s).execute_intent(o)
+	ok(hp0 - h.hp == 1 and h.rooted == 2, "站在草上的被扎根：1 点、定身 2 轮")
+	ok(h2.rooted == 0, "不在草上的没事")
+	var hp1 := o.hp
+	Rules.new(s).damage(o, 2, "火")
+	Rules.new(s).element_unit(o, "火")
+	ok(hp1 - o.hp == 2 and o.burn == 0, "湿树皮：火伤害照吃，不叠燃烧")
+
+func test_phase_resolve_in_sim() -> void:
+	# BattleSim 在每次行动之后换阶段（和 main._check_end 同一个点）
+	var L := Levels.load_map("boss_treehouse")
+	L["goal"] = "boss"
+	L["enemies"] = [["oak", Vector2i(3, 1), {"boss": true, "hp": 2}]]
+	L["waves"] = {}
+	var bs := BattleSim.new(L, ["fire01", "water01", "elec01"])
+	bs.open()
+	var o = bs.s.units.filter(func(u): return u.boss)[0]
+	Rules.new(bs.s).damage(o, 7, "物理")
+	bs._check()
+	ok(o.kind == "oak2" and bs.s.phase_queue.is_empty(), "BattleSim._check 换阶段，实际 %s" % o.kind)
+	ok(bs.s.g(Vector2i(2, 2)) == "坑洞", "boss_treehouse 第二阶段地板塌了")

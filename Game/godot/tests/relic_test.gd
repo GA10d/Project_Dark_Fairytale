@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 69, "遗物池应为 69 件（MVP 51 + 15 的 10 件 + 17 的 8 件），实际 %d" % ids.size())
-	var want := {"common": 21, "rare": 19, "legendary": 7, "contract": 6, "resonance": 4, "exclusive": 8, "event": 4}
+	ok(ids.size() == 77, "遗物池应为 77 件（MVP 51 + 15 的 10 件 + 17 的 8 件 + 18 的 8 件），实际 %d" % ids.size())
+	var want := {"common": 25, "rare": 22, "legendary": 8, "contract": 6, "resonance": 4, "exclusive": 8, "event": 4}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -689,3 +689,65 @@ func test_kitchen_timer() -> void:
 		for c in s.ground.keys():
 			if s.g(c) == "灶火": lit += 1
 		ok(lit == pair[1], "厨房定时器 %s：两轮点 %d 次，实际 %d" % [pair[0], pair[1], lit])
+
+# ---------------------------------------------------------------- 后院（18 §9）
+func test_backyard_watering_can_and_fertilizer() -> void:
+	for pair in [[[], "", "低草"], [["r_watering_can"], "低草", "低草"], [["r_fertilizer"], "", "高草"]]:
+		var s := rb(pair[0])
+		var r := Rules.new(s)
+		r.element_ground(Vector2i(2, 2), "水")
+		r.element_ground(Vector2i(4, 4), "草")
+		ok(s.g(Vector2i(2, 2)) == pair[1] and s.g(Vector2i(4, 4)) == pair[2], "%s：水打空地「%s」、草打空地「%s」，实际「%s」「%s」" % [pair[0], pair[1], pair[2], s.g(Vector2i(2, 2)), s.g(Vector2i(4, 4))])
+
+func test_backyard_straw_hat() -> void:
+	for pair in [[[], false], [["r_straw_hat"], true]]:
+		var s := rb(pair[0])
+		var h := tough(s, "water01", "hero", Vector2i(3, 3))
+		s.ground[Vector2i(3, 3)] = "低草"
+		ok(Rules.new(s).hidden(h) == pair[1], "稻草帽 %s：低草上藏身 %s" % [pair[0], pair[1]])
+
+func test_backyard_shears() -> void:
+	for pair in [[[], 2], [["r_shears"], 0]]:
+		var s := rb(pair[0])
+		var h := tough(s, "water01", "hero", Vector2i(3, 1))
+		var v := s.add_unit("vine", "enemy", Vector2i(3, 4))
+		v.intent = {"skill": "缠", "dir": Vector2i(0, -1), "offset": Vector2i(0, -1)}
+		Rules.new(s).execute_intent(v)
+		ok(h.pos == Vector2i(3, 3) and h.rooted == pair[1], "园艺剪 %s：照样被拉过来，定身 %d，实际 %d" % [pair[0], pair[1], h.rooted])
+
+func test_backyard_rope_ladder() -> void:
+	for pair in [[[], false], [["r_rope_ladder"], true]]:
+		var s := rb(pair[0])
+		var h := tough(s, "water01", "hero", Vector2i(3, 3))
+		s.ground[Vector2i(4, 3)] = "坑洞"
+		Rules.new(s).push(h, Vector2i(1, 0), 1)
+		ok(h.alive == pair[1], "绳梯 %s：推进坑里还在场上 %s" % [pair[0], pair[1]])
+		if pair[1]: ok(h.pos == Vector2i(3, 3) and h.hp == 7, "绳梯：退回原处、受 3 点，实际 %s %d" % [h.pos, h.hp])
+
+func test_backyard_picnic_basket() -> void:
+	var s := rb(["r_picnic_basket"])
+	Relics.battle_start(s)
+	var n := s.ground.values().filter(func(g): return g == "高草").size()
+	ok(n == 4, "野餐篮：开局 4 格高草，实际 %d" % n)
+
+func test_backyard_cicada_shell() -> void:
+	for pair in [[[], 5], [["r_cicada_shell"], 7]]:
+		var s := rb(pair[0])
+		s.phase = "enemy"
+		var h := tough(s, "water01", "hero", Vector2i(6, 6))
+		h.hp = 5
+		var o := Flow.place_enemy(s, "oak", Vector2i(3, 3), {"boss": true})
+		Rules.new(s).damage(o, 8, "物理")
+		Flow.new(s, {"goal": "boss"}).resolve_phases()
+		ok(o.kind == "oak2" and h.hp == pair[1], "蝉蜕 %s：Boss 换阶段我方回到 %d 血，实际 %d" % [pair[0], pair[1], h.hp])
+
+func test_backyard_treehouse_key() -> void:
+	for pair in [[[], 5], [["r_treehouse_key"], 6]]:
+		var s := rb(pair[0])
+		var h := tough(s, "water01", "hero", Vector2i(3, 3))
+		h.hp = 5
+		var h2 := tough(s, "fire01", "hero", Vector2i(5, 5))
+		h2.hp = 5
+		s.ground[Vector2i(3, 3)] = "高草"
+		Rules.new(s).dot_phase()
+		ok(h.hp == pair[1] and h2.hp == 5, "树屋的钥匙 %s：高草里回到 %d，草外不回，实际 %d / %d" % [pair[0], pair[1], h.hp, h2.hp])

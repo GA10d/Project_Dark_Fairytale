@@ -733,7 +733,7 @@ func _end() -> void:
 	var v := _center_col()
 	var win := run.result == "clear"
 	var title := {"clear": "黎明", "be": "孩子醒了", "abandon": "回家"}.get(run.result, "结束")
-	var sub := {"clear": "四个房间都守住了。孩子一觉睡到了天亮", "be": "安稳度耗尽。梦碎了，但你们走过的路还在"}.get(run.result, "")
+	var sub := {"clear": "老橡树松开了树屋。孩子顺着绳梯爬下来，天亮了", "be": "安稳度耗尽。梦碎了，但你们走过的路还在"}.get(run.result, "")
 	v.add_child(_title(title, sub))
 	var p := UIKit.panel(0.9, Color(0.85, 0.7, 0.45, 0.5) if win else Color(0.8, 0.35, 0.4, 0.5))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
