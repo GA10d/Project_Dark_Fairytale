@@ -386,10 +386,16 @@ func atk_bonus(src, t, base: int) -> int:
 		b += prm("big_foe_dmg"); relic_ev("r_tin_soldier", t.pos)
 	if prm("seal_dmg") > 0 and t.rooted > 0:
 		b += prm("seal_dmg"); relic_ev("r_wax_seal", t.pos)     # 火漆印章：打定身的敌人 +1
+	b += src.dmg_up      # 恋人同时上场、请战"憋着一口气"（21）
 	return b
 
 func damage(u, amount: int, kind: String) -> void:
 	if u == null or not u.alive or amount <= 0: return
+	# 仇人（21）：记下这回合谁打过这个敌人
+	if not s.rivals.is_empty() and actor != null and actor.side == "hero" and s.phase == "player" and u.side == "enemy":
+		var who: Array = s.hit_turn.get(u.uid, [])
+		if not who.has(actor.kind): who.append(actor.kind)
+		s.hit_turn[u.uid] = who
 	if u.shifting or immune(u, kind):     # 换阶段中（18 §6）：这次行动剩下的伤害都免疫
 		ev.append({"t": "immune", "uid": u.uid, "kind": kind})
 		return
@@ -479,6 +485,8 @@ func kill(u) -> void:
 	u.alive = false; u.hp = 0
 	if u.side == "enemy":
 		s.bump("hand_kills" if s.phase == "player" else "env_kills")
+		if s.phase == "player" and actor != null and actor.side == "hero":
+			s.kills_by[actor.kind] = int(s.kills_by.get(actor.kind, 0)) + 1     # 经验：亲手击杀记在出手的怪物上（14 §5.5）
 		if u.burn > 0: s.bump("burning_kills")
 	elif u.side == "hero":
 		s.bump("hero_downs")
@@ -1098,7 +1106,7 @@ func targets(u, sk: Dictionary) -> Array:
 	var t: Dictionary = sk.get("target", {})
 	var mode: String = t.get("mode", "格子")
 	var fx := fx_of(sk)
-	if fx.has("target"): return _targeter(u, sk, str(fx["target"]))
+	if fx.has("target"): return _rival_filter(u, sk, _targeter(u, sk, str(fx["target"])))
 	match mode:
 		"自身", "全场":
 			out.append({"cell": u.pos, "dir": u.facing})
@@ -1120,7 +1128,16 @@ func targets(u, sk: Dictionary) -> Array:
 				if tp == "射击" and s.blocked(cell): continue
 				if tp == "射击" and impact(u, sk, cell) == u.pos: continue   # 贴脸就是障碍：打不出去
 				out.append({"cell": cell, "dir": dominant(cell - u.pos)})
-	return out
+	return _rival_filter(u, sk, out)
+
+## 仇人（21）：对方这回合已经打过的敌人，不能再瞄准它（点在它身上；射击按实际命中点算）
+func _rival_filter(u, sk: Dictionary, out: Array) -> Array:
+	if s.rivals.is_empty() or u == null or u.side != "hero" or s.hit_turn.is_empty(): return out
+	var banned := Bonds.banned_targets(s, u.kind)
+	if banned.is_empty(): return out
+	return out.filter(func(t):
+		var tu = s.unit_at(impact(u, sk, t["cell"]))
+		return tu == null or tu.side != "enemy" or not banned.has(tu.uid))
 
 ## 实际命中点：射击会被路上第一个单位或障碍挡住
 func impact(u, sk: Dictionary, cell: Vector2i) -> Vector2i:
@@ -1178,6 +1195,12 @@ func cast(u, sk: Dictionary, cell: Vector2i, dir: Vector2i, extra := {}) -> Arra
 	for op in fx_of(sk).get("effects", DEFAULT_EFFECTS):
 		run_op(u, sk, op, cell, dir, extra)
 	u.acted = true
+	# 请战"抢着上"（21）：第一次出手以后还能再出手一次（不能再走）
+	if u.extra_acts > 0 and u.alive:
+		u.extra_acts -= 1
+		u.acted = false
+		u.moved = true
+		passive_ev("抢着上", u.uid, u.pos)
 	# 发条：这次攻击引发了导电，本回合还能再走一次（最多 2 格），之后不能再行动
 	if conducted and u.alive and not u.clock_used and unit_has_passive(u, "clockwork"):
 		u.clock_used = true
@@ -2102,6 +2125,7 @@ func start_player_turn() -> Array:
 	s.turn_no += 1
 	s.heart = prm("heart_start") if s.turn_no == 1 else mini(prm("heart_cap"), s.heart + prm("heart_per_turn"))
 	s.heart_gain = 0
+	s.hit_turn = {}
 	ev.append({"t": "heart", "value": s.heart, "gain": 0})
 	for u in s.units:
 		u.moved = false; u.acted = false

@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "id": "ev_bond_duel",
+ "title": "地毯上的决斗",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "bond",
+  "rivals"
+ ],
+ "weight": 2,
+ "appear": [
+  {
+   "k": "bond_any",
+   "types": [
+    "rivals"
+   ]
+  }
+ ],
+ "ready": true,
+ "pair": "existing",
+ "pair_types": [
+  "rivals"
+ ],
+ "_doc": "羁绊事件（策划案 21 §3）：{a}{b}和 $a $b 是 Bonds.pair_for_event 定下的那一对",
+ "text": "{a}和{b}约在地毯正中间决斗，武器是两把塑料尺子。其他怪物围成一圈，有的在押饼干，有的在捂眼睛。",
+ "options": [
+  {
+   "id": "A",
+   "text": "让它们打个痛快",
+   "preview": "仇人关系解除；两只各得 1 道伤痕（本局最大血量 −1）",
+   "effects": [
+    {
+     "op": "bond_change",
+     "to": ""
+    },
+    {
+     "op": "scar",
+     "target": "$a",
+     "v": 1
+    },
+    {
+     "op": "scar",
+     "target": "$b",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "当裁判，顺便下注",
+   "preview": "+25 金（你押对了）；仇人关系不变",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让它们握手",
+   "preview": "−2 安稳度（劝了一整夜）；{a}和{b}从仇人变成了恋人",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -2
+    },
+    {
+     "op": "bond_change",
+     "to": "lovers"
+    }
+   ],
+   "requires": [
+    {
+     "k": "calm",
+     "v": 3
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "id": "ev_bond_lesson",
+ "title": "台灯下的夜校",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "bond",
+  "mentor"
+ ],
+ "weight": 2,
+ "appear": [
+  {
+   "k": "bondable",
+   "v": 2
+  }
+ ],
+ "ready": true,
+ "pair": "free",
+ "bond_type": "mentor",
+ "_doc": "羁绊事件（策划案 21 §3）：{a}{b}和 $a $b 是 Bonds.pair_for_event 定下的那一对",
+ "text": "台灯底下，{a}正一笔一画地教{b}怎么在墙上投出吓人的影子。{b}学得很认真，可投出来的影子还是像一只兔子。",
+ "options": [
+  {
+   "id": "A",
+   "text": "让它学完",
+   "preview": "{a}和{b}成为师徒（两只同时上场时，两只里谁亲手击杀，两只各 +2 经验）；{b}+3 经验；{a}下一场开局血量 −1（教到半夜）",
+   "effects": [
+    {
+     "op": "bond",
+     "type": "mentor"
+    },
+    {
+     "op": "xp",
+     "target": "$b",
+     "v": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_hp",
+       "target": "$a",
+       "v": -1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "关掉台灯",
+   "preview": "什么都没学成，大家早早睡了：+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让电属性的怪物当台灯",
+   "preview": "{a}和{b}成为师徒；{b}+5 经验；灯一直亮着，{a}不用熬夜",
+   "effects": [
+    {
+     "op": "bond",
+     "type": "mentor"
+    },
+    {
+     "op": "xp",
+     "target": "$b",
+     "v": 5
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "电"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

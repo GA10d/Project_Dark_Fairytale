@@ -1,0 +1,90 @@
+{
+ "schema": 1,
+ "id": "ev_bond_quarrel",
+ "title": "为了夜灯吵架",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "bond"
+ ],
+ "weight": 2,
+ "appear": [
+  {
+   "k": "bond_any",
+   "types": [
+    "lovers",
+    "mentor"
+   ]
+  },
+  {
+   "k": "room_index",
+   "v": 1
+  }
+ ],
+ "ready": true,
+ "pair": "existing",
+ "pair_types": [
+  "lovers",
+  "mentor"
+ ],
+ "_doc": "羁绊事件（策划案 21 §3）：{a}{b}和 $a $b 是 Bonds.pair_for_event 定下的那一对",
+ "text": "{a}和{b}吵架了，为的是谁的窝离夜灯更近。两只背对着背坐着，谁也不理谁，尾巴还时不时甩对方一下。",
+ "options": [
+  {
+   "id": "A",
+   "text": "陪它们折腾到半夜",
+   "preview": "−1 安稳度；它们和好了，羁绊不变",
+   "effects": [
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "由它们去",
+   "preview": "{a}和{b}变成仇人（两只同时上场时，同一回合里不能攻击对方已经打过的敌人）",
+   "effects": [
+    {
+     "op": "bond_change",
+     "to": "rivals"
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让它们各写一张道歉纸条",
+   "preview": "−15 金（买了新蜡笔）；羁绊不变，{a}、{b}各 +2 经验",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15
+    },
+    {
+     "op": "xp",
+     "target": "$a",
+     "v": 2
+    },
+    {
+     "op": "xp",
+     "target": "$b",
+     "v": 2
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "v": 15
+    }
+   ],
+   "blue": true
+  }
+ ]
+}
