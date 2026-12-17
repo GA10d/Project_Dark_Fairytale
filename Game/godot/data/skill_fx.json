@@ -98,6 +98,26 @@
   "孢子": {"icon": "seed", "intent": "cell"},
   "蘑菇圈": {"icon": "poison", "intent": "burst", "ground": "低草"},
   "喷孢子": {"icon": "gas", "intent": "burst", "ground": "毒雾"},
-  "爆孢": {"icon": "gas", "intent": "burst"}
+  "爆孢": {"icon": "gas", "intent": "burst"},
+  "飘雪": {"icon": "snowflake"},
+  "雪身": {"icon": "snowman"},
+  "冰锥": {"icon": "icicle"},
+  "抖雪": {"icon": "ice"},
+  "碎冰": {"icon": "shatter", "effects": [{"op": "shatter"}]},
+  "冰道": {"icon": "skate", "effects": [{"op": "place_ground", "ground": "冰面", "el": "霜", "cells": "area", "only_on": ["", "水洼", "雾", "泥"]}]},
+  "寒潮": {"icon": "wave"},
+  "冰封": {"icon": "ice"},
+  "雪崩": {"icon": "slide"},
+  "冰棱": {"icon": "spike"},
+  "滴蜡": {"icon": "drip"},
+  "蜡身": {"icon": "candle"},
+  "蜡墙": {"icon": "wall", "effects": [{"op": "place_ground", "ground": "蜡块", "el": "蜡", "cells": "area", "only_on": [""], "free_only": true}]},
+  "点芯": {"icon": "wick"},
+  "蜡封": {"icon": "wax", "effects": [{"op": "attack"}, {"op": "status", "rooted": 3}]},
+  "护蜡": {"icon": "shield", "target": "ally", "effects": [{"op": "shield", "n": 2, "rooted": 1}]},
+  "蜡河": {"icon": "flow"},
+  "长明": {"icon": "lantern"},
+  "凝固": {"icon": "stop"},
+  "加固": {"icon": "wall"}
  }
 }

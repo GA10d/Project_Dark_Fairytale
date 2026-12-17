@@ -1334,6 +1334,221 @@
    ]
   },
   {
+   "id": "r_ice_tray",
+   "name": "冰格",
+   "rarity": "exclusive",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "冻结"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "frost01"
+   },
+   "excludes": [],
+   "icon": "ice",
+   "text": "冻结多持续 1 轮。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "freeze_bonus",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_old_scarf",
+   "name": "旧围巾",
+   "rarity": "exclusive",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "雪身",
+    "火"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "frost01"
+   },
+   "excludes": [],
+   "icon": "sweater",
+   "text": "冰柜雪人不再怕火：火攻打它不再多 1 点。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "snow_scarf",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_ice_skates",
+   "name": "冰刀鞋",
+   "rarity": "exclusive",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "冰锥",
+    "推动"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "frost01"
+   },
+   "excludes": [],
+   "icon": "skate",
+   "text": "冰锥把单位推 2 格（原来 1 格）。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "冰锥",
+     "mod": "push_dist",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_ice_hammer",
+   "name": "冰锤",
+   "rarity": "exclusive",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "碎冰",
+    "冻结"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "frost01"
+   },
+   "excludes": [],
+   "icon": "shatter",
+   "text": "碎冰打冻结的目标再 +1（共 4 点）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "shatter_bonus",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_crayon",
+   "name": "蜡笔",
+   "rarity": "exclusive",
+   "element": [
+    "蜡"
+   ],
+   "keywords": [
+    "蜡墙"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "wax01"
+   },
+   "excludes": [],
+   "icon": "wall",
+   "text": "蜡墙变成 5 格宽（两头各多 1 格）。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "蜡墙",
+     "mod": "widen",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_wax_seal",
+   "name": "火漆印章",
+   "rarity": "exclusive",
+   "element": [
+    "蜡"
+   ],
+   "keywords": [
+    "定身"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "wax01"
+   },
+   "excludes": [],
+   "icon": "wax",
+   "text": "我方打定身的敌人，伤害 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "seal_dmg",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_birthday_candle",
+   "name": "生日蜡烛",
+   "rarity": "exclusive",
+   "element": [
+    "蜡"
+   ],
+   "keywords": [
+    "熔蜡",
+    "火焰"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "wax01"
+   },
+   "excludes": [],
+   "icon": "candle",
+   "text": "熔蜡点着后的火焰多烧 2 轮。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "wax_fire_dur",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "r_tear_bottle",
+   "name": "蜡泪瓶",
+   "rarity": "exclusive",
+   "element": [
+    "蜡"
+   ],
+   "keywords": [
+    "蜡块",
+    "定身"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "wax01"
+   },
+   "excludes": [],
+   "icon": "drip",
+   "text": "烛泪倒下时，全场熔蜡立刻凝成蜡块，相邻的敌人定身 2 轮。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "wax_tears",
+     "value": 1
+    }
+   ]
+  },
+  {
    "id": "r_old_watch",
    "name": "旧怀表",
    "rarity": "event",

@@ -18,6 +18,7 @@ var roster := {}          # kind -> 见 _new_member
 var last_team: Array = [] # 上一次在安全屋确认出发的队伍（第 ① 步的默认）
 var runs_done := 0        # 已结算的局数（"新"气泡用）
 var last_result := ""     # 上一局：win / lose（事件"它认出了你"读）
+var beaten := {}          # 打败过的 Boss：房子 -> [Boss id]（新怪物的解锁条件，策划案 20 §2）
 var path := SAVE_PATH
 
 # ---------------------------------------------------------------- 静态：技能池
@@ -117,7 +118,7 @@ func save() -> void:
 	f.store_string(JSON.stringify(to_dict(), " "))
 
 func to_dict() -> Dictionary:
-	return {"schema": SCHEMA, "roster": roster.duplicate(true), "last_team": last_team.duplicate(), "runs_done": runs_done, "last_result": last_result}
+	return {"schema": SCHEMA, "roster": roster.duplicate(true), "last_team": last_team.duplicate(), "runs_done": runs_done, "last_result": last_result, "beaten": beaten.duplicate(true)}
 
 func from_dict(d: Dictionary) -> void:
 	roster = {}
@@ -134,6 +135,10 @@ func from_dict(d: Dictionary) -> void:
 	last_team = Array(d.get("last_team", [])).filter(func(k): return roster.has(k))
 	runs_done = int(d.get("runs_done", 0))
 	last_result = str(d.get("last_result", ""))
+	beaten = {}
+	var bt: Dictionary = d.get("beaten", {})
+	for h in bt: beaten[str(h)] = Array(bt[h]).map(func(x): return str(x))
+	check_unlocks()
 
 ## JSON 读回来的数字是浮点、数组是无类型的；顺手清掉数据里已经不存在的技能
 func _normalize(kind: String, m: Dictionary) -> void:
@@ -178,6 +183,49 @@ func _new_member(kind: String, joined: int, starter: bool) -> Dictionary:
 func add_member(kind: String, joined: int, starter := false) -> void:
 	if roster.has(kind) or pool(kind).is_empty(): return
 	roster[kind] = _new_member(kind, joined, starter)
+
+# ---------------------------------------------------------------- 新怪物入住（策划案 20 §2，D12）
+## 解锁条件 {house, bosses}；初始怪物返回 {}
+static func unlock_of(kind: String) -> Dictionary:
+	return DB.get("units", {}).get(kind, {}).get("unlock", {})
+
+static func display_name(kind: String) -> String:
+	return str(DB.get("names", {}).get(kind, kind))
+
+## 还没入住的怪物的条件，给画墙的空画框用："打败厨房的 1 个 Boss"
+static func unlock_text(kind: String) -> String:
+	var u := unlock_of(kind)
+	if u.is_empty(): return ""
+	var house: String = str(Expedition.ROOMS.get(str(u["house"]), {}).get("name", u["house"]))
+	var n := int(u.get("bosses", 1))
+	return "打败%s的 Boss" % house if n <= 1 else "打败%s的 %d 个不同的 Boss" % [house, n]
+
+## 所有可解锁的怪物（数据顺序）
+static func locked_pool() -> Array:
+	var out := []
+	for k in DB.get("units", {}):
+		if not unlock_of(k).is_empty(): out.append(k)
+	return out
+
+## 记下一次打败 Boss，返回因此入住的新怪物
+func beat_boss(house: String, boss_id: String) -> Array:
+	if house == "": return []
+	var arr: Array = beaten.get(house, [])
+	var id := boss_id if boss_id != "" else "?"
+	if not arr.has(id): arr.append(id)
+	beaten[house] = arr
+	return check_unlocks()
+
+## 条件满足、还没入住的怪物入住（joined_run = 已结算的局数）
+func check_unlocks() -> Array:
+	var out := []
+	for k in locked_pool():
+		if roster.has(k): continue
+		var u := unlock_of(k)
+		if beaten.get(str(u["house"]), []).size() >= int(u.get("bosses", 1)):
+			add_member(k, runs_done, false)
+			out.append(k)
+	return out
 
 ## 名册里的怪物，按数据里的顺序（初始怪物在前）
 func kinds() -> Array:

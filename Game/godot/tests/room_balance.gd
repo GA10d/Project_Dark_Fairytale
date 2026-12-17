@@ -4,9 +4,10 @@ extends Node
 ##
 ## 运行：Godot --headless --path Game/godot res://tests/room_balance.tscn -- [每组局数=3] [房子=nursery,bathroom] [层=1,2] [输出路径|-] [legacy|bosses]
 ## bosses = 只打 Boss 卡（房子的整个 Boss 池）
+## 第 6 个参数：阵容池（逗号分隔，默认四只初始怪物），例如 frost01,wax01,fire01,water01 看新怪物（策划案 20）
 ## 默认输出：文本/PM案/平衡报告_房间.md。legacy = 用旧的自动玩家打分（对比用）。
 
-const HEROES := ["fire01", "poison01", "water01", "elec01"]
+var HEROES: Array = ["fire01", "poison01", "water01", "elec01"]
 var only_boss := false
 
 func _ready() -> void:
@@ -16,7 +17,8 @@ func _ready() -> void:
 	var tiers: Array = Array(args[2].split(",")).map(func(x): return int(x)) if args.size() > 2 else [1, 2]
 	var out_path: String = args[3] if args.size() > 3 and args[3] != "-" else ProjectSettings.globalize_path("res://").path_join("../../文本/PM案/平衡报告_房间.md")
 	Bot.legacy = args.size() > 4 and args[4] == "legacy"
-	only_boss = args.size() > 4 and args[4] == "bosses"     # 只打 Boss 卡（每个房子的整个 Boss 池，19 §5）
+	only_boss = args.size() > 4 and args[4] == "bosses"
+	if args.size() > 5: HEROES = Array(args[5].split(","))     # 只打 Boss 卡（每个房子的整个 Boss 池，19 §5）
 	var t0 := Time.get_ticks_msec()
 	var lines := ["# 房间平衡报告（自动生成）", "",
 		"> `tests/room_balance.gd`，%s。按一局里真实生成的任务卡打（房间敌人池、精英、目标、Boss）。每组 %d 局，阵容轮换，自动玩家%s。不要手改，重跑覆盖。" % [Time.get_datetime_string_from_system(false, true), n, "（旧打分）" if Bot.legacy else "（只看一步 + 躲攻击）"],
@@ -83,7 +85,7 @@ func _run(house: String, tier: int, sd: int) -> RunState:
 func _play(card: Dictionary, run: RunState, n: int) -> Dictionary:
 	var st := {"win": 0, "downs": 0, "turns": 0}
 	for i in n:
-		var party: Array = HEROES.slice(i % 4, i % 4 + 3)
+		var party: Array = HEROES.slice(i % HEROES.size(), i % HEROES.size() + 3)
 		if party.size() < 3: party += HEROES.slice(0, 3 - party.size())
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([card["map"], card["goal"]["type"], i])

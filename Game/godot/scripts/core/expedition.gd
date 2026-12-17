@@ -892,6 +892,8 @@ static func battle_done(run: RunState, outcome: Dictionary) -> Dictionary:
 		advance(run)
 		return rep
 	run.stats["wins"] += 1
+	if card.get("boss", false):
+		run.beaten.append({"house": str(run.room().get("type", "")), "boss": str(card.get("boss_id", "")), "noted": false})
 	var g := int(card.get("base_gold", 0))
 	if g > 0:
 		add_gold(run, g)

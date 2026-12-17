@@ -3,6 +3,7 @@
 """
 from kit import *
 from kit import _f
+import math
 
 SCENES = {}
 
@@ -29,6 +30,10 @@ def party(sc, x, y, s=0.6, who=("moth", "hag", "ghost", "rabbit"), gap=110):
 			sc.add(ghost_child(px, py, s))
 		elif w == "rabbit":
 			sc.add(rabbit(px, py, s, True))
+		elif w == "snowman":
+			sc.add(snowman(px, py, s * 0.9))
+		elif w == "candle":
+			sc.add(candle_girl(px, py, s))
 
 
 # ===================================================================== 通用
@@ -1092,4 +1097,77 @@ def ev_wet_doll(sc=None):
 	drops(sc, 508, FLOOR + 20, FLOOR + 90, 3, "#cfe0ff")
 	sc.fore('<circle cx="468" cy="%d" r="6" fill="#e0d0b0"/><path d="M486 %d l12 12 M498 %d l-12 12" stroke="#e0d0b0" stroke-width="3"/>' % (FLOOR + 100 - 99, FLOOR + 100 - 105, FLOOR + 100 - 105))
 	party(sc, 130, FLOOR + 190, 0.5, ("moth", "rabbit"), 600)
+	return sc
+
+
+# ===================================================================== 策划案 20：新怪物
+@scene
+def ev_freezer_light(sc=None):
+	sc = Scene("kitchen", 201, light=(480, 300), light_r=420, light_col="#dff2ff")
+	sc.p["top"] = "#0a0e16"
+	sc.add_far(fridge(480, FLOOR + 10, 1.25, open_=True, light="#e8f6ff"))
+	sc.beam([(400, FLOOR - 40), (560, FLOOR - 40), (720, FLOOR + 200), (240, FLOOR + 200)], 0.22, "#e6f6ff")
+	# 冰柜最上层：鼓起来的塑料袋里一团雪人的轮廓
+	sc.add(snowman(480, FLOOR - 160, 0.55))
+	sc.fore('<path d="M410 %d q70 -150 140 0z" fill="#e6f6ff" opacity="0.18"/>' % (FLOOR - 160))
+	sc.glow(470, FLOOR - 255, 10, "#8fd8ff", 0.9)
+	sc.glow(492, FLOOR - 255, 10, "#8fd8ff", 0.9)
+	for i in range(30):
+		x, y = sc.rng.uniform(300, 660), sc.rng.uniform(FLOOR - 320, FLOOR + 120)
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#ffffff" opacity="0.6"/>' % (_f(x), _f(y), _f(sc.rng.uniform(1.5, 3.5))))
+	party(sc, 120, FLOOR + 190, 0.48, ("moth", "hag"), 110)
+	return sc
+
+
+@scene
+def ev_frosted_window(sc=None):
+	sc = Scene("any", 202, light=(480, 260), light_r=460, light_col="#d8ecff")
+	sc.wall(window(330, 60, 300, 330, moon=True, sky="#1d2e4a", glow="#d8ecff"))
+	# 霜花：从窗角往里长的枝杈
+	for cx, cy, a0 in ((340, 70, 20), (620, 70, 110), (340, 380, -60), (620, 380, 200)):
+		for k in range(7):
+			a = math.radians(a0 + k * 12 + sc.rng.uniform(-6, 6))
+			L = sc.rng.uniform(60, 140)
+			x2, y2 = cx + math.cos(a) * L, cy + math.sin(a) * L
+			sc.fore('<path d="M%s %s L%s %s" stroke="#eaf6ff" stroke-width="2" opacity="0.7"/>' % (_f(cx), _f(cy), _f(x2), _f(y2)))
+			for j in range(3):
+				t = (j + 1) / 4
+				px, py = cx + (x2 - cx) * t, cy + (y2 - cy) * t
+				sc.fore('<path d="M%s %s l%s %s" stroke="#eaf6ff" stroke-width="1.4" opacity="0.6"/>' % (_f(px), _f(py), _f(math.cos(a + 0.7) * 16), _f(math.sin(a + 0.7) * 16)))
+	# 玻璃上画了一个雪人
+	sc.fore('<g fill="none" stroke="#ffffff" stroke-width="3" opacity="0.75"><circle cx="480" cy="290" r="34"/><circle cx="480" cy="236" r="22"/><path d="M466 212h28l-4 -16h-20z"/></g>')
+	sc.add(bed(140, FLOOR + 40, 0.8))
+	party(sc, 600, FLOOR + 190, 0.48, ("ghost", "rabbit"), 120)
+	return sc
+
+
+@scene
+def ev_half_candle(sc=None):
+	sc = Scene("attic", 203, light=(480, 360), light_r=360, light_col="#ffe2a0")
+	sc.add_far(rafters(203))
+	# 打开的纸箱，里面站着烛泪
+	sc.add(path("M300 %d h360 v-150 h-360z" % (FLOOR + 120)))
+	sc.add(path("M300 %d l-70 -60 h90 l40 60z" % (FLOOR - 30)) + path("M660 %d l70 -50 h-90 l-40 50z" % (FLOOR - 30)))
+	sc.add(candle_girl(480, FLOOR - 30, 0.9))
+	sc.fore('<path d="M400 %d q80 30 160 0" stroke="#f6e2b0" stroke-width="5" fill="none" opacity="0.5"/>' % (FLOOR - 32))
+	sc.glow(470, FLOOR - 185, 8, "#ffb35a", 0.9)
+	sc.glow(490, FLOOR - 185, 8, "#ffb35a", 0.9)
+	sc.glow(480, FLOOR - 120, 160, "#ffe2a0", 0.35)
+	party(sc, 760, FLOOR + 200, 0.46, ("moth", "ghost"), 110)
+	return sc
+
+
+@scene
+def ev_candle_night(sc=None):
+	sc = Scene("any", 204, light=(480, 420), light_r=320, light_col="#ffd27a")
+	sc.p["top"] = "#07060b"; sc.p["bot"] = "#14111c"
+	sc.add_far(wardrobe(170, FLOOR + 10, 0.9))
+	for i, x in enumerate((360, 430, 500, 570)):
+		sc.add(candle(x, FLOOR + 80 - (i % 2) * 10, 1.1))
+		sc.fore(flame(x, FLOOR + 80 - (i % 2) * 10 - 78, 0.9, "#ffcf6a"))
+	for i in range(14):
+		x = sc.rng.uniform(330, 600)
+		sc.fore('<ellipse cx="%s" cy="%s" rx="%s" ry="4" fill="#f4e4c0" opacity="0.5"/>' % (_f(x), _f(FLOOR + 84 + sc.rng.uniform(0, 30)), _f(sc.rng.uniform(6, 16))))
+	sc.glow(465, FLOOR - 10, 230, "#ffb050", 0.85)
+	party(sc, 680, FLOOR + 180, 0.5, ("candle", "rabbit"), 120)
 	return sc

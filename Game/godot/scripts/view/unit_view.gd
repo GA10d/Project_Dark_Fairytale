@@ -4,6 +4,7 @@ extends Node3D
 
 const ELEM_COL := {
 	"fire01": Color(1.0, 0.45, 0.12), "poison01": Color(0.6, 0.9, 0.2), "water01": Color(0.3, 0.7, 1.0), "elec01": Color(1.0, 0.92, 0.35),
+	"frost01": Color(0.62, 0.88, 1.0), "wax01": Color(1.0, 0.78, 0.5),
 	"crawler": Color(0.9, 0.2, 0.15), "spitter": Color(0.55, 0.95, 0.5), "roller": Color(0.85, 0.6, 0.25), "lamplighter": Color(1.0, 0.55, 0.15),
 	"globe": Color(0.75, 0.9, 1.0), "cocoon": Color(0.85, 0.82, 0.76),
 	"puffball": Color(0.85, 0.95, 0.55), "windup": Color(0.95, 0.75, 0.35), "moldbear": Color(0.55, 0.8, 0.35),
@@ -13,7 +14,7 @@ const ELEM_COL := {
 	"vine": Color(0.5, 0.85, 0.3), "flytrap": Color(0.62, 0.9, 0.32), "sunflower": Color(0.8, 0.9, 0.3),
 	"oak": Color(0.62, 0.7, 0.22), "oak2": Color(0.7, 0.66, 0.2), "oak3": Color(0.86, 0.6, 0.18),
 }
-const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85, "cocoon": 0.95,
+const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "frost01": 1.2, "wax01": 1.18, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85, "cocoon": 0.95,
 	"puffball": 0.95, "windup": 1.05, "moldbear": 0.9, "bubbler": 1.0, "sparker": 0.5, "soapbug": 0.6, "bedbeast": 0.6, "drainer": 0.75,
 	"oilcan": 0.6, "kettle": 0.55, "bellows": 0.68, "cook": 1.45,
 	"vine": 0.62, "flytrap": 0.78, "sunflower": 1.15, "oak": 2.0, "oak2": 2.05, "oak3": 2.05,
@@ -58,7 +59,7 @@ func setup(u, camera: Camera3D) -> void:
 	rank = "boss" if u.boss else ("flee" if u.flee else ("elite" if u.elite else ""))
 	affix = u.affix; clock = u.clock
 	if rank != "": model.scale = Vector3.ONE * (1.4 if rank == "boss" else 1.12)
-	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Seeds", "Stem", "Core", "Orbit", "Spark", "EyeL", "EyeR", "Hat", "Spout", "Drip", "Steam", "Lid", "Nozzle", "Apron", "Ladle", "Pot", "Whip", "JawU", "JawL", "Petals", "LeafL", "LeafR", "Crown", "Root_1", "Root_2", "Leg_1","Leg_2","Leg_3","Leg_4","Leg_5","Leg_6","Leg_7","Leg_8"]:
+	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Seeds", "Stem", "Core", "Orbit", "Spark", "EyeL", "EyeR", "Hat", "Spout", "Drip", "Steam", "Lid", "Nozzle", "Apron", "Ladle", "Pot", "Whip", "JawU", "JawL", "Petals", "LeafL", "LeafR", "Crown", "Root_1", "Root_2", "Scarf", "Wick", "Leg_1","Leg_2","Leg_3","Leg_4","Leg_5","Leg_6","Leg_7","Leg_8"]:
 		var n := Models.part(model, p)
 		if n: rest[p] = n.transform
 	flash_mat = StandardMaterial3D.new()
@@ -156,6 +157,18 @@ func _process(delta: float) -> void:
 			_sway("EarL", Vector3(0, 0, sin(t * 5.0) * 0.08))
 			_sway("EarR", Vector3(0, 0, -sin(t * 4.3) * 0.08))
 			_breathe(b, 0.02)
+		"frost01":
+			# 冰柜雪人：桶帽歪一歪，围巾尾巴晃，树枝手抖
+			_breathe(b, 0.012)
+			_sway("Hat", Vector3(sin(t * 1.3) * 0.06, 0, sin(t * 0.9) * 0.08))
+			_sway("Scarf", Vector3(sin(t * 1.7) * 0.05, 0, 0))
+			_sway("ArmL", Vector3(0, 0, sin(t * 2.3) * 0.05))
+			_sway("ArmR", Vector3(0, 0, -sin(t * 2.1) * 0.05))
+		"wax01":
+			# 烛泪：慢慢地呼吸，头微微低下又抬起，烛芯颤
+			_breathe(b, 0.018)
+			_sway("Head", Vector3(0.05 + sin(t * 0.8) * 0.05, sin(t * 0.5) * 0.08, 0))
+			_sway("Wick", Vector3(sin(t * 4.0) * 0.12, 0, sin(t * 3.1) * 0.1))
 		"crawler":
 			for i in 6:
 				_sway("Leg_%d" % (i + 1), Vector3(0, sin(t * 6.0 + i * 1.7) * 0.15, 0))
@@ -316,7 +329,7 @@ func walk(points: Array, step_time := 0.17) -> void:
 					for leg in (8 if kind=="spitter" else 6):
 						var gait := stride * (-1. if leg%2==0 else 1.)
 						_sway("Leg_%d"%(leg+1),Vector3(0,gait*.21,gait*.14))
-				"fire01","lamplighter","elec01","windup","moldbear","oilcan","kettle":
+				"fire01","lamplighter","elec01","windup","moldbear","oilcan","kettle","frost01","wax01":
 					_sway("LegL",Vector3(stride*.41,0.,0.))
 					_sway("LegR",Vector3(-stride*.41,0.,0.))
 					_sway("Cloak",Vector3(step*.13,stride*.09,0.))

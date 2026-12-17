@@ -40,7 +40,7 @@ func _ready() -> void:
 		var sd := seed0 + gi
 		rng.seed = sd
 		var li := gi % Levels.LIST.size()
-		var team := HEROES.duplicate()
+		var team := (HEROES + Profile.locked_pool()) if skill_mode else HEROES.duplicate()   # skills 模式带上要解锁的新怪物（策划案 20）
 		_shuffle(team)
 		team = team.slice(0, 3)
 		var rel := []
@@ -62,7 +62,7 @@ func _ready() -> void:
 	if relic_mode: print("  遗物覆盖：%d / %d 件被带过" % [relic_use.size(), Relics.all_ids().size()])
 	if skill_mode:
 		var total := 0
-		for k in HEROES: total += Profile.slot_ids(k).size()
+		for k in HEROES + Profile.locked_pool(): total += Profile.slot_ids(k).size()
 		print("  技能覆盖：%d / %d 个占槽技能被带过" % [skill_use.size(), total])
 	print("  事件指纹：", ev_hash.finish().hex_encode())
 	print("FUZZ_RESULT ", "FAIL %d" % fails if fails > 0 else "PASS")
