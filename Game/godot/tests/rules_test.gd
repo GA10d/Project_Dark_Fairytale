@@ -2592,3 +2592,113 @@ func test_doll01_stuff_tinder_mend_link_puppet() -> void:
 	Rules.new(s2).execute_intent(a)
 	ok(b.hp < 9, "傀儡：攻击打在另一个敌人身上")
 	Rules._rule_cache.clear()
+
+# ---------------------------------------------------------------- 25 阁楼和主卧
+func test_attic_master_foes_from_config() -> void:
+	for kind in ["fan", "lights", "radio", "perfume", "sheep", "slipper", "sleeper", "mirror", "mirror2", "hatstand"]:
+		ok(EnemyAI.skill_of(kind) != "", "%s 从技能配置里找到普攻" % kind)
+		ok(HUD.UNIT_NAME.get(kind, "") != "", "%s 有显示名" % kind)
+
+func test_fan_blows_two() -> void:
+	var s := board()
+	var f := s.add_unit("fan", "enemy", Vector2i(3, 6))
+	var h := s.add_unit("fire01", "hero", Vector2i(3, 4))
+	intent_(f, "吹风", Vector2i(0, -1))
+	var hp0 := h.hp
+	Rules.new(s).execute_intent(f)
+	ok(h.pos == Vector2i(3, 2) and h.hp == hp0 - 1, "吹风：风攻 1 点，顺风推 2 格（%s）" % h.pos)
+
+func test_lights_hook_conducts() -> void:
+	var s := board()
+	var l := s.add_unit("lights", "enemy", Vector2i(3, 6))
+	var h := s.add_unit("fire01", "hero", Vector2i(3, 3))
+	h.wet = true
+	intent_(l, "缠电", Vector2i(0, -1))
+	var hp0 := h.hp
+	Rules.new(s).execute_intent(l)
+	ok(h.pos == Vector2i(3, 5), "缠电：拽到面前（%s）" % h.pos)
+	ok(hp0 - h.hp == 2, "缠电：电攻打潮湿的 ×2（%d）" % (hp0 - h.hp))
+
+func test_radio_static_and_cloud() -> void:
+	var s := board()
+	var r := s.add_unit("radio", "enemy", Vector2i(3, 3))
+	var h := s.add_unit("fire01", "hero", Vector2i(3, 4))
+	intent_(r, "杂音", Vector2i.ZERO)
+	ok(Rules.new(s).intent_cells(r).size() == 4, "杂音打相邻 4 格")
+	var hp0 := h.hp
+	Rules.new(s).execute_intent(r)
+	ok(hp0 - h.hp == 1, "杂音：电攻 1 点")
+	Rules.new(s).damage(r, 9, "物理")
+	ok(s.g(Vector2i(3, 3)) == "乌云", "收音机倒下留乌云")
+
+func test_perfume_sheep_slipper() -> void:
+	var s := board()
+	var p := s.add_unit("perfume", "enemy", Vector2i(3, 5))
+	intent_(p, "喷香", Vector2i(0, -1), Vector2i(0, -2))
+	Rules.new(s).execute_intent(p)
+	ok(s.g(Vector2i(3, 3)) == "毒雾", "喷香：落点变毒雾")
+	var s2 := board()
+	var sh := s2.add_unit("sheep", "enemy", Vector2i(3, 6))
+	var h := s2.add_unit("water01", "hero", Vector2i(3, 3))
+	intent_(sh, "催眠", Vector2i(0, -1))
+	Rules.new(s2).execute_intent(sh)
+	ok(h.rooted >= 1, "催眠：定身 1 回合")
+	ok(not Rules.new(s2).unit_rule(sh).get("kindling", {}).is_empty(), "羊毛一点就着（草身）")
+	var s3 := board()
+	ok(s3.add_unit("slipper", "enemy", Vector2i(1, 1)).move == 4, "拖鞋跑得快（移动 4）")
+
+func test_sleeper_snore_clock() -> void:
+	var s := board()
+	var b := Flow.place_enemy(s, "sleeper", Vector2i(3, 3), {"boss": true})
+	s.add_unit("fire01", "hero", Vector2i(3, 6))
+	b.clock = 1
+	b.intent = EnemyAI.plan(s, b, {}, {}, {}, false)["intent"]
+	ok(str(b.intent.get("skill", "")) == "打鼾", "时钟到 1 宣告打鼾")
+	Rules.new(s).execute_intent(b)
+	ok(s.g(Vector2i(3, 1)) == "雾" and s.g(Vector2i(1, 3)) == "雾", "打鼾：距离 2 的一圈变雾")
+
+func test_mirror_twins_revive() -> void:
+	var s := board()
+	var a := Flow.place_enemy(s, "mirror", Vector2i(1, 2), {"boss": true})
+	s.add_unit("fire01", "hero", Vector2i(0, 7))
+	var b := Flow.place_enemy(s, "mirror2", Vector2i(6, 2), {"boss": true})
+	var fl := Flow.new(s, {"goal": "boss"})
+	Rules.new(s).damage(a, 99, "物理")
+	ok(not a.alive and fl.result() == "", "一面镜子碎了：还没赢")
+	fl.boss_round()
+	ok(a.alive, "轮末被另一面照回来")
+	Rules.new(s).damage(a, 99, "物理")
+	Rules.new(s).damage(b, 99, "物理")
+	ok(fl.result() == "win", "同一轮两面都碎：赢")
+
+func test_hatstand_immune_in_fog() -> void:
+	var s := board()
+	ground_(s, Vector2i(3, 3), "雾")
+	var m := Flow.place_enemy(s, "hatstand", Vector2i(3, 3), {"boss": true})
+	var hp0 := m.hp
+	Rules.new(s).damage(m, 2, "物理")
+	ok(m.hp == hp0, "站在雾里：打不动")
+	s.ground.erase(Vector2i(3, 3))
+	Rules.new(s).damage(m, 2, "物理")
+	ok(m.hp == hp0 - 2, "雾没了：打得动")
+	ok(EnemyAI.weights("hatstand").has("stand_on"), "衣帽架挂了 fog_lover")
+
+func test_new_affixes() -> void:
+	var s := board()
+	var e := Flow.place_enemy(s, "crawler", Vector2i(2, 2), {"elite": true, "affix": "dusty"})
+	Rules.new(s).damage(e, 99, "物理")
+	ok(s.g(Vector2i(2, 2)) == "雾", "积灰：倒下扬起雾")
+	var e2 := Flow.place_enemy(s, "crawler", Vector2i(5, 5), {"elite": true, "affix": "perfumed"})
+	Rules.new(s).damage(e2, 99, "物理")
+	ok(s.g(Vector2i(5, 5)) == "毒雾", "香喷喷：倒下变毒雾")
+
+func test_attic_master_rooms() -> void:
+	for t in ["attic", "master"]:
+		var rd: Dictionary = Expedition.ROOMS[t]
+		ok(rd.get("mvp", false), "%s 开放" % t)
+		ok(rd["enemies"].size() == 7, "%s 7 种敌人" % t)
+		ok(rd["bosses"].size() == 3 and rd["bosses"].any(func(b): return b["type"] == "mechanic"), "%s 3 个 Boss，含机制怪" % t)
+		ok(rd["elite_affixes"].size() >= 2, "%s 至少 2 个词缀" % t)
+		var maps := Expedition.TEMPLATES.keys().filter(func(id): return Expedition.TEMPLATES[id]["room_type"] == t and Expedition.TEMPLATES[id].get("kind", "battle") == "battle")
+		ok(maps.size() >= 8, "%s 至少 8 张专属地图（%d）" % [t, maps.size()])
+		for b in rd["bosses"]: ok(Expedition.TEMPLATES.has(b["map"]), "%s 的 Boss 图 %s 存在" % [t, b["map"]])
