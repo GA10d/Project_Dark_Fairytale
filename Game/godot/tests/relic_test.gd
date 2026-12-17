@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 95, "遗物池应为 95 件（MVP 51 + 15 的 10 件 + 17 的 8 件 + 18 的 8 件 + 通用属性 10 件 + 20 的专属 8 件），实际 %d" % ids.size())
-	var want := {"common": 29, "rare": 26, "legendary": 10, "contract": 6, "resonance": 4, "exclusive": 16, "event": 4}
+	ok(ids.size() == 103, "遗物池应为 103 件（MVP 51 + 15 的 10 件 + 17 的 8 件 + 18 的 8 件 + 通用属性 10 件 + 20 的专属 16 件），实际 %d" % ids.size())
+	var want := {"common": 29, "rare": 26, "legendary": 10, "contract": 6, "resonance": 4, "exclusive": 24, "event": 4}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -876,6 +876,55 @@ func test_frost01_relics() -> void:
 	ok(e4.hp == 10 - 4 and has_ev(ev, "relic", "id", "r_ice_hammer"), "冰锤：碎冰 4 点，实际 %d" % (10 - e4.hp))
 	ok(not Relics.eligible("r_ice_tray", [], ["fire01", "poison01", "water01"]), "专属：没带冰柜雪人不出现")
 	ok(Relics.eligible("r_ice_tray", [], ["fire01", "frost01", "water01"]), "专属：带了就出现")
+
+func test_grass01_relics() -> void:
+	var s := rb(["r_rose_thorn"])
+	var g := s.add_unit("grass01", "hero", Vector2i(1, 1))
+	Rules.new(s).cast(g, sk("grass01", "荆棘丛"), Vector2i(4, 3), Vector2i.ZERO)
+	ok(s.g(Vector2i(5, 4)) == "低草" and s.g(Vector2i(3, 2)) == "低草", "玫瑰刺：荆棘丛 3×3")
+	var s2 := rb(["r_shower_head"])
+	var g2 := s2.add_unit("grass01", "hero", Vector2i(0, 0))
+	g2.loadout = ["n_grass01_photo"]; Rules._rule_cache.clear()
+	var w := tough(s2, "water01", "hero", Vector2i(4, 4))
+	w.hp = 5; s2.ground[Vector2i(4, 4)] = "低草"
+	var ev := Rules.new(s2).dot_phase()
+	ok(w.hp == 7 and has_ev(ev, "relic", "id", "r_shower_head"), "花洒：光合回 2 血，实际 %d" % w.hp)
+	var s3 := rb(["r_morning_glory"])
+	var g3 := s3.add_unit("grass01", "hero", Vector2i(1, 3))
+	var e := tough(s3, "crawler", "enemy", Vector2i(3, 3))
+	s3.ground[Vector2i(3, 3)] = "低草"
+	Rules.new(s3).cast(g3, sk("grass01", "缠根"), e.pos, Vector2i.ZERO)
+	ok(e.rooted == 3, "牵牛花：缠根定身 3 轮，实际 %d" % e.rooted)
+	var s4 := rb(["r_seed_bag"])
+	var g4 := s4.add_unit("grass01", "hero", Vector2i(3, 3))
+	Relics.battle_start(s4)
+	ok(s4.g(Vector2i(2, 4)) == "低草" and s4.g(Vector2i(4, 2)) == "低草", "种子袋：开局周围长低草")
+	ok(not Relics.eligible("r_seed_bag", [], ["fire01", "poison01", "water01"]), "专属：没带种子娃娃不出现")
+	Rules._rule_cache.clear()
+
+func test_wind01_relics() -> void:
+	var s := rb(["r_big_pinwheel"])
+	var f := s.add_unit("wind01", "hero", Vector2i(3, 3))
+	var e := tough(s, "crawler", "enemy", Vector2i(4, 3))
+	Rules.new(s).cast(f, sk("wind01", "旋风"), f.pos, Vector2i.ZERO)
+	ok(e.pos == Vector2i(6, 3), "大风车：旋风推 2 格，实际 %s" % e.pos)
+	var s2 := rb(["r_teru_teru"])
+	var f2 := s2.add_unit("wind01", "hero", Vector2i(3, 7))
+	s2.ground[Vector2i(3, 6)] = "雾"; s2.gtime[Vector2i(3, 6)] = 3
+	Rules.new(s2).cast(f2, sk("wind01", "卷走"), Vector2i(3, 6), Vector2i(0, -1))
+	ok(s2.g(Vector2i(3, 3)) == "雾", "晴天娃娃：卷走挪 3 格")
+	var s3 := rb(["r_paper_plane"])
+	var f3 := s3.add_unit("wind01", "hero", Vector2i(3, 6))
+	f3.loadout = ["n_wind01_puff", "n_wind01_swirl"]; Rules._rule_cache.clear()
+	tough(s3, "crawler", "enemy", Vector2i(3, 3))
+	Rules.new(s3).cast(f3, sk("wind01", "一口气"), Vector2i(3, 3), Vector2i(0, -1))
+	ok(f3.move_cap == 3, "纸飞机：回旋走 3 格，实际 %d" % f3.move_cap)
+	var s4 := rb(["r_crayon_star"])
+	var f4 := tough(s4, "wind01", "hero", Vector2i(3, 3))
+	Rules.new(s4).element_unit(f4, "火")
+	ok(f4.burn == 1, "蜡笔星星：纸身不多 1 层燃烧，实际 %d" % f4.burn)
+	ok(Relics.eligible("r_crayon_star", [], ["wind01"]), "专属：带了纸风车就出现")
+	Rules._rule_cache.clear()
 
 func test_wax01_relics() -> void:
 	var s := rb(["r_crayon"])

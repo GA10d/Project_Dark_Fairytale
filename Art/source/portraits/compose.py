@@ -62,5 +62,7 @@ def make(kind, col, seed):
     bg.alpha_composite(fig)
     out = vignette(bg.convert("RGB"))
     out.save(f"{OUT}/{kind}.png")
-make("frost01", (110, 190, 255), 3)
-make("wax01", (255, 170, 80), 5)
+COLORS = {"frost01": ((110, 190, 255), 3), "wax01": ((255, 170, 80), 5), "grass01": ((120, 220, 100), 7),
+          "wind01": ((200, 225, 255), 9)}
+for k in (sys.argv[1:] or COLORS):
+    make(k, *COLORS[k])

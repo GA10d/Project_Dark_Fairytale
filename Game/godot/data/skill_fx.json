@@ -118,6 +118,26 @@
   "蜡河": {"icon": "flow"},
   "长明": {"icon": "lantern"},
   "凝固": {"icon": "stop"},
-  "加固": {"icon": "wall"}
+  "加固": {"icon": "wall"},
+  "撒种": {"icon": "seed"},
+  "根须": {"icon": "roots"},
+  "藤鞭": {"icon": "vine", "effects": [{"op": "hook", "el": "草"}]},
+  "荆棘丛": {"icon": "thorns", "effects": [{"op": "place_ground", "ground": "荆棘", "el": "草", "cells": "area", "only_on": ["低草", "高草"]}, {"op": "place_ground", "ground": "低草", "el": "草", "cells": "area", "only_on": [""]}]},
+  "疯长": {"icon": "grass", "effects": [{"op": "overgrow"}]},
+  "光合": {"icon": "sun"},
+  "缠根": {"icon": "branch", "target": "enemy_on_grass", "effects": [{"op": "entangle", "n": 2}]},
+  "结籽": {"icon": "leaf", "target": "grass", "effects": [{"op": "harvest"}]},
+  "荆冠": {"icon": "crown"},
+  "落地生根": {"icon": "sprout"},
+  "一口气": {"icon": "breath"},
+  "纸身": {"icon": "pinwheel"},
+  "旋风": {"icon": "vortex"},
+  "顺风": {"icon": "arrow", "target": "ally_other", "effects": [{"op": "tailwind", "n": 2}]},
+  "卷走": {"icon": "dragcloud", "effects": [{"op": "sweep_gas", "n": 2}]},
+  "回旋": {"icon": "move"},
+  "狂风": {"icon": "gale"},
+  "吹散": {"icon": "fog", "target": "gas", "effects": [{"op": "scatter", "n": 2}]},
+  "风眼": {"icon": "eye"},
+  "风筝线": {"icon": "kite"}
  }
 }

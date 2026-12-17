@@ -34,6 +34,10 @@ def party(sc, x, y, s=0.6, who=("moth", "hag", "ghost", "rabbit"), gap=110):
 			sc.add(snowman(px, py, s * 0.9))
 		elif w == "candle":
 			sc.add(candle_girl(px, py, s))
+		elif w == "seed":
+			sc.add(seed_doll(px, py, s))
+		elif w == "pinwheel":
+			sc.add(pinwheel_doll(px, py, s * 0.9))
 
 
 # ===================================================================== 通用
@@ -1269,3 +1273,86 @@ def ev_bond_duel(sc=None):
 	sc.add(teddy(130, FLOOR + 190, 0.5)); sc.add(toy_soldier(830, FLOOR + 190, 0.7, True))
 	sc.add(hag(230, FLOOR + 30, 0.4)); sc.add(ghost_child(760, FLOOR + 30, 0.45, True))
 	return sc
+
+
+@scene
+def ev_sleeping_bean(sc=None):
+	sc = Scene("garden", 205, light=(480, 330), light_r=420, light_col="#e8ffd0")
+	sc.add_far(fence(40, 920, FLOOR - 10, 170))
+	sc.add_far(tree(820, FLOOR + 10, 0.9, bare=False))
+	# 台阶上翻倒的花盆，土撒了一地，豆子抱着膝盖坐在土里
+	sc.add(rr(260, FLOOR + 40, 440, 40, 4) + rr(300, FLOOR, 360, 40, 4))
+	sc.add(path("M330 %d l70 -40 l40 70 l-70 40z" % (FLOOR - 10)))     # 翻倒的花盆
+	sc.add(path("M400 %d q60 -30 160 -6 q40 10 60 6 v20 h-220z" % (FLOOR + 4)))
+	sc.add(seed_doll(520, FLOOR - 10, 0.85))
+	sc.glow(520, FLOOR - 150, 120, "#c8ff8a", 0.35)
+	sc.glow(508, FLOOR - 70, 6, "#fff6dc", 0.9)
+	sc.glow(532, FLOOR - 70, 6, "#fff6dc", 0.9)
+	sc.add(grass(0, 960, FLOOR + 160, 50, sc.rng))
+	party(sc, 120, FLOOR + 200, 0.46, ("ghost", "rabbit"), 110)
+	return sc
+
+
+@scene
+def ev_rained_pot(sc=None):
+	sc = Scene("any", 206, light=(480, 250), light_r=460, light_col="#d8f0ff")
+	sc.wall(window(300, 50, 360, 300, moon=False, sky="#22344a", glow="#d8f0ff"))
+	rain(sc, 300, 660, 50, 350, n=90)
+	# 窗台上一排花盆，冒出了叶子
+	sc.add(rr(260, 350, 440, 18, 4))
+	for i, x in enumerate((330, 430, 530, 630)):
+		sc.add(path("M%s 350l-10 -50h60l-10 50z" % _f(x - 20)))
+		if i != 2:
+			sc.add(plant(x + 10, 300, 0.35 + 0.08 * (i % 2)))
+		else:
+			sc.add(path("M%s 300c-2 -14 2 -24 0 -32h4c2 8 -2 18 0 32z" % _f(x + 8)))
+	for i in range(18):
+		x = sc.rng.uniform(300, 660)
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#cfe9ff" opacity="0.6"/>' % (_f(x), _f(sc.rng.uniform(300, 345)), _f(sc.rng.uniform(1.5, 3))))
+	party(sc, 600, FLOOR + 190, 0.48, ("seed", "hag"), 120)
+	return sc
+
+
+@scene
+def ev_windowsill_pinwheel(sc=None):
+	sc = Scene("nursery", 207, light=(480, 230), light_r=460, light_col="#fff0c8")
+	sc.wall(window(320, 40, 320, 300, moon=True, sky="#24344e", glow="#fff0c8"))
+	sc.add(rr(280, 340, 400, 20, 4))
+	# 窗台上插着的纸风车（叶轮有颜色）
+	cx, cy = 480, 250
+	sc.add(rr(cx - 3, cy, 6, 90, 2))
+	cols = ("#d9574a", "#e8c74a", "#5a8fd6", "#6dbb6a")
+	for k in range(4):
+		a = math.pi / 4 + k * math.pi / 2
+		ca, sa = math.cos(a), math.sin(a)
+		x1, y1 = cx + ca * 70, cy + sa * 70
+		x2, y2 = x1 - sa * 40, y1 + ca * 40
+		sc.fore('<path d="M%s %sL%s %sL%s %sz" fill="%s" opacity="0.85"/>' % (_f(cx), _f(cy), _f(x1), _f(y1), _f(x2), _f(y2), cols[k]))
+	sc.fore('<circle cx="%d" cy="%d" r="7" fill="#c8a24a"/>' % (cx, cy))
+	# 风的线条
+	for i in range(5):
+		y = 120 + i * 40
+		sc.fore('<path d="M%s %s q60 -16 120 0 t120 0" stroke="#ffffff" stroke-width="2" fill="none" opacity="0.3"/>' % (_f(140 + i * 12), _f(y)))
+	sc.add(crib(150, FLOOR + 40, 0.8))
+	party(sc, 600, FLOOR + 190, 0.48, ("rabbit", "moth"), 120)
+	return sc
+
+
+@scene
+def ev_draft(sc=None):
+	sc = Scene("any", 208, light=(480, 300), light_r=420, light_col="#e6eeff")
+	sc.p["top"] = "#0c1018"
+	sc.add_far(door(140, FLOOR + 10, 0.9))
+	sc.add_far(door(820, FLOOR + 10, 0.9))
+	sc.beam([(180, FLOOR - 200), (240, FLOOR - 200), (900, FLOOR + 200), (500, FLOOR + 200)], 0.12, "#e6eeff")
+	# 被风卷起来的纸片
+	for i in range(22):
+		x, y = sc.rng.uniform(220, 880), sc.rng.uniform(FLOOR - 260, FLOOR + 120)
+		r = sc.rng.uniform(-40, 40)
+		sc.fore('<rect x="%s" y="%s" width="%s" height="%s" fill="#efe6d2" opacity="0.75" transform="rotate(%s %s %s)"/>' % (_f(x), _f(y), _f(sc.rng.uniform(10, 24)), _f(sc.rng.uniform(8, 16)), _f(r), _f(x), _f(y)))
+	for i in range(6):
+		y = FLOOR - 220 + i * 50
+		sc.fore('<path d="M%s %s q80 -20 160 0 t160 0 t160 0" stroke="#ffffff" stroke-width="2.4" fill="none" opacity="0.28"/>' % (_f(200 + i * 20), _f(y)))
+	party(sc, 380, FLOOR + 190, 0.48, ("pinwheel", "ghost"), 130)
+	return sc
+

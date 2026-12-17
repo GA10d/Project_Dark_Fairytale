@@ -9,8 +9,8 @@ signal heroes_chosen(kinds: Array)
 signal result_closed(action: String)   # next / retry / clear / be
 signal relic_chosen(id: String)       # 遗物 / 契约三选一；跳过时 id = ""
 
-const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap", "frost01": "ice", "wax01": "wax"}
-const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔", "frost01":"冰柜雪人", "wax01":"烛泪"}
+const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap", "frost01": "ice", "wax01": "wax", "grass01": "seed", "wind01": "pinwheel"}
+const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔", "frost01":"冰柜雪人", "wax01":"烛泪", "grass01":"种子娃娃", "wind01":"纸风车"}
 const GOAL_ICON := {"sweep": "skull", "survive": "hourglass", "guard": "globe", "terraform": "grass", "boss": "crown", "destroy": "chrysalis", "assassinate": "move"}
 const GOAL_TEXT := {"sweep": "消灭所有敌人", "survive": "存活 %d 回合", "guard": "守护玻璃球 %d 回合", "terraform": "%d 回合内改造地形", "boss": "击败首领",
 	"destroy": "%d 回合内摧毁目标物", "assassinate": "%d 回合内击杀逃跑者，别让它跑到出口"}
@@ -601,7 +601,9 @@ const BOSS_TRAIT := {"bedbeast": [["burn"], "厚被子：不会燃烧（火伤�
 const IMMUNE := {"fire01": [["fire", "flare"], "免疫火焰和爆炸伤害，自己不会燃烧"], "water01": [["wet"], "免疫水伤害；被点燃会立刻变潮湿"],
 	"elec01": [["zap"], "免疫电伤害"], "poison01": [["poison"], "中毒不扣它的血；毒爆反而回 1 血"],
 	"frost01": [["ice"], "免疫霜和冰刺，不会被冻住；站在冰面上不打滑；怕火（火伤害 +1）"],
-	"wax01": [["wax"], "免疫蜡；火攻不会让它燃烧，反而回 1 血"]}
+	"wax01": [["wax"], "免疫蜡；火攻不会让它燃烧，反而回 1 血"],
+	"grass01": [["thorns", "grass"], "不受荆棘和草攻的伤害；回合开始站在草上回 1 血"],
+	"wind01": [["pit", "pinwheel"], "会飞，不掉坑；不吃地面效果，不受风攻伤害；怕火（多 1 层燃烧）"]}
 
 ## extra: hidden, blind, intent{icon,dmg,name,effect,target}, incoming, lethal
 func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {}) -> void:
