@@ -351,6 +351,11 @@ static func _resolve_mods(run: RunState, ev: Dictionary, mods: Array, pick: Stri
 			var who := _targets(run, str(d["target"]), pick)
 			if who.is_empty(): continue
 			d["target"] = who[0]
+		if d["op"] == "boss_guest" and not d.has("id"):
+			# 串门的首领（16 §7）：选的时候就抽好是谁，报告和 Boss 卡上写名字
+			var gb := Expedition.pick_guest(run)
+			if gb.is_empty(): continue
+			d.merge(gb)
 		d["src"] = ev.get("title", "")
 		out.append(d)
 	return out
@@ -415,6 +420,9 @@ static func mod_text(m: Dictionary) -> String:
 			return "附加目标奖励 ×%d" % int(m.get("v", 2))
 		"boss_boost":
 			return "首领血量 +%d" % int(m.get("hp", 1))
+		"boss_guest":
+			if not m.has("id"): return "多来一只随机首领（从所有房子的首领里抽）"
+			return "%s的「%s」也来了（两只首领都要打倒）" % [Expedition.ROOMS.get(str(m.get("house", "")), {}).get("name", "别的房子"), m.get("name", "首领")]
 		"formation":
 			return Deploy.text(str(m.get("v", "line")))
 	return m["op"]

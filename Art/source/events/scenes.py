@@ -3510,3 +3510,32 @@ def ev_dust_sheet(sc=None):
 	party(sc, 80, FLOOR + 200, 0.44, ("rabbit",), 0)
 	party(sc, 890, FLOOR + 200, 0.44, ("ghost",), 0)
 	return sc
+
+
+@scene
+def ev_guest_boss(sc=None):
+	"""串门的礼物（16 §7）：门口一个系缎带的大盒子，金币从盒底漏出来；半开的门缝外面，两种颜色的眼睛：今晚有别的房子的东西也要来"""
+	sc = Scene("any", 333, light=(480, 420), light_r=480, light_col="#ffd9a0")
+	sc.add_far(door(690, FLOOR + 10, 1.05, 0.22, "#9fd8ff"))
+	sc.beam([(690, FLOOR + 10), (722, FLOOR + 10), (860, 720), (640, 720)], 0.22)
+	eyes_glow(sc, 700, FLOOR - 200, 18, 5, "#ff3b2a")
+	eyes_glow(sc, 712, FLOOR - 120, 14, 4, "#8fe0ff")
+	# 盒子：大，缎带是暗红色的，蝴蝶结垂下来一张卡片
+	sc.shadow(420, FLOOR + 120, 190)
+	sc.add(gift(420, FLOOR + 120, 2.1))
+	sc.fore('<rect x="404" y="%d" width="32" height="%d" fill="#b0283a"/>' % (FLOOR + 120 - 202, 202))
+	sc.fore('<rect x="314" y="%d" width="212" height="22" fill="#b0283a"/>' % (FLOOR + 120 - 96))
+	sc.fore('<path d="M420 %d c-50 -70 -120 -60 -96 -16 c14 22 70 20 96 16z M420 %d c50 -70 120 -60 96 -16 c-14 22 -70 20 -96 16z" fill="#c8304a"/>' % (FLOOR + 120 - 200, FLOOR + 120 - 200))
+	sc.fore('<path d="M420 %d l-30 70 M420 %d l26 74" stroke="#c8304a" stroke-width="10" stroke-linecap="round"/>' % (FLOOR + 120 - 200, FLOOR + 120 - 200))
+	sc.fore('<g transform="translate(470 %d) rotate(12)"><rect width="74" height="50" fill="#efe3c8"/><path d="M10 16h54M10 26h44M10 36h50" stroke="#5a4a3a" stroke-width="2.5"/></g>' % (FLOOR - 70))
+	sc.fore('<path d="M446 %d q20 4 30 16" stroke="#efe3c8" stroke-width="2" fill="none"/>' % (FLOOR - 90))
+	# 金币：从盒子角上漏出来，一路撒到镜头前
+	for (cx, cy, r) in ((300, 132, 13), (276, 150, 12), (250, 166, 14), (318, 158, 11), (220, 180, 12), (540, 140, 13), (566, 160, 12), (520, 168, 11), (600, 178, 14), (190, 200, 15), (640, 204, 13), (360, 176, 12)):
+		sc.fore(coin(cx, FLOOR + cy, r))
+		sc.glow(cx, FLOOR + cy, r * 2.4, "#ffd36a", 0.25)
+	# 盒子缝里透出来的光
+	sc.fore('<path d="M316 %d h208" stroke="#ffe7a8" stroke-width="3" opacity="0.8"/>' % (FLOOR + 120 - 160))
+	sc.glow(420, FLOOR - 40, 150, "#ffe0a0", 0.35)
+	party(sc, 40, FLOOR + 210, 0.46, ("moth", "hag"), 120)
+	party(sc, 760, FLOOR + 210, 0.46, ("ghost", "rabbit"), 120)
+	return sc
