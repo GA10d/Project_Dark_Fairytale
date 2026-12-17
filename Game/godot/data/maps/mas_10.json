@@ -1,0 +1,104 @@
+{
+ "schema": 2,
+ "id": "mas_10",
+ "room": "",
+ "room_type": "master",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "大床正中间",
+ "sub": "被子鼓起来的地方是唯一暖和的。床沿四周的影子同时动了。",
+ "music_base": 1,
+ "formation": "center",
+ "map": [
+  "##.S..##",
+  "#%....n#",
+  ".n.%...%",
+  "S..PP...",
+  "...PP..S",
+  "%...%.n.",
+  "#n....%#",
+  "##..S.##"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "rounds": 5
+  },
+  {
+   "type": "sweep"
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    2,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    6
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    0,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [
+  [
+   5,
+   0
+  ]
+ ],
+ "goal": "survive",
+ "rounds": 5,
+ "enemies": [],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}
