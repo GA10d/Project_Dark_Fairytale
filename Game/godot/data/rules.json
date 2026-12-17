@@ -37,7 +37,8 @@
   "hide_intent_dmg_turn1": 0, "pull_max": 8,
   "fall_big_dmg": 3, "spike_dmg": 1, "slide_max": 16,
   "grass_armor": 0, "wind_anchor": 0, "push_clears_gas": 0, "fuse": 0, "elec_guard": 0,
-  "explode_heal": 0, "hero_regen": 0, "enemy_regen": 0, "stove_every": 1, "stove_extra": 0, "root_guard": 0, "pit_guard": 0, "phase_heal": 0, "grass_regen": 0
+  "explode_heal": 0, "hero_regen": 0, "enemy_regen": 0, "stove_every": 1, "stove_extra": 0, "root_guard": 0, "pit_guard": 0, "phase_heal": 0, "grass_regen": 0,
+  "hero_hp_bonus": 0, "hero_move_bonus": 0, "hero_shield_start": 0, "first_turn_move": 0, "first_turn_dmg": 0, "big_foe_dmg": 0, "hero_dmg_bonus": 0, "turn2_shield": 0, "revive": 0
  },
  "explode": {"to": ""},
  "terrain": {

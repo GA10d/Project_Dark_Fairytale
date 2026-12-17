@@ -366,6 +366,19 @@ func status_ev(u, what: String) -> void:
 func immune(u, kind: String) -> bool:
 	return unit_immune(u, kind)
 
+## 通用属性遗物（13 §6.9）：我方攻击直接打中敌人时多打的伤害。src = 出手的单位；只算这一下本来就有伤害的
+## 木剑：一律 +1；起床气：每场第 1 回合 +1；锡兵：打精英、首领 +1
+func atk_bonus(src, t, base: int) -> int:
+	if src == null or t == null or base <= 0 or src.side != "hero" or t.side != "enemy": return 0
+	var b := 0
+	if prm("hero_dmg_bonus") > 0:
+		b += prm("hero_dmg_bonus"); relic_ev("r_wooden_sword", t.pos)
+	if prm("first_turn_dmg") > 0 and s.turn_no == 1 and s.phase == "player":
+		b += prm("first_turn_dmg"); relic_ev("r_grumpy", t.pos)
+	if prm("big_foe_dmg") > 0 and (t.elite or t.boss):
+		b += prm("big_foe_dmg"); relic_ev("r_tin_soldier", t.pos)
+	return b
+
 func damage(u, amount: int, kind: String) -> void:
 	if u == null or not u.alive or amount <= 0: return
 	if u.shifting or immune(u, kind):     # 换阶段中（18 §6）：这次行动剩下的伤害都免疫
@@ -407,6 +420,13 @@ func damage(u, amount: int, kind: String) -> void:
 		s.phase_queue.append(u.uid)
 	ev.append({"t": "damage", "uid": u.uid, "amount": amount, "absorbed": absorbed, "kind": kind, "hp": u.hp, "max_hp": u.max_hp, "shield": u.shield})
 	if u.shifting: ev.append({"t": "phase_gate", "uid": u.uid, "cell": u.pos, "phase": u.phase})
+	if u.hp <= 0 and u.side == "hero" and prm("revive") > 0:
+		# 旧玩偶熊：每场一次，我方第一个被打倒的单位留 1 血
+		s.params["revive"] = prm("revive") - 1
+		u.max_hp = maxi(1, u.max_hp); u.hp = 1
+		ev.append({"t": "heal", "uid": u.uid, "amount": 1, "hp": u.hp, "max_hp": u.max_hp, "cell": u.pos})
+		relic_ev("r_old_teddy", u.pos)
+		return
 	if u.hp <= 0: kill(u)
 
 ## 机制 Boss 这一下为什么打不动（19 §3，units.json）："" = 打得动
@@ -807,7 +827,7 @@ func elec_at(c: Vector2i, dmg: int) -> void:
 				ev.append({"t": "immune", "uid": u.uid, "kind": "电"})
 				relic_ev("r_rubber_boots", x)
 				continue
-			var d := dmg * (prm("wet_elec_mult") if u.wet else 1)
+			var d := (dmg + atk_bonus(actor, u, dmg)) * (prm("wet_elec_mult") if u.wet else 1)
 			if u.wet and dmg > 0: react("潮湿翻倍", x)
 			if u.poison > 0 and dmg > 0 and prm("poison_elec_bonus") > 0:
 				d += prm("poison_elec_bonus")      # 神经毒
@@ -1131,7 +1151,7 @@ func _area_attack(u, sk: Dictionary, cells: Array, center: Vector2i, push_from :
 				continue
 			if t and dmg > 0:
 				ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": el, "by": u.uid})
-				damage(t, dmg, el if el != "" else "物理")
+				damage(t, dmg + atk_bonus(u, t, dmg), el if el != "" else "物理")
 			if dmg > 0 and i == 0: _crack(c)     # 裂地板：带伤害的攻击打塌
 			if el != "":
 				if t and t.alive: element_unit(t, el)
@@ -1224,7 +1244,7 @@ func _surf(u, sk: Dictionary, dir: Vector2i) -> void:
 		var t = s.unit_at(c)
 		if t and t != u and int(a["hits"][0]) > 0:
 			ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": "水", "by": u.uid})
-			damage(t, int(a["hits"][0]), "物理")
+			damage(t, int(a["hits"][0]) + atk_bonus(u, t, int(a["hits"][0])), "物理")
 		if gname != "": set_ground(c, gname, "冲浪")
 		if t and t.alive and t != u: enter(t, c)
 		# D39：冲过的每一格都算"走进"；走进下一格时离开上一格
@@ -1964,6 +1984,16 @@ func start_player_turn() -> Array:
 	for u in s.units:
 		u.moved = false; u.acted = false
 		u.clock_used = false; u.move_cap = -1
+		u.boost = 0
+	# 通用属性遗物（13 §6.9）：新鞋子 第 1 回合多走；毛衣 第 2 回合给护盾
+	if s.turn_no == 1 and prm("first_turn_move") > 0:
+		for u in s.alive_units("hero"): u.boost = prm("first_turn_move")
+		relic_ev("r_new_shoes")
+	if s.turn_no == 2 and prm("turn2_shield") > 0:
+		for u in s.alive_units("hero"):
+			u.shield += prm("turn2_shield")
+			status_ev(u, "shield")
+		relic_ev("r_wool_sweater")
 	if prm("hero_regen") > 0 and s.turn_no > 1:
 		for u in s.alive_units("hero"): heal(u, prm("hero_regen"))     # 事件规则：我方每回合回血（16 §2）
 	# 火翼：狂怒形态下，每个我方回合开始时再烧一次

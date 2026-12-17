@@ -2225,6 +2225,228 @@
     }
    ],
    "source": "策划案 18 §9"
+  },
+  {
+   "id": "r_warm_milk",
+   "name": "热牛奶",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "血量"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "milk",
+   "text": "我方怪物血量上限 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_hp_bonus",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_bandaid",
+   "name": "创可贴",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "护盾"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "bandaid",
+   "text": "每场开始时，我方怪物各有 1 点护盾。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_shield_start",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_new_shoes",
+   "name": "新鞋子",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "移动"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "shoe",
+   "text": "每场第 1 回合，我方怪物移动 +2。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "first_turn_move",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "r_grumpy",
+   "name": "起床气",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "伤害"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "alarm",
+   "text": "每场第 1 回合，我方技能打中敌人时伤害 +1（只加在本来有伤害的攻击上）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "first_turn_dmg",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_birthday_cake",
+   "name": "生日蛋糕",
+   "rarity": "rare",
+   "element": [],
+   "keywords": [
+    "血量"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "cake",
+   "text": "我方怪物血量上限 +2。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_hp_bonus",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "r_roller_skates",
+   "name": "旱冰鞋",
+   "rarity": "rare",
+   "element": [],
+   "keywords": [
+    "移动"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "skate",
+   "text": "我方怪物移动 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_move_bonus",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_tin_soldier",
+   "name": "锡兵",
+   "rarity": "rare",
+   "element": [],
+   "keywords": [
+    "伤害",
+    "精英"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "soldier",
+   "text": "我方技能打中精英、首领时伤害 +1（只加在本来有伤害的攻击上）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "big_foe_dmg",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_wool_sweater",
+   "name": "毛衣",
+   "rarity": "rare",
+   "element": [],
+   "keywords": [
+    "护盾"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "sweater",
+   "text": "每场第 2 回合开始时，我方怪物各得 2 点护盾。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "turn2_shield",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "r_wooden_sword",
+   "name": "木剑",
+   "rarity": "legendary",
+   "element": [],
+   "keywords": [
+    "伤害"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "sword",
+   "text": "我方技能打中敌人时伤害 +1（只加在本来有伤害的攻击上；燃烧、中毒、爆炸、撞击不算）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_dmg_bonus",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "r_old_teddy",
+   "name": "旧玩偶熊",
+   "rarity": "legendary",
+   "element": [],
+   "keywords": [
+    "血量",
+    "倒地"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "teddy",
+   "text": "每场一次：我方怪物受伤倒下时，改为留 1 血。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "revive",
+     "value": 1
+    }
+   ]
   }
  ]
 }
