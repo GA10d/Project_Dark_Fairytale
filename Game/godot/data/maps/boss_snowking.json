@@ -74,5 +74,13 @@
   }
  ],
  "waves": {},
- "boss_target_add": -1
+ "boss_target_add": -1,
+ "hazards": [
+  {
+   "id": "embers",
+   "n": 2,
+   "from": 1,
+   "every": 2
+  }
+ ]
 }

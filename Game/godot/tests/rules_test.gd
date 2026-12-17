@@ -1695,3 +1695,173 @@ func test_grass_kindling() -> void:
 	Rules.new(s).kill(m2)
 	ok(s.g(Vector2i(3, 5)) == "", "没烧着死掉：不留火")
 	ok(Rules.unit_rule("scarecrow").has("kindling") and Rules.unit_rule("oak3").has("kindling"), "稻草人、老橡树三阶段也是草身")
+
+# ---------------------------------------------------------------- 屋顶（策划案 20）
+func test_roof_enemies_from_config() -> void:
+	for kind in ["pigeon", "icicle", "snowman", "vane", "vane2", "snowking", "snowball", "blackcat"]:
+		var nm := EnemyAI.skill_of(kind)
+		ok(nm != "" and EnemyAI.is_skill(nm), "%s 的普攻 %s 在技能配置和 skill_fx 里" % [kind, nm])
+		ok(HUD.UNIT_NAME.has(kind), "%s 应该有中文名" % kind)
+	ok(EnemyAI.elem("冰锥") == "霜" and EnemyAI.elem("扑翅") == "风", "冰锥是霜攻，扑翅是风攻")
+	ok(int(EnemyAI.DB["units"]["snowman"].get("max", 0)) == 1, "雪人是光环敌人：一场最多 1 只")
+	ok(Rules.unit_has_prop(Flow.place_enemy(board(), "pigeon", Vector2i(1, 1)), "flying"), "鸽子会飞")
+
+func test_snow_terrain() -> void:
+	var s := board()
+	var h := s.add_unit("water01", "hero", Vector2i(1, 3))
+	ground_(s, Vector2i(3, 3), "积雪")
+	ground_(s, Vector2i(2, 3), "冰面")
+	Rules.new(s).push(h, Vector2i(1, 0), 1)
+	ok(h.pos == Vector2i(3, 3), "冰面上滑进积雪，停在积雪里，实际 %s" % h.pos)
+	ok(h.chill > 0, "踩进积雪：冰冷")
+	ground_(s, Vector2i(5, 5), "积雪")
+	Rules.new(s).element_ground(Vector2i(5, 5), "火")
+	ok(s.g(Vector2i(5, 5)) == "水洼", "火攻：积雪化成水洼")
+	var f := s.add_unit("fire01", "hero", Vector2i(6, 6))
+	f.burn = 2
+	ground_(s, Vector2i(6, 5), "积雪")
+	Rules.new(s).push(f, Vector2i(0, -1), 1)
+	ok(f.burn == 0 and s.g(Vector2i(6, 5)) == "水洼", "燃烧的单位进积雪：灭火，雪化成水洼")
+
+func test_roof_slope_conveyor() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(1, 3))
+	var e := s.add_unit("crawler", "enemy", Vector2i(5, 3))
+	ground_(s, Vector2i(1, 3), "瓦坡←")
+	ground_(s, Vector2i(0, 3), "坑洞")
+	ground_(s, Vector2i(5, 3), "瓦坡→")
+	ground_(s, Vector2i(6, 3), "坑洞")
+	Rules.new(s).conveyor_phase()
+	ok(h.pos == Vector2i(0, 3) or not h.alive, "瓦坡把我方往屋檐带：掉下去")
+	ok(not e.alive, "瓦坡把敌人带下屋檐：掉出战斗")
+	var s2 := board()
+	s2.params["slope_guard"] = 1
+	var h2 := s2.add_unit("elec01", "hero", Vector2i(1, 3))
+	ground_(s2, Vector2i(1, 3), "瓦坡←")
+	Rules.new(s2).conveyor_phase()
+	ok(h2.pos == Vector2i(1, 3), "雪地靴：我方不被瓦坡带走")
+
+func test_snowman_aura_and_snowball() -> void:
+	var s := board()
+	s.add_unit("snowman", "enemy", Vector2i(1, 1))
+	ground_(s, Vector2i(4, 4), "水洼")
+	Rules.new(s).dot_phase()
+	ok(s.g(Vector2i(4, 4)) == "冰面", "结冰：水洼结成冰面")
+	var s2 := board()
+	var sm := s2.add_unit("snowman", "enemy", Vector2i(3, 5))
+	intent_(sm, "雪球", Vector2i(0, -1), Vector2i(0, -2))
+	Rules.new(s2).execute_intent(sm)
+	ok(s2.g(Vector2i(3, 3)) == "积雪", "雪球落在空地留下积雪，实际 %s" % s2.g(Vector2i(3, 3)))
+
+func test_icicle_chills_then_slides() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 1))
+	var ic := s.add_unit("icicle", "enemy", Vector2i(3, 4))
+	intent_(ic, "冰锥", Vector2i(0, -1))
+	Rules.new(s).execute_intent(ic)
+	ok(h.chill > 0, "冰锥：冰冷")
+	Rules.new(s).push(h, Vector2i(1, 0), 1)
+	ok(h.pos == Vector2i(7, 1), "冰冷的单位被推一路滑到撞墙，实际 %s" % h.pos)
+
+func test_vane_phases_and_gust() -> void:
+	var s := board()
+	s.phase = "player"
+	var lvl := {"goal": "boss", "phases": {"vane2": {"ground": {"冰面": [[2, 3]]}, "spawn": [{"kind": "pigeon", "pos": [0, 0]}]}}}
+	var v := Flow.place_enemy(s, "vane", Vector2i(3, 1), {"boss": true, "hp": 1})
+	var flow := Flow.new(s, lvl)
+	ok(v.move == 0 and v.clock == 3 and v.gates.size() == 1, "风向鸡钉在屋脊上，时钟 3，一个关卡")
+	var h := s.add_unit("water01", "hero", Vector2i(5, 5))
+	ground_(s, Vector2i(7, 5), "坑洞")
+	v.intent = {"skill": "转风", "dir": Vector2i(1, 0), "offset": Vector2i(1, 0)}
+	Rules.new(s).execute_intent(v)
+	ok(not h.alive or h.pos != Vector2i(5, 5), "转风：顺风推 2 格，背后是屋檐就掉下去")
+	Rules.new(s).damage(v, 99, "物理")
+	flow.resolve_phases()
+	ok(v.kind == "vane2" and v.move == 2 and v.clock == 2, "换成暴风雪：会走，时钟 2，实际 %s %d %d" % [v.kind, v.move, v.clock])
+	ok(s.g(Vector2i(2, 3)) == "冰面" and s.alive_units("enemy").any(func(u): return u.kind == "pigeon"), "暴风雪：冰面 + 一只鸽子")
+
+func test_snowking_warm_and_split() -> void:
+	var s := board()
+	var k := Flow.place_enemy(s, "snowking", Vector2i(4, 4), {"boss": true})
+	s.add_unit("water01", "hero", Vector2i(0, 7))
+	var hp0 := k.hp
+	Rules.new(s).damage(k, 2, "物理")
+	ok(k.hp == hp0, "冻得太硬：没烤火打不动")
+	Rules.new(s).element_unit(k, "火")
+	ok(k.burn > 0, "雪人会燃烧（烤化）")
+	Rules.new(s).damage(k, 99, "物理")
+	var kids := s.alive_units("enemy").filter(func(u): return u.kind == "snowball")
+	ok(kids.size() == 2 and kids.all(func(u): return u.boss), "倒下碎成 2 个雪球，也是首领")
+	var fl := Flow.new(s, {"goal": "boss"})
+	ok(fl.result() == "", "雪球还在：没赢")
+	for b in kids: Rules.new(s).damage(b, 99, "物理")
+	ok(fl.result() == "win" and s.g(kids[0].pos) == "积雪", "雪球都打碎：赢，原地积雪")
+
+func test_blackcat_hurt_only() -> void:
+	var s := board()
+	var c := Flow.place_enemy(s, "blackcat", Vector2i(3, 3), {"boss": true})
+	var hp0 := c.hp
+	var r := Rules.new(s)
+	r.damage(c, 3, "物理"); r.damage(c, 2, "火"); r.damage(c, 1, "燃烧")
+	ok(c.hp == hp0, "黑猫：打、烧都不疼")
+	ok(r.ev.any(func(x): return x["t"] == "immune" and x.get("why", "") == "fur"), "有打不疼的事件")
+	r.push(c, Vector2i(1, 0), 5)
+	ok(c.hp == hp0 - 1, "撞墙：1 点，实际 %d" % (hp0 - c.hp))
+	ground_(s, Vector2i(7, 4), "坑洞")
+	c.pos = Vector2i(7, 3)
+	Rules.new(s).push(c, Vector2i(0, 1), 1)
+	ok(c.hp == hp0 - 1 - 3 and c.pos == Vector2i(7, 3), "推下屋檐：3 点，爬回原处，实际 hp %d pos %s" % [c.hp, c.pos])
+
+func test_roof_relic_params() -> void:
+	var s := board()
+	s.params["foe_chill"] = 1
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	Rules.new(s).aura_phase()
+	ok(e.chill == 2, "北风：敌方回合开始敌人冰冷（撑过场景回合）")
+	Rules.new(s).status_countdown()
+	ok(e.chill == 1, "场景回合以后还冰冷：我方回合推它会滑")
+	var s2 := board()
+	s2.params["chill_bump"] = 1
+	var e2 := s2.add_unit("crawler", "enemy", Vector2i(7, 3))
+	e2.chill = 1
+	var hp0 := e2.hp
+	Rules.new(s2).push(e2, Vector2i(1, 0), 1)
+	ok(hp0 - e2.hp == 2, "冻疮：冰冷的敌人撞墙多 1 点，实际 %d" % (hp0 - e2.hp))
+	var s3 := board()
+	Relics.apply(s3, ["r_mittens", "r_icicle_charm"])
+	var h := s3.add_unit("elec01", "hero", Vector2i(1, 1))
+	ground_(s3, Vector2i(2, 1), "积雪")
+	Rules.new(s3).push(h, Vector2i(1, 0), 1)
+	ok(h.chill == 0, "连指手套：积雪不冰冷")
+	Rules.new(s3).element_ground(Vector2i(5, 5), "霜")
+	ok(s3.g(Vector2i(5, 5)) == "积雪", "冰溜子挂坠：霜攻打中空地留下积雪")
+	var s4 := board()
+	Relics.apply(s4, ["r_eaves"])
+	var b := Flow.place_enemy(s4, "crawler", Vector2i(3, 3), {"elite": true})
+	ground_(s4, Vector2i(3, 4), "坑洞")
+	var hb := b.hp
+	Rules.new(s4).push(b, Vector2i(0, 1), 1)
+	ok(hb - b.hp == 5, "屋檐：精英掉坑 5 点，实际 %d" % (hb - b.hp))
+
+func test_final_pool_doors() -> void:
+	var finals := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("final", false) and Expedition.ROOMS[t].get("mvp", false))
+	ok(finals.has("backyard") and finals.has("roof"), "终局池里有后院和屋顶")
+	for sd in 20:
+		var run := RunState.start(700 + sd)
+		Expedition.begin(run, ["fire01", "water01", "poison01", "elec01"])
+		for i in 3:
+			ok(run.door_offer.all(func(d): return not finals.has(d["type"])), "前三个房间没有终局")
+			Expedition.choose_door(run, 0)
+			Expedition.offer_doors(run)       # 跳过房间里的节点，直接抽下一个房间的门
+		ok(run.door_offer.size() == mini(2, finals.size()) and run.door_offer.all(func(d): return finals.has(d["type"])), "第 4 个房间从终局池里抽 2 扇门")
+	var r2 := RunState.start(5)
+	r2.rooms = [{"type": "roof", "boss": "boss_blackcat"}]
+	ok(Expedition.ending(r2)["sub"].contains("黑猫"), "结局按 Boss 写")
+	r2.rooms = [{"type": "roof", "boss": "nope"}]
+	ok(Expedition.ending(r2)["sub"] != "", "没对上 Boss 时用池子里第一个或房子的结局")
+	var r3 := RunState.start(9)
+	Expedition.begin(r3, ["fire01", "water01", "poison01", "elec01"])
+	r3.room_index = 3
+	r3.rooms = [{"type": "nursery"}, {"type": "bathroom"}, {"type": "kitchen"}, {"type": "roof", "boss": "boss_snowking"}]
+	var bc := Expedition.boss_card(r3)
+	ok(bc.get("hazards", []).any(func(h): return h["id"] == "embers"), "雪人王的地图自带壁炉火星")

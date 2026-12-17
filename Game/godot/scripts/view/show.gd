@@ -10,6 +10,11 @@ var speed := 1.0
 func _init(main = null) -> void:
 	m = main
 
+## 只怕光的 Boss 打不动时的说法（影子"太暗了"、大雪人"冻得太硬"）
+func _lit_word(uid: int) -> String:
+	var u = m.s.unit(uid)
+	return str(Rules.unit_rule(u).get("lit_word", "太暗了")) if u else "太暗了"
+
 func view(uid: int) -> UnitView:
 	return m.views.get(uid)
 
@@ -161,7 +166,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 					m.hud.float_text(screen(v.top()), "0", Color(0.7, 0.7, 0.75), 26)
 				else:
 					# 机制 Boss 打不动（19 §1）：说清楚为什么
-					m.hud.float_text(screen(v.top()), {"ward": "有护符", "dark": "太暗了", "ground": "站在草上", "fur": "打不疼"}.get(why, "0"), Color(1.0, 0.85, 0.5), 28)
+					m.hud.float_text(screen(v.top()), {"ward": "有护符", "dark": _lit_word(int(e["uid"])), "ground": "站在草上", "fur": "打不疼"}.get(why, "0"), Color(1.0, 0.85, 0.5), 28)
 					Audio.sfx("shield", -6.0, 0.05, 0.4)
 		"summon":
 			# 分裂 / 叫来小怪 / 产卵（19 §3）

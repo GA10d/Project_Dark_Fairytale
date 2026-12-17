@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "房间类型（14 §2.3）。enemies 按登场顺序（15 §4.3：3 种专属 + 4 种通用，专属的第一种排第 2 位）；intro_late 的敌人在房间 1 只出现在增援里。bosses：Boss 池（19 §1，D86）：选门时按种子抽一个，门上写名字。每行 id、name、kind、hp（血量加成）、map（Boss 战地图）、type（stat 拼血 / mechanic 机制怪）；partners = 同时上场的另一只 Boss（放在地图的 boss_pos2）；flee = Boss 本身是逃跑者（地图 zones.exit）；from_room = 第几个房间起才出现（默认 1）。elite_affixes：这个房间的精英从这几个词缀里抽（15 §6）。final：终局池（20 §1）：离开家的地方，前面的门里不出现，最后一个房间只从终局池里抽门（layout 的 doors_final）。ending：打赢以后的结局 {title, sub}，Boss 上写的优先。first_run_ok：账号第一局的房间 1 只从带水洼或雾的模板里抽（D69）。",
+ "_doc": "房间类型（14 §2.3）。enemies 按登场顺序（15 §4.3：3 种专属 + 4 种通用，专属的第一种排第 2 位）；intro_late 的敌人在房间 1 只出现在增援里。bosses：Boss 池（19 §1，D86）：选门时按种子抽一个，门上写名字。每行 id、name、kind、hp（血量加成）、map（Boss 战地图）、type（stat 拼血 / mechanic 机制怪）；partners = 同时上场的另一只 Boss（放在地图的 boss_pos2）；flee = Boss 本身是逃跑者（地图 zones.exit）；from_room = 第几个房间起才出现（默认 1）。elite_affixes：这个房间的精英从这几个词缀里抽（15 §6）。final：终局池（22 §1）：离开家的地方，前面的门里不出现，最后一个房间只从终局池里抽门（layout 的 doors_final）。ending：打赢以后的结局 {title, sub}，Boss 上写的优先。first_run_ok：账号第一局的房间 1 只从带水洼或雾的模板里抽（D69）。",
  "rooms": [
   {"id": "nursery", "name": "儿童房", "element": "草", "element2": "风", "color": "7fbf6a", "icon": "grass", "mvp": true,
    "line": "孩子最熟悉、也最先变形的地方",
@@ -50,9 +50,9 @@
    "bosses": [
     {"id": "boss_vane", "name": "屋脊上的风向鸡", "kind": "vane", "hp": 2, "map": "boss_roof", "type": "stat",
      "ending": {"sub": "风停了。断了杆子的风向鸡指着天窗，孩子顺着它爬回了阁楼。天亮了"}},
-    {"id": "boss_snowking", "name": "堆了一冬的雪人", "kind": "snowking", "hp": 1, "map": "boss_snowking", "type": "mechanic",
+    {"id": "boss_snowking", "name": "堆了一冬的雪人", "kind": "snowking", "hp": 0, "map": "boss_snowking", "type": "mechanic",
      "ending": {"sub": "雪人化成一摊水，顺着屋檐滴下去。孩子的手不冰了，天亮了"}},
-    {"id": "boss_blackcat", "name": "屋顶上的黑猫", "kind": "blackcat", "hp": -1, "map": "boss_blackcat", "type": "mechanic",
+    {"id": "boss_blackcat", "name": "屋顶上的黑猫", "kind": "blackcat", "hp": -3, "map": "boss_blackcat", "type": "mechanic",
      "ending": {"sub": "黑猫跳下屋檐，再也没回来。孩子坐在烟囱边上，看着天一点一点亮起来"}}]},
   {"id": "attic", "name": "阁楼", "element": "电", "element2": "风", "color": "ffe066", "icon": "zap", "mvp": true,
    "line": "放着不要的东西，和不说的事",

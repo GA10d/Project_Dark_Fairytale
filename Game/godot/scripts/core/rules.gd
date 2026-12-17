@@ -386,7 +386,7 @@ func damage(u, amount: int, kind: String) -> void:
 		return
 	var ho: Array = unit_rule(u).get("hurt_only", [])
 	if ho.size() and not kind in ho:
-		# 屋顶上的黑猫（20 §3）：打不疼它，只有撞上东西、掉下屋檐才受伤
+		# 屋顶上的黑猫（22 §3）：打不疼它，只有撞上东西、掉下屋檐才受伤
 		ev.append({"t": "immune", "uid": u.uid, "kind": kind, "why": "fur", "cell": u.pos})
 		return
 	var why := guard_why(u)
@@ -1577,7 +1577,7 @@ func aura_phase() -> void:
 		if u.alive and not u.wet and unit_has_prop(u, "always_wet"):
 			u.wet = true; status_ev(u, "wet")
 	if prm("foe_chill") > 0:
-		# 北风（20 §3）：每个敌方回合开始所有敌人冰冷（撑过场景回合，我方回合里推它们会一路滑）
+		# 北风（22 §3）：每个敌方回合开始所有敌人冰冷（撑过场景回合，我方回合里推它们会一路滑）
 		var chilled := false
 		for u in s.alive_units("enemy"):
 			if u.frozen > 0 or u.chill >= prm("foe_chill") + 1: continue

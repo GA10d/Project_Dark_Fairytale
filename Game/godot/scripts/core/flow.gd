@@ -276,6 +276,7 @@ func resolve_phases() -> Array:
 		u.kind = to
 		u.move = int(Data.unit_def(to).get("move", u.move))
 		u.intent = {}
+		_shed(r, u)
 		var ck: Dictionary = EnemyAI.clock_of(to)
 		u.clock = int(ck.get("every", 3)) if not ck.is_empty() else 0
 		var ops: Dictionary = L.get("phases", {}).get(to, {})
@@ -333,6 +334,16 @@ func scene_round() -> Array:
 
 # ---------------------------------------------------------------- 机制 Boss 的轮末规则（19 §3）
 ## 换形态（cycle：每 every 轮换成 to）、双生（twin：倒下的一只被另一只救起来，一半血）。
+## 换成的新种类不吃某种元素的状态（热水龙头不叠燃烧）：身上已有的那种状态清掉
+func _shed(r: Rules, u) -> void:
+	var ri: Array = Rules.unit_rule(u).get("reaction_immune", [])
+	if ri.has("火") and u.burn > 0:
+		u.burn = 0; r.status_ev(u, "extinguish")
+	if ri.has("毒") and u.poison > 0:
+		u.poison = 0; r.status_ev(u, "cure")
+	if ri.has("霜") and u.chill > 0:
+		u.chill = 0; r.status_ev(u, "warm")
+
 ## 换了形态 / 被救起来的单位原地重新宣告（照样先预告再打）
 func boss_round() -> Array:
 	var r := Rules.new(s)
@@ -348,6 +359,7 @@ func boss_round() -> Array:
 		e.move = int(Data.unit_def(to).get("move", e.move))
 		e.intent = {}
 		e.cyc = int(EnemyAI.cycle_of(to).get("every", 2))
+		_shed(r, e)
 		if Rules.unit_has_prop(e, "always_wet"): e.wet = true
 		elif e.wet and str(cy.get("dry", "")) == "yes": e.wet = false
 	var dead := s.units.filter(func(u): return not u.alive and u.side == "enemy" and str(Rules.unit_rule(u).get("twin", "")) != "")

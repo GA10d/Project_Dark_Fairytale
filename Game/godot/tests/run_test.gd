@@ -207,7 +207,7 @@ func sim_quick(runs: int) -> void:
 			guard += 1
 			match run.phase:
 				"doors":
-					# 最后一个房间只从终局池里抽门（20 §1）；前面的门里没有终局
+					# 最后一个房间只从终局池里抽门（22 §1）；前面的门里没有终局
 					var last := run.room_index + 1 == Expedition.rooms_per_run() - 1
 					var left := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("mvp", false) and not Expedition.ROOMS[t].get("final", false)).size() - run.rooms.size()
 					var finals := Expedition.ROOMS.keys().filter(func(t): return Expedition.ROOMS[t].get("mvp", false) and Expedition.ROOMS[t].get("final", false)).size()
@@ -263,7 +263,7 @@ func sim_quick(runs: int) -> void:
 	print("RUN_SIM quick runs=%d %s 搭建并试打的卡=%d" % [runs, res, built])
 	print("  主目标分布：", goals)
 	print("  用到的地图：%d / %d" % [maps.size(), Expedition.TEMPLATES.size()])
-	# 终局池（20 §1）：每个终局都在最后一个房间的门上出现过
+	# 终局池（22 §1）：每个终局都在最后一个房间的门上出现过
 	var finals_shown := {}
 	for k in final_seen:
 		for t in k: finals_shown[t] = true

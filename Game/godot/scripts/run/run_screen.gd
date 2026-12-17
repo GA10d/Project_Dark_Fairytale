@@ -244,7 +244,7 @@ func _door_card(d: Dictionary, i: int) -> Control:
 	b.add_child(cv)
 	cv.add_child(_door_art(d["type"], c))
 	if rd.get("final", false):
-		# 终局池（20 §1）：离开家的路，打赢就天亮
+		# 终局池（22 §1）：离开家的路，打赢就天亮
 		var fl := UIKit.label("最后一站 · 离开家的路", 16, Color(1.0, 0.86, 0.6))
 		fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cv.add_child(fl)
