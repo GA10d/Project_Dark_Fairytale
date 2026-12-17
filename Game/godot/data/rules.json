@@ -37,7 +37,7 @@
   "hide_intent_dmg_turn1": 0, "pull_max": 8,
   "fall_big_dmg": 3, "spike_dmg": 1, "slide_max": 16,
   "grass_armor": 0, "wind_anchor": 0, "push_clears_gas": 0, "fuse": 0, "elec_guard": 0,
-  "explode_heal": 0, "hero_regen": 0, "enemy_regen": 0
+  "explode_heal": 0, "hero_regen": 0, "enemy_regen": 0, "stove_every": 1, "stove_extra": 0
  },
  "explode": {"to": ""},
  "terrain": {
@@ -100,7 +100,8 @@
     {"when": "burning", "set": {"burn": 0}, "react": "灭火"},
     {"set": {"wet": true}, "status": "wet"}
    ]},
-  "泡沫": {"ui": {"icon": "bubble", "col": [0.88, 0.94, 1.0]}, "props": ["slide", "conductor"], "duration": 3, "expire_to": "",
+  "油渍": {"ui": {"icon": "oil", "col": [0.55, 0.42, 0.18]}, "props": ["slide", "flammable"], "burn_dur": 3, "enter": [{"when": "burning", "ground_to": "火焰", "why": "点燃", "react": "点燃"}]},
+    "泡沫": {"ui": {"icon": "bubble", "col": [0.88, 0.94, 1.0]}, "props": ["slide", "conductor"], "duration": 3, "expire_to": "",
    "enter": [
     {"when": "burning", "set": {"burn": 0}, "react": "灭火", "status": "extinguish"},
     {"set": {"wet": true}, "status": "wet"}

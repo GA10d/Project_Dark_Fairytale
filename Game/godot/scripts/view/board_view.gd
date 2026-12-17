@@ -111,6 +111,7 @@ func _make_ground(gname: String, c: Vector2i) -> Node3D:
 		"玩具轨道": return _track(dir)
 		"泥": return _liquid(Color(0.08, 0.05, 0.02), Color(0.32, 0.22, 0.12), Color(0, 0, 0))
 		"泡沫": return _foam()
+		"油渍": return _oil()
 	return null
 
 static func _mat(col: Color, rough := 0.6, metal := 0.0, alpha := 1.0) -> StandardMaterial3D:
@@ -142,6 +143,26 @@ func _foam() -> Node3D:
 		m.rim_enabled = true; m.rim = 0.8; m.rim_tint = 0.2
 		mi.material_override = m
 		mi.position = Vector3(randf_range(-0.36, 0.36), r * 0.55, randf_range(-0.36, 0.36))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(mi)
+	return n
+
+## 油渍（17 §2）：一摊发黑的琥珀色油，表面浮着几圈彩虹色的油膜
+func _oil() -> Node3D:
+	var n := _liquid(Color(0.05, 0.025, 0.0), Color(0.46, 0.22, 0.03), Color(0.1, 0.035, 0.0))
+	var tints := [Color(0.55, 0.35, 0.75), Color(0.25, 0.6, 0.55), Color(0.75, 0.6, 0.25), Color(0.4, 0.45, 0.8)]
+	for i in 5:
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		var r := randf_range(0.06, 0.16)
+		cm.top_radius = r; cm.bottom_radius = r; cm.height = 0.004; cm.radial_segments = 16; cm.rings = 1
+		mi.mesh = cm
+		var m := _mat(tints[i % tints.size()], 0.05, 0.6, 0.28)
+		m.rim_enabled = true; m.rim = 0.6
+		mi.material_override = m
+		mi.position = Vector3(randf_range(-0.3, 0.3), 0.02, randf_range(-0.3, 0.3))
+		mi.scale = Vector3(1.0, 1.0, randf_range(0.5, 1.0))
+		mi.rotation.y = randf_range(0.0, PI)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(mi)
 	return n

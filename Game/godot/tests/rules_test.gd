@@ -1213,3 +1213,136 @@ func test_stove_bump_burns() -> void:
 	ok(e.pos == Vector2i(2, 3), "推不进火炉")
 	ok(e.burn == 2, "撞上火炉：烧 2 层，实际 %d" % e.burn)
 	ok(e.hp == 9 - Rules.new(s).prm("bump_dmg"), "撞击伤害照常")
+
+# ---------------------------------------------------------------- 17：厨房的油渍、敌人、Boss
+func test_kitchen_enemies_from_config() -> void:
+	for kind in ["oilcan", "kettle", "bellows", "cook"]:
+		var nm := EnemyAI.skill_of(kind)
+		ok(nm != "" and EnemyAI.is_skill(nm), "%s 的普攻 %s 在技能配置和 skill_fx 里" % [kind, nm])
+		ok(HUD.UNIT_NAME.has(kind), "%s 应该有中文名" % kind)
+	ok(EnemyAI.elem("喷汽") == "火" and EnemyAI.elem("泼油") == "" and EnemyAI.elem("开大火") == "火", "喷汽、开大火是火攻，泼油没有元素")
+
+func test_oil_terrain() -> void:
+	var s := board()
+	var h := s.add_unit("elec01", "hero", Vector2i(1, 3))
+	for x in range(2, 5): ground_(s, Vector2i(x, 3), "油渍")
+	Rules.new(s).push(h, Vector2i(1, 0), 1)
+	ok(h.pos == Vector2i(5, 3), "油渍会滑：推 1 格滑到尽头，实际 %s" % h.pos)
+	var r := Rules.new(s)
+	r.element_ground(Vector2i(2, 3), "火")
+	ok(s.g(Vector2i(2, 3)) == "火焰" and int(s.gtime[Vector2i(2, 3)]) == 3, "火攻点燃油渍：火焰 3 轮，实际 %s %s" % [s.g(Vector2i(2, 3)), s.gtime.get(Vector2i(2, 3))])
+	Rules.new(s).scene_phase()
+	ok(s.g(Vector2i(3, 3)) == "火焰", "火焰蔓延到相邻油渍")
+	ok(int(s.gtime[Vector2i(3, 3)]) == 3, "蔓延过来的油火也是 3 轮，实际 %s" % s.gtime.get(Vector2i(3, 3)))
+	r.element_ground(Vector2i(4, 3), "水")
+	ok(s.g(Vector2i(4, 3)) in ["油渍", "火焰"], "水冲不掉油")
+	var s2 := board()
+	var e := s2.add_unit("crawler", "enemy", Vector2i(1, 1))
+	e.burn = 1
+	ground_(s2, Vector2i(2, 1), "油渍")
+	Rules.new(s2).walk(e, [Vector2i(2, 1)])
+	ok(s2.g(Vector2i(2, 1)) == "火焰" and int(s2.gtime[Vector2i(2, 1)]) == 3, "燃烧的单位走进油渍：点着")
+
+func test_oilcan_and_kettle() -> void:
+	var s := board()
+	var e := s.add_unit("oilcan", "enemy", Vector2i(3, 5))
+	intent_(e, "泼油", Vector2i(0, -1), Vector2i(0, -2))
+	Rules.new(s).execute_intent(e)
+	ok(s.g(Vector2i(3, 3)) == "油渍", "泼油：落点空地变油渍")
+	var s2 := board()
+	var k := s2.add_unit("kettle", "enemy", Vector2i(3, 3))
+	var a := s2.add_unit("elec01", "hero", Vector2i(3, 2))
+	a.wet = true
+	intent_(k, "喷汽", Vector2i.ZERO)
+	ok(Rules.new(s2).intent_cells(k).size() == 4, "喷汽打相邻 4 格")
+	var ha := a.hp
+	Rules.new(s2).execute_intent(k)
+	ok(ha - a.hp == 1 and not a.wet, "喷汽：1 点火攻，蒸发潮湿")
+	ok(s2.g(Vector2i(3, 2)) == "雾" and s2.g(Vector2i(4, 3)) == "雾", "喷汽：落点空地变雾")
+
+func test_bellows_aura_stokes_fire() -> void:
+	var s := board()
+	var b := s.add_unit("bellows", "enemy", Vector2i(1, 1))
+	ground_(s, Vector2i(4, 4), "火焰")
+	ground_(s, Vector2i(5, 5), "灶火")
+	ground_(s, Vector2i(6, 6), "雾")
+	var t0 := int(s.gtime[Vector2i(4, 4)]); var t1 := int(s.gtime[Vector2i(5, 5)]); var t2 := int(s.gtime[Vector2i(6, 6)])
+	Rules.new(s).dot_phase()
+	ok(int(s.gtime[Vector2i(4, 4)]) == t0 + 1 and int(s.gtime[Vector2i(5, 5)]) == t1 + 1, "旺火：火焰、灶火 +1 轮")
+	ok(int(s.gtime[Vector2i(6, 6)]) == t2, "雾不受影响")
+	b.alive = false
+	Rules.new(s).dot_phase()
+	ok(int(s.gtime[Vector2i(4, 4)]) == t0 + 1, "风箱死了就不再添火")
+	var h := s.add_unit("elec01", "hero", Vector2i(2, 2))
+	var b2 := s.add_unit("bellows", "enemy", Vector2i(2, 3))
+	intent_(b2, "鼓风", Vector2i(0, -1))
+	Rules.new(s).execute_intent(b2)
+	ok(h.pos == Vector2i(2, 1), "鼓风把人往后推 1 格，实际 %s" % h.pos)
+	ok(int(EnemyAI.DB["units"]["bellows"].get("max", 0)) == 1, "风箱是光环敌人：一场最多 1 只")
+
+func test_kitchen_affixes() -> void:
+	var s := board()
+	var e := Flow.place_enemy(s, "crawler", Vector2i(1, 1), {"elite": true, "affix": "greasy"})
+	Rules.new(s).walk(e, [Vector2i(2, 1), Vector2i(3, 1)])
+	ok(s.g(Vector2i(1, 1)) == "油渍", "油腻：走过留油渍")
+	var e2 := Flow.place_enemy(s, "crawler", Vector2i(1, 5), {"elite": true, "affix": "steamy"})
+	Rules.new(s).walk(e2, [Vector2i(2, 5), Vector2i(3, 5)])
+	ok(s.g(Vector2i(1, 5)) == "雾", "冒汽：走过留雾")
+
+func test_cook_boss() -> void:
+	var s := board()
+	ground_(s, Vector2i(1, 1), "火炉")
+	var h := s.add_unit("elec01", "hero", Vector2i(3, 2))
+	var c := Flow.place_enemy(s, "cook", Vector2i(5, 5), {"boss": true})
+	ok(c.clock == 3, "老妈子的时钟从 3 开始")
+	var hp0 := c.hp
+	Rules.new(s).damage(c, 2, "火")
+	Rules.new(s).element_unit(c, "火")
+	ok(c.hp == hp0 and c.burn == 0, "老妈子不怕火")
+	# 倒油：落点和四周都变油渍
+	intent_(c, "倒油", Vector2i(0, -1), Vector2i(0, -3))
+	Rules.new(s).execute_intent(c)
+	ok(s.g(Vector2i(5, 2)) == "油渍" and s.g(Vector2i(4, 2)) == "油渍" and s.g(Vector2i(5, 1)) == "油渍", "倒油溅一片")
+	# 开大火：锁定所有油渍 + 火炉四周的空位
+	c.clock = 1
+	ground_(s, Vector2i(3, 2), "油渍")
+	var res := EnemyAI.plan(s, c, {}, {}, {}, false)
+	ok(res["intent"].get("skill", "") == "开大火", "时钟到 1：宣告开大火，实际 %s" % str(res["intent"]))
+	c.intent = res["intent"]
+	var cells := Rules.new(s).intent_cells(c)
+	ok(cells.has(Vector2i(3, 2)) and cells.has(Vector2i(5, 2)) and cells.has(Vector2i(1, 0)) and cells.has(Vector2i(2, 1)), "开大火标出油渍和火炉旁的空位")
+	ground_(s, Vector2i(6, 6), "油渍")    # 宣告之后新泼的油不在锁定的格子里
+	var hh := h.hp
+	Rules.new(s).execute_intent(c)
+	ok(hh - h.hp >= 1, "站在油上的人被烧")
+	ok(s.g(Vector2i(5, 2)) == "火焰" and int(s.gtime[Vector2i(5, 2)]) == 3, "油渍变成 3 轮的火焰")
+	ok(s.g(Vector2i(2, 1)) == "灶火", "火炉旁的空地变灶火，实际 %s" % s.g(Vector2i(2, 1)))
+	ok(s.g(Vector2i(6, 6)) == "油渍", "宣告后才出现的油不烧")
+	# 潮湿时哑火
+	var s2 := board()
+	ground_(s2, Vector2i(2, 2), "油渍")
+	var c2 := Flow.place_enemy(s2, "cook", Vector2i(5, 5), {"boss": true})
+	c2.clock = 1
+	c2.intent = EnemyAI.plan(s2, c2, {}, {}, {}, false)["intent"]
+	c2.wet = true
+	var ev := Rules.new(s2).execute_intent(c2)
+	ok(ev.any(func(x): return x["t"] == "fizzle") and s2.g(Vector2i(2, 2)) == "油渍", "潮湿时开大火哑火")
+
+func test_stove_relic_params() -> void:
+	var s := board()
+	s.params["stove_extra"] = 1
+	ground_(s, Vector2i(3, 3), "火炉")
+	Rules.new(s).scene_phase()
+	var lit := 0
+	for d in Rules.D4:
+		if s.g(Vector2i(3, 3) + d) == "灶火": lit += 1
+	ok(lit == 2, "stove_extra 1：每次点 2 格，实际 %d" % lit)
+	var s2 := board()
+	s2.params["stove_every"] = 2
+	ground_(s2, Vector2i(3, 3), "火炉")
+	s2.turn_no = 1
+	Rules.new(s2).scene_phase()
+	var any := false
+	for d in Rules.D4:
+		if s2.g(Vector2i(3, 3) + d) == "灶火": any = true
+	ok(not any, "stove_every 2：单数回合不点")

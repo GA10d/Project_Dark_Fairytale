@@ -317,6 +317,14 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 		"gold":
 			m.hud.float_text(screen(P(e["cell"], 1.2)), "+%d 金" % e["value"], Color(1.0, 0.82, 0.35), 30)
 			Audio.sfx("ui_confirm", -8.0)
+		"fizzle":
+			# 宣告的攻击打不出去：雾里看不见 / 潮湿时开大火哑火（17 §6）
+			var fv := view(e["uid"])
+			if fv:
+				var cell: Vector2i = m.s.unit(e["uid"]).pos if m.s.unit(e["uid"]) else Vector2i.ZERO
+				m.hud.float_text(screen(P(cell, 1.6)), "哑火（潮湿）" if e.get("why", "") == "wet" else "打不出去", Color(0.8, 0.88, 1.0), 26)
+				FX.one_shot(m.board, FX.smoke(14, Vector3(0.3, 0.1, 0.3), Color(0.9, 0.92, 1.0, 0.55), 0.9, 1.0), P(cell, 0.8), 2.0)
+				await wait(0.4)
 		"steam":
 			var v := view(e["uid"])
 			if v: FX.one_shot(m.board, FX.smoke(10, Vector3(0.25, 0.05, 0.25), Color(0.9, 0.92, 1.0, 0.5), 0.8, 0.9), P(e["cell"], 0.3), 2.0)
