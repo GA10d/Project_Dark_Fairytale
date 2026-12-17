@@ -191,6 +191,8 @@ vec3 house(int k,float aa,out float rough,out float spec){
   gc=mix(gc,gc*.45,smoothstep(.3,.6,wet+.3*smoothstep(5.,5.2,abs(wp.y))));
   c=mix(c,gc,gut);
   rough=mix(rough,mix(.6,.15,wet),gut); spec=mix(spec,.5,gut);
+  return c;
+ }
  if(k==12){ // 客厅：人字纹拼花木地板，中间铺一张旧波斯地毯（深蓝底、锈红边、中间一个菱形大花），两头有流苏
   vec2 q=wp*2.; vec2 id=floor(q); vec2 f=fract(q);
   float alt=mod(id.x+id.y,2.);
