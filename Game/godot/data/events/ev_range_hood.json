@@ -1,0 +1,112 @@
+{
+ "schema": 1,
+ "id": "ev_range_hood",
+ "title": "抽油烟机坏了",
+ "rooms": [
+  "kitchen"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "抽油烟机嗡嗡地转，可一点烟也抽不走。锅里的水还在滚，整间厨房被白汽糊住，伸手看不见指头。",
+ "options": [
+  {
+   "id": "A",
+   "text": "摸黑过去",
+   "preview": "下一场开局 6 格空地变成雾（雾里不能射击、抛射）",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 6,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拍两下修好它",
+   "preview": "−10 金；下一场照常",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -10
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 10
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "拆下滤网卖掉",
+   "preview": "+25 金；下一场开局 9 格空地变成雾",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 25
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "雾",
+       "n": 9,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "让发条兔给它通电",
+   "preview": "发条兔下一场开局护盾 2；下一场开局敌人一侧 2 格变成乌云",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "elec01",
+       "status": "shield",
+       "n": 2
+      },
+      {
+       "op": "ground_add",
+       "ground": "乌云",
+       "n": 2,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "elec01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

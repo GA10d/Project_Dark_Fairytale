@@ -1,0 +1,127 @@
+{
+ "schema": 1,
+ "id": "ev_spilled_oil",
+ "title": "打翻的油锅",
+ "rooms": [
+  "kitchen"
+ ],
+ "room_weight": {},
+ "tags": [
+  "weather"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "灶台上的油锅翻了，热油顺着瓷砖缝一直流到门口。油面上映着火炉的红光，空气里一股焦味。",
+ "options": [
+  {
+   "id": "A",
+   "text": "踩着油过去",
+   "preview": "下一场开局 7 格空地变成油渍",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "油渍",
+       "n": 7,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "撒面粉吸掉",
+   "preview": "−15 金；下一场开局只多 2 格油渍",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "油渍",
+       "n": 2,
+       "where": "empty"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 15
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "刮一罐带走",
+   "preview": "+20 金；下一场开局 9 格空地变成油渍，敌人一侧 2 格起火",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "油渍",
+       "n": 9,
+       "where": "empty"
+      },
+      {
+       "op": "ground_add",
+       "ground": "火焰",
+       "n": 2,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "点着它取暖",
+   "preview": "+1 安稳度；下一场开局敌人一侧 3 格空地变成火焰",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "火焰",
+       "n": 3,
+       "where": "enemy_half"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

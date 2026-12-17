@@ -1,0 +1,99 @@
+{
+ "schema": 2,
+ "id": "kit_04",
+ "room": "",
+ "room_type": "kitchen",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "炸锅",
+ "sub": "油不会自己干，火一碰就烧 3 轮。",
+ "music_base": 1,
+ "map": [
+  "#S....S#",
+  ".g.kk.g.",
+  ".gg..gg.",
+  "..g..g..",
+  ".#....#.",
+  "..,..,..",
+  "........",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "sweep"
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    0,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    7,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    3
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    3
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    7,
+    1
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ }
+}

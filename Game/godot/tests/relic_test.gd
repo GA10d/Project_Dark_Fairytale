@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 61, "遗物池应为 61 件（MVP 51 + 15 的 10 件），实际 %d" % ids.size())
-	var want := {"common": 18, "rare": 15, "legendary": 6, "contract": 6, "resonance": 4, "exclusive": 8, "event": 4}
+	ok(ids.size() == 69, "遗物池应为 69 件（MVP 51 + 15 的 10 件 + 17 的 8 件），实际 %d" % ids.size())
+	var want := {"common": 21, "rare": 19, "legendary": 7, "contract": 6, "resonance": 4, "exclusive": 8, "event": 4}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -615,3 +615,77 @@ func test_room_bath_heater() -> void:
 		s.ground[Vector2i(3, 3)] = "泡沫"; s.gtime[Vector2i(3, 3)] = 3
 		Rules.new(s).scene_phase()
 		ok(e.hp == pair[1], "浴霸 %s：站在泡沫上的潮湿敌人剩 %d，实际 %d" % [pair[0], pair[1], e.hp])
+
+# ---------------------------------------------------------------- 17 §9：厨房遗物
+func test_kitchen_spatula() -> void:
+	for pair in [[[], 2], [["r_spatula"], 3]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(4, 3)] = "火炉"
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+		Rules.new(s).push(e, Vector2i(1, 0), 1)
+		ok(e.burn == pair[1], "锅铲 %s：撞火炉烧 %d 层，实际 %d" % [pair[0], pair[1], e.burn])
+
+func test_kitchen_oven_mitt_and_god() -> void:
+	for id in ["r_oven_mitt", "r_kitchen_god"]:
+		var s := rb([id])
+		var h := tough(s, "water01", "hero", Vector2i(2, 3))
+		var e := tough(s, "crawler", "enemy", Vector2i(2, 5))
+		s.ground[Vector2i(3, 3)] = "灶火"; s.gtime[Vector2i(3, 3)] = 2
+		s.ground[Vector2i(3, 5)] = "灶火"; s.gtime[Vector2i(3, 5)] = 2
+		var r := Rules.new(s)
+		r.walk(h, [Vector2i(3, 3)]); r.walk(e, [Vector2i(3, 5)])
+		ok(h.burn == 0 and e.burn > 0, "%s：我方走进灶火不叠燃烧（%d），敌人照常（%d）" % [id, h.burn, e.burn])
+	var s2 := rb(["r_kitchen_god"])
+	s2.ground[Vector2i(3, 3)] = "火炉"
+	Rules.new(s2).scene_phase()
+	var lit := 0
+	for d in Rules.D4:
+		if s2.g(Vector2i(3, 3) + d) == "灶火": lit += 1
+	ok(lit == 2, "灶王爷的画像：火炉每次点 2 格，实际 %d" % lit)
+	ok(Relics.def("r_kitchen_god")["excludes"].has("r_oven_mitt"), "灶王爷的画像和隔热手套互斥")
+
+func test_kitchen_dish_soap() -> void:
+	for pair in [[[], "油渍"], [["r_dish_soap"], ""]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(3, 3)] = "油渍"
+		Rules.new(s).element_ground(Vector2i(3, 3), "水")
+		ok(s.g(Vector2i(3, 3)) == pair[1], "洗洁精 %s：水打油渍应为「%s」，实际「%s」" % [pair[0], pair[1], s.g(Vector2i(3, 3))])
+
+func test_kitchen_pot_lid() -> void:
+	for pair in [[[], "灶火", "灶火", "灶火"], [["r_pot_lid"], "", "", "水洼"]]:
+		var s := rb(pair[0])
+		var r := Rules.new(s)
+		var i := 1
+		for el in ["水", "风", "霜"]:
+			var c := Vector2i(i, 3)
+			s.ground[c] = "灶火"; s.gtime[c] = 2
+			r.element_ground(c, el)
+			ok(s.g(c) == pair[i], "锅盖 %s：%s 打灶火应为「%s」，实际「%s」" % [pair[0], el, pair[i], s.g(c)])
+			i += 1
+
+func test_kitchen_fryer() -> void:
+	for pair in [[[], 3], [["r_fryer"], 5]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(3, 3)] = "油渍"
+		Rules.new(s).element_ground(Vector2i(3, 3), "火")
+		ok(s.g(Vector2i(3, 3)) == "火焰" and int(s.gtime[Vector2i(3, 3)]) == pair[1], "炸锅 %s：油火 %d 轮，实际 %s" % [pair[0], pair[1], s.gtime.get(Vector2i(3, 3))])
+
+func test_kitchen_pressure_cooker() -> void:
+	for pair in [[[], "雾", 10], [["r_pressure_cooker"], "", 8]]:
+		var s := rb(pair[0])
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+		s.ground[Vector2i(3, 3)] = "雾"; s.gtime[Vector2i(3, 3)] = 3
+		Rules.new(s).element_ground(Vector2i(3, 3), "火")
+		ok(s.g(Vector2i(3, 3)) == pair[1] and e.hp == pair[2], "高压锅 %s：火打雾 →「%s」、敌人剩 %d，实际「%s」%d" % [pair[0], pair[1], pair[2], s.g(Vector2i(3, 3)), e.hp])
+
+func test_kitchen_timer() -> void:
+	for pair in [[[], 2], [["r_kitchen_timer"], 1]]:
+		var s := rb(pair[0])
+		s.ground[Vector2i(3, 3)] = "火炉"
+		var lit := 0
+		for t in [1, 2]:
+			s.turn_no = t
+			Rules.new(s).scene_phase()
+		for c in s.ground.keys():
+			if s.g(c) == "灶火": lit += 1
+		ok(lit == pair[1], "厨房定时器 %s：两轮点 %d 次，实际 %d" % [pair[0], pair[1], lit])
