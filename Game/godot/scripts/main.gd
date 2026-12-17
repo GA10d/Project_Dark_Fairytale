@@ -846,7 +846,7 @@ func _device_marks(rr: Rules) -> void:
 				var nx: Vector2i = o.pos + o.drift
 				if not rr._device_can(nx): nx = o.pos - o.drift
 				if rr._device_can(nx): board.mark("hazards", [nx], Color(0.55, 0.8, 1.0), 3, 0.7, 0.0, 0.021)
-		elif o.kind == "fan":
+		elif o.kind == "floorfan":
 			board.mark("hazards", rr._fan_cells(o), Color(0.9, 0.95, 1.0), 1, 0.35, 0.0, 0.021)
 	var live := rr.mains_cells()
 	if live.size(): board.mark("hazards", live, Color(1.0, 0.9, 0.35), 1, 0.45, 0.8, 0.022)

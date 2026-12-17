@@ -13,7 +13,7 @@ var foes_mode := false       # 敌人模式：开局敌人和增援换成随机�
 var hazard_mode := false      # 灾害模式（16 §3）：每局随机 1~2 种灾害（炸弹雨、冰雹……），一半的局爆炸回血 / 每回合回血
 var ups_mode := false         # 强化 / 升级模式（24）：每只怪物携带的技能随机强化 0~2 次、一半升级
 var terrain_mode := false     # 地形模式：开局在空地上随机撒地形批次 A（P4-B），看推动、坠落、推送的不变式
-var device_mode := false      # 电器模式（客厅，29）：开局放一对雪花电视（会挪），一半的局加落地扇、插线板 + 电线
+var device_mode := false      # 电器模式（客厅，31）：开局放一对雪花电视（会挪），一半的局加落地扇、插线板 + 电线
 const BATCH_A := ["冰面", "毒冰", "冰刺", "水流↑", "水流→", "水流↓", "水流←", "熔蜡", "蜡块", "坑洞", "裂地板", "玩具轨道↑", "玩具轨道→", "玩具轨道↓", "玩具轨道←", "泥"]
 var skill_use := {}           # 技能模式：每个技能被带了几次
 var relic_use := {}           # 遗物模式：每件遗物被带了几局
@@ -395,7 +395,7 @@ func _add_devices() -> void:
 	if rng.randf() < 0.5:
 		var f := _free_cell()
 		if f.x >= 0:
-			var fan := s.add_unit("fan", "target", f); fan.facing = _inward(f)
+			var fan := s.add_unit("floorfan", "target", f); fan.facing = _inward(f)
 			if rng.randf() < 0.5: fan.drift = _inward(f)
 	if rng.randf() < 0.5:
 		var p := _free_cell()

@@ -1,0 +1,116 @@
+{
+ "schema": 1,
+ "id": "ev_snoring",
+ "title": "鼾声",
+ "rooms": [
+  "master"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "被子里的大人翻了个身，鼾声像远处滚过来的雷。每打一个鼾，床头的灯就暗一下。",
+ "options": [
+  {
+   "id": "A",
+   "text": "蹑手蹑脚地走",
+   "preview": "+2 安稳度；下一场开局心力 −1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "heart_start",
+       "add": -1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "捏住它的鼻子",
+   "preview": "本房间首领血量 −2；−1 安稳度（被吵醒的东西很生气）",
+   "effects": [
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "boss_boost",
+       "hp": -2
+      }
+     ]
+    },
+    {
+     "op": "calm",
+     "v": -1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "在鼾声里睡一觉",
+   "preview": "所有伤痕愈合；下一场开局多 1 只数羊",
+   "effects": [
+    {
+     "op": "heal_scars"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "sheep",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "scar_any"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "吹个泡泡把鼾声罩住",
+   "preview": "首领战开局上场的怪物护盾 1；+1 安稳度",
+   "effects": [
+    {
+     "op": "boss_battle",
+     "mods": [
+      {
+       "op": "hero_status",
+       "target": "all",
+       "status": "shield",
+       "n": 1
+      }
+     ]
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "bubble01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

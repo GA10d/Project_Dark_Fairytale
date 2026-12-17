@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 169, "遗物池应为 169 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 26 故障 10 件 + 27 地下室 8 件 + 29 客厅 8 件进池以后），实际 %d" % ids.size())
-	var want := {"common": 49, "rare": 42, "legendary": 14, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4, "glitch": 10}
+	ok(ids.size() == 175, "遗物池应为 175 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 26 故障 10 件 + 27 地下室 8 件 + 29 阁楼主卧 6 件 + 31 客厅 8 件进池以后），实际 %d" % ids.size())
+	var want := {"common": 52, "rare": 45, "legendary": 14, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4, "glitch": 10}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -1231,7 +1231,7 @@ func test_new_element_relics() -> void:
 	ok(z.pos == Vector2i(3, 1), "风铃：风攻推 2 格，实际 %s" % z.pos)
 	ok(Relics.eligible("r_wind_chime", [], ["wind01"]), "风铃：带了风系怪物进池")
 
-# ---------------------------------------------------------------- 客厅（策划案 29 §9）
+# ---------------------------------------------------------------- 客厅（策划案 31 §9）
 func _tv_pair(s: GState, a: Vector2i, fa: Vector2i, b: Vector2i, fb: Vector2i) -> Array:
 	var t1 := s.add_unit("tv", "target", a); t1.facing = fa
 	var t2 := s.add_unit("tv", "target", b); t2.facing = fb
@@ -1242,10 +1242,10 @@ func _tv_pair(s: GState, a: Vector2i, fa: Vector2i, b: Vector2i, fb: Vector2i) -
 func test_liv_mute_and_blades() -> void:
 	for ids in [[], ["r_mute_button"], ["r_big_blades"]]:
 		var s := rb(ids)
-		var fan := s.add_unit("fan", "target", Vector2i(0, 3)); fan.facing = Vector2i(1, 0)
+		var fan := s.add_unit("floorfan", "target", Vector2i(0, 3)); fan.facing = Vector2i(1, 0)
 		var h := tough(s, "fire01", "hero", Vector2i(1, 3))
 		var s2 := rb(ids)
-		var fan2 := s2.add_unit("fan", "target", Vector2i(0, 3)); fan2.facing = Vector2i(1, 0)
+		var fan2 := s2.add_unit("floorfan", "target", Vector2i(0, 3)); fan2.facing = Vector2i(1, 0)
 		var e := tough(s2, "crawler", "enemy", Vector2i(1, 3))
 		Rules.new(s).device_phase()
 		Rules.new(s2).device_phase()
@@ -1485,3 +1485,53 @@ func test_basement_deep_freeze() -> void:
 		_cold(s)
 		Rules.new(s).hazard_phase()
 		ok((e.frozen > 0) == pair[1], "速冻 %s：干地上潮湿的敌人冻住 = %s" % [pair[0], pair[1]])
+
+# ---------------------------------------------------------------- 主卧（策划案 29）
+func test_master_eye_mask() -> void:
+	var s := rb(["r_eye_mask"])
+	var h := tough(s, "fire01", "hero", Vector2i(3, 3))
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 5))
+	s.ground[Vector2i(4, 3)] = "毒雾"; s.ground[Vector2i(4, 5)] = "毒雾"
+	var r := Rules.new(s)
+	r.walk(h, [Vector2i(4, 3)]); r.walk(e, [Vector2i(4, 5)])
+	ok(h.poison == 0 and e.poison == 1, "眼罩：我方进毒雾不中毒，敌人照常（%d / %d）" % [h.poison, e.poison])
+
+func test_master_mothball() -> void:
+	var s := rb(["r_mothball"])
+	var h := tough(s, "fire01", "hero", Vector2i(3, 3))
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 5))
+	s.ground[Vector2i(4, 3)] = "毒池"; s.ground[Vector2i(4, 5)] = "毒池"
+	var r := Rules.new(s)
+	r.walk(h, [Vector2i(4, 3)]); r.walk(e, [Vector2i(4, 5)])
+	ok(h.poison == 0 and e.poison == 1, "樟脑丸：我方进毒池不中毒，敌人照常（%d / %d）" % [h.poison, e.poison])
+
+func test_master_lavender_pillow() -> void:
+	var s := rb(["r_lavender_pillow"])
+	Relics.battle_start(s)
+	var n := s.ground.values().filter(func(g): return g == "雾").size()
+	ok(n == 4, "薰衣草枕：开局 4 格雾，实际 %d" % n)
+
+func test_master_atomizer() -> void:
+	var b := rb([])
+	Rules.new(b).element_ground(Vector2i(3, 3), "毒")
+	var s := rb(["r_atomizer"])
+	var r := Rules.new(s)
+	r.element_ground(Vector2i(3, 3), "毒")
+	ok(b.g(Vector2i(3, 3)) != "毒雾" and s.g(Vector2i(3, 3)) == "毒雾", "香水喷头：毒打空地冒毒雾（没遗物时 %s，有 %s）" % [b.g(Vector2i(3, 3)), s.g(Vector2i(3, 3))])
+	ok(has_ev(r.ev, "relic", "id", "r_atomizer"), "香水喷头生效时应发遗物事件")
+
+func test_master_sheep_book() -> void:
+	for pair in [[[], false], [["r_sheep_book"], true]]:
+		for g in ["雾", "毒雾"]:
+			var s := rb(pair[0])
+			var h := tough(s, "water01", "hero", Vector2i(3, 3))
+			s.ground[Vector2i(3, 3)] = g
+			ok(Rules.new(s).hidden(h) == pair[1], "数羊本 %s：%s里藏身 %s" % [pair[0], g, pair[1]])
+
+func test_master_strong_perfume() -> void:
+	for pair in [[[], 1], [["r_strong_perfume"], 2]]:
+		var s := rb(pair[0])
+		var e := tough(s, "crawler", "enemy", Vector2i(3, 3))
+		s.ground[e.pos] = "毒雾"; s.gtime[e.pos] = 3
+		Rules.new(s).scene_phase()
+		ok(e.poison == pair[1], "浓香水 %s：站在毒雾里叠 %d 层，实际 %d" % [pair[0], pair[1], e.poison])

@@ -2994,3 +2994,519 @@ def ev_wind_clock(sc=None):
 	eyes_glow(sc, 640, FLOOR + 90, 14, 4, "#ff5a3c")
 	party(sc, 120, FLOOR + 175, 0.44, ("pinwheel", "train"), 150)
 	return sc
+
+
+# ===================================================================== 主卧 + 阁楼第二批
+# 主卧：大人的卧室，半夜，暗；薰衣草色的雾，毒绿 / 藕紫点缀。
+PAL["master"] = {"top": "#110b19", "bot": "#3a2a4c", "floor": "#150e1b", "glow": "#d2bfff", "sil": "#0a0710", "mid": "#271c36", "accent": "#9cff6a", "paper": "damask"}
+FOG = "#cbb8ff"        # 薰衣草雾
+POISON = "#9cff6a"     # 毒绿
+MAUVE = "#d58ab8"      # 藕紫
+LIP = "#e0405e"        # 口红
+
+
+def _master(sc, wainscot=True):
+	"""主卧的墙：墙裙 + 一点贴地的雾"""
+	if wainscot:
+		sc.wall('<rect y="%d" width="%d" height="150" fill="#000" opacity="0.22"/><rect y="%d" width="%d" height="6" fill="#000" opacity="0.35"/>' % (FLOOR - 150, W, FLOOR - 154, W))
+		sc.wall('<g fill="none" stroke="#000" stroke-opacity="0.22" stroke-width="3">%s</g>' % "".join('<rect x="%d" y="%d" width="120" height="100" rx="4"/>' % (x, FLOOR - 128) for x in range(20, W, 150)))
+
+
+def _fogdef(sc):
+	if not any('id="fogb"' in d for d in sc.defs):
+		sc.defs.append('<filter id="fogb" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="14"/></filter>')
+
+
+def fog(sc, pts, r=(40, 90), col=FOG, op=(0.12, 0.28), n=6, flat=0.5, spread=24):
+	"""一缕雾：沿 pts 折线撒一串很模糊的椭圆（画在最上层，会盖住剪影的脚）"""
+	_fogdef(sc)
+	out = []
+	for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+		for k in range(n):
+			t = k / n
+			x = x0 + (x1 - x0) * t + sc.rng.uniform(-spread, spread)
+			y = y0 + (y1 - y0) * t + sc.rng.uniform(-spread, spread) * flat
+			rx = sc.rng.uniform(*r)
+			out.append('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" opacity="%s"/>' % (_f(x), _f(y), _f(rx), _f(rx * flat), _f(sc.rng.uniform(*op))))
+	sc.fore('<g fill="%s" filter="url(#fogb)">%s</g>' % (col, "".join(out)))
+
+
+def fglow(sc, x, y, r, col, op=0.8):
+	"""最上层的光晕（盖在前景色块上面也看得见，比如衣柜深处的眼睛）"""
+	gid = "fg%d" % len(sc.defs)
+	sc.defs.append('<radialGradient id="%s"><stop offset="0" stop-color="%s" stop-opacity="%s"/><stop offset="0.35" stop-color="%s" stop-opacity="%s"/><stop offset="1" stop-color="%s" stop-opacity="0"/></radialGradient>' % (gid, col, _f(op), col, _f(op * 0.35), col))
+	sc.fore('<circle cx="%s" cy="%s" r="%s" fill="url(#%s)" style="mix-blend-mode:screen"/>' % (_f(x), _f(y), _f(r), gid))
+
+
+def rim(sc, svg):
+	"""前景里也要剪影 + 边缘光的东西（盖住别的前景色块，比如拉出来的抽屉面）"""
+	sc.fore('<g filter="url(#rim)" fill="%s">%s</g>' % (sc.p["sil"], svg))
+
+
+def scrawl_loop(sc, cx, cy, r, turns=4, col="#08070a", w=4.5):
+	"""蜡笔乱涂的一团圈（把脸涂黑）"""
+	pts = []
+	n = int(turns * 16)
+	for i in range(n + 1):
+		a = i / 16 * math.tau + sc.rng.uniform(-0.1, 0.1)
+		rr_ = r * sc.rng.uniform(0.55, 1.05)
+		pts.append((cx + math.cos(a) * rr_, cy + math.sin(a) * rr_ * 0.9))
+	scribble(sc, pts, col, w, 0.95, 1.5)
+
+
+def perfume(x, y, s=1.0, kind=0):
+	"""香水瓶剪影（原点 = 瓶底中心）；返回 (剪影, 瓶身宽, 瓶身高)"""
+	if kind == 0:     # 圆肚
+		b = circ(0, -22, 22) + rr(-5, -52, 10, 10, 2) + rr(-9, -64, 18, 13, 4)
+		return g(b, x, y, s), 34 * s, 40 * s
+	if kind == 1:     # 方瓶
+		b = rr(-20, -46, 40, 46, 4) + rr(-5, -54, 10, 9, 2) + rr(-11, -70, 22, 17, 3)
+		return g(b, x, y, s), 36 * s, 42 * s
+	if kind == 2:     # 细高
+		b = path("M-12 0v-60q0 -10 8 -14v-8h8v8q8 4 8 14v60z") + path("M-6 -82l6 -22l6 22z")
+		return g(b, x, y, s), 20 * s, 56 * s
+	# 带气囊的喷瓶
+	b = path("M-18 0q-8 -30 0 -48h36q8 18 0 48z") + rr(-4, -58, 8, 10, 2) + path("M4 -54q24 -4 30 10", 'fill="none" stroke="#0a0710" stroke-width="3"') + ell(36, -38, 9, 12)
+	return g(b, x, y, s), 32 * s, 44 * s
+
+
+@scene
+def ev_vanity(sc=None):
+	sc = Scene("master", 301, light=(480, 250), light_r=440, light_col="#e2ccff")
+	_master(sc)
+	# 椭圆的梳妆镜
+	sc.add(ell(480, 245, 168, 192) + rr(462, 420, 36, 52, 4))
+	sc.fore('<ellipse cx="480" cy="245" rx="146" ry="170" fill="%s"/>' % grad(sc, [(0, "#5d4d7e", 1), (1, "#221a36", 1)]))
+	sc.fore('<path d="M380 120 l60 -40 l-150 300 l-20 -20z" fill="#ffffff" opacity="0.07"/><path d="M560 380 l40 -30 l-80 120 l-20 -10z" fill="#ffffff" opacity="0.05"/>')
+	# 口红写的数字：先写过、擦花了，又被写上一遍
+	sc.fore('<path d="M372 222 q110 -26 230 -8" stroke="%s" stroke-width="34" stroke-linecap="round" fill="none" opacity="0.28" filter="url(#soft)"/>' % LIP)
+	sc.fore('<text x="482" y="236" text-anchor="middle" font-family="WenQuanYi Zen Hei" font-size="50" fill="%s" opacity="0.32" filter="url(#soft)" transform="rotate(-5 482 236)">4 0 1 7 2 9</text>' % LIP)
+	sc.fore('<path d="M380 206 q80 -14 200 -4" stroke="#8a78b0" stroke-width="22" stroke-linecap="round" fill="none" opacity="0.22" filter="url(#soft)"/>')
+	sc.fore('<text x="478" y="282" text-anchor="middle" font-family="WenQuanYi Zen Hei" font-size="56" fill="%s" transform="rotate(-3 478 282)">4 0 1 7 2 9</text>' % LIP)
+	sc.fore('<path d="M572 290 q2 18 -2 34" stroke="%s" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.8"/>' % LIP)
+	sc.fore('<text x="470" y="350" text-anchor="middle" font-family="WenQuanYi Zen Hei" font-size="30" fill="%s" opacity="0.55" transform="rotate(4 470 350)">4 0 1 7 . . .</text>' % LIP)
+	# 台面 + 两边的抽屉 + 弯腿
+	sc.add(rr(240, FLOOR - 72, 480, 18, 5) + rr(256, FLOOR - 56, 130, 96, 4) + rr(574, FLOOR - 56, 130, 96, 4) + rr(386, FLOOR - 56, 188, 26, 3))
+	sc.add(path("M262 %d q-6 60 -20 110h12q18 -50 22 -110z" % (FLOOR + 40)) + path("M698 %d q6 60 20 110h-12q-18 -50 -22 -110z" % (FLOOR + 40)))
+	sc.fore('<g fill="#3e3050">%s%s</g>' % (circ(321, FLOOR - 8, 5), circ(639, FLOOR - 8, 5)))
+	# 一排快空了的香水瓶（瓶底只剩一点颜色）
+	cols = (MAUVE, POISON, "#ffc6e0", "#b8a6ff")
+	xs = (272, 304, 336, 366, 400, 432, 530, 562, 596, 628, 660, 690)
+	for i, x in enumerate(xs):
+		kind = (i * 7 + 1) % 4
+		s = (0.95, 1.1, 0.85, 1.0)[i % 4]
+		svg, bw, bh = perfume(x, FLOOR - 72, s, kind)
+		sc.add(svg)
+		lv = 3 + (i * 5) % 6
+		sc.fore('<rect x="%s" y="%s" width="%s" height="%s" rx="2" fill="%s" opacity="0.85"/>' % (_f(x - bw / 2 + 5), _f(FLOOR - 75 - lv), _f(bw - 10), _f(lv), cols[i % 4]))
+		sc.fore('<rect x="%s" y="%s" width="3" height="%s" rx="1.5" fill="#ffffff" opacity="0.28"/>' % (_f(x - bw / 2 + 6), _f(FLOOR - 72 - bh + 6), _f(bh * 0.55)))
+	# 台面上躺着一支口红
+	sc.fore(g(rr(-20, -6, 30, 12, 3) + '<path d="M10 -6h14l6 6l-6 6h-14z" fill="%s"/>' % LIP, 482, FLOOR - 80, 1.0, rot=-8, extra='fill="#2a2036"'))
+	# 绒面圆凳
+	sc.add(path("M400 %d q80 -30 160 0v26h-160z" % (FLOOR + 96)) + rr(414, FLOOR + 120, 10, 56, 3) + rr(536, FLOOR + 120, 10, 56, 3))
+	sc.glow(480, 230, 230, "#e2ccff", 0.25)
+	fog(sc, [(120, FLOOR + 170), (480, FLOOR + 190), (860, FLOOR + 170)], (50, 110), FOG, (0.08, 0.18))
+	party(sc, 110, FLOOR + 195, 0.46, ("hag",), 0)
+	party(sc, 850, FLOOR + 195, 0.46, ("bubble",), 0)
+	return sc
+
+
+@scene
+def ev_alarm_clock(sc=None):
+	sc = Scene("master", 302, light=(510, 330), light_r=420, light_col="#dcc8ff")
+	_master(sc)
+	sc.add_far(bed(120, FLOOR + 40, 1.25, flip=True))
+	# 床头柜：桌面能看见一点（落着灰）
+	sc.add(path("M392 %d l16 -22h224l16 22z" % (FLOOR - 82)) + rr(384, FLOOR - 84, 272, 14, 4) + rr(400, FLOOR - 70, 240, 150, 4))
+	sc.add(rr(404, FLOOR + 80, 14, 40, 3) + rr(622, FLOOR + 80, 14, 40, 3))
+	sc.fore('<path d="M402 %d h236" stroke="#2e2340" stroke-width="3"/><circle cx="520" cy="%d" r="6" fill="#3a2e4c"/>' % (FLOOR + 10, FLOOR - 30))
+	sc.fore('<path d="M410 %d l14 -18h192l14 18z" fill="#b8aec8" opacity="0.22"/>' % (FLOOR - 86))
+	# 双铃闹钟
+	cx, cy = 500, FLOOR - 196
+	b = circ(cx, cy, 72)
+	b += path("M%s %s a34 34 0 0 1 64 -18z" % (_f(cx - 92), _f(cy - 52))) + path("M%s %s a34 34 0 0 0 -64 -18z" % (_f(cx + 92), _f(cy - 52)))
+	b += rr(cx - 4, cy - 96, 8, 30, 2) + rr(cx - 22, cy - 100, 44, 8, 3)
+	b += path("M%s %s l-22 34h12l18 -28zM%s %s l22 34h-12l-18 -28z" % (_f(cx - 38), _f(cy + 56), _f(cx + 38), _f(cy + 56)))
+	sc.add(b)
+	sc.fore('<circle cx="%d" cy="%d" r="58" fill="#e6dcc8"/><circle cx="%d" cy="%d" r="58" fill="none" stroke="#2a2030" stroke-width="4"/>' % (cx, cy, cx, cy))
+	ticks = []
+	for k in range(12):
+		a = k / 12 * math.tau
+		r0 = 44 if k % 3 else 38
+		ticks.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke-width="%s"/>' % (_f(cx + math.sin(a) * r0), _f(cy - math.cos(a) * r0), _f(cx + math.sin(a) * 52), _f(cy - math.cos(a) * 52), "4" if k % 3 == 0 else "2.5"))
+	sc.fore('<g stroke="#2a2030" stroke-linecap="round">%s</g>' % "".join(ticks))
+	ha = math.radians(6 * 30 + 59 * 0.5)   # 6:59
+	ma = math.radians(59 * 6)
+	sc.fore('<g stroke="#1a1420" stroke-linecap="round"><line x1="%d" y1="%d" x2="%s" y2="%s" stroke-width="6"/><line x1="%d" y1="%d" x2="%s" y2="%s" stroke-width="4"/></g><circle cx="%d" cy="%d" r="5" fill="#1a1420"/>' % (
+		cx, cy, _f(cx + math.sin(ha) * 30), _f(cy - math.cos(ha) * 30), cx, cy, _f(cx + math.sin(ma) * 48), _f(cy - math.cos(ma) * 48), cx, cy))
+	sc.fore('<line x1="%d" y1="%d" x2="%s" y2="%s" stroke="%s" stroke-width="2" stroke-linecap="round"/>' % (cx, cy, _f(cx + math.sin(math.radians(-90)) * 40), _f(cy), LIP))
+	# 灰：钟面上一层，铃上一层
+	sc.fore('<circle cx="%d" cy="%d" r="58" fill="#8a8098" opacity="0.28"/>' % (cx, cy))
+	dust = []
+	for i in range(90):
+		a = sc.rng.uniform(0, math.tau); d = sc.rng.uniform(0, 56)
+		dust.append('<circle cx="%s" cy="%s" r="%s" opacity="%s"/>' % (_f(cx + math.cos(a) * d), _f(cy + math.sin(a) * d), _f(sc.rng.uniform(0.6, 1.6)), _f(sc.rng.uniform(0.2, 0.6))))
+	for i in range(40):
+		x = sc.rng.uniform(410, 630); y = FLOOR - 86 - sc.rng.uniform(0, 16)
+		dust.append('<circle cx="%s" cy="%s" r="%s" opacity="%s"/>' % (_f(x), _f(y), _f(sc.rng.uniform(0.6, 1.4)), _f(sc.rng.uniform(0.2, 0.5))))
+	sc.fore('<g fill="#d8d0e4">%s</g>' % "".join(dust))
+	# 灰里一个小小的指印（钟面右下）
+	fx, fy = cx + 26, cy + 24
+	sc.fore('<ellipse cx="%d" cy="%d" rx="13" ry="16" fill="#efe8da" opacity="0.9" transform="rotate(-20 %d %d)"/>' % (fx, fy, fx, fy))
+	ridges = "".join('<ellipse cx="%d" cy="%d" rx="%s" ry="%s"/>' % (fx, fy + 1, _f(2.5 + k * 2.4), _f(3 + k * 3)) for k in range(5))
+	sc.fore('<g fill="none" stroke="#7a6e86" stroke-width="1.3" opacity="0.85" transform="rotate(-20 %d %d)">%s</g>' % (fx, fy, ridges))
+	fglow(sc, fx, fy, 34, "#f6efff", 0.35)
+	sc.glow(cx, cy, 160, "#dcc8ff", 0.35)
+	fog(sc, [(80, FLOOR + 170), (480, FLOOR + 185), (900, FLOOR + 165)], (50, 100), FOG, (0.08, 0.16))
+	party(sc, 760, FLOOR + 200, 0.44, ("seed", "train"), 120)
+	return sc
+
+
+@scene
+def ev_wedding_photo(sc=None):
+	sc = Scene("master", 303, light=(480, 190), light_r=430, light_col="#efd8ff")
+	_master(sc, wainscot=False)
+	# 床头板 + 两个枕头 + 被子（床不到画面底，前面留出地板）
+	sc.add(path("M220 %d v-150 q0 -36 36 -42 q224 -34 448 0 q36 6 36 42 v150z" % (FLOOR + 20)))
+	sc.add(rr(200, FLOOR - 10, 560, 50, 8) + path("M190 %d q290 -24 580 0 l20 70 h-620z" % (FLOOR + 30)))
+	sc.fore('<g fill="#2c2238">%s%s</g>' % (rr(262, FLOOR - 52, 196, 56, 26), rr(502, FLOOR - 52, 196, 56, 26)))
+	sc.fore('<path d="M200 %d q280 -26 560 0" stroke="#2c2238" stroke-width="4" fill="none"/>' % (FLOOR + 34))
+	# 两边的小床头柜 + 台灯（藕紫的光）
+	for x in (120, 840):
+		sc.add(rr(x - 46, FLOOR - 40, 92, 84, 4) + rr(x - 4, FLOOR - 70, 8, 30, 2) + path("M%d %d l14 -56h52l14 56z" % (x - 40, FLOOR - 70)))
+		sc.glow(x, FLOOR - 96, 90, MAUVE, 0.45)
+	# 结婚照
+	x0, y0, w, h = 320, 60, 320, 250
+	sc.add(rr(x0 - 22, y0 - 22, w + 44, h + 44, 6) + path("M%d %d l60 -26 l60 26z" % (x0 + w / 2 - 60, y0 - 22)))
+	sc.fore('<rect x="%d" y="%d" width="%d" height="%d" fill="%s"/>' % (x0, y0, w, h, grad(sc, [(0, "#c8ab84", 1), (1, "#6e5440", 1)])))
+	sc.fore('<rect x="%d" y="%d" width="%d" height="%d" fill="none" stroke="#e8dcc4" stroke-width="8"/>' % (x0 + 4, y0 + 4, w - 8, h - 8))
+	# 新郎（左）、新娘（右）
+	gx, bx_ = 420, 540
+	groom = path("M%d %d q-6 -110 52 -120 h16 q58 10 52 120z" % (gx - 60, y0 + h - 4))
+	sc.fore('<g fill="#2a1e18">%s%s</g>' % (groom, circ(gx, y0 + 92, 26)))
+	sc.fore('<path d="M%d %d l-12 30 l12 50 l12 -50z" fill="#e8dcc4"/>' % (gx, y0 + 126))
+	sc.fore('<path d="M%d %d q-60 40 -70 %d h140 q-10 -%d -70 -%d z" fill="#e2d6c2" opacity="0.55"/>' % (bx_, y0 + 72, h - 76, h - 76, h - 76))   # 头纱
+	sc.fore('<path d="M%d %d q-10 -20 22 -30 h20 q32 10 22 30 l44 %d h-152z" fill="#f2eadc"/>' % (bx_ - 32, y0 + 150, h - 154))
+	sc.fore('<g fill="#d8c0a0">%s%s</g>' % (circ(bx_, y0 + 94, 24), rr(bx_ - 9, y0 + 112, 18, 16, 4)))
+	# 手：牵在一起（干干净净）
+	sc.fore('<path d="M%d %d q30 44 54 50" stroke="#2a1e18" stroke-width="16" stroke-linecap="round" fill="none"/>' % (gx + 34, y0 + 150))
+	sc.fore('<path d="M%d %d q-26 44 -46 50" stroke="#f2eadc" stroke-width="13" stroke-linecap="round" fill="none"/>' % (bx_ - 26, y0 + 156))
+	sc.fore('<g fill="#e2c4a0">%s%s</g>' % (ell(480, y0 + 202, 14, 11), ell(492, y0 + 206, 12, 10)))
+	fglow(sc, 486, y0 + 204, 40, "#ffe6c0", 0.45)
+	# 两张脸都被黑蜡笔涂成了圈
+	scrawl_loop(sc, gx, y0 + 92, 34, 5)
+	scrawl_loop(sc, bx_, y0 + 94, 34, 5)
+	scribble(sc, [(gx + 26, y0 + 118), (gx + 40, y0 + 132)], "#08070a", 3.5)
+	# 枕头上丢着一截黑蜡笔、几粒蜡屑
+	sc.fore(g(rr(-24, -6, 48, 12, 4) + '<path d="M24 -6l12 6l-12 6z"/>', 600, FLOOR - 36, 1.0, rot=12, extra='fill="#050407"'))
+	sc.fore('<g fill="#141018">%s%s%s</g>' % (circ(560, FLOOR - 40, 2.5), circ(572, FLOOR - 34, 2), circ(640, FLOOR - 32, 2)))
+	sc.fore('<rect x="580" y="%d" width="30" height="3" rx="1.5" fill="#ffffff" opacity="0.35" transform="rotate(12 600 %d)"/>' % (FLOOR - 41, FLOOR - 36))
+	sc.glow(480, 190, 220, "#efd8ff", 0.25)
+	fog(sc, [(60, FLOOR + 160), (480, FLOOR + 175), (900, FLOOR + 160)], (50, 100), FOG, (0.08, 0.16))
+	party(sc, 100, FLOOR + 210, 0.46, ("pinwheel",), 0)
+	party(sc, 870, FLOOR + 210, 0.46, ("ghost",), 0)
+	return sc
+
+
+@scene
+def ev_humidifier(sc=None):
+	sc = Scene("master", 304, light=(300, 330), light_r=460, light_col="#d8c8ff")
+	_master(sc)
+	sc.add_far(bed(520, FLOOR + 30, 1.25))
+	sc.add_far(door(880, FLOOR + 10, 0.9, open_=0.14, light="#e8dcff"))
+	sc.beam([(812, FLOOR + 10), (836, FLOOR + 10), (760, H), (600, H)], 0.18, "#e8dcff")
+	# 地毯
+	sc.wall('<ellipse cx="560" cy="%d" rx="240" ry="46" fill="#4a2c48" opacity="0.7"/>' % (FLOOR + 100))
+	sc.fore('<g stroke="#6a3e60" stroke-width="2" opacity="0.6">%s</g>' % "".join('<line x1="%s" y1="%s" x2="%s" y2="%s"/>' % (_f(560 + math.cos(a) * 240), _f(FLOOR + 100 + math.sin(a) * 46), _f(560 + math.cos(a) * 254), _f(FLOOR + 100 + math.sin(a) * 52)) for a in [i / 40 * math.tau for i in range(40)]))
+	# 加湿器：蛋形的身子，顶上一根出雾的嘴，一圈毒绿的指示灯
+	hx, hy = 250, FLOOR + 150
+	sc.add(path("M%d %d q-70 0 -64 -90 q8 -90 64 -96 q56 6 64 96 q6 90 -64 90z" % (hx, hy)) + rr(hx - 18, hy - 210, 36, 30, 8) + ell(hx, hy - 2, 60, 10))
+	sc.fore('<path d="M%d %d q-40 0 -42 -50 q0 -30 42 -32 q42 2 42 32 q-2 50 -42 50z" fill="%s" opacity="0.18"/>' % (hx, hy - 20, FOG))
+	sc.fore('<ellipse cx="%d" cy="%d" rx="16" ry="5" fill="none" stroke="%s" stroke-width="3"/>' % (hx, hy - 110, POISON))
+	sc.glow(hx, hy - 110, 40, POISON, 0.7)
+	# 雾：从嘴里冒出来，往右漫过床脚、地毯，一直到门口
+	fog(sc, [(hx, hy - 220), (hx + 20, hy - 300), (hx + 120, hy - 340), (hx + 260, hy - 300)], (30, 60), "#efe6ff", (0.18, 0.35), 5, 0.8, 16)
+	fog(sc, [(hx + 260, hy - 300), (560, FLOOR - 40), (660, FLOOR - 10), (720, FLOOR + 40)], (50, 90), FOG, (0.16, 0.3), 6, 0.55)
+	fog(sc, [(120, FLOOR + 140), (360, FLOOR + 110), (560, FLOOR + 100), (760, FLOOR + 80), (900, FLOOR + 60)], (70, 130), FOG, (0.16, 0.32), 7, 0.45)
+	fog(sc, [(380, FLOOR + 200), (700, FLOOR + 190), (940, FLOOR + 170)], (60, 120), "#b8a6ff", (0.12, 0.24), 6, 0.4)
+	for i in range(6):
+		x = 320 + i * 90
+		sc.fore('<path d="M%d %d q30 -14 60 0 t60 0" stroke="#efe6ff" stroke-width="2.4" fill="none" opacity="0.35"/>' % (x, FLOOR + 60 - i * 6))
+	party(sc, 90, FLOOR + 200, 0.44, ("bubble",), 0)
+	party(sc, 800, FLOOR + 210, 0.44, ("moth",), 0)
+	return sc
+
+
+@scene
+def ev_wardrobe(sc=None):
+	sc = Scene("master", 305, light=(300, 300), light_r=440, light_col="#d6c2ff")
+	_master(sc)
+	# 大衣柜：左门关着，右门开了一条宽缝
+	sc.add(rr(280, 70, 400, FLOOR - 40, 6) + path("M262 84 q218 -60 436 0 v-16 h-436z") + rr(296, FLOOR + 30, 22, 30, 3) + rr(642, FLOOR + 30, 22, 30, 3))
+	sc.fore('<rect x="486" y="96" width="180" height="%d" fill="#030206"/>' % (FLOOR - 76))
+	# 里面挂满大人的大衣
+	sc.fore('<rect x="486" y="120" width="180" height="6" fill="#1c1526"/>')
+	coats = []
+	for i, (x, l, c) in enumerate(((506, 330, "#2c2138"), (546, 380, "#241b30"), (600, 300, "#30243e"), (640, 360, "#261d33"))):
+		coats.append('<path d="M%d 122 l-4 10 q-26 6 -30 30 l-10 %d h88 l-10 -%d q-4 -24 -30 -30 l-4 -10z" fill="%s"/>' % (x, l, l, c))
+		coats.append('<path d="M%d 116 q0 -10 8 -10" stroke="#3a2e4a" stroke-width="2.5" fill="none"/>' % (x - 4))
+		coats.append('<path d="M%d 142 v%d" stroke="#000" stroke-opacity="0.5" stroke-width="2"/>' % (x, l - 20))
+	sc.fore("".join(coats))
+	# 最里面：两大衣之间黑缝里的一双眼睛
+	ex, ey = 574, 240
+	_fogdef(sc)
+	sc.fore('<ellipse cx="%d" cy="%d" rx="52" ry="110" fill="#010003" filter="url(#fogb)"/>' % (ex - 4, ey + 40))
+	fglow(sc, ex, ey, 60, POISON, 0.35)
+	sc.fore('<g fill="#d8ffb0">%s%s</g>' % (path("M%d %d q13 -13 26 0 q-13 10 -26 0z" % (ex - 32, ey)), path("M%d %d q13 -4 26 0 q-13 4 -26 0z" % (ex + 6, ey))))
+	sc.fore('<g fill="#0a1004">%s</g>' % circ(ex - 19, ey - 1, 4.5))
+	sc.fore('<path d="M%d %d l-5 -10 M%d %d l0 -12 M%d %d l5 -10" stroke="%s" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/>' % (ex + 11, ey - 8, ex + 19, ey - 8, ex + 27, ey - 8, POISON))
+	# 打开的那扇门（朝外转出来）
+	rim(sc, path("M672 82 l110 -30 v%d l-110 -20z" % (FLOOR + 20)))
+	sc.fore('<path d="M700 %d l60 -14 M700 %d l60 -6" stroke="#2c2238" stroke-width="3"/>' % (FLOOR - 220, FLOOR - 120))
+	sc.fore('<circle cx="468" cy="%d" r="7" fill="#3a2e4c"/><path d="M482 96 v%d" stroke="#1d1628" stroke-width="3"/>' % (FLOOR - 230, FLOOR - 76))
+	sc.beam([(486, 96), (520, 96), (560, FLOOR + 20), (486, FLOOR + 20)], 0.0)
+	fog(sc, [(60, FLOOR + 170), (480, FLOOR + 160), (900, FLOOR + 170)], (50, 110), FOG, (0.08, 0.18))
+	party(sc, 120, FLOOR + 200, 0.46, ("train", "rabbit"), 130)
+	return sc
+
+
+def slipper(x, y, s=1.0, flip=False, op=1.0):
+	"""毛绒拖鞋（侧面，鞋头朝右；原点 = 鞋底中心）"""
+	rng = random.Random(int(x * 7 + y))
+	b = '<rect x="-70" y="-12" width="140" height="14" rx="7" fill="#5e3a56"/>'
+	b += '<path d="M-6 -10 q4 -50 46 -50 q34 0 32 46 v4z" fill="#c995b8"/>'
+	fluff = []
+	for i in range(26):
+		a = math.pi + i / 25 * math.pi
+		fx = 34 + math.cos(a) * 40
+		fy = -14 + math.sin(a) * 44
+		fluff.append(circ(fx + rng.uniform(-3, 3), fy + rng.uniform(-3, 3), rng.uniform(7, 12)))
+	b += '<g fill="#d9a9c8">%s</g>' % "".join(fluff)
+	b += '<path d="M-64 -12 q30 -18 60 -6" fill="none" stroke="#c995b8" stroke-width="8" stroke-linecap="round"/>'
+	b += '<ellipse cx="-34" cy="-12" rx="28" ry="5" fill="#2a1828"/>'
+	b += '<path d="M20 -40 q14 -10 30 -4" stroke="#fff" stroke-opacity="0.35" stroke-width="4" fill="none" stroke-linecap="round"/>'
+	b += circ(64, -24, 12).replace("<circle", '<circle fill="#ecc0da"')
+	return g(b, x, y, s, flip, extra='opacity="%s"' % _f(op))
+
+
+@scene
+def ev_slippers(sc=None):
+	sc = Scene("master", 306, light=(420, 380), light_r=460, light_col="#d8c6ff")
+	_master(sc)
+	sc.add_far(bed(780, FLOOR + 40, 1.3, flip=True))
+	sc.add_far(door(130, FLOOR + 10, 0.95, open_=0.16, light="#e6dcff"))
+	sc.beam([(70, FLOOR + 10), (95, FLOOR + 10), (520, H), (260, H)], 0.22, "#e6dcff")
+	# 朝床的那只没动过；朝门的那只一路蹭过去，地上留下一串淡淡的印子
+	for i, (px, py) in enumerate(((560, FLOOR + 156), (500, FLOOR + 146), (440, FLOOR + 158), (380, FLOOR + 148))):
+		sc.fore('<ellipse cx="%d" cy="%d" rx="46" ry="9" fill="%s" opacity="%s"/>' % (px, py, FOG, _f(0.16 + i * 0.05)))
+	sc.shadow(640, FLOOR + 168, 80, 12, 0.6)
+	sc.shadow(300, FLOOR + 160, 80, 12, 0.6)
+	sc.fore(slipper(650, FLOOR + 166, 1.2))
+	sc.fore(slipper(290, FLOOR + 158, 1.2, flip=True))
+	for k in range(3):
+		sc.fore('<path d="M%d %d q14 -16 0 -32" stroke="%s" stroke-width="3" fill="none" opacity="%s" stroke-linecap="round"/>' % (390 + k * 18, FLOOR + 130, FOG, _f(0.6 - k * 0.16)))
+	fog(sc, [(60, FLOOR + 210), (480, FLOOR + 220), (900, FLOOR + 210)], (50, 100), FOG, (0.06, 0.14))
+	party(sc, 880, FLOOR + 205, 0.44, ("seed",), 0)
+	return sc
+
+
+def zz(x, y, s, col, op):
+	return '<path d="M%s %s h%s l-%s %s h%s" stroke="%s" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="%s"/>' % (
+		_f(x), _f(y), _f(30 * s), _f(30 * s), _f(34 * s), _f(30 * s), col, _f(5 * s), _f(op))
+
+
+@scene
+def ev_snoring(sc=None):
+	sc = Scene("master", 307, light=(100, 450), light_r=320, light_col="#c4a8ff")
+	sc.p["top"] = "#0c0812"
+	_master(sc)
+	# 床头柜 + 调暗了的台灯
+	sc.add(rr(30, FLOOR - 10, 130, 90, 4) + rr(91, FLOOR - 60, 8, 50, 2) + path("M58 %d l18 -64h40l18 64z" % (FLOOR - 60)))
+	sc.glow(96, FLOOR - 90, 70, "#c4a8ff", 0.35)
+	sc.fore('<g fill="none" stroke="#c4a8ff" stroke-width="2" opacity="0.35">%s</g>' % "".join('<path d="M%d %d a%d %d 0 0 1 0 -%d"/>' % (150 + k * 12, FLOOR - 70 + k * 8 - 20, 20 + k * 8, 30 + k * 10, 40 + k * 20) for k in range(3)))
+	# 大床 + 被子里鼓起来的一大团
+	sc.add(bed(500, FLOOR + 60, 1.55))
+	sc.add(path("M200 %d q20 -110 120 -150 q80 -150 220 -130 q160 20 190 170 q60 20 70 110z" % FLOOR))
+	sc.fore('<g fill="none" stroke="#3e2f52" stroke-width="3" stroke-dasharray="10 8" opacity="0.7"><path d="M260 %d q160 -60 380 -30"/><path d="M330 %d q140 -120 300 -60"/><path d="M420 %d q60 -60 150 -40"/></g>' % (FLOOR - 50, FLOOR - 160, FLOOR - 240))
+	# 被子边垂下来的一只大人的手
+	sc.add(path("M600 %d q4 40 -6 70 l-4 34 l6 2 l8 -30 l2 34 h7 l1 -36 l6 32 h7 l-2 -34 l10 26 l6 -3 l-10 -34 q8 -40 4 -70z" % (FLOOR - 20)))
+	# 鼾声：一圈一圈的声波 + Z
+	for k in range(4):
+		r = 70 + k * 50
+		sc.fore('<path d="M%s %s a%d %d 0 0 1 %d %d" stroke="%s" stroke-width="%s" fill="none" opacity="%s" stroke-linecap="round"/>' % (_f(560 + r * 0.2), _f(FLOOR - 300 - r * 0.3), r, r, int(r * 0.9), int(r * 0.6), FOG, _f(4 - k * 0.6), _f(0.6 - k * 0.12)))
+	for (x, y, s, op) in ((640, 200, 1.0, 0.85), (720, 130, 1.4, 0.7), (820, 50, 1.9, 0.55)):
+		sc.fore(zz(x, y, s, "#efe6ff", op))
+	fog(sc, [(60, FLOOR + 190), (480, FLOOR + 200), (900, FLOOR + 190)], (50, 100), FOG, (0.08, 0.16))
+	party(sc, 250, FLOOR + 215, 0.42, ("tooth",), 0)
+	party(sc, 860, FLOOR + 205, 0.42, ("seed",), 0)
+	return sc
+
+
+def envelope(x, y, w=80, h=50, rot=0.0, stamp="#d9574a"):
+	"""一封没拆的信：信封、封口的三角、右上角一张邮票、几行地址"""
+	b = '<rect x="0" y="0" width="%s" height="%s" fill="#e6dcc6"/>' % (_f(w), _f(h))
+	b += '<path d="M0 0 L%s %s L%s 0" fill="none" stroke="#9a8a74" stroke-width="1.6"/>' % (_f(w / 2), _f(h * 0.55), _f(w))
+	b += '<rect x="%s" y="5" width="%s" height="%s" fill="%s" stroke="#f4eee0" stroke-width="2" stroke-dasharray="2 2"/>' % (_f(w - 20), _f(14), _f(16), stamp)
+	b += '<g stroke="#6a5e52" stroke-width="1.6"><line x1="%s" y1="%s" x2="%s" y2="%s"/><line x1="%s" y1="%s" x2="%s" y2="%s"/></g>' % (_f(w * 0.25), _f(h * 0.66), _f(w * 0.7), _f(h * 0.66), _f(w * 0.25), _f(h * 0.8), _f(w * 0.6), _f(h * 0.8))
+	return '<g transform="translate(%s %s) rotate(%s)">%s</g>' % (_f(x), _f(y), _f(rot), b)
+
+
+@scene
+def ev_letters(sc=None):
+	sc = Scene("master", 308, light=(420, 330), light_r=440, light_col="#e0cdff")
+	_master(sc)
+	# 五斗柜（上面四层关着），柜顶一盏小台灯
+	sc.add(rr(290, 250, 380, 300, 4) + rr(276, 238, 408, 16, 4) + lamp(380, 118, 0.9))
+	sc.glow(380, 100, 90, "#ffd8b0", 0.45)
+	sc.fore('<g stroke="#2c2238" stroke-width="3">%s</g><g fill="#3e3050">%s</g>' % (
+		"".join('<line x1="296" y1="%d" x2="664" y2="%d"/>' % (y, y) for y in (318, 384, 450)),
+		"".join(circ(x, y, 5) for y in (286, 352, 418, 484) for x in (400, 560))))
+	# 最下层的抽屉拉出来了：里面塞满没拆的信
+	sc.fore('<path d="M300 516 h360 l40 86 h-440z" fill="#06040a"/>')
+	stamps = ("#7a8fd6", "#d9574a", "#6dbb6a", "#e8c74a", "#c58ad6", "#e88a5a")
+	rng = sc.rng
+	letters = []
+	for row in range(3):
+		for i in range(9):
+			x = 290 + i * 44 + rng.uniform(-8, 8) - row * 6
+			y = 506 + row * 22 + rng.uniform(-10, 6)
+			letters.append(envelope(x, y, 78, 50, rng.uniform(-24, 24), stamps[(i + row * 3) % 6]))
+	sc.fore("".join(letters))
+	rim(sc, path("M250 596 h460 v88 h-460z"))
+	sc.fore('<rect x="250" y="596" width="460" height="6" fill="#3a2e4c" opacity="0.7"/><rect x="450" y="630" width="60" height="12" rx="6" fill="#3e3050"/>')
+	# 掉到地上的几封
+	sc.fore(envelope(160, 626, 78, 50, -18, "#7a8fd6") + envelope(730, 612, 78, 50, 22, "#e8c74a") + envelope(790, 660, 78, 50, -6, "#d9574a"))
+	sc.glow(480, 520, 160, "#e0cdff", 0.3)
+	party(sc, 90, FLOOR + 200, 0.44, ("doll",), 0)
+	party(sc, 880, FLOOR + 190, 0.44, ("pinwheel",), 0)
+	return sc
+
+
+@scene
+def ev_attic_fan(sc=None):
+	sc = Scene("attic", 309, light=(480, 320), light_r=440, light_col="#f2e6c8")
+	cx, cy = 480, 300
+	# 墙上被甩出来的一圈圈灰
+	rings = []
+	for k, r in enumerate((150, 190, 236, 290, 350)):
+		da = 12 + k * 4
+		rings.append('<circle cx="%d" cy="%d" r="%d" fill="none" stroke="#c8bca8" stroke-width="%s" stroke-dasharray="%d %d" stroke-dashoffset="%d" opacity="%s"/>' % (cx, cy, r, _f(5 - k * 0.6), da, da // 2 + 4, k * 13, _f(0.42 - k * 0.06)))
+	for i in range(160):
+		a = sc.rng.uniform(0, math.tau); r = sc.rng.choice((150, 190, 236, 290, 350)) + sc.rng.uniform(-8, 8)
+		rings.append('<circle cx="%s" cy="%s" r="%s" fill="#d8ccb6" opacity="%s"/>' % (_f(cx + math.cos(a) * r), _f(cy + math.sin(a) * r), _f(sc.rng.uniform(1, 3)), _f(sc.rng.uniform(0.15, 0.45))))
+	sc.wall("".join(rings))
+	sc.add(rafters(9))
+	sc.wall(window(780, 70, 110, 110, moon=True, curtains=False))
+	# 木箱上的旧台扇
+	sc.add(rr(370, FLOOR - 30, 220, 130, 4) + rr(360, FLOOR - 40, 240, 14, 3))
+	sc.add(path("M420 %d q60 -30 120 0z" % (FLOOR - 40)) + rr(472, cy + 70, 16, FLOOR - 40 - cy - 70, 4) + ell(cx, cy + 74, 34, 22))
+	sc.add(ring(cx, cy, 118, 8) + ring(cx, cy, 70, 4) + ''.join(g(rr(-2, -118, 4, 236, 2), cx, cy, 1.0, rot=k * 30) for k in range(6)))
+	# 转得飞快的扇叶：一团糊的圆 + 甩开的弧线
+	sc.fore('<circle cx="%d" cy="%d" r="104" fill="#120e18" opacity="0.55" filter="url(#soft)"/>' % (cx, cy))
+	arcs = []
+	for k in range(5):
+		r = 40 + k * 15
+		a0 = k * 70
+		x1, y1 = cx + math.cos(math.radians(a0)) * r, cy + math.sin(math.radians(a0)) * r
+		x2, y2 = cx + math.cos(math.radians(a0 + 120)) * r, cy + math.sin(math.radians(a0 + 120)) * r
+		arcs.append('<path d="M%s %s A%d %d 0 0 1 %s %s"/>' % (_f(x1), _f(y1), r, r, _f(x2), _f(y2)))
+	sc.fore('<g fill="none" stroke="%s" stroke-width="4" stroke-linecap="round" opacity="0.6">%s</g>' % (sc.p["glow"], "".join(arcs)))
+	sc.fore('<circle cx="%d" cy="%d" r="16" fill="#0d0a13"/><circle cx="%d" cy="%d" r="6" fill="#6a5e78"/>' % (cx, cy, cx, cy))
+	sc.glow(cx, cy, 200, "#f2e6c8", 0.25)
+	# 甩出去的灰（顺着转的方向）
+	for i in range(30):
+		a = sc.rng.uniform(0, math.tau); r = sc.rng.uniform(120, 200)
+		x, y = cx + math.cos(a) * r, cy + math.sin(a) * r
+		tx, ty = -math.sin(a) * 14, math.cos(a) * 14
+		sc.fore('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#e8dcc4" stroke-width="2" stroke-linecap="round" opacity="0.5"/>' % (_f(x), _f(y), _f(x + tx), _f(y + ty)))
+	# 电线：从底座垂下木箱，在地上拐个弯，插头躺在地上
+	sc.add(path("M520 %d q60 0 70 40 q10 120 60 150 q30 16 50 6" % (FLOOR - 50), 'fill="none" stroke="%s" stroke-width="6"' % sc.p["sil"]))
+	sc.add(g(rr(-30, -16, 34, 30, 6) + rr(4, -10, 26, 5, 2) + rr(4, 4, 26, 5, 2), 725, FLOOR + 140, 1.1, rot=-10))
+	sc.fore(g('<rect x="4" y="-10" width="26" height="5" rx="2"/><rect x="4" y="4" width="26" height="5" rx="2"/>', 725, FLOOR + 140, 1.1, rot=-10, extra='fill="#c8b890" opacity="0.8"'))
+	party(sc, 130, FLOOR + 200, 0.46, ("pinwheel",), 0)
+	party(sc, 880, FLOOR + 200, 0.44, ("moth",), 0)
+	return sc
+
+
+@scene
+def ev_fairy_lights(sc=None):
+	sc = Scene("attic", 310, light=(480, 360), light_r=420, light_col="#ffd8a0")
+	sc.add(rafters(10))
+	sc.wall(window(140, 90, 100, 100, moon=True, curtains=False))
+	# 纸箱：四片盖子翻开
+	bx0, bx1, top = 330, 630, FLOOR - 30
+	sc.add(rr(bx0, top, bx1 - bx0, 190, 4))
+	sc.add(path("M%d %d l-50 -60 h150 l10 60z" % (bx0, top)) + path("M%d %d l50 -64 h-150 l-10 64z" % (bx1, top)))
+	sc.add(path("M%d %d l20 -40 h%d l20 40z" % (bx0 + 60, top, bx1 - bx0 - 160)))
+	# 缠成死结的一团灯串
+	rng = sc.rng
+	wires, pts = [], []
+	tx, ty = 480, top - 50
+	for k in range(26):
+		a0 = rng.uniform(0, math.tau); r0 = rng.uniform(30, 100)
+		a1 = a0 + rng.uniform(1.5, 3.5); r1 = rng.uniform(30, 100)
+		x0, y0 = tx + math.cos(a0) * r0 * 1.6, ty + math.sin(a0) * r0 * 0.95
+		x1, y1 = tx + math.cos(a1) * r1 * 1.6, ty + math.sin(a1) * r1 * 0.95
+		c1 = (tx + rng.uniform(-180, 180), ty + rng.uniform(-150, 70))
+		c2 = (tx + rng.uniform(-180, 180), ty + rng.uniform(-150, 70))
+		wires.append('<path d="M%s %s C%s %s %s %s %s %s"/>' % (_f(x0), _f(y0), _f(c1[0]), _f(c1[1]), _f(c2[0]), _f(c2[1]), _f(x1), _f(y1)))
+		for t in (0.3, 0.7):
+			mt = 1 - t
+			px = mt ** 3 * x0 + 3 * mt * mt * t * c1[0] + 3 * mt * t * t * c2[0] + t ** 3 * x1
+			py = mt ** 3 * y0 + 3 * mt * mt * t * c1[1] + 3 * mt * t * t * c2[1] + t ** 3 * y1
+			pts.append((px, py))
+	# 垂到箱子外面的两根
+	wires.append('<path d="M%d %d q-20 60 -70 90 q-40 30 -90 40"/>' % (bx0 + 20, top - 10))
+	wires.append('<path d="M%d %d q30 80 80 110 q40 20 80 30"/>' % (bx1 - 30, top - 4))
+	for (x, y) in ((bx0 - 30, top + 50), (bx0 - 120, top + 110), (bx1 + 30, top + 70), (bx1 + 110, top + 126)):
+		pts.append((x, y))
+	sc.fore('<g fill="none" stroke="#0a0810" stroke-width="3.5" stroke-linecap="round">%s</g>' % "".join(wires))
+	cols = ("#ff5a6a", "#ffd36a", "#7ad8ff", POISON, "#ff9ad5")
+	bulbs = []
+	for i, (x, y) in enumerate(pts):
+		c = cols[i % 5]
+		lit = rng.random() < 0.7
+		if lit:
+			sc.glow(x, y, rng.uniform(22, 36), c, 0.8)
+		bulbs.append('<ellipse cx="%s" cy="%s" rx="6.5" ry="10" fill="%s" opacity="%s" transform="rotate(%s %s %s)"/>' % (_f(x), _f(y), c, "1" if lit else "0.3", _f(rng.uniform(-60, 60)), _f(x), _f(y)))
+	sc.fore("".join(bulbs))
+	# 胶带 + 标签：明年再挂
+	sc.fore('<rect x="%d" y="%d" width="%d" height="16" fill="#c8b490" opacity="0.35"/>' % (bx0, top + 2, bx1 - bx0))
+	sc.fore('<g transform="rotate(-3 480 %d)"><rect x="380" y="%d" width="200" height="64" rx="3" fill="#e8dcc0"/><rect x="380" y="%d" width="200" height="64" rx="3" fill="none" stroke="#b8a888" stroke-width="2"/><text x="480" y="%d" text-anchor="middle" font-family="WenQuanYi Zen Hei" font-size="38" fill="#1a1418">明年再挂</text></g>' % (top + 90, top + 58, top + 58, top + 104))
+	party(sc, 110, FLOOR + 200, 0.46, ("candle",), 0)
+	party(sc, 860, FLOOR + 200, 0.46, ("bubble",), 0)
+	return sc
+
+
+@scene
+def ev_dust_sheet(sc=None):
+	sc = Scene("attic", 311, light=(560, 230), light_r=460, light_col="#e4e6ff")
+	sc.add(rafters(11))
+	sc.wall(window(540, 70, 110, 110, moon=True, curtains=False, sky="#24304e"))
+	sc.beam([(560, 180), (640, 180), (760, FLOOR + 120), (430, FLOOR + 120)], 0.18, "#e4e6ff")
+	sheet = grad(sc, [(0, "#e8e4f0", 1), (1, "#8c86a0", 1)])
+	sheet2 = grad(sc, [(0, "#d8d4e4", 1), (1, "#6e6884", 1)])
+	folds = 'fill="none" stroke="#5c5672" stroke-width="2.5" opacity="0.55" stroke-linecap="round"'
+	# 左：盖着的高衣柜（或者穿衣镜）
+	for (x, y, rx) in ((190, FLOOR + 70, 120), (780, FLOOR + 80, 150), (480, FLOOR + 110, 160)):
+		sc.shadow(x, y, rx, 18, 0.6)
+	sc.fore('<path d="M110 %d l14 -320 q66 -20 132 0 l14 320 q-40 10 -80 -4 q-40 12 -80 4z" fill="%s"/>' % (FLOOR + 70, sheet2))
+	sc.fore('<path d="M150 %d q10 -150 0 -300 M220 %d q-8 -160 6 -300" %s/>' % (FLOOR + 60, FLOOR + 64, folds))
+	# 右：盖着的扶手椅
+	sc.fore('<path d="M650 %d q-10 -80 10 -110 q-10 -110 60 -130 q60 -10 110 10 q40 30 30 120 q30 30 20 110 q-60 14 -120 0 q-60 14 -110 0z" fill="%s"/>' % (FLOOR + 80, sheet2))
+	sc.fore('<path d="M690 %d q30 -60 0 -200 M760 %d q10 -80 30 -190 M690 %d q60 -20 120 0" %s/>' % (FLOOR + 76, FLOOR + 76, FLOOR - 20, folds))
+	# 中间：一张盖着的长沙发，白布正在慢慢鼓起来
+	low = "M330 %d q-10 -70 20 -100 q60 -20 130 -20 q70 0 130 20 q30 30 20 100" % (FLOOR + 110)
+	sc.fore('<path d="M320 %d q-14 -60 20 -110 q50 -80 140 -96 q90 16 140 96 q34 50 20 110 q-40 12 -80 -6 q-40 14 -80 0 q-40 14 -80 0 q-30 10 -80 6z" fill="%s"/>' % (FLOOR + 112, sheet))
+	sc.fore('<path d="M390 %d q10 -90 60 -150 M570 %d q-6 -90 -56 -150 M480 %d q6 -50 -2 -96" %s/>' % (FLOOR + 100, FLOOR + 100, FLOOR + 104, folds))
+	# 布底下的一条黑缝
+	sc.fore('<path d="M340 %d q140 12 280 0 l-6 8 q-134 10 -268 0z" fill="#06050a" opacity="0.8"/>' % (FLOOR + 106))
+	sc.fore('<path d="%s" fill="none" stroke="#f4f0ff" stroke-width="3" stroke-dasharray="9 9" opacity="0.55"/>' % low)
+	# 呼吸：一圈圈往上的弧线
+	for k in range(3):
+		w = 70 + k * 34
+		sc.fore('<path d="M%d %d q%d -%d %d 0" stroke="#efeaff" stroke-width="%s" fill="none" opacity="%s" stroke-linecap="round"/>' % (480 - w, FLOOR - 92 - k * 24, w, 40 + k * 10, w * 2, _f(4 - k * 0.9), _f(0.6 - k * 0.15)))
+	fglow(sc, 480, FLOOR - 40, 200, "#e4e6ff", 0.18)
+	party(sc, 80, FLOOR + 200, 0.44, ("rabbit",), 0)
+	party(sc, 890, FLOOR + 200, 0.44, ("ghost",), 0)
+	return sc

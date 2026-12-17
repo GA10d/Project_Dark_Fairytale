@@ -1,0 +1,127 @@
+{
+ "schema": 2,
+ "id": "mas_05",
+ "room": "",
+ "room_type": "master",
+ "kind": "battle",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "窗帘后面",
+ "sub": "厚窗帘后面有东西想溜走。",
+ "music_base": 1,
+ "map": [
+  "##S..S##",
+  "#.%..%.#",
+  "..%..%..",
+  "...##...",
+  "........",
+  "........",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "assassinate",
+   "rounds": 4
+  },
+  {
+   "type": "survive",
+   "rounds": 5
+  }
+ ],
+ "scaling": "auto",
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    3,
+    2
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    4,
+    2
+   ],
+   "role": "any"
+  }
+ ],
+ "nightmare_ok": true,
+ "nightmare_spawns": [],
+ "goal": "assassinate",
+ "rounds": 4,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    6,
+    1
+   ]
+  },
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    2
+   ]
+  }
+ ],
+ "waves": {
+  "1": [
+   "crawler"
+  ],
+  "2": [
+   "spitter"
+  ]
+ },
+ "target_count": {
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4
+ },
+ "zones": {
+  "exit": [
+   [
+    7,
+    2
+   ],
+   [
+    7,
+    3
+   ],
+   [
+    7,
+    4
+   ]
+  ]
+ },
+ "runner": [
+  0,
+  3
+ ]
+}

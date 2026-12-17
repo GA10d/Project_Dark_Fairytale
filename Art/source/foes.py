@@ -3736,7 +3736,7 @@ def m_tv():
 # 落地扇 fan — a standing electric fan: heavy round base, chrome pole, wire cage, three pale
 # blades that spin (Blades). Front (-Y) is where it blows.
 # ============================================================================
-def m_fan():
+def m_floorfan():
     PLAST = mat('FanPlasticCream', '#8f8a7c', rough=0.5)
     PLAST2 = mat('FanPlasticDark', '#2a2a2d', rough=0.5)
     CHROME = mat('FanChrome', '#a6afb8', rough=0.25)
@@ -4278,11 +4278,11 @@ def m_sofa():
         arm.ico(V((W / 2 - 0.06) * s, -D / 2 - 0.035, 0.42), 0.014, BTN, sub=0, j=0.0)
 
 
-FOES.update({'tv': m_tv, 'fan': m_fan, 'remote': m_remote, 'mouse': m_mouse, 'roomba': m_roomba, 'crt': m_crt,
+FOES.update({'tv': m_tv, 'floorfan': m_floorfan, 'remote': m_remote, 'mouse': m_mouse, 'roomba': m_roomba, 'crt': m_crt,
              'octoplug': m_octoplug, 'plug': m_plug, 'sofa': m_sofa})
 FOE_PARTS.update({
     'tv': ['Body', 'Screen', 'Antenna'],
-    'fan': ['Body', 'Head', 'Blades'],
+    'floorfan': ['Body', 'Head', 'Blades'],
     'remote': ['Body', 'Leg_1', 'Leg_2', 'Leg_3', 'Leg_4'],
     'mouse': ['Body', 'Wheel', 'Tail'],
     'roomba': ['Body', 'Light', 'Brush_1', 'Brush_2'],
@@ -5070,6 +5070,912 @@ FOE_PARTS.update({
     'icebox': ['Body', 'Head', 'ArmL', 'ArmR', 'Lid'],
     'washer': ['Body', 'Door', 'Drum', 'LegL', 'LegR'],
     'washer2': ['Body', 'Door', 'Drum', 'LegL', 'LegR'],
+})
+
+
+# ============================================================================
+# Attic (阁楼, electric + wind) — things put away and forgotten: dust, frayed cords, old bulbs.
+# Master bedroom (主卧, fog + perfume) — the parents' room a child rarely enters: dusky violet,
+# tarnished gilt, quilts and coats, a pale figure in the mirror.
+# ============================================================================
+def _oval(c, rx, rz, n=16, phase=0.0):
+    """Points round an upright oval in the XZ plane through c (mirror glass, frames)."""
+    c = Vector(c)
+    return [c + V(math.cos(2 * pi * k / n + phase) * rx, 0, math.sin(2 * pi * k / n + phase) * rz) for k in range(n)]
+
+
+def _dust(part, c, r, m, seed, n=4):
+    """A few flattened grey dust tufts lying on a surface round c."""
+    rng = random.Random(seed)
+    c = Vector(c)
+    for i in range(n):
+        p = c + V(rng.uniform(-r, r), rng.uniform(-r, r), 0)
+        part.ico(p, (r * rng.uniform(0.3, 0.5), r * rng.uniform(0.3, 0.5), r * 0.12), m, sub=1, j=r * 0.05)
+
+
+# ============================================================================
+# 旧电扇 fan — an old dusty desk fan: wire cage, three blades, a cracked base, a frayed cord
+# trailing behind like a tail, one cold eye on the grille badge over the hub
+# ============================================================================
+def m_fan():
+    INK = mat('InkBlack', '#121014')
+    IRON = mat('FanIronDusty', '#2a2a2e', rough=0.6)
+    CHROME = mat('FanChromeDull', '#4a4c50', rough=0.35)
+    CAGE = mat('FanCageWire', '#44464b', rough=0.4)
+    BLADE = mat('FanBladeSlate', '#3c4a4e', rough=0.5)
+    BLADE2 = mat('FanBladeRust', '#55361f', rough=0.75)
+    DUST = mat('AtticDust', '#4e4b47', rough=1.0)
+    CORD = mat('ClothCordBrown', '#2e241c', rough=0.95)
+    COPPER = mat('CopperWire', '#a0602c', rough=0.4)
+    VOID = mat('FaceVoid', '#050405')
+    EYE = mat('EyeFanBlue', '#a8e6ff', emit=5.5)
+    SPARK = mat('SparkBlueWhite', '#d8f4ff', emit=7.0)
+
+    body = Part('Body', (0, 0, 0.05), None, jit=0.003)
+    # round cast base, cracked across, a chip knocked out of the rim
+    body.lathe([(0.0, 0.17), (0.03, 0.175), (0.05, 0.155), (0.062, 0.07), (0.066, 0.04)], IRON, sides=14)
+    body.dent(V(0.15, -0.08, 0.04), 0.06, 0.025, V(-0.8, 0.5, -0.3))
+    for a, b in ((V(-0.16, -0.03, 0.036), V(-0.08, 0.0, 0.052)), (V(-0.08, 0.0, 0.052), V(-0.02, -0.05, 0.062)),
+                 (V(-0.08, 0.0, 0.052), V(-0.1, 0.07, 0.048))):
+        body.bar(a, b, 0.006, VOID, sides=3, j=0.0)
+    body.lathe([(0.0, 0.176), (0.012, 0.178)], INK, sides=14, cap0=False, cap1=False, j=0.0)
+    body.box(V(0, -0.16, 0.03), (0.05, 0.03, 0.022), CHROME, j=0.001)           # the speed switch
+    body.box(V(0.01, -0.172, 0.036), (0.012, 0.014, 0.02), INK, rot=(0, 0, rad(20)), j=0.0)
+    _dust(body, V(0.05, 0.06, 0.055), 0.06, DUST, seed=3)
+    # stem
+    body.lathe([(0.06, 0.04), (0.075, 0.034), (0.085, 0.024)], CHROME, sides=8, cap0=False)
+    body.loft([V(0, 0, 0.08), V(0, 0, 0.22), V(0, 0.004, 0.36)], [0.022, 0.02, 0.019], CHROME, sides=7)
+    body.lathe([(0.355, 0.03), (0.38, 0.03), (0.39, 0.02)], IRON, sides=8)
+
+    # head: motor housing behind, the wire cage in front (turns on the stem)
+    hd = Part('Head', (0, 0, 0.38), body, jit=0.003)
+    for s in (1, -1):                                                           # yoke
+        hd.loft([V(0, 0.0, 0.385), V(0.08 * s, 0.03, 0.39), V(0.1 * s, 0.06, 0.44), V(0.08 * s, 0.07, 0.47)],
+                [0.012, 0.012, 0.012, 0.014], IRON, sides=4)
+        hd.ico(V(0.08 * s, 0.07, 0.47), 0.018, CHROME, sub=1, j=0.0)
+    M = V(0, 0.1, 0.47)
+    hd.ico(M, (0.075, 0.1, 0.078), IRON, sub=2)
+    hd.lathe([(M.z - 0.05, 0.0), (M.z - 0.03, 0.06), (M.z + 0.03, 0.06), (M.z + 0.05, 0.0)], IRON, sides=10,
+             center=(0, M.y + 0.07, 0), pfn=_rotp((0, M.y + 0.07, M.z), (rad(90), 0, 0)))
+    for k in range(4):                                                          # cooling slots at the back
+        z = M.z - 0.03 + 0.02 * k
+        hd.bar(V(-0.035, M.y + 0.1, z), V(0.035, M.y + 0.1, z), 0.004, VOID, sides=3, j=0.0)
+    hd.lathe([(M.z + 0.07, 0.014), (M.z + 0.1, 0.012), (M.z + 0.105, 0.018), (M.z + 0.12, 0.0)], CHROME, sides=6,
+             center=(0, M.y + 0.02, 0))                                         # oscillation knob
+    _dust(hd, M + V(0, -0.01, 0.075), 0.05, DUST, seed=5, n=3)
+    hd.bar(M + V(0, -0.08, 0), V(0, -0.03, 0.47), 0.012, CHROME, sides=6)          # shaft
+    C = V(0, -0.04, 0.47)
+    R = 0.19
+    hd.torus(C + V(0, 0.01, 0), R, 0.008, CAGE, axis='Y', segs=22, sides=4)        # rim band
+    for y, r in ((-0.06, 0.165), (-0.095, 0.115), (-0.115, 0.06), (0.05, 0.15), (0.075, 0.09)):
+        hd.torus(C + V(0, y, 0), r, 0.0035, CAGE, axis='Y', segs=18, sides=3)
+    front = [(R, 0.01), (0.165, -0.06), (0.115, -0.095), (0.06, -0.115), (0.03, -0.122)]
+    back = [(R, 0.01), (0.15, 0.05), (0.09, 0.075), (0.03, 0.085)]
+    for k in range(14):
+        a = 2 * pi * k / 14 + 0.1
+        cs, sn = math.cos(a), math.sin(a)
+        if k != 4:
+            hd.loft([C + V(cs * r, y, sn * r) for r, y in front], [0.0035] * 5, CAGE, sides=3, j=0.0)
+        else:                                                                   # one wire sprung loose
+            hd.loft([C + V(cs * R, 0.01, sn * R), C + V(cs * 0.17, -0.06, sn * 0.17),
+                     C + V(cs * 0.2, -0.13, sn * 0.2), C + V(cs * 0.24, -0.16, sn * 0.22)], [0.0035] * 4, CAGE,
+                    sides=3, j=0.0)
+        if k % 2 == 0:
+            hd.loft([C + V(cs * r, y, sn * r) for r, y in back], [0.0035] * 4, CAGE, sides=3, j=0.0)
+    hd.dent(C + V(-0.12, -0.08, 0.1), 0.07, 0.025, V(0.5, 0.6, -0.4))          # a dent in the cage
+    # grille badge over the hub with the one eye
+    B = C + V(0, -0.128, 0)
+    hd.lathe([(B.z - 0.008, 0.0), (B.z - 0.008, 0.04), (B.z + 0.008, 0.04), (B.z + 0.008, 0.0)], CHROME, sides=10,
+             center=(0, B.y, 0), pfn=_rotp(B, (rad(90), 0, 0)))
+    hd.ico(B + V(0, -0.012, 0), (0.028, 0.012, 0.028), VOID, sub=1, j=0.0)
+    hd.ico(B + V(0, -0.02, 0), (0.017, 0.009, 0.017), EYE, sub=1, j=0.0)
+    hd.bar(B + V(-0.03, -0.012, 0.03), B + V(0.03, -0.012, 0.022), 0.005, INK, sides=3, j=0.0)   # a heavy brow
+
+    # blades spin about the shaft (Godot local Z)
+    bl = Part('Blades', C, hd, jit=0.002)
+    bl.ico(C + V(0, 0.005, 0), (0.042, 0.03, 0.042), CHROME, sub=1)
+    for k in range(3):
+        a = rad(90 + 120 * k)
+        d = V(math.cos(a), 0, math.sin(a))
+        w = V(-math.sin(a), 0, math.cos(a))
+        L = 0.165 if k != 2 else 0.125                                          # one blade snapped short
+        outline = []
+        for u, hw in ((0.03, 0.018), (0.06, 0.035), (0.1, 0.055), (0.14, 0.062), (L, 0.045), (L + 0.012, 0.0)):
+            if u > L + 0.012:
+                continue
+            outline.append((u, hw))
+        left = [C + d * u + w * hw + V(0, -0.02 * hw / 0.06, 0) for u, hw in outline]
+        right = [C + d * u - w * hw + V(0, 0.02 * hw / 0.06, 0) for u, hw in outline]
+        _poly(bl, left + right[::-1], BLADE2 if k == 2 else BLADE)
+        bl.bar(C + d * 0.03, C + d * 0.1, 0.008, CHROME, sides=4, j=0.0)
+
+    # the cord: trails out of the back of the base and curls on the floor, frayed at the end
+    tl = Part('Tail', (0, 0.15, 0.03), body, jit=0.003)
+    pts = [V(0, 0.15, 0.035), V(0.02, 0.24, 0.015), V(-0.02, 0.33, 0.012), V(-0.1, 0.38, 0.012),
+           V(-0.17, 0.33, 0.012), V(-0.15, 0.25, 0.014)]
+    tl.loft(pts, [0.013] * len(pts), CORD, sides=4, fm=lambda i, k: CORD if i % 2 else INK)
+    tl.lathe([(0.02, 0.018), (0.05, 0.018)], INK, sides=6, center=(0, 0.17, 0),
+             pfn=_rotp((0, 0.17, 0.035), (rad(90), 0, 0)))                    # strain relief
+    E = pts[-1]
+    for k, d in enumerate((V(0.02, -0.04, 0.02), V(0.04, -0.03, 0.0), V(0.0, -0.045, 0.03))):
+        tl.cone(E, E + d, 0.004, COPPER, sides=3, j=0.0)
+    tl.ico(E + V(0.02, -0.05, 0.03), 0.012, SPARK, sub=1, j=0.0)
+
+
+# ============================================================================
+# 灯串 lights — a tangle of old Christmas fairy lights walking like a little knot creature,
+# the plug as its head; a few bulbs still glow (Glow / Glow2 blink in turn), most are dead
+# ============================================================================
+def m_lights():
+    WIRE = mat('LightsWireGreen', '#1d2a1e', rough=0.6)
+    WIRE2 = mat('LightsWireDark', '#111711', rough=0.6)
+    SOCK = mat('BulbSocketGreen', '#28362a', rough=0.5)
+    DEAD = mat('BulbDeadGlass', '#3e3832', rough=0.2)
+    LIT = mat('BulbWarmYellow', '#ffcc4a', emit=2.6)
+    LIT2 = mat('BulbAmber', '#ff9a36', emit=2.2)
+    PLUG = mat('PlugBakelite', '#2a201a', rough=0.45)
+    BRASS = mat('PlugProngBrass', '#8a7240', rough=0.35)
+    DUST = mat('AtticDust', '#4e4b47', rough=1.0)
+    VOID = mat('FaceVoid', '#050405')
+    EYE = mat('EyePlugYellow', '#ffe27a', emit=5.5)
+
+    K = V(0, 0, 0.3)
+    body = Part('Body', K, None, jit=0.004)
+    g1 = Part('Glow', K, body, jit=0.0)
+    g2 = Part('Glow2', K, body, jit=0.0)
+    rng = random.Random(21)
+    loops = []
+    for i in range(9):
+        ax = V(rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))
+        loops.append(_ring_pts(K + V(rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04), rng.uniform(-0.03, 0.03)),
+                               ax, 0.1 + 0.02 * (i % 3), n=12, wob=0.28, seed=40 + i))
+    body.ico(K, (0.09, 0.08, 0.08), WIRE2, sub=1, j=0.01)                       # the snarl in the middle
+    nb = 0
+    for i, lp in enumerate(loops):
+        body.loft(lp, [0.009] * len(lp), WIRE if i % 2 else WIRE2, sides=4, cap0=False, cap1=False, j=0.0)
+        for k in range(i % 4, 12, 4):
+            p = lp[k]
+            d = (p - K).normalized()
+            d = (d + V(0, 0, 0.25)).normalized()
+            body.loft([p, p + d * 0.022], [0.012, 0.011], SOCK, sides=5, j=0.0)
+            b = p + d * 0.022
+            tip = b + d * 0.05
+            body.loft([b, b + d * 0.02, tip], [0.012, 0.017, 0.0], DEAD, sides=5, j=0.0)
+            lit = (i * 4 + k) % 3
+            if lit != 2:
+                tgt = g1 if nb % 2 == 0 else g2
+                tgt.loft([b - d * 0.002, b + d * 0.02, tip + d * 0.006], [0.015, 0.021, 0.0],
+                         LIT if nb % 3 else LIT2, sides=5, j=0.0)
+                nb += 1
+    _dust(body, K + V(0.0, 0.03, 0.14), 0.05, DUST, seed=7, n=3)
+
+    # head: the old two-pin plug on a short lead, face forwards, prongs for a snout
+    hd = Part('Head', K + V(0, 0, 0.13), body, jit=0.003)
+    H = V(0, -0.04, 0.6)
+    hd.loft([K + V(0.0, 0.0, 0.12), K + V(0.02, -0.01, 0.2), K + V(0.0, -0.03, 0.25), H + V(0, 0.0, -0.05)],
+            [0.011, 0.011, 0.011, 0.016], WIRE, sides=4)
+    hd.cone(H + V(0, 0, -0.08), H + V(0, 0, -0.03), 0.022, PLUG, sides=6)
+    hd.box(H, (0.1, 0.075, 0.085), PLUG, j=0.002)
+    hd.box(H + V(0, 0.0, 0.048), (0.085, 0.065, 0.014), PLUG, j=0.002)
+    hd.box(H + V(0.0, 0.039, 0.0), (0.05, 0.004, 0.04), DUST, j=0.0)             # faded label
+    for s in (1, -1):
+        bend = V(0.0, 0.0, -0.015) if s < 0 else V(0, 0, 0)
+        hd.box(H + V(0.022 * s, -0.065, -0.015) + bend * 0.5, (0.007, 0.055, 0.02), BRASS,
+               rot=(rad(12) if s < 0 else 0, 0, 0), j=0.0)
+        hd.ico(H + V(0.025 * s, -0.04, 0.02), (0.016, 0.006, 0.013), VOID, sub=1, j=0.0)
+        hd.ico(H + V(0.025 * s, -0.044, 0.02), (0.01, 0.005, 0.008), EYE, sub=1, j=0.0)
+    hd.ico(H + V(0, -0.038, -0.032), (0.012, 0.004, 0.005), VOID, sub=0, j=0.0)
+
+    # legs: two loops of wire stamping on dead bulbs
+    for s, nm in ((1, 'LegL'), (-1, 'LegR')):
+        Hp = K + V(0.07 * s, 0, -0.1)
+        leg = Part(nm, Hp, body, jit=0.003)
+        F = V(0.11 * s, -0.01, 0.03)
+        leg.loft([Hp, Hp + V(0.04 * s, -0.03, -0.08), F + V(0, 0, 0.04), F], [0.01] * 4, WIRE, sides=4)
+        leg.loft([Hp + V(0.0, 0.02, 0.0), Hp + V(0.02 * s, 0.05, -0.1), F + V(0, 0.03, 0.03), F], [0.008] * 4, WIRE2,
+                 sides=4)
+        leg.loft([F + V(0, 0.015, 0), F + V(0, -0.01, -0.005)], [0.016, 0.016], SOCK, sides=6, j=0.0)
+        leg.loft([F + V(0, -0.01, -0.005), F + V(0, -0.04, -0.01), F + V(0, -0.075, -0.015)], [0.016, 0.022, 0.0],
+                 DEAD, sides=6, j=0.0)
+    # arms: two loose ends dangling, one with a lit bulb
+    for s, nm in ((1, 'ArmL'), (-1, 'ArmR')):
+        S = K + V(0.14 * s, -0.02, 0.03)
+        arm = Part(nm, S, body, jit=0.003)
+        W = S + V(0.08 * s, -0.04, -0.12)
+        arm.loft([S, S + V(0.06 * s, -0.01, -0.03), W], [0.009, 0.009, 0.009], WIRE, sides=4)
+        arm.loft([W, W + V(0.005 * s, 0, -0.02)], [0.012, 0.011], SOCK, sides=5, j=0.0)
+        tip = W + V(0.01 * s, -0.005, -0.075)
+        arm.loft([W + V(0, 0, -0.02), W + V(0.005 * s, 0, -0.04), tip], [0.013, 0.018, 0.0],
+                 LIT if s > 0 else DEAD, sides=5, j=0.0)
+
+
+# ============================================================================
+# 旧收音机 radio — a boxy valve radio on stubby legs: the speaker grille a grinning mouth, two
+# knobs for eyes, a dial window between them, a bent antenna; valves glow through the back
+# ============================================================================
+def m_radio():
+    WOOD = mat('RadioWalnutInk', '#231713', rough=0.55)
+    WOOD2 = mat('RadioWalnutDark', '#140d0b', rough=0.6)
+    CLOTH = mat('RadioGrilleCloth', '#3d3227', rough=1.0)
+    BRASS = mat('RadioBrassDull', '#7a6234', rough=0.4)
+    BAKE = mat('RadioKnobBakelite', '#1a1210', rough=0.35)
+    DIAL = mat('RadioDialAmber', '#e6a84a', emit=2.2)
+    VALVE = mat('RadioValveGlow', '#ff7a2a', emit=4.0)
+    EYE = mat('EyeRadioAmber', '#ffb84a', emit=3.5)
+    CHROME = mat('FanChromeDull', '#4a4c50', rough=0.35)
+    VOID = mat('FaceVoid', '#050405')
+    DUST = mat('AtticDust', '#4e4b47', rough=1.0)
+    INK = mat('InkBlack', '#121014')
+    CORD = mat('ClothCordBrown', '#2e241c', rough=0.95)
+
+    body = Part('Body', (0, 0, 0.14), None, jit=0.003)
+    body.box(V(0, 0, 0.29), (0.42, 0.24, 0.28), WOOD)
+    body.box(V(0, 0, 0.44), (0.44, 0.26, 0.026), WOOD2)
+    body.box(V(0, 0.0, 0.462), (0.38, 0.22, 0.02), WOOD)
+    body.box(V(0, 0, 0.145), (0.44, 0.26, 0.026), WOOD2)
+    for s in (1, -1):                                                           # corner mouldings
+        body.bar(V(0.208 * s, -0.118, 0.16), V(0.208 * s, -0.118, 0.425), 0.012, WOOD2, sides=4)
+    body.dent(V(-0.2, -0.12, 0.43), 0.06, 0.02, V(0.6, 0.6, -0.4))                # a knock on the corner
+    _dust(body, V(-0.05, 0.02, 0.475), 0.08, DUST, seed=9, n=5)
+    # the mouth: a brass-framed grille, slats for teeth, cloth torn in one spot
+    body.box(V(0, -0.121, 0.245), (0.29, 0.01, 0.12), CLOTH, j=0.0)
+    body.box(V(0.08, -0.124, 0.215), (0.05, 0.006, 0.04), VOID, j=0.0)
+    body.ico(V(0.08, -0.123, 0.215), (0.012, 0.004, 0.01), VALVE, sub=0, j=0.0)
+    for k in range(11):
+        x = -0.125 + 0.025 * k
+        zb = 0.195 + 0.03 * (x / 0.125) ** 2
+        zt = 0.3 - 0.012 * (x / 0.125) ** 2
+        body.bar(V(x, -0.13, zb), V(x, -0.13, zt), 0.0055, BRASS, sides=4, j=0.0)
+    frame = [V(-0.145, -0.13, 0.3), V(-0.12, -0.13, 0.31), V(0.12, -0.13, 0.31), V(0.145, -0.13, 0.3),
+             V(0.145, -0.13, 0.215), V(0.12, -0.13, 0.185), V(-0.12, -0.13, 0.185), V(-0.145, -0.13, 0.215),
+             V(-0.145, -0.13, 0.3)]
+    body.loft(frame, [0.009] * len(frame), BRASS, sides=4, cap0=False, cap1=False, j=0.0)
+    # dial window between the eyes, the needle stuck
+    body.box(V(0, -0.123, 0.375), (0.11, 0.006, 0.04), DIAL, j=0.0)
+    for k in range(5):
+        body.bar(V(-0.04 + 0.02 * k, -0.127, 0.385), V(-0.04 + 0.02 * k, -0.127, 0.392), 0.002, INK, sides=3, j=0.0)
+    body.bar(V(0.012, -0.128, 0.36), V(0.02, -0.128, 0.392), 0.0025, VOID, sides=3, j=0.0)
+    dial = [V(-0.06, -0.126, 0.352), V(0.06, -0.126, 0.352), V(0.06, -0.126, 0.398), V(-0.06, -0.126, 0.398),
+            V(-0.06, -0.126, 0.352)]
+    body.loft(dial, [0.006] * len(dial), BRASS, sides=4, cap0=False, cap1=False, j=0.0)
+    # back: vent slots with the valves glowing through
+    body.box(V(0, 0.116, 0.3), (0.34, 0.006, 0.22), VOID, j=0.0)
+    for k in range(4):
+        body.ico(V(-0.11 + 0.075 * k, 0.124, 0.3 + 0.03 * (k % 2)), (0.022, 0.006, 0.045), VALVE, sub=1, j=0.0)
+    for k in range(9):
+        z = 0.205 + 0.024 * k
+        body.bar(V(-0.17, 0.132, z), V(0.17, 0.132, z), 0.006, WOOD2, sides=4, j=0.0)
+    cord = [V(0.12, 0.12, 0.17), V(0.14, 0.18, 0.1), V(0.12, 0.23, 0.015), V(0.03, 0.28, 0.012), V(-0.04, 0.24, 0.012)]
+    body.loft(cord, [0.011] * len(cord), CORD, sides=4)
+    body.box(V(-0.06, 0.23, 0.02), (0.05, 0.035, 0.03), BAKE, j=0.002)
+
+    # knob eyes (turn about the front axis)
+    for s, nm in ((1, 'EyeL'), (-1, 'EyeR')):
+        P = V(0.125 * s, -0.12, 0.375)
+        e = Part(nm, P, body, jit=0.0015)
+        e.loft([P, P + V(0, -0.025, 0), P + V(0, -0.04, 0)], [0.046, 0.044, 0.038], BAKE, sides=12)
+        e.loft([P + V(0, -0.005, 0), P + V(0, -0.012, 0)], [0.05, 0.05], BRASS, sides=12, j=0.0)
+        e.ico(P + V(0, -0.04, 0), (0.024, 0.008, 0.024), VOID, sub=1, j=0.0)
+        e.ico(P + V(0.004 * s, -0.045, 0.004), (0.014, 0.006, 0.014), EYE, sub=1, j=0.0)
+        e.bar(P + V(0, -0.042, 0.026), P + V(0, -0.042, 0.04), 0.004, BRASS, sides=3, j=0.0)   # pointer
+    # bent telescopic antenna
+    A0 = V(0.15, 0.07, 0.47)
+    an = Part('Antenna', A0, body, jit=0.0)
+    an.lathe([(0.465, 0.022), (0.49, 0.018)], CHROME, sides=6, center=(A0.x, A0.y, 0))
+    an.ico(A0 + V(0, 0, 0.025), 0.02, CHROME, sub=1)
+    pts = [A0 + V(0, 0, 0.03), A0 + V(0.02, 0.01, 0.16), A0 + V(0.035, 0.015, 0.25), A0 + V(0.1, 0.03, 0.3),
+           A0 + V(0.16, 0.04, 0.31)]
+    an.loft(pts[:3], [0.008, 0.007, 0.006], CHROME, sides=5)
+    an.loft(pts[2:], [0.005, 0.0045, 0.004], CHROME, sides=5)
+    for p in pts[1:3]:
+        an.ico(p, 0.01, CHROME, sub=0)
+    an.ico(pts[-1], 0.012, CHROME, sub=1)
+
+    for s, nm in ((1, 'LegL'), (-1, 'LegR')):
+        Hp = V(0.13 * s, -0.02, 0.135)
+        leg = Part(nm, Hp, body, jit=0.002)
+        leg.loft([Hp, Hp + V(0.005 * s, 0, -0.06), Hp + V(0.01 * s, -0.01, -0.11)], [0.03, 0.022, 0.026], WOOD2,
+                 sides=6)
+        leg.lathe([(0.045, 0.026), (0.06, 0.026)], BRASS, sides=6, center=(Hp.x + 0.007 * s, Hp.y - 0.005, 0),
+                  cap0=False, cap1=False, j=0.0)
+        leg.ico(Hp + V(0.01 * s, -0.035, -0.12), (0.04, 0.06, 0.016), BAKE, sub=1, j=0.002)
+        # a back leg too, so it stands square
+        Bk = Hp + V(0, 0.15, 0)
+        leg.loft([Bk, Bk + V(0.005 * s, 0, -0.06), Bk + V(0.01 * s, 0.01, -0.12)], [0.028, 0.02, 0.022], WOOD2,
+                 sides=6)
+        leg.ico(Bk + V(0.01 * s, 0.01, -0.125), (0.03, 0.035, 0.012), BAKE, sub=1, j=0.002)
+
+
+# ============================================================================
+# 香水瓶 perfume — a faceted perfume flacon on thin legs: an atomizer head with a rubber bulb
+# and a tassel, a wisp of violet mist at the nozzle, two pale eyes in the glass
+# ============================================================================
+def m_perfume():
+    GLASS = mat('PerfumeGlassViolet', '#21162e', alpha=0.72, rough=0.08)
+    LIQ = mat('PerfumeLiquid', '#4a2c70', emit=0.35, rough=0.1)
+    GILT = mat('GiltTarnished', '#5e4c2a', rough=0.4)
+    GILT2 = mat('GiltDark', '#4a3c22', rough=0.5)
+    RUBBER = mat('AtomizerRubberRose', '#45202c', rough=0.7)
+    TASSEL = mat('TasselDustyRose', '#4e3038', rough=1.0)
+    INK = mat('InkBlack', '#121014')
+    MIST = mat('PerfumeMist', '#b89ae6', alpha=0.3, rough=0.3)
+    MIST2 = mat('PerfumeMistThin', '#d4c0f4', alpha=0.18, rough=0.3)
+    EYE = mat('EyePerfumeLilac', '#dcc0ff', emit=3.5)
+
+    body = Part('Body', (0, 0, 0.22), None, jit=0.002)
+    prof = [(0.2, 0.0), (0.2, 0.11, 0.07), (0.215, 0.13, 0.085), (0.38, 0.14, 0.09), (0.44, 0.11, 0.07),
+            (0.475, 0.05, 0.04), (0.49, 0.032, 0.03)]
+    body.lathe(prof, GLASS, sides=8, phase=pi / 8, cap1=False)
+    body.lathe([(0.215, 0.0), (0.215, 0.11, 0.065), (0.34, 0.12, 0.075), (0.345, 0.0)], LIQ, sides=8, phase=pi / 8,
+               j=0.0)
+    for (z, rx, ry) in ((0.21, 0.125, 0.08), (0.38, 0.142, 0.092)):            # gilt bands at the facets
+        body.lathe([(z - 0.007, rx + 0.003, ry + 0.003), (z + 0.007, rx + 0.003, ry + 0.003)], GILT, sides=8,
+                   phase=pi / 8, cap0=False, cap1=False, j=0.0)
+    body.ico(V(0, -0.088, 0.255), (0.04, 0.008, 0.024), GILT, sub=1, j=0.0)      # little label
+    body.ico(V(0, -0.093, 0.255), (0.028, 0.005, 0.014), GILT2, sub=1, j=0.0)
+    for s in (1, -1):                                                           # eyes floating in the scent
+        body.ico(V(0.042 * s, -0.09, 0.335), (0.02, 0.008, 0.014), INK, sub=1, j=0.0)
+        body.ico(V(0.042 * s, -0.096, 0.336), (0.013, 0.006, 0.009), EYE, sub=1, j=0.0)
+    # atomizer head
+    body.lathe([(0.485, 0.036), (0.53, 0.036), (0.54, 0.03), (0.575, 0.03), (0.6, 0.0)], GILT, sides=10)
+    body.lathe([(0.495, 0.04), (0.505, 0.04)], GILT2, sides=10, cap0=False, cap1=False, j=0.0)
+    N = V(-0.02, -0.03, 0.56)
+    body.bar(V(0, 0, 0.56), N + V(-0.015, -0.03, 0), 0.008, GILT, sides=5)
+    # rubber tube to the bulb, braided
+    tube = [V(0.03, 0.0, 0.555), V(0.1, 0.01, 0.56), V(0.17, 0.02, 0.52), V(0.2, 0.03, 0.47)]
+    body.loft(tube, [0.008] * 4, TASSEL, sides=4)
+
+    bb = Part('Bulb', V(0.2, 0.03, 0.47), body, jit=0.003)
+    Bc = V(0.21, 0.03, 0.39)
+    bb.lathe([(0.47, 0.014), (0.45, 0.02)], GILT, sides=6, center=(0.2, 0.03, 0), cap0=True, cap1=False)
+    bb.ico(Bc, (0.055, 0.055, 0.07), RUBBER, sub=2)
+    for k in range(4):                                                          # a net of gilt thread over it
+        a = rad(45 + 90 * k)
+        bb.loft([Bc + V(0, 0, 0.068), Bc + V(math.cos(a) * 0.05, math.sin(a) * 0.05, 0.03),
+                 Bc + V(math.cos(a) * 0.057, math.sin(a) * 0.057, -0.01), Bc + V(0, 0, -0.068)], [0.003] * 4, GILT,
+                sides=3, j=0.0)
+    T = Bc + V(0, 0, -0.07)
+    bb.bar(T, T + V(0, 0, -0.04), 0.005, TASSEL, sides=4)
+    bb.ico(T + V(0, 0, -0.045), 0.014, GILT, sub=1)
+    for k in range(7):
+        a = 2 * pi * k / 7
+        b = T + V(math.cos(a) * 0.012, math.sin(a) * 0.012, -0.05)
+        bb.loft([b, b + V(math.cos(a) * 0.012, math.sin(a) * 0.012, -0.07)], [0.006, 0.002], TASSEL, sides=3, j=0.0)
+
+    mi = Part('Mist', N + V(-0.015, -0.03, 0), body, jit=0.0)
+    m0 = N + V(-0.015, -0.03, 0)
+    for k, (d, r) in enumerate(((V(-0.02, -0.03, 0.005), 0.018), (V(-0.05, -0.07, 0.02), 0.03),
+                                (V(-0.09, -0.11, 0.045), 0.042), (V(-0.12, -0.15, 0.085), 0.05),
+                                (V(-0.11, -0.17, 0.14), 0.04), (V(-0.07, -0.16, 0.17), 0.028))):
+        mi.ico(m0 + d, (r, r, r * 0.8), MIST if k % 2 == 0 else MIST2, sub=1, j=0.004)
+
+    for s, nm in ((1, 'LegL'), (-1, 'LegR')):
+        Hp = V(0.06 * s, 0.0, 0.205)
+        leg = Part(nm, Hp, body, jit=0.0015)
+        K = V(0.13 * s, -0.01, 0.12)
+        F = V(0.1 * s, -0.03, 0.012)
+        leg.ico(Hp, 0.016, GILT, sub=1)
+        leg.loft([Hp, K, F], [0.007, 0.006, 0.005], GILT2, sides=4)
+        leg.ico(K, 0.011, GILT, sub=1, j=0.0)
+        leg.loft([F + V(0, 0.015, 0), F + V(0, -0.02, -0.005), F + V(0, -0.045, -0.01)], [0.012, 0.012, 0.0], INK,
+                 sides=5)
+    # a third leg behind keeps it standing (a tripod, like an old vanity stool)
+    Hp = V(0, 0.06, 0.205)
+    leg = Part('Leg_1', Hp, body, jit=0.0015)
+    leg.loft([Hp, V(0.0, 0.14, 0.11), V(0.0, 0.12, 0.012)], [0.007, 0.006, 0.005], GILT2, sides=4)
+    leg.ico(V(0.0, 0.12, 0.01), (0.012, 0.016, 0.01), INK, sub=1)
+
+
+# ============================================================================
+# 数羊 sheep — a woolly toy sheep out of counting-sheep dreams: lumpy dusk-grey wool, a black
+# felt face, stitched seams, button eyes glowing faintly, a ribbon with a tarnished bell
+# ============================================================================
+def m_sheep():
+    WOOL = mat('SheepWoolDusk', '#6c6674', rough=1.0)
+    WOOL2 = mat('SheepWoolShadow', '#4a4553', rough=1.0)
+    FELT = mat('SheepFeltInk', '#1b181d', rough=0.95)
+    FELT2 = mat('SheepFeltPatch', '#2c2530', rough=0.95)
+    THREAD = mat('StitchThread', '#c9b79a')
+    BTN = mat('SheepButtonGlow', '#d6c8ff', emit=2.4)
+    BTN2 = mat('SheepButtonRim', '#3a3346', rough=0.4)
+    RIBBON = mat('RibbonFadedViolet', '#4a3452', rough=0.9)
+    GILT = mat('GiltTarnished', '#5e4c2a', rough=0.4)
+    STUFF = mat('StuffingPale', '#b8b2a6', rough=1.0)
+
+    C = V(0, 0.03, 0.3)
+    body = Part('Body', C, None, jit=0.006)
+    body.ico(C, (0.19, 0.25, 0.15), WOOL2, sub=2)
+    golden = pi * (3 - math.sqrt(5))
+    N = 30
+    for i in range(N):
+        z = 1 - 1.4 * (i + 0.5) / N
+        r = math.sqrt(max(0.0, 1 - z * z))
+        th = golden * i
+        d = V(math.cos(th) * r, math.sin(th) * r, z)
+        p = C + V(d.x * 0.17, d.y * 0.23, d.z * 0.13)
+        rr = 0.07 + 0.02 * ((i * 5) % 3) / 2
+        body.ico(p, (rr, rr, rr * 0.85), WOOL if i % 3 else WOOL2, sub=1, j=0.008)
+    for k in range(6):                                                          # seam down the back
+        y = -0.12 + 0.05 * k
+        body.bar(V(-0.015, y, C.z + 0.17), V(0.015, y + 0.01, C.z + 0.17), 0.004, THREAD, sides=3, j=0.0)
+    body.box(V(0.2, 0.05, C.z + 0.02), (0.02, 0.1, 0.08), FELT2, rot=(0, rad(-15), 0), j=0.004)   # patch
+    for k in range(4):
+        z = C.z - 0.02 + 0.027 * k
+        body.bar(V(0.21, 0.0, z), V(0.21, 0.01, z + 0.008), 0.003, THREAD, sides=3, j=0.0)
+        body.bar(V(0.21, 0.1, z), V(0.21, 0.09, z + 0.008), 0.003, THREAD, sides=3, j=0.0)
+    body.ico(V(-0.16, 0.12, C.z - 0.06), (0.04, 0.035, 0.03), STUFF, sub=1, j=0.008)   # split seam
+    # ribbon round the neck with a bell
+    ring = _ring_pts(C + V(0, -0.2, 0.03), V(0, -1, 0.35), 0.11, n=10, wob=0.04, seed=2)
+    body.loft(ring, [(0.018, 0.008)] * len(ring), RIBBON, sides=4, cap0=False, cap1=False)
+    Bl = C + V(0, -0.29, -0.04)
+    body.lathe([(Bl.z - 0.025, 0.026), (Bl.z, 0.022), (Bl.z + 0.02, 0.01), (Bl.z + 0.028, 0.0)], GILT, sides=8,
+               center=(Bl.x, Bl.y, 0), cap0=False)
+    body.ico(V(Bl.x, Bl.y, Bl.z - 0.028), 0.008, FELT, sub=0, j=0.0)
+
+    H = C + V(0, -0.31, 0.09)
+    hd = Part('Head', C + V(0, -0.2, 0.06), body, jit=0.004)
+    hd.loft([C + V(0, -0.18, 0.02), H + V(0, 0.04, -0.02)], [0.06, 0.055], FELT, sides=6)
+    hd.ico(H, (0.088, 0.105, 0.092), FELT, sub=2, rot=(rad(-20), 0, 0))
+    hd.ico(H + V(0, -0.07, -0.03), (0.055, 0.05, 0.05), FELT, sub=1)
+    for k in range(5):                                                          # wool tuft on the crown
+        a = rad(72 * k)
+        hd.ico(H + V(math.cos(a) * 0.035, 0.01 + math.sin(a) * 0.03, 0.075), 0.035, WOOL, sub=1, j=0.006)
+    for s in (1, -1):
+        e = H + V(0.045 * s, -0.075, 0.025)
+        hd.ico(e, (0.026, 0.01, 0.026), BTN2, sub=1, j=0.0)
+        hd.ico(e + V(0, -0.006, 0), (0.017, 0.007, 0.017), BTN, sub=1, j=0.0)
+        hd.bar(e + V(-0.012, -0.013, -0.012), e + V(0.012, -0.013, 0.012), 0.0025, THREAD, sides=3, j=0.0)
+        hd.bar(e + V(-0.012, -0.013, 0.012), e + V(0.012, -0.013, -0.012), 0.0025, THREAD, sides=3, j=0.0)
+        # floppy ears
+        _leaf(hd, H + V(0.065 * s, -0.02, 0.04), H + V(0.15 * s, 0.0, -0.03), V(0, 1, 0.3), 0.03, FELT2, fold=0.3)
+    n0 = H + V(0, -0.123, -0.03)
+    for a, b in ((n0, n0 + V(0, 0, -0.025)), (n0 + V(0, 0, -0.025), n0 + V(0.015, 0.005, -0.035)),
+                 (n0 + V(0, 0, -0.025), n0 + V(-0.015, 0.005, -0.035)), (n0 + V(-0.012, 0, 0.005), n0 + V(0.012, 0, 0.005))):
+        hd.bar(a, b, 0.0025, THREAD, sides=3, j=0.0)
+
+    tl = Part('Tail', C + V(0, 0.24, 0.02), body, jit=0.004)
+    tl.ico(C + V(0, 0.27, 0.03), (0.04, 0.035, 0.04), WOOL, sub=1, j=0.006)
+
+    for nm, x, y in (('LegFL', 0.09, -0.13), ('LegFR', -0.09, -0.13), ('LegBL', 0.09, 0.15), ('LegBR', -0.09, 0.15)):
+        Hp = V(x, C.y + y, 0.2)
+        leg = Part(nm, Hp, body, jit=0.003)
+        leg.loft([Hp, V(x * 1.05, C.y + y, 0.1), V(x * 1.08, C.y + y - 0.005, 0.03)], [0.036, 0.032, 0.03], FELT,
+                 sides=7)
+        leg.lathe([(0.0, 0.033), (0.035, 0.033)], FELT2, sides=7, center=(x * 1.08, C.y + y - 0.005, 0))
+        leg.bar(V(x * 1.08, C.y + y - 0.04, 0.035), V(x * 1.08, C.y + y - 0.04, 0.0), 0.004, THREAD, sides=3,
+                j=0.0)
+
+
+# ============================================================================
+# 毛绒拖鞋 slipper — a pair of fluffy bedroom slippers (worn bunny ears) tied together at the heel
+# by a ribbon; the toe of each opens into a felt-toothed mouth, two small eyes above it
+# ============================================================================
+def _slipper(sp, x, M, flip):
+    FUR, FUR2, SOLE, VOID, TOOTH, EYE, FELT = M
+    S = 1.25
+    P = lambda a, b, c: V(x + a * S, b * S, c * S)
+    sp.ico(P(0, 0.0, 0.065), V(0.085, 0.19, 0.06) * S, FUR, sub=2)
+    sp.ico(P(0, 0.08, 0.095), V(0.08, 0.1, 0.05) * S, FUR, sub=1, j=0.006)
+    sp.ico(P(0, 0.01, 0.018), V(0.092, 0.2, 0.02) * S, SOLE, sub=1, j=0.002)
+    # foot hole at the back with a ruff of fluff round it
+    sp.ico(P(0, 0.075, 0.135), V(0.058, 0.085, 0.018) * S, VOID, sub=1, j=0.0)
+    for k in range(12):
+        a = 2 * pi * k / 12
+        sp.ico(P(math.cos(a) * 0.065, 0.075 + math.sin(a) * 0.095, 0.13), 0.028 * S, FUR2 if k % 3 == 0 else FUR,
+               sub=1, j=0.006)
+    # the mouth at the toe
+    sp.ico(P(0, -0.172, 0.06), V(0.06, 0.03, 0.03) * S, VOID, sub=1, j=0.0)
+    for k in range(5):
+        u = -0.04 + 0.02 * k
+        sp.cone(P(u, -0.185, 0.085), P(u, -0.19, 0.064), 0.007 * S, TOOTH, sides=3, j=0.0)
+        if k % 2 == 0:
+            sp.cone(P(u + 0.01, -0.185, 0.035), P(u + 0.01, -0.19, 0.052), 0.006 * S, TOOTH, sides=3, j=0.0)
+    for s in (1, -1):
+        e = P(0.032 * s, -0.135, 0.108)
+        sp.ico(e, V(0.016, 0.012, 0.012) * S, VOID, sub=1, j=0.0)
+        sp.ico(e + V(0, -0.01, 0.003), V(0.011, 0.007, 0.008) * S, EYE, sub=1, j=0.0)
+    # ears: one up and bent, one torn off and stitched on crooked
+    for s in (1, -1):
+        b = P(0.035 * s, -0.07, 0.11)
+        if s * flip > 0:
+            mid = P(0.05 * s, -0.08, 0.25)
+            tip = P(0.09 * s, -0.02, 0.33)
+            _leaf(sp, b, mid, V(1, 0, 0), 0.032 * S, FUR, fold=0.25)
+            _leaf(sp, mid - V(0, 0, 0.01), tip, V(1, 0, 0), 0.03 * S, FUR, fold=0.25)
+            _leaf(sp, b + V(0, -0.01, 0.02), mid + V(0, -0.006, 0), V(1, 0, 0), 0.016 * S, FELT, fold=0.1)
+        else:
+            tip = P(0.12 * s, -0.04, 0.16)
+            _leaf(sp, b, tip, V(0, 0, 1), 0.03 * S, FUR2, fold=0.25)
+            for k in range(3):
+                q = b.lerp(tip, 0.15 + 0.1 * k)
+                sp.bar(q + V(0, -0.012, 0.008), q + V(0, 0.012, 0.008), 0.0025, TOOTH, sides=3, j=0.0)
+
+
+def m_slipper():
+    FUR = mat('SlipperFurDustyRose', '#5a424a', rough=1.0)
+    FUR2 = mat('SlipperFurDark', '#3c2a31', rough=1.0)
+    SOLE = mat('InkBlack', '#121014')
+    VOID = mat('FaceVoid', '#050405')
+    TOOTH = mat('FeltToothPale', '#bdb2a2', rough=1.0)
+    EYE = mat('EyeSlipperPink', '#ffb6d8', emit=5.0)
+    FELT = mat('SlipperEarFelt', '#76585f', rough=1.0)
+    RIBBON = mat('RibbonFadedViolet', '#4a3452', rough=0.9)
+    M = (FUR, FUR2, SOLE, VOID, TOOTH, EYE, FELT)
+
+    body = Part('Body', (0, 0.2, 0.0), None, jit=0.002)
+    # the ribbon that ties the pair together at the heels, a limp bow in the middle
+    body.loft([V(0.13, 0.2, 0.1), V(0.06, 0.24, 0.09), V(0, 0.25, 0.085), V(-0.06, 0.24, 0.09), V(-0.13, 0.2, 0.1)],
+              [(0.006, 0.02)] * 5, RIBBON, sides=4)
+    body.ico(V(0, 0.255, 0.085), (0.018, 0.012, 0.016), RIBBON, sub=1, j=0.0)
+    for s in (1, -1):
+        _leaf(body, V(0, 0.255, 0.085), V(0.05 * s, 0.27, 0.11), V(0, 0, 1), 0.02, RIBBON, fold=0.2)
+        _leaf(body, V(0, 0.255, 0.085), V(0.03 * s, 0.28, 0.03), V(1, 0, 0), 0.012, RIBBON, fold=0.1)
+    for s, nm in ((1, 'LegL'), (-1, 'LegR')):
+        x = 0.125 * s
+        sp = Part(nm, V(x, 0.2, 0.0), body, jit=0.005)
+        _slipper(sp, x, M, s)
+
+
+# ============================================================================
+# 被子里的大人 sleeper — master-bedroom boss: a huge lumpy patchwork-quilt mound on the edge of the
+# bed, a long grey adult arm hanging out over the side to the floor, a nightcap tip poking out
+# at the top, two dim eyes in a gap under the quilt, a slow foggy snore
+# ============================================================================
+def m_sleeper():
+    WOOD = mat('BedWoodInk', '#1c1512', rough=0.6)
+    WOOD2 = mat('BedWoodWorn', '#33251d', rough=0.7)
+    TICK = mat('MattressTicking', '#3a3640', rough=0.95)
+    PILLOW = mat('PillowGrey', '#6e6a74', rough=1.0)
+    Q1 = mat('QuiltDusk', '#2e2838', rough=1.0)
+    Q2 = mat('QuiltDark', '#211c29', rough=1.0)
+    Q3 = mat('QuiltRose', '#3d2c34', rough=1.0)
+    Q4 = mat('QuiltPaleViolet', '#47405a', rough=1.0)
+    THREAD = mat('StitchThread', '#c9b79a')
+    PJ = mat('PyjamaSlate', '#272d3c', rough=0.95)
+    PJ2 = mat('PyjamaStripe', '#444a5a', rough=0.95)
+    SKIN = mat('SleeperArmGrey', '#7a7278', rough=0.8)
+    NAIL = mat('NailYellowed', '#a89a78', rough=0.5)
+    CAP = mat('NightcapDullRed', '#4a2228', rough=1.0)
+    CAP2 = mat('NightcapGrey', '#5e5862', rough=1.0)
+    VOID = mat('FaceVoid', '#050405')
+    EYE = mat('EyeSleeperDim', '#e2dca8', emit=3.0)
+    FOG = mat('SnoreFog', '#b0a8c8', alpha=0.28, rough=0.4)
+
+    body = Part('Body', (0, 0, 0.2), None, jit=0.004)
+    W, D = 0.42, 0.4
+    body.box(V(0, 0, 0.25), (2 * W, 2 * D, 0.1), WOOD)
+    body.box(V(0, -D, 0.25), (2 * W + 0.02, 0.03, 0.12), WOOD2, j=0.003)
+    for sx in (1, -1):
+        for sy in (1, -1):
+            p = V((W - 0.04) * sx, (D - 0.04) * sy, 0)
+            body.lathe([(0.0, 0.03), (0.04, 0.035), (0.08, 0.025), (0.14, 0.03), (0.2, 0.035)], WOOD, sides=6,
+                       center=(p.x, p.y, 0))
+    body.box(V(0, 0, 0.37), (2 * W - 0.03, 2 * D - 0.03, 0.14), TICK)
+    # headboard with spindles and finials
+    body.box(V(0, D - 0.02, 0.36), (2 * W + 0.04, 0.05, 0.12), WOOD)
+    body.box(V(0, D - 0.02, 0.92), (2 * W + 0.04, 0.05, 0.06), WOOD)
+    for k in range(7):
+        x = -W + 0.06 + (2 * W - 0.12) * k / 6
+        body.loft([V(x, D - 0.02, 0.42), V(x, D - 0.02, 0.66), V(x, D - 0.02, 0.89)], [0.014, 0.02, 0.014],
+                  WOOD2 if k % 2 else WOOD, sides=5)
+    for sx in (1, -1):
+        body.loft([V((W + 0.01) * sx, D - 0.02, 0.2), V((W + 0.01) * sx, D - 0.02, 1.0)], [0.03, 0.03], WOOD, sides=6)
+        body.ico(V((W + 0.01) * sx, D - 0.02, 1.04), 0.04, WOOD2, sub=1)
+    body.ico(V(0.12, D - 0.14, 0.49), (0.2, 0.11, 0.07), PILLOW, sub=2, j=0.01)
+
+    # the quilt mound (breathes): lumpy patchwork over a curled-up body
+    bl = Part('Blanket', (0, 0, 0.44), body, jit=0.01)
+    rng = random.Random(17)
+    noise = [[rng.uniform(-0.025, 0.025) for _ in range(14)] for _ in range(8)]
+
+    def lump(i, k, t, p):
+        c = V(0, p.y, p.z)
+        d = V(math.cos(t), math.sin(t), 0)
+        return p + d * noise[i][k % 14]
+    prof = [(0.2, W + 0.03, D - 0.01, -0.04), (0.44, W + 0.01, D - 0.02, -0.04), (0.6, W - 0.01, D - 0.03, -0.01),
+            (0.76, W - 0.04, D - 0.07, 0.01), (0.9, W - 0.1, D - 0.13, 0.03), (1.0, W - 0.19, D - 0.21, 0.05),
+            (1.06, W - 0.29, D - 0.29, 0.06), (1.08, 0.0, 0.0, 0.06)]
+    bl.lathe(prof, Q1, sides=14, pfn=lump, cap0=False,
+             fm=lambda i, k: (Q1, Q2, Q3, Q1, Q4, Q2)[(i * 3 + int(k) * 2) % 6])
+    bl.ico(V(-0.12, 0.08, 0.93), (0.24, 0.22, 0.14), Q2, sub=2, j=0.012)         # the shoulder hump
+    bl.ico(V(0.2, -0.12, 0.7), (0.16, 0.15, 0.1), Q1, sub=1, j=0.012)            # a knee drawn up
+    bl.dent(V(0.05, -0.33, 0.8), 0.18, 0.06, V(0, 1, -0.2))
+    # the gap where something looks out
+    G = V(-0.1, -0.235, 0.9)
+    bl.ico(G, (0.1, 0.06, 0.045), VOID, sub=1, j=0.004)
+    bl.loft([G + V(-0.12, -0.03, 0.04), G + V(0, -0.06, 0.06), G + V(0.12, -0.02, 0.035)], [0.03, 0.035, 0.025], Q4,
+            sides=5)
+    for s in (1, -1):
+        bl.ico(G + V(0.035 * s, -0.045, 0.0), (0.013, 0.008, 0.008), EYE, sub=1, j=0.0)
+
+    # the nightcap tip poking out at the top, flopping over with a pompom
+    hc = Part('Hat', V(0.02, 0.12, 1.02), bl, jit=0.004)
+    pts = [V(0.02, 0.12, 1.0), V(0.04, 0.15, 1.12), V(0.1, 0.2, 1.2), V(0.18, 0.24, 1.2), V(0.23, 0.26, 1.12)]
+    hc.loft(pts, [0.075, 0.06, 0.042, 0.026, 0.012], CAP, sides=8, fm=lambda i, k: CAP2 if i % 2 else CAP)
+    hc.ico(pts[-1] + V(0.01, 0.0, -0.03), 0.035, CAP2, sub=1, j=0.008)
+    for k in range(3):                                                          # grey hair escaping
+        b = V(-0.03 + 0.03 * k, 0.07, 1.02)
+        hc.loft([b, b + V(-0.01, -0.02, 0.04), b + V(-0.03 + 0.02 * k, -0.04, 0.05)], [0.005, 0.004, 0.0], CAP2,
+                sides=3, j=0.0)
+
+    # the long arm hanging out over the edge of the bed down to the floor
+    S = V(0.24, -0.36, 0.56)
+    ar = Part('ArmR', S, bl, jit=0.004)
+    sleeve = [S, V(0.25, -0.45, 0.5), V(0.26, -0.48, 0.38)]
+    ar.loft(sleeve, [0.06, 0.055, 0.05], PJ, sides=8, fm=lambda i, k: PJ2 if int(k) % 2 else PJ)
+    ar.lathe([(0.34, 0.052), (0.37, 0.054)], PJ2, sides=8, center=(0.26, -0.48, 0), cap0=False, cap1=False)
+    fore = [V(0.26, -0.48, 0.38), V(0.27, -0.49, 0.22), V(0.27, -0.48, 0.11)]
+    ar.loft(fore, [0.036, 0.03, 0.026], SKIN, sides=7)
+    Hn = V(0.27, -0.48, 0.09)
+    ar.ico(Hn, (0.03, 0.022, 0.045), SKIN, sub=1)
+    for k in range(4):
+        x = -0.022 + 0.015 * k
+        b = Hn + V(x, -0.005, -0.03)
+        L = 0.075 if k in (1, 2) else 0.06
+        tip = b + V(x * 0.4, -0.025, -L)
+        ar.loft([b, b + V(0, -0.005, -L * 0.55), tip], [0.008, 0.007, 0.005], SKIN, sides=4)
+        ar.cone(tip, tip + V(0, -0.006, -0.012), 0.005, NAIL, sides=3, j=0.0)
+    ar.loft([Hn + V(-0.028, -0.01, 0.0), Hn + V(-0.04, -0.03, -0.03), Hn + V(-0.04, -0.04, -0.055)],
+            [0.009, 0.008, 0.005], SKIN, sides=4)                               # thumb
+
+    # snore: a slow puff of fog out of the gap
+    br = Part('Breath', G + V(0, -0.06, 0), bl, jit=0.0)
+    for k, (d, r) in enumerate(((V(0, -0.03, 0.0), 0.03), (V(-0.03, -0.08, 0.03), 0.045), (V(-0.06, -0.13, 0.07), 0.06))):
+        br.ico(G + V(0, -0.06, 0) + d, (r, r, r * 0.8), FOG, sub=1, j=0.005)
+
+
+# ============================================================================
+# 镜子里的妈妈 mirror / mirror2 — master-bedroom twin bosses: a tall cheval vanity mirror in an
+# ornate frame, walking on its two stands; inside the glass a pale faceless woman.
+#   mirror  : tarnished gilt frame, she faces out, her left hand pressed to the glass
+#   mirror2 : blackened frame, mirrored: she has turned away (all hair), right hand on the glass
+# ============================================================================
+def _mirror(twin):
+    s = -1 if twin else 1
+    if twin:
+        FRAME = mat('MirrorFrameBlackened', '#2f2a2c', rough=0.45)
+        FRAME2 = mat('MirrorFrameBlackDeep', '#1a1718', rough=0.5)
+        GLASS = mat('MirrorGlassDeep', '#121722', rough=0.04)
+        SIL = mat('MirrorMotherPaleCold', '#8e889e', emit=0.22)
+        GEM = mat('MirrorGemRose', '#ff6a9a', emit=4.5)
+    else:
+        FRAME = mat('MirrorFrameGilt', '#5a4a2a', rough=0.4)
+        FRAME2 = mat('MirrorFrameGiltDark', '#3a301c', rough=0.5)
+        GLASS = mat('MirrorGlass', '#1c2431', rough=0.04)
+        SIL = mat('MirrorMotherPale', '#9a92a8', emit=0.25)
+        GEM = mat('MirrorGemViolet', '#c08aff', emit=4.5)
+    SIL2 = mat('MirrorMotherHair', '#4e485e', emit=0.1)
+    WOOD = mat('MirrorBackInk', '#151216', rough=0.7)
+    FOG = mat('GlassFog', '#b4aed0', alpha=0.18, rough=0.3)
+
+    G = V(0, 0, 0.88)
+    RX, RZ = 0.27, 0.42
+    body = Part('Body', G, None, jit=0.002)
+    # glass + backboard
+    body.rings([_oval(G + V(0, -0.012, 0), RX, RZ, n=24)], GLASS, cap1=True, j=0.0)
+    body.rings([_oval(G + V(0, -0.012, 0), RX + 0.02, RZ + 0.02, n=24), _oval(G + V(0, 0.035, 0), RX + 0.02, RZ + 0.02,
+                                                                               n=24)], WOOD, cap1=True, j=0.0)
+    body.box(G + V(0, 0.04, 0), (0.04, 0.012, 2 * RZ - 0.1), WOOD, j=0.0)          # back brace
+    body.box(G + V(0, 0.04, 0), (2 * RX - 0.08, 0.012, 0.04), WOOD, j=0.0)
+    # the frame: a fat moulding, a bead inside, ornaments round it
+    body.torus(G + V(0, -0.015, 0), 0.3, 0.032, FRAME, axis='Y', segs=28, sides=5, sa=(RX + 0.02) / 0.3,
+               sb=(RZ + 0.02) / 0.3)
+    body.torus(G + V(0, -0.03, 0), 0.3, 0.008, FRAME2, axis='Y', segs=28, sides=3, sa=(RX + 0.002) / 0.3,
+               sb=(RZ + 0.002) / 0.3)
+    for k in range(8):                                                          # small rosettes round the oval
+        a = 2 * pi * (k + 0.5) / 8
+        p = G + V(math.cos(a) * (RX + 0.03), -0.045, math.sin(a) * (RZ + 0.03))
+        body.ico(p, (0.022, 0.012, 0.022), FRAME2 if k % 2 else FRAME, sub=1, j=0.0)
+    # crest: scrolls and a fan of leaves round a gem
+    T = G + V(0, -0.02, RZ + 0.04)
+    for sd in (1, -1):
+        body.torus(T + V(0.06 * sd, 0, 0.02), 0.035, 0.009, FRAME, axis='Y', segs=10, sides=4)
+        body.loft([T + V(0.03 * sd, 0, -0.01), T + V(0.11 * sd, 0, -0.03), T + V(0.17 * sd, 0, -0.08)],
+                  [0.014, 0.011, 0.0], FRAME, sides=4)
+    for k in range(5):
+        a = rad(50 + 20 * k)
+        _leaf(body, T + V(0, 0, 0.02), T + V(math.cos(a) * 0.11, -0.005, 0.02 + math.sin(a) * 0.11), V(0, 1, 0), 0.022,
+              FRAME if k % 2 == 0 else FRAME2, fold=0.25)
+    body.ico(T + V(0, -0.018, 0.03), (0.026, 0.014, 0.032), FRAME2, sub=1, j=0.0)
+    body.ico(T + V(0, -0.028, 0.03), (0.017, 0.01, 0.022), GEM, sub=1, j=0.0)
+    Bm = G + V(0, -0.02, -RZ - 0.04)
+    for k in range(3):
+        a = rad(-120 + 30 * k)
+        _leaf(body, Bm, Bm + V(math.cos(a) * 0.08, -0.005, math.sin(a) * 0.06), V(0, 1, 0), 0.018, FRAME, fold=0.25)
+    for sd in (1, -1):                                                          # swivel pins
+        body.bar(G + V((RX + 0.04) * sd, 0, 0), G + V((RX + 0.1) * sd, 0, 0), 0.016, FRAME2, sides=6)
+        body.ico(G + V((RX + 0.05) * sd, 0, 0), 0.026, FRAME, sub=1, j=0.0)
+    # a breath of fog on the glass, low on the side away from the hand
+    body.ico(G + V(-0.12 * s, -0.016, -0.25), (0.1, 0.006, 0.06), FOG, sub=1, j=0.0)
+
+    # stands = legs (the mirror walks on them)
+    for sd, nm in ((1, 'LegL'), (-1, 'LegR')):
+        X = (RX + 0.12) * sd
+        Pp = V(X, 0, G.z)
+        leg = Part(nm, Pp, body, jit=0.002)
+        leg.loft([Pp + V(0, 0, 0.22), Pp + V(0, 0, 0.05), Pp + V(0, 0, -0.3), Pp + V(0, 0, -0.62), V(X, 0, 0.14)],
+                 [0.016, 0.024, 0.02, 0.026, 0.03], WOOD, sides=6)
+        for z in (G.z + 0.05, G.z - 0.3, 0.2):
+            leg.lathe([(z - 0.012, 0.03), (z + 0.012, 0.03)], FRAME2, sides=6, center=(X, 0, 0), cap0=False,
+                      cap1=False, j=0.0)
+        leg.lathe([(G.z + 0.22, 0.02), (G.z + 0.25, 0.028), (G.z + 0.29, 0.0)], FRAME, sides=6, center=(X, 0, 0))
+        for fy in (1, -1):                                                      # cabriole feet front and back
+            leg.loft([V(X, 0, 0.16), V(X, 0.08 * fy, 0.12), V(X, 0.17 * fy, 0.05), V(X, 0.2 * fy, 0.012)],
+                     [0.026, 0.022, 0.018, 0.016], WOOD, sides=5)
+            leg.ico(V(X, 0.205 * fy, 0.014), (0.022, 0.03, 0.014), FRAME, sub=1, j=0.0)
+
+    # the woman inside the glass (sways)
+    gh = Part('Ghost', V(0, -0.02, G.z - RZ + 0.1), body, jit=0.0015)
+    yb = -0.016
+    T0 = G.z - RZ + 0.1
+
+    def flat(i, k, t, p):
+        return V(p.x, yb - 0.004 * math.sin(t) ** 2, p.z)
+    gh.lathe([(T0, 0.14, 0.004), (T0 + 0.12, 0.115, 0.004), (T0 + 0.21, 0.14, 0.004), (T0 + 0.25, 0.11, 0.004),
+              (T0 + 0.28, 0.035, 0.004), (T0 + 0.31, 0.03, 0.004)], SIL, sides=12, pfn=flat)
+    Hc = V(0.02 * s, yb - 0.003, T0 + 0.39)
+    tilt = (0, rad(12) * s, 0)
+    if not twin:
+        hb = Hc + V(0, 0.005, 0)                                                # hair sits behind the face
+        gh.ico(hb + V(0, 0, 0.015), (0.088, 0.003, 0.105), SIL2, sub=2, rot=tilt, j=0.0)
+        for sd in (1, -1):                                                      # hair falling past the shoulders
+            gh.loft([hb + V(0.06 * sd, 0, 0.0), hb + V(0.08 * sd, 0, -0.08), hb + V(0.085 * sd, 0, -0.16),
+                     hb + V(0.09 * sd + 0.02, 0, -0.22 + 0.05 * (sd + 1))], [(0.03, 0.003), (0.032, 0.003),
+                                                                            (0.026, 0.003), 0.0], SIL2, sides=4)
+        gh.ico(Hc, (0.06, 0.004, 0.082), SIL, sub=2, rot=tilt, j=0.0)
+    else:
+        gh.ico(Hc, (0.072, 0.004, 0.095), SIL2, sub=2, rot=tilt, j=0.0)           # the back of her head
+        gh.lathe([(T0 + 0.14, 0.02, 0.004), (T0 + 0.18, 0.09, 0.004), (T0 + 0.3, 0.08, 0.004), (T0 + 0.36, 0.06, 0.004)],
+                 SIL2, sides=10, pfn=lambda i, k, t, p: V(p.x + 0.02 * s, yb - 0.005, p.z))
+        gh.ico(Hc + V(0, -0.002, 0.06), (0.03, 0.004, 0.025), SIL2, sub=1, j=0.0)  # a bun
+    # one arm raised, the hand flat on the glass
+    Sh = V(0.12 * s, yb - 0.002, T0 + 0.21)
+    Hd = V(0.19 * s, yb - 0.004, T0 + 0.42)
+    gh.loft([Sh, Sh.lerp(Hd, 0.5) + V(0.04 * s, 0, -0.03), Hd], [(0.022, 0.003), (0.02, 0.003), (0.018, 0.003)], SIL,
+            sides=4)
+    gh.ico(Hd + V(0, -0.001, 0.02), (0.03, 0.003, 0.035), SIL, sub=1, j=0.0)
+    for k in range(4):
+        a = rad(72 + 12 * k) if s > 0 else rad(108 - 12 * k)
+        b = Hd + V(0, -0.002, 0.04)
+        gh.loft([b, b + V(math.cos(a) * 0.04, 0, math.sin(a) * 0.04)], [(0.007, 0.002), (0.005, 0.002)], SIL, sides=4)
+
+
+def m_mirror():
+    _mirror(False)
+
+
+def m_mirror2():
+    _mirror(True)
+
+
+# ============================================================================
+# 衣帽架 hatstand — master-bedroom boss: a tall coat stand wearing a long overcoat and a hat;
+# an empty collar where a head should be (two pale eyes in the dark inside), empty sleeves
+# hanging, a single glove in the pocket, fog curling round its feet
+# ============================================================================
+def m_hatstand():
+    WOOD = mat('StandWoodInk', '#1d1512', rough=0.6)
+    WOOD2 = mat('StandWoodWorn', '#3a2a20', rough=0.65)
+    BRASS = mat('HookBrassDull', '#6a5630', rough=0.4)
+    COAT = mat('OvercoatInk', '#1d1c25', rough=0.95)
+    COAT2 = mat('OvercoatDark', '#121118', rough=0.95)
+    LINING = mat('CoatLiningPlum', '#3e2438', rough=0.8)
+    HAT = mat('HatFeltInk', '#151319', rough=0.9)
+    BAND = mat('HatBandDullPlum', '#40293c', rough=0.8)
+    GLOVE = mat('GloveGreyKid', '#4c4650', rough=0.8)
+    VOID = mat('FaceVoid', '#050405')
+    EYE = mat('EyeCollarPale', '#d8c8ff', emit=6.0)
+    FOG = mat('FloorFog', '#a8a0be', alpha=0.13, rough=0.5)
+    FOG2 = mat('FloorFogThin', '#c8c0dc', alpha=0.08, rough=0.5)
+
+    body = Part('Body', (0, 0, 0.3), None, jit=0.003)
+    for k in range(3):                                                          # three curved feet
+        a = rad(90 + 120 * k + 30)
+        d = V(math.cos(a), math.sin(a), 0)
+        body.loft([V(0, 0, 0.3), d * 0.1 + V(0, 0, 0.2), d * 0.22 + V(0, 0, 0.07), d * 0.3 + V(0, 0, 0.02)],
+                  [0.03, 0.026, 0.022, 0.02], WOOD, sides=5)
+        body.ico(d * 0.31 + V(0, 0, 0.018), (0.025, 0.025, 0.018), BRASS, sub=1, j=0.0)
+    body.loft([V(0, 0, 0.12), V(0, 0, 0.8), V(0, 0, 1.47)], [0.03, 0.026, 0.024], WOOD, sides=7)
+    for z in (0.3, 0.33, 1.05):
+        body.lathe([(z - 0.012, 0.038), (z + 0.012, 0.038)], WOOD2, sides=7, cap0=False, cap1=False, j=0.0)
+    body.ico(V(0, 0, 1.49), 0.04, WOOD2, sub=1)
+    for k in range(4):                                                          # hooks under the hat
+        a = rad(45 + 90 * k)
+        d = V(math.cos(a), math.sin(a), 0)
+        body.loft([V(0, 0, 1.4), d * 0.07 + V(0, 0, 1.43), d * 0.1 + V(0, 0, 1.47)], [0.009, 0.008, 0.007], BRASS,
+                  sides=4)
+        body.ico(d * 0.1 + V(0, 0, 1.475), 0.011, BRASS, sub=0)
+
+    # the hat sits on the top of the pole, over nothing
+    hh = Part('Hat', V(0, 0, 1.46), body, jit=0.003)
+    tiltp = _rotp((0, 0, 1.47), (rad(-8), rad(6), 0))
+    hh.lathe([(1.455, 0.19, 0.17), (1.47, 0.18, 0.16), (1.475, 0.1, 0.09), (1.6, 0.092, 0.08), (1.615, 0.06, 0.05),
+              (1.618, 0.0)], HAT, sides=12, pfn=tiltp)
+    hh.lathe([(1.47, 0.103, 0.093), (1.5, 0.1, 0.09)], BAND, sides=12, pfn=tiltp, cap0=False, cap1=False, j=0.0)
+    hh.dent(V(0, -0.02, 1.63), 0.06, 0.025, V(0, 0, -1))                           # crown pinch
+
+    # the coat (sways), hanging from the shoulders
+    ct = Part('Coat', V(0, 0, 1.3), body, jit=0.006)
+
+    def hem(i, k, t, p):
+        if i == 0:
+            return p + V(0, 0, [0.0, 0.04, -0.01, 0.03, 0.0, 0.05, 0.01, -0.02, 0.03, 0.0, 0.02, -0.015, 0.04,
+                                0.0][k % 14])
+        return p
+    prof = [(0.32, 0.25, 0.21, 0.0), (0.55, 0.22, 0.18, 0.0), (0.8, 0.19, 0.155, 0.0), (1.0, 0.18, 0.145, 0.0),
+            (1.18, 0.205, 0.15, 0.0), (1.26, 0.2, 0.13, 0.0), (1.3, 0.12, 0.09, 0.0)]
+    ct.lathe(prof, COAT, sides=14, pfn=hem, cap0=False, cap1=False,
+             fm=lambda i, k: COAT2 if (i == 0 and int(k) % 4 == 1) else COAT)
+    ct.lathe([(0.33, 0.24, 0.2), (0.4, 0.23, 0.19)], LINING, sides=14, cap0=False, cap1=False, j=0.004)   # lining
+    for z0, z1 in ((0.33, 1.15),):                                              # the front edge, overlapped
+        ct.loft([V(0.02, -0.21, z0), V(0.02, -0.18, 0.6), V(0.02, -0.15, 0.9), V(0.03, -0.155, z1)],
+                [0.008, 0.008, 0.008, 0.008], COAT2, sides=4, j=0.0)
+    for z in (0.62, 0.78, 0.94):
+        ct.ico(V(-0.03, -0.15 - (0.94 - z) * 0.1, z), (0.014, 0.008, 0.014), BRASS, sub=1, j=0.0)
+    for sd in (1, -1):                                                          # lapels and pocket flaps
+        _leaf(ct, V(0.02 * sd, -0.145, 0.95), V(0.11 * sd, -0.14, 1.24), V(0, -1, 0), 0.04, COAT2, fold=0.3)
+        ct.box(V(0.13 * sd, -0.13, 0.66), (0.09, 0.03, 0.025), COAT2, rot=(rad(-10), 0, rad(18 * sd)), j=0.002)
+    # turned-up collar round an empty dark neck, two pale points inside
+    vcut = lambda i, k, t, p: p - V(0, 0, (0.07 if i == 2 else 0.035 * i) * max(0.0, -math.sin(t)) ** 2)
+    ct.lathe([(1.27, 0.11, 0.085), (1.33, 0.12, 0.095), (1.4, 0.135, 0.11)], COAT2, sides=12, pfn=vcut, cap0=False,
+             cap1=False, j=0.004)
+    ct.lathe([(1.28, 0.105, 0.08), (1.285, 0.0)], VOID, sides=12, j=0.0)
+    ct.ico(V(0, 0, 1.32), (0.1, 0.075, 0.05), VOID, sub=1, j=0.0)
+    for sd in (1, -1):
+        ct.ico(V(0.03 * sd, -0.072, 1.345), (0.013, 0.006, 0.009), EYE, sub=1, j=0.0)
+    # half-belt at the back
+    ct.box(V(0, 0.155, 0.9), (0.2, 0.02, 0.04), COAT2, j=0.002)
+    for sd in (1, -1):
+        ct.ico(V(0.09 * sd, 0.168, 0.9), 0.012, BRASS, sub=1, j=0.0)
+    # a single glove hanging out of the right pocket
+    gp = V(-0.13, -0.15, 0.66)
+    ct.loft([gp, gp + V(-0.01, -0.02, -0.06), gp + V(-0.01, -0.025, -0.11)], [(0.03, 0.012), (0.032, 0.012),
+                                                                              (0.03, 0.012)], GLOVE, sides=5)
+    for k in range(4):
+        b = gp + V(-0.025 + 0.015 * k, -0.025, -0.11)
+        ct.loft([b, b + V(0, -0.005, -0.045 - 0.008 * (k % 2))], [0.006, 0.005], GLOVE, sides=4, j=0.0)
+
+    for sd, nm in ((1, 'ArmL'), (-1, 'ArmR')):
+        S = V(0.2 * sd, 0.0, 1.2)
+        arm = Part(nm, S, ct, jit=0.005)
+        E = V(0.24 * sd, 0.01, 0.95)
+        W = V(0.25 * sd, -0.04, 0.72)
+        arm.loft([S, E, W], [0.068, 0.062, 0.058], COAT, sides=8)
+        arm.lathe([(W.z - 0.005, 0.062), (W.z + 0.04, 0.064)], COAT2, sides=8, center=(W.x, W.y, 0), cap0=False,
+                  cap1=False, j=0.0)
+        arm.lathe([(W.z, 0.05), (W.z + 0.002, 0.0)], VOID, sides=8, center=(W.x, W.y, 0), j=0.0)   # empty cuff
+        for k in range(2):
+            arm.ico(V(W.x + 0.02 * sd, W.y - 0.06, W.z + 0.02 + 0.02 * k), 0.008, BRASS, sub=0, j=0.0)
+
+    # fog curling round the feet
+    fg = Part('Fog', V(0, 0, 0.02), body, jit=0.0)
+    rng = random.Random(29)
+    for k in range(11):
+        a = 2 * pi * k / 11 + rng.uniform(-0.2, 0.2)
+        r = rng.uniform(0.16, 0.36)
+        p = V(math.cos(a) * r, math.sin(a) * r, 0.04 + rng.uniform(0, 0.04))
+        rr = rng.uniform(0.1, 0.15)
+        fg.ico(p, (rr * 1.4, rr, rr * 0.3), FOG if k % 2 else FOG2, sub=2, j=0.006)
+    for k in range(6):                                                          # one wisp curling up the coat
+        a = rad(-60 + 50 * k)
+        fg.ico(V(math.cos(a) * 0.25, math.sin(a) * 0.22, 0.12 + 0.06 * k), (0.06 - 0.006 * k, 0.05 - 0.005 * k, 0.03),
+               FOG2, sub=1, j=0.006)
+
+
+FOES.update({'fan': m_fan, 'lights': m_lights, 'radio': m_radio, 'perfume': m_perfume, 'sheep': m_sheep,
+             'slipper': m_slipper, 'sleeper': m_sleeper, 'mirror': m_mirror, 'mirror2': m_mirror2,
+             'hatstand': m_hatstand})
+FOE_PARTS.update({
+    'fan': ['Body', 'Head', 'Blades', 'Tail'],
+    'lights': ['Body', 'Glow', 'Glow2', 'Head', 'LegL', 'LegR', 'ArmL', 'ArmR'],
+    'radio': ['Body', 'EyeL', 'EyeR', 'Antenna', 'LegL', 'LegR'],
+    'perfume': ['Body', 'Bulb', 'Mist', 'LegL', 'LegR', 'Leg_1'],
+    'sheep': ['Body', 'Head', 'Tail', 'LegFL', 'LegFR', 'LegBL', 'LegBR'],
+    'slipper': ['Body', 'LegL', 'LegR'],
+    'sleeper': ['Body', 'Blanket', 'Hat', 'ArmR', 'Breath'],
+    'mirror': ['Body', 'Ghost', 'LegL', 'LegR'],
+    'mirror2': ['Body', 'Ghost', 'LegL', 'LegR'],
+    'hatstand': ['Body', 'Hat', 'Coat', 'ArmL', 'ArmR', 'Fog'],
 })
 
 

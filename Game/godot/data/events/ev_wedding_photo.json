@@ -1,0 +1,92 @@
+{
+ "schema": 1,
+ "id": "ev_wedding_photo",
+ "title": "床头的结婚照",
+ "rooms": [
+  "master"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "床头挂着一张结婚照。照片上两个人的脸都被蜡笔涂成了黑圈，只有手还牵着。蜡笔印是新的。",
+ "options": [
+  {
+   "id": "A",
+   "text": "擦掉蜡笔",
+   "preview": "−15 金（借了妈妈的卸妆水）；+2 安稳度",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15
+    },
+    {
+     "op": "calm",
+     "v": 2
+    }
+   ],
+   "requires": [
+    {
+     "k": "gold",
+     "op": ">=",
+     "v": 15
+    }
+   ],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "把相框翻过去",
+   "preview": "获得 1 件普通遗物；下一场开局多 1 只香水瓶",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common"
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "perfume",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让烛泪补画两张笑脸",
+   "preview": "+2 安稳度；获得 1 件普通遗物",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 2
+    },
+    {
+     "op": "relic",
+     "tier": "common"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "wax01"
+    }
+   ],
+   "blue": true
+  },
+  {
+   "id": "D",
+   "text": "别看了",
+   "preview": "什么也不发生",
+   "effects": [],
+   "requires": [],
+   "blue": false
+  }
+ ]
+}

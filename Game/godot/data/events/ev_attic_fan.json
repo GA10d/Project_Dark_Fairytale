@@ -1,0 +1,81 @@
+{
+ "schema": 1,
+ "id": "ev_attic_fan",
+ "title": "自己转的电扇",
+ "rooms": [
+  "attic"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 1,
+ "appear": [],
+ "ready": true,
+ "text": "阁楼角落里那台没插电的电扇转起来了，越转越快，扇叶上的灰一圈一圈甩到墙上。",
+ "options": [
+  {
+   "id": "A",
+   "text": "拔下它的扇叶",
+   "preview": "+20 金；下一场开局多 1 只旧电扇",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 20
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "fan",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "让它吹",
+   "preview": "+1 安稳度；下一场：穿堂风 1",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "param",
+       "key": "draft",
+       "add": 1
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让纸风车跟它比转",
+   "preview": "获得 1 件纸风车的专属遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "pool": "exclusive",
+     "unit": "wind01"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "wind01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

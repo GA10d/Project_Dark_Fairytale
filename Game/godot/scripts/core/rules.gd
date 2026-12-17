@@ -1178,7 +1178,7 @@ func device_phase() -> void:
 					if not _device_can(to): continue
 				ev.append({"t": "push", "uid": o.uid, "from": o.pos, "to": to, "dir": o.drift, "why": "tv"})
 				o.pos = to
-			"fan":
+			"floorfan":
 				_fan_blow(o)
 				if o.drift != Vector2i.ZERO:
 					var f: Vector2i = o.facing      # 摇头：和 drift 轮流

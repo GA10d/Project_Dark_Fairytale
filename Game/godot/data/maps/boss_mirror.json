@@ -1,0 +1,81 @@
+{
+ "schema": 2,
+ "id": "boss_mirror",
+ "room": "",
+ "room_type": "master",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "梳妆镜",
+ "sub": "两面镜子一对：一面先碎，这一轮结束时会被另一面照回来。在同一轮里把两面都打碎。站在雾里的镜子照不出去。",
+ "music_base": 2,
+ "map": [
+  "##S..S##",
+  "#......#",
+  "..%..%..",
+  "S.#..#.S",
+  "........",
+  ".n....n.",
+  "#......#",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  1,
+  2
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    1,
+    4
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    4
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    1,
+    2
+   ]
+  }
+ ],
+ "waves": {},
+ "boss_pos2": [
+  6,
+  2
+ ]
+}

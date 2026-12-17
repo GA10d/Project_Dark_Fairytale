@@ -45,7 +45,7 @@
   "p": "插线板"
  },
  "devices_note": "客厅的电器（objects.json role device）：格子上放一个 side target 的单位。地图的 devices 表按 \"x,y\" 写 {face: [dx,dy] 屏幕 / 扇叶朝向, pair: 配对的字母（电视两两配对；不写就按读图顺序两台一对）, drift: [dx,dy] 电视每轮挪的方向 / 落地扇摇头的另一个方向}",
- "devices": {"T": "tv", "F": "fan"},
+ "devices": {"T": "tv", "F": "floorfan"},
  "props": [
   "prop_wardrobe",
   "prop_bed",
