@@ -2899,5 +2899,699 @@ FOE_PARTS.update({
     'shroom': ['Body', 'Head', 'Crown', 'ArmL', 'ArmR'],
     'shroom2': ['Body', 'Head', 'Crown', 'ArmL', 'ArmR', 'Spores'],
 })
+
+
+# ============================================================================
+# Roof (屋顶, wind + frost) — the last house: a snowy winter-night roof the child climbed onto
+# through the attic skylight to reach the moon. Snow and ice are the pale parts that read at night.
+# ============================================================================
+def _icicle(part, base, L, r, m, lean=(0.0, 0.0), sides=5, j=0.0):
+    """One hanging (L > 0) or standing (L < 0) icicle: a slightly bent tapering cone."""
+    b = Vector(base)
+    lx, ly = lean
+    tip = b + V(lx, ly, -L)
+    mid = b.lerp(tip, 0.55) + V(lx * 0.15, ly * 0.15, 0)
+    part.loft([b, mid, tip], [r, r * 0.55, 0.0], m, sides=sides, j=j)
+
+
+def _ring_pts(c, axis, R, n=10, wob=0.0, seed=0):
+    """Points round a circle of radius R about `axis` through c (for collars and scarves on tilted necks)."""
+    u, v = _basis(axis)
+    rng = random.Random(seed)
+    out = []
+    for k in range(n + 1):
+        t = 2 * pi * (k % n) / n
+        rr = R * (1.0 + (rng.uniform(-wob, wob) if k < n else 0.0))
+        out.append(Vector(c) + (u * math.cos(t) + v * math.sin(t)) * rr)
+    out[-1] = out[0].copy()
+    return out
+
+
+def _lumpy(part, c, r, m, m2, seed, dents=5, depth=0.25, sub=2):
+    """A lumpy snow ball: an icosphere pushed in at a few random spots, shadow-tinted blobs on it."""
+    rng = random.Random(seed)
+    c = Vector(c)
+    rx, ry, rz = (r, r, r) if isinstance(r, (int, float)) else r
+    part.ico(c, (rx, ry, rz), m, sub=sub)
+    for i in range(dents):
+        a = rng.uniform(0, 2 * pi)
+        z = rng.uniform(-0.6, 0.7)
+        d = V(math.cos(a) * math.sqrt(1 - z * z), math.sin(a) * math.sqrt(1 - z * z), z)
+        p = c + V(d.x * rx, d.y * ry, d.z * rz)
+        part.dent(p, rx * 0.55, rx * depth * rng.uniform(0.4, 1.0), -d)
+    return rng
+
+
+def _letter(part, ch, c, ax, h, w, r, m):
+    """A block capital (N/E/S/W) made of bars, in the plane spanned by `ax` (horizontal) and Z."""
+    strokes = {'N': [[(0, 0), (0, 1), (1, 0), (1, 1)]],
+               'E': [[(1, 1), (0, 1), (0, 0), (1, 0)], [(0, 0.5), (0.8, 0.5)]],
+               'S': [[(1, 1), (0, 1), (0, 0.5), (1, 0.5), (1, 0), (0, 0)]],
+               'W': [[(0, 1), (0.25, 0), (0.5, 0.65), (0.75, 0), (1, 1)]]}[ch]
+    c = Vector(c)
+    ax = Vector(ax).normalized()
+    for s in strokes:
+        pts = [c + ax * (u - 0.5) * w + V(0, 0, (v - 0.5) * h) for u, v in s]
+        for a, b in zip(pts, pts[1:]):
+            part.bar(a, b, r, m, sides=4, j=0.0)
+
+
+# ============================================================================
+# 鸽子 pigeon — a fat ragged night pigeon, grey-ink feathers, a dull teal-violet sheen on the neck,
+# orange-red eyes. It flies: hovers low with the wings half open, talons dangling.
+# ============================================================================
+def m_pigeon():
+    INK = mat('PigeonGreyInk', '#2b2a31', rough=0.8)
+    INK2 = mat('PigeonSlate', '#45444e', rough=0.85)
+    PALE = mat('PigeonWingBar', '#6c6b74', rough=0.85)
+    NECK = mat('PigeonNeckTeal', '#3d5f5e', rough=0.5)
+    NECK2 = mat('PigeonNeckViolet', '#4c3d5c', rough=0.5)
+    BEAK = mat('PigeonBeak', '#3a3436', rough=0.5)
+    CERE = mat('PigeonCere', '#8a8882', rough=0.9)
+    EYE = mat('EyePigeonRed', '#ff5a24', emit=5.0)
+
+    C = V(0, 0.0, 0.36)
+    body = Part('Body', C, None, jit=0.006)
+    body.ico(C + V(0, 0.02, 0), (0.12, 0.17, 0.115), INK, sub=2, rot=(rad(-10), 0, 0))
+    body.ico(C + V(0, -0.09, -0.01), (0.105, 0.1, 0.105), INK2, sub=1, j=0.008)    # puffed breast
+    body.ico(C + V(0, 0.06, -0.06), (0.09, 0.1, 0.06), INK, sub=1, j=0.01)         # sagging belly
+    # neck ring with the iridescent sheen (the one accent)
+    for k, (z, r) in enumerate(((0.07, 0.085), (0.1, 0.075))):
+        body.lathe([(C.z + z - 0.025, r, r * 0.95, -0.11), (C.z + z + 0.02, r * 0.85, r * 0.8, -0.12)],
+                   NECK if k == 0 else NECK2, sides=8, cap0=False, cap1=False, j=0.006,
+                   fm=lambda i, kk, k=k: NECK2 if (kk + k) % 3 == 0 else NECK)
+    rng = random.Random(5)
+    for i in range(9):                                                            # ragged feathers sticking out
+        a = rng.uniform(0.3, pi - 0.3) * (1 if i % 2 else -1)
+        b = C + V(math.cos(a) * 0.1, 0.03 + 0.12 * math.sin(i), -0.02 + 0.03 * math.cos(i * 1.7))
+        _leaf(body, b, b + V(math.cos(a) * 0.05, 0.06, -0.03), V(0, 0, 1), 0.018, INK2 if i % 3 else PALE, fold=0.2)
+    for s in (1, -1):                                                             # tucked dangling talons
+        b = C + V(0.035 * s, 0.02, -0.09)
+        body.loft([b, b + V(0.005 * s, 0.0, -0.07), b + V(0.01 * s, -0.02, -0.12)], [0.012, 0.009, 0.008], BEAK,
+                  sides=4)
+        for kk in range(3):
+            body.cone(b + V(0.01 * s, -0.02, -0.12), b + V(0.01 * s + 0.02 * (kk - 1), -0.055, -0.14), 0.005, BEAK,
+                      sides=3, j=0.0)
+        body.cone(b + V(0.01 * s, -0.02, -0.12), b + V(0.01 * s, 0.015, -0.135), 0.005, BEAK, sides=3, j=0.0)
+
+    H = C + V(0, -0.15, 0.15)
+    hd = Part('Head', C + V(0, -0.1, 0.1), body, jit=0.004)
+    hd.ico(H, (0.06, 0.07, 0.06), INK2, sub=1)
+    hd.loft([C + V(0, -0.1, 0.07), H + V(0, 0.01, -0.03)], [0.06, 0.05], NECK, sides=6, cap0=False)
+    hd.loft([H + V(0, -0.055, -0.005), H + V(0, -0.1, -0.02), H + V(0, -0.125, -0.035)], [(0.016, 0.014), 0.009, 0.0],
+            BEAK, sides=4)
+    hd.ico(H + V(0, -0.06, 0.006), (0.016, 0.016, 0.01), CERE, sub=0, j=0.0)       # the pale cere
+    for s in (1, -1):
+        hd.ico(H + V(0.04 * s, -0.035, 0.012), (0.019, 0.017, 0.019), INK, sub=1, j=0.0)
+        hd.ico(H + V(0.045 * s, -0.042, 0.014), (0.014, 0.012, 0.014), EYE, sub=1, j=0.0)
+    hd.cone(H + V(0.01, 0.03, 0.04), H + V(0.03, 0.08, 0.07), 0.012, INK, sides=3, j=0.002)   # bent feather tuft
+
+    tl = Part('Tail', C + V(0, 0.15, 0.0), body, jit=0.003)
+    for kk in range(6):
+        a = rad(-30 + 12 * kk)
+        b = C + V(0, 0.15, 0.0)
+        L = 0.17 if kk not in (1, 4) else 0.12
+        tip = b + V(math.sin(a) * L, math.cos(a) * L, -0.04)
+        _leaf(tl, b, tip, V(1, 0, 0), 0.03, (INK, INK2, PALE)[kk % 3] if kk != 5 else INK, fold=0.12)
+    tl.lathe([(C.z - 0.03, 0.04, 0.03, 0.17), (C.z + 0.02, 0.035, 0.03, 0.17)], INK, sides=6, cap0=True)
+
+    for s, nm in ((1, 'WingL'), (-1, 'WingR')):
+        S = C + V(0.1 * s, -0.04, 0.05)
+        wg = Part(nm, S, body, jit=0.004)
+        out = V(1.0 * s, 0.1, 0.5).normalized()
+        Wr = S + out * 0.2
+        Tip = Wr + V(0.15 * s, 0.12, 0.02)
+        wg.loft([S, Wr, Tip], [0.04, 0.026, 0.0], INK, sides=4)
+        for kk in range(8):
+            u = kk / 7
+            b = S.lerp(Wr, min(1.0, u * 1.6)) if u < 0.6 else Wr.lerp(Tip, (u - 0.6) / 0.4)
+            L = 0.13 + 0.12 * u
+            if kk == 5:
+                L *= 0.55                                                       # a broken feather
+            tip = b + V(0.06 * s * u, 0.9, -0.3).normalized() * L
+            m = PALE if kk in (2, 3) else (INK2 if kk % 2 else INK)               # pale wing bar
+            _leaf(wg, b, tip, out, 0.03, m, fold=0.15)
+        wg.rings([[S + V(0, 0.02, 0), Wr + V(0, 0.03, 0), Wr + V(0, 0.14, -0.04), S + V(0, 0.12, -0.04)]], INK2,
+                 cap1=True)
+
+
+# ============================================================================
+# 冰溜子 icicle — a creeping cluster of icicles broken off the eaves: a hunched clump of
+# snow-crusted ice with spikes down its back, a cold blue core, four icicle legs, one icicle lance
+# ============================================================================
+def m_icicle():
+    ICE = mat('IcicleBlue', '#7ea6c6', rough=0.25)
+    ICE2 = mat('IcicleDeep', '#4b6f90', rough=0.3)
+    SNOW = mat('SnowCrust', '#c7ced8', rough=0.95)
+    DARK = mat('IceDarkInside', '#1b2534', rough=0.4)
+    CORE = mat('IceCoreBlue', '#5aa8ec', emit=1.6, rough=0.2)
+    EYE = mat('EyeIceBlue', '#c8f0ff', emit=6.0)
+
+    C = V(0, 0.02, 0.36)
+    body = Part('Body', C, None, jit=0.008)
+    body.ico(C, (0.15, 0.17, 0.12), DARK, sub=1, j=0.014)
+    body.ico(C + V(0, 0.02, 0.07), (0.15, 0.17, 0.05), SNOW, sub=1, j=0.012)          # snow crust off the eaves
+    for (x, y, z, r) in ((0.1, -0.06, -0.02, 0.05), (-0.1, 0.02, -0.01, 0.045), (0.06, 0.1, -0.04, 0.04)):
+        body.ico(C + V(x, y, z), (r, r * 0.8, r * 0.9), CORE, sub=1, j=0.004)   # cold core glinting through cracks
+    body.ico(C + V(0.0, -0.1, -0.06), (0.11, 0.06, 0.06), ICE, sub=1, j=0.01)
+    # spikes down the hunched back, raking backwards
+    rng = random.Random(11)
+    for i in range(11):
+        a = rng.uniform(-1.2, 1.2)
+        y = -0.1 + 0.03 * i
+        b = C + V(math.sin(a) * 0.09, y, 0.06 + 0.04 * math.cos(a))
+        L = 0.12 + 0.12 * rng.random() * (1.0 if abs(a) < 0.7 else 0.6)
+        tip = b + V(math.sin(a) * L * 0.6, L * 0.55, L * 0.75)
+        body.loft([b, b.lerp(tip, 0.5), tip], [0.03, 0.016, 0.0], ICE if i % 3 else ICE2, sides=5, j=0.0)
+    # icicles hanging off the belly
+    for k in range(5):
+        x = -0.08 + 0.04 * k
+        _icicle(body, C + V(x, 0.04 * math.sin(k * 2.0), -0.08), 0.06 + 0.04 * (k % 2), 0.02, ICE, sides=4)
+
+    # four icicle legs, splayed like a spider's
+    for i, (x, y) in enumerate(((0.13, -0.08), (0.14, 0.1), (-0.13, -0.07), (-0.13, 0.11))):
+        s = 1 if x > 0 else -1
+        hip = C + V(x * 0.6, y * 0.7, -0.03)
+        leg = Part('Leg_%d' % (i + 1), hip, body, jit=0.004)
+        knee = V(x * 1.9, y * 1.6, 0.3)
+        foot = V(x * 2.3, y * 2.0, 0.0)
+        leg.loft([hip, knee], [0.03, 0.022], ICE2, sides=5)
+        leg.loft([knee, knee.lerp(foot, 0.5), foot], [0.024, 0.016, 0.0], ICE, sides=5)
+        leg.ico(knee, 0.03, SNOW, sub=1, j=0.006)
+        leg.cone(knee, knee + V(0.04 * s, 0.0, 0.07), 0.012, ICE, sides=4, j=0.0)
+
+    H = C + V(0, -0.16, 0.0)
+    hd = Part('Head', H + V(0, 0.04, 0), body, jit=0.005)
+    hd.ico(H, (0.085, 0.07, 0.07), DARK, sub=1, j=0.01)
+    hd.ico(H + V(0, -0.02, 0.045), (0.09, 0.06, 0.03), SNOW, sub=1, j=0.008)
+    for s in (1, -1):
+        hd.ico(H + V(0.035 * s, -0.06, 0.0), (0.024, 0.014, 0.02), DARK, sub=1, j=0.0)
+        hd.ico(H + V(0.035 * s, -0.068, 0.002), (0.016, 0.009, 0.014), EYE, sub=1, j=0.0)
+        hd.cone(H + V(0.05 * s, -0.02, 0.05), H + V(0.11 * s, 0.0, 0.14), 0.018, ICE, sides=4, j=0.0)   # horns
+    for k in range(4):                                                            # icicle fangs
+        x = -0.03 + 0.02 * k
+        _icicle(hd, H + V(x, -0.055, -0.04), 0.05 + 0.02 * (k % 2), 0.008, ICE, sides=3)
+
+    # the lance: one long icicle held out front off the right shoulder
+    S = C + V(-0.13, -0.08, 0.03)
+    ln = Part('Lance', S, body, jit=0.003)
+    ln.ico(S, (0.05, 0.05, 0.05), SNOW, sub=1, j=0.006)
+    tip = S + V(-0.08, -0.46, -0.08)
+    ln.loft([S + V(0.02, 0.03, 0.01), S + V(-0.04, -0.15, -0.02), S + V(-0.07, -0.33, -0.06), tip],
+            [0.042, 0.034, 0.018, 0.0], ICE, sides=6, fm=lambda i, k: ICE2 if k % 3 == 0 else ICE)
+    ln.cone(S + V(-0.04, -0.15, -0.02), S + V(-0.1, -0.2, 0.05), 0.012, ICE, sides=4, j=0.0)
+
+
+# ============================================================================
+# 雪人 snowman — a small wrong-looking snowman: two lumpy balls of dirty snow, faintly glowing coal
+# eyes, a gouged nose hole, a crooked twig arm and a lost mitten, a moth-eaten dull red scarf
+# ============================================================================
+def m_snowman():
+    SNOW = mat('SnowPale', '#b9c0cb', rough=0.95)
+    SNOW2 = mat('SnowShadow', '#8e97a5', rough=0.95)
+    GRIT = mat('SnowGrit', '#4a4644', rough=1.0)
+    COAL = mat('Coal', '#141215', rough=0.6)
+    GLOW = mat('CoalEyeEmber', '#ff6a3a', emit=2.6)
+    TWIG = mat('TwigInk', '#2a2119', rough=0.95)
+    SCARF = mat('ScarfDullRed', '#5a2326', rough=1.0)
+    SCARF2 = mat('ScarfDullRedDark', '#481a1e', rough=1.0)
+    MITT = mat('MittenInk', '#262330', rough=1.0)
+    VOID = mat('FaceVoid', '#050405')
+
+    body = Part('Body', (0, 0, 0.2), None, jit=0.008)
+    _lumpy(body, V(0, 0, 0.19), (0.21, 0.2, 0.19), SNOW, SNOW2, seed=3)
+    body.ico(V(0, 0, 0.03), (0.24, 0.23, 0.04), SNOW2, sub=1, j=0.012)              # slumped base
+    rng = random.Random(7)
+    for i in range(6):                                                           # grit and gravel stuck in the snow
+        a = rng.uniform(0, 2 * pi)
+        z = rng.uniform(0.08, 0.3)
+        body.ico(V(math.cos(a) * 0.2, math.sin(a) * 0.19, z), 0.014, GRIT, sub=0, j=0.004)
+    for z in (0.3, 0.22):                                                        # coal buttons, one missing
+        body.ico(V(0.01, -0.19 + (0.3 - z) * 0.1, z), 0.02, COAL, sub=1, j=0.003)
+    body.ico(V(-0.005, -0.19, 0.13), 0.016, VOID, sub=0, j=0.0)
+    # moth-eaten scarf round the neck, one tail hanging
+    ring = _ring_pts(V(0, -0.005, 0.37), V(0.05, 0, 1), 0.135, n=10, wob=0.06, seed=4)
+    body.loft(ring, [(0.04, 0.025)] * len(ring), SCARF, sides=4, cap0=False, cap1=False,
+              fm=lambda i, k: SCARF2 if i in (2, 3, 7) and k % 2 == 0 else SCARF)
+    tail = [V(0.08, -0.12, 0.37), V(0.11, -0.17, 0.3), V(0.12, -0.19, 0.22), V(0.14, -0.2, 0.16)]
+    body.loft(tail, [(0.04, 0.012), (0.042, 0.012), (0.04, 0.012), (0.036, 0.01)], SCARF, sides=4,
+              fm=lambda i, k: SCARF2 if i == 1 else SCARF)
+    for k in range(4):                                                           # frayed fringe
+        b = V(0.12 + 0.012 * (k - 1.5), -0.2, 0.16)
+        body.bar(b, b + V(0.004 * k, -0.01, -0.04), 0.004, SCARF2, sides=3, j=0.0)
+    body.ico(V(0.115, -0.185, 0.26), (0.012, 0.01, 0.012), VOID, sub=0, j=0.0)      # moth holes
+    body.ico(V(-0.1, -0.1, 0.37), (0.014, 0.01, 0.012), VOID, sub=0, j=0.0)
+
+    H = V(0.025, -0.015, 0.495)
+    hd = Part('Head', (0, 0, 0.4), body, jit=0.006)
+    _lumpy(hd, H, (0.135, 0.13, 0.125), SNOW, SNOW2, seed=8, dents=3, depth=0.2)
+    hd.ico(H + V(0.05, 0.02, 0.1), (0.07, 0.06, 0.035), SNOW2, sub=1, j=0.01)         # a lump sliding off
+    for s, dz in ((1, 0.03), (-1, 0.0)):                                          # lopsided coal eyes
+        e = H + V(0.048 * s, -0.115, 0.03 + dz * 0.5)
+        hd.ico(e, (0.026, 0.016, 0.024), COAL, sub=1, j=0.002)
+        hd.ico(e + V(0, -0.012, 0.0), (0.011, 0.006, 0.011), GLOW, sub=1, j=0.0)
+    hd.ico(H + V(0.0, -0.125, -0.02), (0.02, 0.02, 0.022), VOID, sub=1, j=0.0)        # nose gouged out
+    for k, x in enumerate((-0.06, -0.035, -0.01, 0.015, 0.04)):                   # a crooked coal mouth
+        hd.ico(H + V(x, -0.115 + abs(x) * 0.2, -0.065 + 0.6 * (x - 0.02) ** 2 + 0.01 * (k % 2)), 0.011, COAL,
+               sub=0, j=0.002)
+    hd.cone(H + V(-0.04, 0.0, 0.11), H + V(-0.07, 0.03, 0.2), 0.008, TWIG, sides=3, j=0.0)   # twig hair
+    hd.cone(H + V(-0.02, 0.02, 0.12), H + V(-0.01, 0.06, 0.19), 0.006, TWIG, sides=3, j=0.0)
+
+    # left: a short stick with a lost mitten on it; right: a long crooked twig arm
+    S = V(0.17, 0.0, 0.31)
+    al = Part('ArmL', S, body, jit=0.004)
+    W = V(0.29, -0.06, 0.36)
+    al.loft([S, S.lerp(W, 0.5) + V(0, 0, 0.02), W], [0.014, 0.012, 0.01], TWIG, sides=4)
+    al.ico(W + V(0.035, -0.01, 0.01), (0.04, 0.03, 0.045), MITT, sub=1, rot=(0, rad(-30), 0), j=0.004)
+    al.ico(W + V(0.035, -0.035, 0.035), (0.014, 0.014, 0.02), MITT, sub=0, j=0.002)  # thumb
+    al.lathe([(W.z - 0.035, 0.03), (W.z - 0.015, 0.03)], SCARF2, sides=6, center=(W.x + 0.025, W.y - 0.005, 0),
+             cap0=False, cap1=False, j=0.0)
+    S = V(-0.17, 0.0, 0.32)
+    ar = Part('ArmR', S, body, jit=0.003)
+    pts = [S, V(-0.27, -0.03, 0.37), V(-0.33, -0.08, 0.36), V(-0.4, -0.12, 0.43)]
+    ar.loft(pts, [0.016, 0.013, 0.01, 0.006], TWIG, sides=4)
+    for (a, d) in ((pts[2], V(-0.03, -0.06, -0.05)), (pts[3], V(-0.06, 0.02, 0.02)), (pts[3], V(-0.03, -0.05, 0.03)),
+                   (pts[1], V(0.0, 0.0, 0.07))):
+        ar.cone(a, a + d, 0.007, TWIG, sides=3, j=0.0)
+
+
+# ============================================================================
+# 风向鸡 vane / vane2 — roof final boss, two phases:
+#   1 屋脊上的风向鸡: an iron rooster weathervane on its pole over the N/E/S/W cross,
+#     bolted to a chunk of snowy roof ridge (never walks)
+#   2 断了杆子的风向鸡 (暴风雪): torn off the pole, it walks on the bent pole and a broken
+#     compass arm, crusted with frost, eyes brighter
+# ============================================================================
+def _rooster(pb, ph, pt, O, s, M, frost=False):
+    """Build the sheet-iron rooster at feet point O, scale s. pb gets torso + wings, ph the neck and head,
+    pt the sickle tail. Faces -Y. Returns the head centre."""
+    IRON, IRON2, VERD, EYE, SNOW, ICE = M
+    P = lambda x, y, z: O + V(x, y, z) * s
+    pb.ico(P(0, 0.03, 0.17), V(0.055, 0.15, 0.095) * s, IRON, sub=2, rot=(rad(-14), 0, 0))
+    pb.ico(P(0, -0.09, 0.2), V(0.058, 0.08, 0.09) * s, IRON2, sub=1)
+    for sd in (1, -1):                                                           # folded wings, verdigris bloom
+        _leaf(pb, P(0.05 * sd, -0.07, 0.22), P(0.06 * sd, 0.13, 0.17), V(0, 0.2, 1), 0.065 * s, VERD, fold=0.15)
+        _leaf(pb, P(0.052 * sd, -0.03, 0.17), P(0.06 * sd, 0.12, 0.12), V(0, 0.2, 1), 0.04 * s, IRON2, fold=0.1)
+    for sd in (1, -1):                                                           # legs + spurs
+        pb.bar(P(0.025 * sd, 0.0, 0.1), P(0.025 * sd, 0.01, 0.0), 0.012 * s, IRON, sides=4)
+        pb.cone(P(0.025 * sd, 0.01, 0.04), P(0.025 * sd, 0.05, 0.03), 0.008 * s, IRON, sides=3, j=0.0)
+        for kk in (-1, 0, 1):
+            pb.cone(P(0.025 * sd, 0.01, 0.005), P(0.025 * sd + 0.02 * kk, -0.04, 0.0), 0.007 * s, IRON, sides=3,
+                    j=0.0)
+    if frost:
+        pb.ico(P(0, 0.05, 0.25), V(0.06, 0.12, 0.035) * s, SNOW, sub=1, j=0.01 * s)
+        pb.ico(P(0.03, -0.08, 0.27), V(0.04, 0.05, 0.025) * s, SNOW, sub=1, j=0.008 * s)
+        for k in range(6):
+            _icicle(pb, P(-0.03 + 0.012 * k, -0.08 + 0.04 * k, 0.09 - 0.01 * (k % 2)), (0.03 + 0.025 * (k % 3)) * s,
+                    0.01 * s, ICE, sides=4)
+    else:
+        pb.ico(P(0, 0.06, 0.255), V(0.04, 0.09, 0.018) * s, SNOW, sub=1, j=0.006 * s)
+    # neck + head
+    ph.loft([P(0, -0.1, 0.24), P(0, -0.13, 0.31), P(0, -0.15, 0.37)], [0.045 * s, 0.038 * s, 0.036 * s], IRON,
+            sides=6)
+    H = P(0, -0.16, 0.4)
+    ph.ico(H, V(0.042, 0.058, 0.048) * s, IRON, sub=1)
+    ph.cone(H + V(0, -0.045, 0.0) * s, H + V(0, -0.11, -0.015) * s, 0.016 * s, IRON2, sides=4)       # beak
+    for k in range(4):                                                           # comb
+        b = H + V(0, -0.03 + 0.025 * k, 0.035) * s
+        ph.cone(b, b + V(0, 0.01 * k - 0.01, 0.06 - 0.008 * k) * s, 0.016 * s, VERD, sides=4)
+    ph.ico(H + V(0, -0.045, -0.055) * s, V(0.014, 0.02, 0.03) * s, VERD, sub=1)                     # wattle
+    for sd in (1, -1):
+        ph.ico(H + V(0.038 * sd, -0.022, 0.01) * s, V(0.012, 0.012, 0.012) * s * (1.25 if frost else 1.0), EYE,
+               sub=1, j=0.0)
+    if frost:
+        ph.ico(H + V(0.0, 0.01, 0.05) * s, V(0.04, 0.05, 0.02) * s, SNOW, sub=1, j=0.006 * s)
+    # sickle tail: big curling feathers arching up and back
+    for k in range(5):
+        b = P(0, 0.13, 0.17 + 0.02 * k)
+        sp = 0.04 * (k - 2)
+        pts = [b, b + V(sp * 0.3, 0.07, 0.1 + 0.03 * k) * s, b + V(sp * 0.6, 0.17, 0.15 + 0.04 * k) * s,
+               b + V(sp, 0.25, 0.1 + 0.03 * k) * s, b + V(sp, 0.28, 0.0 + 0.02 * k) * s,
+               b + V(sp, 0.25, -0.05 + 0.02 * k) * s]
+        pt.loft(pts, [0.025 * s, 0.03 * s, 0.03 * s, 0.024 * s, 0.015 * s, 0.0], VERD if k == 2 else IRON, sides=4)
+        if frost and k % 2 == 0:
+            _icicle(pt, pts[3] + V(0, 0, -0.02 * s), 0.07 * s, 0.01 * s, ICE, sides=4)
+    if frost:
+        pt.ico(P(0, 0.3, 0.3), V(0.05, 0.06, 0.025) * s, SNOW, sub=1, j=0.006 * s)
+    return H
+
+
+def _vane(phase):
+    IRON = mat('VaneIronInk', '#1c1a1a', rough=0.6)
+    IRON2 = mat('VaneIronRust', '#352722', rough=0.7)
+    VERD = mat('VaneVerdigris', '#4f8274', rough=0.7)
+    SLATE = mat('RoofSlate', '#24262e', rough=0.85)
+    SLATE2 = mat('RoofSlateDark', '#191a20', rough=0.9)
+    SNOW = mat('SnowPale', '#b9c0cb', rough=0.95)
+    SNOW2 = mat('SnowShadow', '#8e97a5', rough=0.95)
+    ICE = mat('IcePale', '#9ec2d8', rough=0.25)
+    EYE = mat('EyeVanePale', '#dff2ff', emit=5.0 if phase == 1 else 9.0)
+    M = (IRON, IRON2, VERD, EYE, SNOW, ICE)
+
+    if phase == 1:
+        body = Part('Body', (0, 0, 0.3), None, jit=0.005)
+        # a chunk of roof ridge: two slate slopes meeting along X, snow on top, icicles under the eaves
+        R = 0.3
+        for sd in (1, -1):
+            rows = 4
+            for rr in range(rows):
+                u0, u1 = rr / rows, (rr + 1) / rows
+                y0, z0 = sd * 0.42 * u0, R - 0.26 * u0
+                y1, z1 = sd * 0.42 * u1, R - 0.26 * u1
+                for c in range(5):
+                    x0 = -0.44 + 0.176 * c + (0.088 if rr % 2 else 0.0) - 0.04
+                    x1 = min(0.44, x0 + 0.17)
+                    x0 = max(-0.44, x0)
+                    if x1 - x0 < 0.03:
+                        continue
+                    lift = 0.012
+                    _poly(body, [V(x0, y0, z0 + lift), V(x1, y0, z0 + lift), V(x1, y1, z1 - 0.005),
+                                 V(x0, y1, z1 - 0.005)][::(-1 if sd < 0 else 1)], SLATE if (rr + c) % 3 else SLATE2)
+        pent = lambda x: [V(x, -0.43, 0.0), V(x, -0.43, 0.04), V(x, 0, R), V(x, 0.43, 0.04), V(x, 0.43, 0.0)]
+        body.rings([pent(-0.44), pent(0.44)], SLATE2, cap0=True, cap1=True)     # the ridge chunk itself
+        body.bar(V(-0.46, 0, R + 0.01), V(0.46, 0, R + 0.01), 0.035, IRON, sides=4)          # ridge cap
+        rng = random.Random(21)
+        for sd in (1, -1):                                                       # snow slabs lying on the slopes
+            top = [V(-0.45 + 0.1 * i, 0.0, R + 0.03) for i in range(10)]
+            low = []
+            for i in range(10):
+                u = 0.45 + 0.35 * rng.random() * (0.4 if i in (0, 9) else 1.0)
+                low.append(V(-0.45 + 0.1 * i + rng.uniform(-0.02, 0.02), sd * 0.42 * u, R - 0.26 * u + 0.022))
+            mid = [a.lerp(b, 0.5) + V(0, 0, 0.012) for a, b in zip(top, low)]
+            body.rings([top, mid, low], SNOW, closed=False, fm=lambda i, k: SNOW2 if (i == 1 and k % 4 == 1) else SNOW,
+                       j=0.004)
+            body.rings([low, [q + V(0, 0, -0.022) for q in low]], SNOW2, closed=False, j=0.0)
+        body.ico(V(0, 0, R + 0.04), (0.42, 0.06, 0.03), SNOW, sub=1, j=0.008)
+        for k in range(8):                                                       # icicles along the front eave
+            x = -0.4 + 0.11 * k
+            _icicle(body, V(x, -0.42, 0.035), 0.05 + 0.04 * ((k * 5) % 3), 0.015, ICE, sides=4)
+        # pole, bolted bracket, the compass cross
+        body.box(V(0, 0, R + 0.06), (0.1, 0.12, 0.08), IRON2, j=0.004)
+        for sd in (1, -1):
+            body.ico(V(0.035 * sd, -0.06, R + 0.06), 0.012, IRON, sub=0, j=0.0)
+        body.bar(V(0, 0, R + 0.05), V(0, 0, 1.06), 0.022, IRON, sides=6)
+        cz = 0.78
+        body.ico(V(0, 0, cz), 0.04, IRON2, sub=1)
+        for ch, d in (('N', V(0, 1, 0)), ('S', V(0, -1, 0)), ('E', V(1, 0, 0)), ('W', V(-1, 0, 0))):
+            body.bar(V(0, 0, cz), V(0, 0, cz) + d * 0.3, 0.011, IRON, sides=4)
+            body.ico(V(0, 0, cz) + d * 0.3, 0.017, IRON2, sub=0, j=0.0)
+            ax = V(1, 0, 0) if d.x == 0 else V(0, 1, 0)
+            _letter(body, ch, V(0, 0, cz) + d * 0.38, ax, 0.1, 0.075, 0.009, VERD if ch == 'N' else IRON)
+        body.cone(V(0, 0, 1.06), V(0, 0, 1.1), 0.02, IRON2, sides=4)
+
+        # the rooster on the arrow: Head spins round the pole
+        O = V(0, 0.0, 1.1)
+        hd = Part('Head', V(0, 0, 1.06), body, jit=0.003)
+        hd.bar(O + V(0, -0.42, -0.02), O + V(0, 0.38, -0.02), 0.012, IRON, sides=4)
+        hd.cone(O + V(0, -0.4, -0.02), O + V(0, -0.53, -0.02), 0.045, IRON2, sides=4)              # arrow head
+        _poly(hd, [O + V(0, 0.3, -0.02), O + V(0, 0.42, 0.06), O + V(0, 0.46, 0.06), O + V(0, 0.38, -0.02)], VERD)
+        _poly(hd, [O + V(0, 0.3, -0.02), O + V(0, 0.42, -0.1), O + V(0, 0.46, -0.1), O + V(0, 0.38, -0.02)], VERD)
+        _poly(hd, [O + V(0, 0.38, -0.02), O + V(0, 0.46, 0.06), O + V(0, 0.42, 0.06), O + V(0, 0.3, -0.02)], VERD)
+        _poly(hd, [O + V(0, 0.38, -0.02), O + V(0, 0.46, -0.1), O + V(0, 0.42, -0.1), O + V(0, 0.3, -0.02)], VERD)
+        tl = Part('Tail', O + V(0, 0.18, 0.25), hd, jit=0.003)
+        _rooster(hd, hd, tl, O, 1.45, M)
+    else:
+        # torn off the pole: the rooster walks on its bent pole and a snapped compass arm
+        s = 2.0
+        O = V(0, 0.04, 0.6)
+        body = Part('Body', O + V(0, 0.03, 0.3), None, jit=0.004)
+        hd = Part('Head', O + V(0, -0.11, 0.48), body, jit=0.004)
+        tl = Part('Tail', O + V(0, 0.26, 0.4), body, jit=0.003)
+        _rooster(body, hd, tl, O, s, M, frost=True)
+        # torn bracket under the belly, a stub of the arrow
+        body.box(O + V(0, 0.0, 0.12), (0.09, 0.1, 0.07), IRON2, rot=(rad(8), 0, rad(10)), j=0.006)
+        body.bar(O + V(0, -0.05, 0.12), O + V(0.02, -0.34, 0.08), 0.014, IRON, sides=4)
+        body.cone(O + V(0.02, -0.33, 0.08), O + V(0.025, -0.44, 0.07), 0.045, IRON2, sides=4)
+        # a broken compass arm dragging behind on a twist of wire, its letter scraping the roof
+        wire = [O + V(-0.04, 0.12, 0.12), O + V(-0.12, 0.22, -0.1), O + V(-0.16, 0.26, -0.45), O + V(-0.18, 0.28, -0.56)]
+        body.loft(wire, [0.006] * 4, IRON2, sides=3, j=0.0)
+        body.bar(wire[-1], wire[-1] + V(-0.16, 0.1, -0.03), 0.012, IRON, sides=4)
+        _letter(body, 'S', wire[-1] + V(-0.22, 0.14, 0.03), V(1, 0.5, 0), 0.1, 0.075, 0.009, IRON)
+        # LegL: the bent pole, a heavy stilt; LegR: a compass arm used as a crutch, 'E' at its foot
+        hipL = O + V(0.05, 0.02, 0.12)
+        lg = Part('LegL', hipL, body, jit=0.003)
+        knee = V(0.16, -0.02, 0.36)
+        foot = V(0.13, 0.04, 0.0)
+        lg.loft([hipL, hipL.lerp(knee, 0.5) + V(0.01, 0, 0), knee, knee.lerp(foot, 0.5) + V(0.03, 0, 0), foot],
+                [0.026] * 5, IRON, sides=6)
+        lg.ico(knee, 0.03, IRON2, sub=1)
+        lg.box(foot + V(0, 0, 0.02), (0.1, 0.12, 0.04), IRON2, rot=(0, 0, rad(15)), j=0.004)    # bracket foot
+        lg.ico(knee + V(0, 0, 0.03), (0.04, 0.04, 0.02), SNOW, sub=1, j=0.006)
+        _icicle(lg, knee + V(0, 0.02, -0.01), 0.08, 0.012, ICE, sides=4)
+        hipR = O + V(-0.05, 0.0, 0.12)
+        lr = Part('LegR', hipR, body, jit=0.003)
+        elbow = V(-0.2, -0.08, 0.32)
+        rfoot = V(-0.17, -0.04, 0.05)
+        lr.loft([hipR, elbow, rfoot], [0.024, 0.021, 0.018], IRON, sides=4)
+        lr.ico(elbow, 0.022, IRON2, sub=0, j=0.0)
+        lr.ico(rfoot, 0.026, IRON2, sub=1, j=0.0)
+        _letter(lr, 'E', rfoot + V(-0.07, -0.01, 0.06), V(0, 1, 0), 0.1, 0.075, 0.009, VERD)
+        lr.ico(elbow + V(0, 0, 0.02), (0.03, 0.03, 0.015), SNOW, sub=1, j=0.004)
+
+
+def m_vane():
+    _vane(1)
+
+
+def m_vane2():
+    _vane(2)
+
+
+# ============================================================================
+# 堆了一冬的雪人 snowking — roof boss: a big three-ball snowman, lumpy and slumping, a crown of
+# icicles, long branch arms with twig fingers, a wide coal-stone grin, a faded scarf,
+# faint cold light in the eye sockets
+# ============================================================================
+def m_snowking():
+    SNOW = mat('SnowPale', '#b9c0cb', rough=0.95)
+    SNOW2 = mat('SnowShadow', '#8e97a5', rough=0.95)
+    MELT = mat('SnowMeltGrey', '#737c8a', rough=0.6)
+    GRIT = mat('SnowGrit', '#4a4644', rough=1.0)
+    COAL = mat('Coal', '#141215', rough=0.6)
+    VOID = mat('FaceVoid', '#050405')
+    GLOW = mat('EyeColdGlow', '#a8dcff', emit=4.0)
+    TWIG = mat('BranchInk', '#251c15', rough=0.95)
+    TWIG2 = mat('BranchGrey', '#3b3128', rough=0.95)
+    SCARF = mat('ScarfFadedWine', '#4e2730', rough=1.0)
+    SCARF2 = mat('ScarfFadedWineDark', '#3a1b22', rough=1.0)
+    ICE = mat('IcePale', '#9ec2d8', rough=0.25)
+    ICE2 = mat('IceShadow', '#6f93ae', rough=0.3)
+
+    body = Part('Body', (0, 0, 0.5), None, jit=0.012)
+    _lumpy(body, V(0, 0, 0.3), (0.38, 0.36, 0.3), SNOW, SNOW2, seed=12, dents=7, depth=0.18)
+    body.ico(V(0, 0, 0.04), (0.45, 0.43, 0.06), MELT, sub=2, j=0.02)                 # slumped, half-melted base
+    body.ico(V(0.02, -0.03, 0.12), (0.42, 0.4, 0.1), SNOW2, sub=1, j=0.02)
+    _lumpy(body, V(0.0, -0.01, 0.8), (0.27, 0.26, 0.24), SNOW, SNOW2, seed=13, dents=5, depth=0.18)
+    body.ico(V(0, -0.01, 0.62), (0.3, 0.29, 0.06), SNOW2, sub=1, j=0.012)             # sagging seam
+    rng = random.Random(17)
+    for i in range(14):                                                          # grit, gravel, dead leaves
+        a = rng.uniform(0, 2 * pi)
+        z = rng.uniform(0.12, 0.95)
+        rr = 0.36 if z < 0.55 else 0.26
+        body.ico(V(math.cos(a) * rr, math.sin(a) * rr, z), rng.uniform(0.014, 0.026), GRIT, sub=0, j=0.006)
+    for k, z in enumerate((0.92, 0.8, 0.68, 0.4)):                               # coal buttons
+        body.ico(V(0.01 * k, -0.25 if z > 0.6 else -0.35, z), 0.03, COAL, sub=1, j=0.004)
+    for k in range(6):                                                           # melt drips frozen into icicles
+        a = rad(-150 + 50 * k)
+        _icicle(body, V(math.cos(a) * 0.4, math.sin(a) * 0.38, 0.2), 0.08 + 0.04 * (k % 2), 0.02, ICE, sides=4)
+    # faded scarf, one long tail hanging down the front
+    ring = _ring_pts(V(0, -0.005, 1.0), V(0.0, 0.05, 1), 0.2, n=12, wob=0.05, seed=9)
+    body.loft(ring, [(0.06, 0.035)] * len(ring), SCARF, sides=4, cap0=False, cap1=False,
+              fm=lambda i, k: SCARF2 if i % 4 == 1 else SCARF)
+    tail = [V(-0.1, -0.17, 1.0), V(-0.14, -0.26, 0.88), V(-0.16, -0.28, 0.74), V(-0.15, -0.3, 0.6)]
+    body.loft(tail, [(0.06, 0.016), (0.065, 0.016), (0.06, 0.016), (0.055, 0.014)], SCARF, sides=4,
+              fm=lambda i, k: SCARF2 if i == 2 else SCARF)
+    for k in range(5):
+        b = V(-0.15 + 0.018 * (k - 2), -0.3, 0.6)
+        body.bar(b, b + V(0.005 * k, -0.01, -0.06), 0.005, SCARF2, sides=3, j=0.0)
+
+    H = V(0, -0.02, 1.2)
+    hd = Part('Head', (0, 0, 1.03), body, jit=0.01)
+    _lumpy(hd, H, (0.21, 0.2, 0.19), SNOW, SNOW2, seed=14, dents=4, depth=0.15)
+    hd.ico(H + V(-0.1, 0.05, 0.1), (0.09, 0.08, 0.05), SNOW2, sub=1, j=0.01)
+    for s in (1, -1):                                                            # deep sockets, cold light inside
+        e = H + V(0.075 * s, -0.17, 0.05)
+        hd.ico(e, (0.05, 0.035, 0.045), VOID, sub=1, j=0.002)
+        hd.ico(e + V(0, -0.012, 0.0), (0.02, 0.012, 0.018), GLOW, sub=1, j=0.0)
+        hd.ico(e + V(0.0, -0.01, 0.045), (0.05, 0.02, 0.014), SNOW2, sub=1, j=0.004)   # heavy brow
+    hd.loft([H + V(0, -0.18, -0.01), H + V(0.02, -0.25, -0.02), H + V(0.05, -0.3, -0.05)], [0.022, 0.014, 0.0], TWIG,
+            sides=4)                                                             # a twig for a nose
+    for k in range(11):                                                          # a wide coal-stone grin
+        x = -0.15 + 0.03 * k
+        p = H + V(x, -0.2 + 1.2 * x * x, -0.08 + 2.2 * x * x)
+        hd.ico(p, (0.018 + 0.004 * (k % 2), 0.014, 0.018), COAL, sub=0, j=0.004)
+
+    cr = Part('Crown', H + V(0, 0.02, 0.17), hd, jit=0.004)
+    C0 = H + V(0.02, 0.02, 0.17)
+    tilt = _rotp(C0, (rad(-6), rad(10), 0))
+    cr.lathe([(C0.z - 0.025, 0.14), (C0.z + 0.025, 0.13)], ICE2, sides=9, center=(C0.x, C0.y, 0), cap0=False,
+             cap1=False, pfn=tilt)
+    rot = Euler((rad(-6), rad(10), 0)).to_matrix()
+    for k in range(9):                                                           # icicle points, uneven
+        a = 2 * pi * k / 9 + 0.2
+        b = C0 + rot @ V(math.cos(a) * 0.13, math.sin(a) * 0.13, 0.02)
+        L = (0.12, 0.2, 0.1, 0.16, 0.24, 0.11, 0.18, 0.13, 0.22)[k]
+        up = rot @ V(math.cos(a) * 0.15, math.sin(a) * 0.15, 1.0)
+        _icicle(cr, b, -L, 0.03, ICE if k % 2 else ICE2, lean=(up.x * L, up.y * L), sides=5)
+    for k in range(5):                                                           # drips hanging off the band
+        a = 2 * pi * k / 5 + 0.7
+        b = C0 + rot @ V(math.cos(a) * 0.14, math.sin(a) * 0.14, -0.03)
+        _icicle(cr, b, 0.05 + 0.02 * (k % 2), 0.012, ICE, sides=4)
+
+    for s, nm in ((1, 'ArmL'), (-1, 'ArmR')):
+        S = V(0.23 * s, 0.0, 0.84)
+        arm = Part(nm, S, body, jit=0.006)
+        if s > 0:   # left arm raised, right arm hanging low and reaching
+            pts = [S + V(-0.04, 0, 0), S, V(0.42, -0.04, 0.94), V(0.6, -0.12, 1.02), V(0.74, -0.2, 0.98)]
+        else:
+            pts = [S + V(0.04, 0, 0), S, V(-0.4, -0.06, 0.8), V(-0.58, -0.16, 0.78), V(-0.7, -0.26, 0.86)]
+        arm.loft(pts, [0.035, 0.034, 0.028, 0.022, 0.016], TWIG, sides=5, fm=lambda i, k: TWIG2 if k == 0 else TWIG)
+        E = pts[-1]
+        d = (pts[-1] - pts[-2]).normalized()
+        for kk, off in enumerate((V(0.06 * s, -0.05, 0.06), V(0.09 * s, -0.04, -0.02), V(0.05 * s, -0.08, -0.07),
+                                  V(0.02 * s, 0.03, 0.1))):
+            f1 = E + d * 0.04 + off
+            arm.loft([E, f1, f1 + off * 0.6 + V(0, -0.02, 0.0)], [0.012, 0.008, 0.0], TWIG, sides=3, j=0.002)
+        for t, off in ((0.35, V(0, 0.04, 0.1)), (0.6, V(0.03 * s, -0.08, -0.06))):
+            p, tg = poly_at(pts, t)
+            arm.cone(p, p + off, 0.01, TWIG2, sides=3, j=0.002)
+        arm.ico(pts[2] + V(0, 0, 0.03), (0.05, 0.035, 0.015), SNOW, sub=1, j=0.006)     # snow on the branch
+
+
+# ============================================================================
+# 雪球 snowball — a rolling ball of dirty snow with coal eyes and twigs, left when the snowking breaks
+# (Head sits on the root so the eyes stay to the front while the Body rolls)
+# ============================================================================
+def m_snowball():
+    SNOW = mat('SnowDirty', '#a3aab5', rough=0.95)
+    SNOW2 = mat('SnowShadow', '#8e97a5', rough=0.95)
+    GRIT = mat('SnowGrit', '#4a4644', rough=1.0)
+    COAL = mat('Coal', '#141215', rough=0.6)
+    GLOW = mat('EyeColdGlow', '#a8dcff', emit=4.0)
+    TWIG = mat('BranchInk', '#251c15', rough=0.95)
+
+    C = V(0, 0, 0.23)
+    body = Part('Body', C, None, jit=0.01)
+    _lumpy(body, C, (0.23, 0.22, 0.22), SNOW, SNOW2, seed=31, dents=6, depth=0.2)
+    rng = random.Random(33)
+    for i in range(10):
+        a = rng.uniform(0, 2 * pi)
+        z = rng.uniform(-0.8, 0.8)
+        d = V(math.cos(a) * math.sqrt(1 - z * z), math.sin(a) * math.sqrt(1 - z * z), z)
+        body.ico(C + d * 0.215, (0.03, 0.03, 0.012), GRIT if i % 3 else SNOW2, sub=0, j=0.006)
+    for (d, L) in ((V(0.8, 0.3, 0.5), 0.16), (V(-0.6, 0.5, 0.6), 0.2), (V(0.2, 0.9, -0.1), 0.14),
+                   (V(-0.7, -0.2, -0.3), 0.12)):
+        d = d.normalized()
+        b = C + d * 0.17
+        e = C + d * (0.17 + L)
+        body.loft([b, b.lerp(e, 0.55) + V(0.01, 0, 0.01), e], [0.012, 0.009, 0.0], TWIG, sides=3)
+        u, v = _basis(d)
+        f = b.lerp(e, 0.6)
+        body.cone(f, f + u * 0.05 + d * 0.03, 0.005, TWIG, sides=3, j=0.0)
+
+    hd = Part('Head', C + V(0, -0.2, 0.05), None, jit=0.002)
+    for s in (1, -1):
+        e = C + V(0.075 * s, -0.205, 0.06 + 0.01 * s)
+        hd.ico(e, (0.034, 0.022, 0.03), COAL, sub=1, j=0.002)
+        hd.ico(e + V(0, -0.016, 0.0), (0.012, 0.007, 0.012), GLOW, sub=1, j=0.0)
+    for k, x in enumerate((-0.05, -0.02, 0.01, 0.04)):
+        hd.ico(C + V(x, -0.212, -0.02 - 4.0 * (x + 0.005) ** 2), 0.012, COAL, sub=0, j=0.002)
+
+
+# ============================================================================
+# 屋顶上的黑猫 blackcat — roof boss: a huge lean black cat, back arched and bristling, a long tail
+# curled into a question mark, very bright yellow-green eyes; pale whiskers, ear rims and
+# a tarnished collar bell are the rim-friendly accent
+# ============================================================================
+def m_blackcat():
+    FUR = mat('CatInk', '#121016', rough=0.8)
+    FUR2 = mat('CatInkSheen', '#24212c', rough=0.7)
+    PALE = mat('CatPaleRim', '#b4b1aa', rough=0.6)
+    MOUTH = mat('CatMouthDark', '#3a161c', rough=0.6)
+    COLLAR = mat('CatCollarInk', '#2a1a1e', rough=0.9)
+    EYE = mat('EyeCatGreen', '#d2ff3c', emit=9.0)
+    PUPIL = mat('FaceVoid', '#050405')
+
+    body = Part('Body', (0, 0, 0.85), None, jit=0.008)
+    spine = [V(0, -0.27, 0.8), V(0, -0.16, 0.98), V(0, -0.02, 1.07), V(0, 0.13, 1.02), V(0, 0.26, 0.86),
+             V(0, 0.32, 0.76)]
+    body.loft(spine, [0.11, 0.105, 0.09, 0.09, 0.1, 0.09], FUR, sides=8)
+    body.ico(V(0, -0.24, 0.74), (0.1, 0.12, 0.15), FUR, sub=1, j=0.01)              # deep narrow chest
+    body.ico(V(0, 0.25, 0.78), (0.1, 0.11, 0.12), FUR, sub=1, j=0.01)               # haunches
+    for i in range(13):                                                          # fur bristling along the arch
+        p, tg = poly_at(spine, 0.08 + 0.065 * i)
+        up = tg.cross(V(1, 0, 0)).normalized()
+        if up.z < 0:
+            up = -up
+        for sd in (-1, 1) if i % 2 else (0,):
+            b = p + up * 0.075 + V(0.035 * sd, 0, 0)
+            L = 0.07 + 0.05 * math.sin(i * 0.5) ** 2
+            body.cone(b, b + up * L + tg * 0.03 + V(0.03 * sd, 0, 0), 0.022, FUR2 if (i + sd) % 2 else FUR, sides=3,
+                      j=0.003)
+    # the collar and its bell
+    ring = _ring_pts(V(0, -0.33, 0.9), V(0, -0.55, 0.85), 0.085, n=10, wob=0.0)
+    body.loft(ring, [0.018] * len(ring), COLLAR, sides=4, cap0=False, cap1=False)
+    bell = V(0, -0.38, 0.81)
+    body.ico(bell, 0.035, PALE, sub=1, j=0.0)
+    body.bar(bell + V(-0.025, -0.02, -0.012), bell + V(0.025, -0.02, -0.012), 0.005, PUPIL, sides=3, j=0.0)
+
+    H = V(0, -0.46, 1.02)
+    hd = Part('Head', V(0, -0.34, 0.92), body, jit=0.005)
+    hd.loft([V(0, -0.3, 0.88), V(0, -0.38, 0.96)], [0.07, 0.075], FUR, sides=6, cap0=False)
+    hd.ico(H, (0.115, 0.1, 0.095), FUR, sub=2)
+    hd.ico(H + V(0, -0.085, -0.035), (0.058, 0.05, 0.042), FUR2, sub=1)               # muzzle
+    hd.ico(H + V(0, -0.13, -0.02), (0.014, 0.01, 0.01), PUPIL, sub=0, j=0.0)          # nose
+    for s in (1, -1):
+        hd.ico(H + V(0.1 * s, -0.01, -0.03), (0.04, 0.05, 0.04), FUR, sub=1)          # cheek ruffs
+        base = H + V(0.065 * s, 0.01, 0.06)
+        tip = H + V(0.13 * s, 0.03, 0.22)
+        hd.loft([base, tip], [0.05, 0.0], FUR, sides=3)
+        hd.loft([base + V(-0.01 * s, -0.03, 0.0), tip + V(-0.005 * s, -0.015, -0.02)], [0.03, 0.0], PALE, sides=3,
+                j=0.0)                                                           # pale inner ear rim
+        hd.cone(tip + V(0, 0, -0.01), tip + V(0.01 * s, 0.0, 0.05), 0.006, PALE, sides=3, j=0.0)   # ear tuft
+        e = H + V(0.048 * s, -0.088, 0.02)
+        hd.ico(e, (0.036, 0.016, 0.025), EYE, sub=1, rot=(0, rad(-18 * s), 0), j=0.0)
+        hd.bar(e + V(0, -0.014, 0.018), e + V(0, -0.014, -0.018), 0.005, PUPIL, sides=3, j=0.0)
+        for k in range(3):                                                       # whiskers
+            m0 = H + V(0.04 * s, -0.12, -0.03 - 0.008 * k)
+            hd.bar(m0, m0 + V((0.2 + 0.02 * k) * s, -0.03, 0.04 - 0.035 * k), 0.003, PALE, sides=3, j=0.0)
+        hd.cone(H + V(0.02 * s, -0.115, -0.06), H + V(0.022 * s, -0.12, -0.1), 0.008, PALE, sides=3, j=0.0)  # fangs
+    hd.ico(H + V(0, -0.1, -0.065), (0.035, 0.02, 0.012), MOUTH, sub=0, j=0.0)
+
+    tl = Part('Tail', V(0, 0.32, 0.8), body, jit=0.004)
+    tpts = [V(0, 0.32, 0.8), V(0.01, 0.43, 0.92), V(0.02, 0.48, 1.12), V(0.02, 0.46, 1.32), V(0.01, 0.38, 1.46),
+            V(0, 0.27, 1.48), V(0, 0.21, 1.4), V(0, 0.22, 1.32)]
+    tl.loft(tpts, [0.045, 0.042, 0.038, 0.035, 0.032, 0.03, 0.026, 0.012], FUR, sides=6)
+    for t in (0.3, 0.5, 0.7):
+        p, tg = poly_at(tpts, t)
+        for sd in (1, -1):
+            tl.cone(p, p + V(0.05 * sd, 0, 0) + tg * 0.03, 0.014, FUR2, sides=3, j=0.002)
+
+    legs = (('LegFL', 1, V(0.07, -0.25, 0.7), [V(0.08, -0.2, 0.42), V(0.08, -0.27, 0.12), V(0.08, -0.3, 0.03)]),
+            ('LegFR', -1, V(-0.07, -0.25, 0.7), [V(-0.08, -0.2, 0.42), V(-0.08, -0.27, 0.12), V(-0.08, -0.3, 0.03)]),
+            ('LegBL', 1, V(0.08, 0.26, 0.74), [V(0.09, 0.16, 0.46), V(0.09, 0.32, 0.18), V(0.09, 0.28, 0.03)]),
+            ('LegBR', -1, V(-0.08, 0.26, 0.74), [V(-0.09, 0.16, 0.46), V(-0.09, 0.32, 0.18), V(-0.09, 0.28, 0.03)]))
+    for nm, s, hip, rest in legs:
+        lg = Part(nm, hip, body, jit=0.004)
+        back = 'B' in nm
+        lg.loft([hip] + rest, [0.065 if back else 0.055, 0.04, 0.03, 0.028], FUR, sides=6)
+        p = rest[-1]
+        lg.ico(p + V(0, -0.03, -0.0), (0.04, 0.06, 0.028), FUR, sub=1, j=0.003)
+        for kk in (-1, 0, 1):                                                    # claws
+            lg.cone(p + V(0.02 * kk, -0.08, 0.0), p + V(0.022 * kk, -0.1, -0.02), 0.005, PALE, sides=3, j=0.0)
+
+
+FOES.update({'pigeon': m_pigeon, 'icicle': m_icicle, 'snowman': m_snowman, 'vane': m_vane, 'vane2': m_vane2,
+             'snowking': m_snowking, 'snowball': m_snowball, 'blackcat': m_blackcat})
+FOE_PARTS.update({
+    'pigeon': ['Body', 'Head', 'Tail', 'WingL', 'WingR'],
+    'icicle': ['Body', 'Head', 'Lance', 'Leg_1', 'Leg_2', 'Leg_3', 'Leg_4'],
+    'snowman': ['Body', 'Head', 'ArmL', 'ArmR'],
+    'vane': ['Body', 'Head', 'Tail'],
+    'vane2': ['Body', 'Head', 'Tail', 'LegL', 'LegR'],
+    'snowking': ['Body', 'Head', 'Crown', 'ArmL', 'ArmR'],
+    'snowball': ['Body', 'Head'],
+    'blackcat': ['Body', 'Head', 'Tail', 'LegFL', 'LegFR', 'LegBL', 'LegBR'],
+})
 MODELS.update(FOES)
 REQUIRED.update(FOE_PARTS)
