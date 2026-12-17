@@ -930,6 +930,54 @@ def tip_chime():
     return room(b, 0.3, 1.0)
 
 
+# ----------------------------------------------------------------- 策划案 20 第 4 批：牙仙、缝线布偶
+def tooth_tink():
+    """牙仙：小牙齿敲在地板上的"叮" + 一声小硬币。"""
+    y = burst(0.5, 0.003, 2500, 9000) * 0.5
+    n = len(y)
+    y += partials(2093, 0.5, [1, 2.4, 4.1], [1, .35, .15], [0.18, 0.08, 0.04])[:n] * 0.45
+    b = np.zeros((n + secs(0.4), 2))
+    add(b, pan(y, -0.1), 0)
+    add(b, music_box_st(93, 0.5, 0.6), secs(0.09))
+    return room(b, 0.2, 0.8)
+
+
+def floor_crack():
+    """裂地板 / 塌陷：木板吱嘎 + 断裂的咔 + 下落的闷响。"""
+    n = secs(0.9)
+    t = tvec(n)
+    creak = sweep(bp(noise(n), 200, 1800), 500 - 250 * t / t[-1], "band", 8.0) * seg_env(n, [(0, 0), (0.05, 0.6), (0.35, 0.4), (0.45, 0)])
+    y = creak * 0.5
+    add(y, burst(0.3, 0.006, 700, 5000) * 0.9, secs(0.32))
+    add(y, crackle(secs(0.3), 18, 1500, 6000) * 0.4, secs(0.34))
+    add(y, thump(0.5, 110, 40, 0.12, 0.03) * 0.7, secs(0.4))
+    return room(sat(y, 1.2), 0.18, 0.7)
+
+
+def needle_stitch():
+    """缝线布偶：针扎进布的噗 + 线被拉紧的嗖。"""
+    y = burst(0.15, 0.01, 1200, 6000) * 0.5
+    st = to_stereo(np.concatenate([y, np.zeros(secs(0.45))]))
+    pull = whoosh_core(0.35, 2500, 9000, 0.7, 4.0, 0.3) * 0.35
+    add(st, pull, secs(0.12))
+    add(st, to_stereo(burst(0.12, 0.004, 3000, 10000) * 0.3), secs(0.42))
+    return room(st, 0.15, 0.6)
+
+
+def cotton_burst():
+    """爆棉：闷闷的"噗"一下炸开 + 棉絮落下的沙沙。"""
+    y = thump(0.6, 160, 55, 0.1, 0.02) * 0.8
+    y += lp(burst(0.6, 0.09, 200, 3000), 2500) * 0.6
+    st = to_stereo(sat(y, 1.6))
+    fluff = np.zeros(secs(1.0))
+    for k in range(12):
+        m = secs(0.08)
+        g = bp(noise(m), 3000, 9000) * seg_env(m, [(0, 0), (0.01, 1), (0.08, 0)])
+        add(fluff, g * (0.15 + 0.15 * rng().random()), secs(0.15 + k * 0.06 + 0.03 * rng().random()))
+    add(st, pan(fluff, 0.2), 0)
+    return room(st, 0.22, 0.9)
+
+
 SFX = ["ui_click", "ui_hover", "ui_confirm", "ui_cancel", "ui_deny", "intent_tick", "step_light", "step_heavy",
        "whoosh", "hit_light", "hit_heavy", "push_collide", "death", "spawn", "heartbeat",
        "fire_ignite", "fire_loop", "fire_burst", "explosion", "burn_tick",
@@ -941,7 +989,8 @@ SFX = ["ui_click", "ui_hover", "ui_confirm", "ui_cancel", "ui_deny", "intent_tic
        "globe_hit", "globe_crack", "globe_shatter",
        # 新加的放在最后：前面音效的随机种子（5000 + 序号）不变
        "heal", "frost_hit", "freeze", "thaw", "ice_slide", "wax_splat", "wax_harden", "grass_rustle", "vine_whip", "grow",
-       "wind_gust", "pinwheel", "bubble_pop", "bubble_trap", "train_chug", "oil_splat", "steam_hiss", "ui_page", "tip_chime"]
+       "wind_gust", "pinwheel", "bubble_pop", "bubble_trap", "train_chug", "oil_splat", "steam_hiss", "ui_page", "tip_chime",
+       "tooth_tink", "floor_crack", "needle_stitch", "cotton_burst"]
 SFX_LOOPS = {"fire_loop", "storm_loop"}
 
 

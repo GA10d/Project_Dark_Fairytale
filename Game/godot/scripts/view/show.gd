@@ -253,6 +253,8 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 				m.hud.fly_heart(screen(P(e["cell"], 0.6)))
 				Audio.sfx("shield", -6.0, 0.05, 1.5)
 		"explode":
+			var du = m.s.unit_at(e["cell"])
+			if du and du.kind == "decoy": Audio.sfx("cotton_burst")     # 爆棉（策划案 20 §4.8）
 			explosion(P(e["cell"]))
 			await wait(0.12)
 		"burst":
@@ -535,7 +537,11 @@ func area_burst(e: Dictionary, ctx: Dictionary) -> void:
 			if nm in ["撕咬", "重击"]:
 				for c in cells:
 					_claw(P(c, 0.5))
-			Audio.sfx("hit_light", -6.0)
+			# 牙仙和缝线布偶（策划案 20 第 4 批）
+			if nm in ["敲牙", "枕头下", "撬地板"]: Audio.sfx("tooth_tink", -4.0)
+			elif nm == "踩塌": Audio.sfx("floor_crack")
+			elif nm in ["拉线头", "缝补", "线连", "傀儡", "替身"]: Audio.sfx("needle_stitch", -3.0)
+			else: Audio.sfx("hit_light", -6.0)
 	if el == "" and e.has("skill") and nm == "积雨云": pass
 	await wait(0.12)
 
@@ -569,12 +575,15 @@ func ground_change(e: Dictionary) -> void:
 				FX.one_shot(m.board, FX.splash(20), p, 1.0)
 		"生长":
 			Audio.sfx("grow", -6.0)
+		"塌陷":
+			Audio.sfx("floor_crack", -4.0)
 		_:
 			# 新地形落地（23 §8 D）：油、蜡、冰面
 			match str(e.get("to", "")):
 				"油渍": Audio.sfx("oil_splat", -4.0)
 				"熔蜡", "蜡块": Audio.sfx("wax_splat", -6.0)
 				"冰面": Audio.sfx("freeze", -8.0)
+				"裂地板": Audio.sfx("floor_crack", -12.0, 0.05, 1.3)
 	m.board.set_ground(c, e["to"], true)
 
 func _hazard_col(id: String) -> Color:
