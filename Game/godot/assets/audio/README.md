@@ -155,3 +155,19 @@ python tools/audio/make_audio.py
 
 - 全部为程序合成，唢呐/单簧管/竖琴等是“风格化近似”，不是采样级真实乐器；后续可用真实录音替换同名文件，只要保持上述长度与调性约定。
 - 若修改脚本后重新生成，校验表中 `seam` 列为“接缝跳变/典型跳变 倍数 / 接缝高频能量相对其他小节线”，两者分别需 ≤1 与 <2。
+
+## 七、每个地方的曲子（策划案 33）
+
+上面一到五节是**儿童房的原配乐**。其余地方各有一首自己的曲子，放在 `music/<曲名>/<分轨>.ogg`，由 `tools/audio/make_themes.py` 生成（曲子定义在 `tools/audio/themes.py`）：
+
+```
+python tools/audio/make_themes.py               # 全部，约 4 分钟（4 核）
+python tools/audio/make_themes.py kitchen boss  # 只重渲这几首
+python tools/audio/make_themes.py --preview     # 另写 tools/audio/_previews/ 下的试听混音（不进仓库）
+```
+
+- 约定和原配乐一样：每首 16 小节、所有分轨等长同步、只调音量；但每首有自己的 BPM 和调（`themes.json` 里的 `bpm`、`shift` = 离 D 几个半音，stinger 按它升降调）。
+- 分轨按角色命名：战斗曲 `lead pad pulse bass high drums h_fire h_poison h_water h_elec`；安静曲（标题、安全屋、走廊）`lead pad color`。原配乐的文件在 `themes.json` 里按同样的角色列出。
+- 哪里放哪首、每级强度各层多响：`data/music.json`。
+- 格式 Ogg Vorbis q3（约 112 kbps）。Godot 里 Ogg 循环是采样级无缝的（实测和 WAV 一样）。
+- 校验：长度 = 16 小节、峰值不过 0 dBFS、循环接缝（跳变 ≤ 1.5 倍典型跳变，接缝高频 < 其他小节线 3 倍）。
