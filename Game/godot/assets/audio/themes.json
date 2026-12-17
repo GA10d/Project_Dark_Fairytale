@@ -243,7 +243,8 @@
     "h_fire": "res://assets/audio/music/glitch/h_fire.ogg",
     "h_poison": "res://assets/audio/music/glitch/h_poison.ogg",
     "h_water": "res://assets/audio/music/glitch/h_water.ogg",
-    "h_elec": "res://assets/audio/music/glitch/h_elec.ogg"
+    "h_elec": "res://assets/audio/music/glitch/h_elec.ogg",
+    "glitch": "res://assets/audio/music/glitch/glitch.ogg"
    }
   },
   "boss": {

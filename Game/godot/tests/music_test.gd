@@ -31,7 +31,7 @@ func test_files() -> void:
 		var T: Dictionary = Audio.themes[id]
 		var stems: Dictionary = T["stems"]
 		var want: Array = battle_roles if T["kind"] == "battle" else ["lead", "pad", "color"]
-		ok(stems.keys().size() == want.size() and want.all(func(r): return stems.has(r)), "%s has every role" % id)
+		ok(want.all(func(r): return stems.has(r)), "%s has every role" % id)
 		var secs := float(T["loop_samples"]) / 44100.0
 		ok(is_equal_approx(secs, 16 * 4 * 60.0 / float(T["bpm"])), "%s loop = 16 bars" % id)
 		ok(absi(int(T["shift"])) <= 3, "%s within 3 semitones of D" % id)
@@ -54,6 +54,7 @@ func test_choice() -> void:
 	ok(Audio.theme_for_battle({"room_type": "roof", "goal": "boss"}) == "final", "roof boss = final")
 	ok(Audio.theme_for_battle({"room_type": "backyard", "goal": "boss"}) == "final", "treehouse = final")
 	ok(Audio.theme_for_battle({"room_type": "glitch", "goal": "boss"}) == "glitch", "glitch boss keeps glitch")
+	ok(Audio.themes["glitch"]["stems"].has("glitch"), "glitch room has its glitch-noise stem")
 	ok(Audio.theme_for_battle({"id": "nur_01", "goal": "sweep"}) == "nursery", "legacy level -> nursery")
 	ok(Audio.theme_for_battle({"id": "boss_nursery", "goal": "boss"}) == "boss", "legacy boss map -> boss")
 
@@ -76,6 +77,12 @@ func test_switch() -> void:
 	ok(Audio.target["drums"] == 1.0 and Audio.target["lead"] == 0.0, "intensity 4 mix")
 	Audio.play_battle({"room_type": "basement", "goal": "sweep"})
 	ok(Audio.fading.size() == 1, "same theme: no restart")
+	await get_tree().create_timer(float(Audio.cfg["fade_out"]) + 0.5).timeout
+	Audio.play_battle({"room_type": "glitch", "goal": "sweep"})
+	Audio.set_intensity(0)
+	ok(Audio.players.size() == 11 and Audio.target["glitch"] > 0.0, "glitch noises play from intensity 0")
+	Audio.play_battle({"room_type": "basement", "goal": "sweep"})
+	Audio.set_intensity(4)
 	await get_tree().create_timer(float(Audio.cfg["fade_out"]) + 0.5).timeout
 	ok(Audio.fading.is_empty(), "old theme freed after the fade")
 	var playing := Audio.players.values().filter(func(p): return p.playing).size()
