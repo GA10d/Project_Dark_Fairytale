@@ -24,6 +24,7 @@ var child_body: Node3D
 var t := 0.0
 var last_fidget := {}
 var test_mode := ""
+var title: TitleScreen
 
 func _ready() -> void:
 	data = Profile._load_json(LAYOUT)
@@ -31,6 +32,7 @@ func _ready() -> void:
 	_build_world()
 	rig = CamRig.new(); add_child(rig)
 	board = BoardView.new(); add_child(board)
+	board.readable = false      # 安全屋不要战斗的格线、舞台光
 	s = GState.new()
 	s.w = int(data.get("size", [8, 8])[0]); s.h = int(data.get("size", [8, 8])[1])
 	board.setup(s)
@@ -41,13 +43,15 @@ func _ready() -> void:
 	ui = HomeUI.new(); add_child(ui)
 	ui.set_dawn(dawn)
 	ui.depart.connect(_on_depart)
-	ui.modal_closed.connect(func(): _unfocus(); _refresh_bubbles())
+	ui.modal_closed.connect(func(): _unfocus(); _refresh_bubbles(); _home_tips())
+	TipLayer.install(self, Vector2(24, 92))
 	ui.monster_changed.connect(func(_k): _refresh_bubbles())
 	var pause_menu := preload("res://scripts/view/pause_menu.gd").new()
 	pause_menu.home_mode = true
 	add_child(pause_menu)
 	pause_menu.shade.theme = UIKit.theme()
 	pause_menu.cancel_handler = func() -> bool:
+		if title and title.is_open(): return title.cancel()
 		if ui.is_modal():
 			ui.close_modal(); return true
 		if focused != "":
@@ -61,7 +65,30 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--test="): test_mode = a.substr(7)
 	if test_mode != "": _run_test.call_deferred()
+	elif not Meta.title_done: _show_title()
 	elif Meta.can_resume(): _resume_prompt()
+	elif not dawn: _home_tips.call_deferred()
+
+## 新手提示（23 §4）：第一次进屋；有技能可以解锁（结算面板关掉以后）
+func _home_tips() -> void:
+	if (title and title.is_open()) or ui.is_modal(): return
+	TipLayer.tip("home_first")
+	if Meta.profile.any_pending(): TipLayer.tip("unlock")
+
+## 标题画面（23 §1）：叠在屋子上；进入梦境后显示安全屋自己的界面
+func _show_title() -> void:
+	ui.root.visible = false
+	for k in bubbles: bubbles[k].visible = false     # 头顶的"新""!"等进屋再出现
+	title = TitleScreen.new()
+	title.home = self
+	title.entered.connect(func():
+		title = null
+		for k in bubbles: bubbles[k].visible = true
+		_home_tips.call_deferred()
+		ui.root.visible = true
+		ui.root.modulate.a = 0.0
+		create_tween().tween_property(ui.root, "modulate:a", 1.0, 0.5))
+	add_child(title)
 
 ## 上一局没走完（退出了游戏）：继续，或者放弃（按"回家"结算）
 func _resume_prompt() -> void:
@@ -420,6 +447,54 @@ func fidget(kind: String) -> void:
 			await v.cast_pose(0.2)
 			for i in 3:
 				_puff(cell_pos(n["target"], 0.15) + Vector3(randf_range(-.25, .25), 0, randf_range(-.25, .25)), Color(0.7, 0.68, 0.66))
+		"steam_spin":
+			# 铁皮小火车：冒一口白汽，在积木旁边原地转一圈（策划案 20 §3）
+			v.face_point(tgt)
+			for i in 2:
+				_puff(v.position + Vector3(0, 0.75 + i * 0.2, 0), Color(0.95, 0.95, 0.95))
+			await get_tree().create_timer(0.3).timeout
+			var tw := create_tween()
+			tw.tween_property(v.model, "rotation:y", v.model.rotation.y + TAU, 0.9).set_trans(Tween.TRANS_SINE)
+			await tw.finished
+		"blow_bubble":
+			# 泡泡：对着洗手盆吹出一个小泡泡，飘一会儿破掉
+			v.face_point(tgt)
+			await v.cast_pose(0.2)
+			var mi := MeshInstance3D.new()
+			var sm := SphereMesh.new(); sm.radius = 0.09; sm.height = 0.18
+			mi.mesh = sm
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(0.85, 0.93, 1.0, 0.4); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.02; m.rim_enabled = true; m.rim = 1.0
+			mi.material_override = m
+			add_child(mi)
+			var p0 := v.position + Vector3(0, 0.6, 0)
+			mi.position = p0
+			var tw := create_tween()
+			tw.tween_property(mi, "position", p0.lerp(tgt, 0.5) + Vector3(0, 0.7, 0), 1.6).set_trans(Tween.TRANS_SINE)
+			await tw.finished
+			_puff(mi.position, Color(0.85, 0.93, 1.0))
+			mi.queue_free()
+		"peek_pillow":
+			# 牙仙：飞到床头掀一下枕头角，看看底下有没有牙，掉出一点金光（策划案 20 §3）
+			v.face_point(tgt)
+			var home := v.position
+			var tw := create_tween()
+			tw.tween_property(v, "position", home.lerp(tgt, 0.55) + Vector3(0, 0.35, 0), 0.6).set_trans(Tween.TRANS_SINE)
+			await tw.finished
+			await v.cast_pose(0.2)
+			_puff(cell_pos(n["target"], 0.7), Color(1.0, 0.85, 0.4))
+			await get_tree().create_timer(0.4).timeout
+			var tw2 := create_tween()
+			tw2.tween_property(v, "position", home, 0.6).set_trans(Tween.TRANS_SINE)
+			await tw2.finished
+		"pull_stuffing":
+			# 缝线布偶：从玩具箱缝里扯出一团棉花，塞回自己身上的破口
+			v.face_point(tgt)
+			await v.cast_pose(0.3)
+			_puff(cell_pos(n["target"], 0.45), Color(0.95, 0.93, 0.88))
+			await get_tree().create_timer(0.5).timeout
+			_puff(v.position + Vector3(0, 0.45, 0), Color(0.95, 0.93, 0.88))
 		_:
 			await v.cast_pose(0.3)
 	await get_tree().create_timer(0.6).timeout
@@ -543,6 +618,23 @@ func _run_test() -> void:
 			"archive": activate({"id": "archive"}); await get_tree().create_timer(0.4).timeout
 			"diary": activate({"id": "diary"}); await get_tree().create_timer(0.4).timeout
 			"close": ui.close_modal(); _unfocus(); await get_tree().create_timer(0.5).timeout
+			"title":
+				Meta.title_done = false; _show_title(); await get_tree().create_timer(1.2).timeout
+			"title_enter":
+				if title: await title.enter()
+				await get_tree().create_timer(0.6).timeout
+			"title_settings":
+				if title: title._open_settings(); await get_tree().create_timer(0.3).timeout
+			"title_help":
+				if title: title._open_help(); await get_tree().create_timer(0.3).timeout
+			"tip":
+				TipLayer.tip(a[1]); await get_tree().create_timer(0.5).timeout
+			"reset_tips":
+				Meta.profile.reset_tips()
+			"title_credits":
+				if title: title._open_credits(); await get_tree().create_timer(0.3).timeout
+			"title_back":
+				if title: title._close_sub(); await get_tree().create_timer(0.3).timeout
 			"dawn":
 				# 假装刚回家：破晓光照 + 结算栏
 				dawn = true; _apply_light(); ui.set_dawn(true)

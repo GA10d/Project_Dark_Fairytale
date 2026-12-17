@@ -8,6 +8,15 @@ uniform float leak_x = 1.64;
 uniform float leak_slant = .34;
 uniform float leak_amount = 1.;
 uniform float moon = 1.;         // 西窗投在地上的红光（室外没有窗框）
+// 战斗可读性（data/scenery.json 的 readability，stage.gd 填）：默认值 = 旧画面
+uniform float board_lift = 1.;     // 棋盘里的地面亮度倍数
+uniform float surround_dim = 1.;   // 棋盘外的地面再乘这个（压暗，把视线收回棋盘）
+uniform float pattern_damp = 0.;   // 棋盘里的地面花纹（菱形、垄沟、半格瓷砖）压淡多少：0 不压，1 压平
+uniform float grid_strength = .42; // 格线亮度
+uniform float grid_width = .002;   // 格线半宽（格）
+uniform vec3 grid_color = vec3(.036,.091,.142);
+uniform float gutter = 0.;         // 格线两侧压暗的一道缝：暗地面上靠亮线、亮地面上靠暗缝，哪里都分得出格
+uniform float checker = 0.;        // 隔格明暗差（数格子用）
 varying vec2 wp;
 void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;}
 float rnd(vec2 a){
@@ -68,10 +77,11 @@ vec3 house(int k,float aa,out float rough,out float spec){
  float n=fbm(wp*1.3), fine=noise2(wp*23.);
  if(k==3){ // 厨房：黑白格油毡，磨旧、有油渍
   vec2 q=wp*2.;
+  if(pattern_damp>0.) q=wp+width*.5;   // 可读性：一块砖 = 一格，棋盘就是棋盘
   float chk=mod(floor(q.x)+floor(q.y),2.);
-  vec2 e=(.5-abs(fract(q)-.5))/2.;
+  vec2 e=(.5-abs(fract(q)-.5))/(pattern_damp>0.?1.:2.);
   float seam=stroke(min(e.x,e.y),.0015,aa);
-  vec3 c=mix(vec3(.03,.029,.03),vec3(.22,.2,.165),chk);
+  vec3 c=mix(mix(vec3(.03,.029,.03),vec3(.075,.07,.065),pattern_damp*.6),vec3(.22,.2,.165),chk);
   c*=.82+.3*n; c=mix(c,c*vec3(.75,.6,.42),smoothstep(.55,.8,fbm(wp*.6+9.)));
   rough=.32+.3*fine; spec=.45;
   return c*(1.-seam*.5);
@@ -110,7 +120,7 @@ vec3 house(int k,float aa,out float rough,out float spec){
   float lattice=stroke(min(g.x,g.y),.03,aa*1.5);
   float rose=1.-smoothstep(.1,.13,length(fract(r)-.5));
   vec3 c=vec3(.2,.085,.17)*(.85+.25*fine+.15*n);
-  c=mix(c,vec3(.3,.13,.22),lattice*.6+rose*.5);
+  c=mix(c,vec3(.3,.13,.22),(lattice*.6+rose*.5)*(1.-pattern_damp*.7));
   float bord=stroke(d-(width*.5-.35),.05,aa)+stroke(d-(width*.5-.18),.02,aa);
   c=mix(c,vec3(.5,.34,.15),clamp(bord,0.,1.));
   rough=.95; spec=.1;
@@ -124,7 +134,7 @@ vec3 house(int k,float aa,out float rough,out float spec){
   vec3 c=mix(grass,dirt,bare);
   if(k==8){
    float row=.5+.5*sin(wp.y*6.28*1.6);
-   c=mix(dirt*(.7+.5*row),grass,smoothstep(.55,.75,n)*.6);
+   c=mix(dirt*(.7+.5*mix(row,.5,pattern_damp*.7)),grass,smoothstep(.55,.75,n)*.6);
    vec2 bq=wp*vec2(4.,8.); bq.x+=.5*mod(floor(bq.y),2.);
    vec2 be=(.5-abs(fract(bq)-.5))/vec2(4.,8.);
    float path=smoothstep(width*.5+.02,width*.5+.06,max(abs(wp.x),abs(wp.y)));
@@ -200,12 +210,12 @@ void fragment(){
  float inside=1.-smoothstep(-.016,.016,sd);
  float aa=clamp(length(fwidth(p))*.58,.003,.03);
  vec2 g=abs(fract(p+.5)-.5);
- float grid=stroke(min(g.x,g.y),.002,aa);
  float grain=noise2(wp*vec2(49.,1.7)+.28*noise2(wp*4.));
  vec2 q=wp*vec2(5.,.61);
  q.y+=rnd(vec2(floor(q.x),1.));
- if(night==1){q=wp*2.;}
- vec2 seams=(.5-abs(fract(q)-.5))/(night==1?vec2(2.):vec2(5.,.61));
+ float tq=pattern_damp>0.?1.:2.;   // 浴室瓷砖：可读性打开时一块 = 一格
+ if(night==1){q=tq<2.?p:wp*2.;}
+ vec2 seams=(.5-abs(fract(q)-.5))/(night==1?vec2(tq):vec2(5.,.61));
  float joint=stroke(min(seams.x,seams.y),.0015,aa*.7);
  float board=rnd(floor(q));
  float l=0.78+.35*board+.10*grain;
@@ -221,16 +231,21 @@ void fragment(){
   dial+=stroke(sin(deg*4.),.014,aa)*stroke(r-2.48,.99,aa);
   wood=mix(wood,vec3(.46,.255,.113),clamp(dial,0.,1.));
  }
-ALBEDO=wood*(1.-joint*.46)*(.5+.5*inside)*.35;
+float lit=mix(.5*surround_dim,board_lift,inside);
+ float m=min(g.x,g.y);
+ float cell=1.-gutter*(1.-smoothstep(grid_width,grid_width+.07,m))*inside;
+ cell*=1.+checker*inside*(mod(floor(p.x)+floor(p.y),2.)*2.-1.);
+ ALBEDO=wood*(1.-joint*.46)*lit*.35*cell;
  ROUGHNESS=night==1?.32+grain*.24:.69+board*.19;
  SPECULAR=night==1?.37:.27;
  if(night>=3){
   float r,sp;
-  ALBEDO=house(night,aa,r,sp)*(.5+.5*inside)*.8;
+  ALBEDO=house(night,aa,r,sp)*.8*lit*cell;
   ROUGHNESS=r; SPECULAR=sp;
  }
-vec3 ink=vec3(.036,.091,.142);
- vec3 e=ink*(grid*inside*.42+stroke(sd,.011,aa)*.86)*show_grid;
+ ALBEDO=mix(ALBEDO,vec3(dot(ALBEDO,vec3(.3,.59,.11))),(1.-inside)*(1.-surround_dim)*.8*show_grid);   // 棋盘外：压暗的同时去一点饱和
+ float line=stroke(m,grid_width,aa);
+ vec3 e=grid_color*(line*inside*grid_strength+stroke(sd,max(.011,grid_width*1.6),aa)*max(.86,grid_strength*1.1))*show_grid;
  // West sash. Coordinates in the window plane; projected to the floor along the moon direction.
  vec2 uv=vec2(wp.y+.12-(p.x+1.1)*.31,(p.x+1.1)*.94-.5);
  vec2 sash=abs(fract(uv/vec2(.823,.98)+.5)-.5);

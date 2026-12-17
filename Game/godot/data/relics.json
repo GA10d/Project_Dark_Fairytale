@@ -3119,6 +3119,643 @@
    "source": "策划案 22 §3.6"
   },
   {
+   "id": "r_windup_key",
+   "name": "发条钥匙",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "冲刺",
+    "伤害"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "train01"
+   },
+   "excludes": [],
+   "icon": "windup",
+   "text": "冲刺撞上单位造成 3 点伤害（原来 2 点）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "dash_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_switch_track",
+   "name": "道岔",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "铺轨",
+    "玩具轨道"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "train01"
+   },
+   "excludes": [],
+   "icon": "track",
+   "text": "铺轨铺 4 格（原来 3 格）。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "铺轨",
+     "mod": "extend",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_tin_passengers",
+   "name": "锡兵乘客",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "车厢",
+    "队友"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "train01"
+   },
+   "excludes": [],
+   "icon": "soldier",
+   "text": "车厢可以带 2 个队友一起冲。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "carriage_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_old_tin",
+   "name": "旧铁皮",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "铁皮",
+    "减伤"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {
+    "unit": "train01"
+   },
+   "excludes": [],
+   "icon": "wall",
+   "text": "铁皮每轮挡 2 次（前两次受到的伤害各 −1）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "tin_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_bubble_gun",
+   "name": "泡泡枪",
+   "rarity": "exclusive",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "泡泡水",
+    "泡沫"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "bubble01"
+   },
+   "excludes": [],
+   "icon": "bubble",
+   "text": "泡泡水的落点十字 5 格都打湿、变泡沫。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "泡泡水",
+     "mod": "cross",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_soap_dish",
+   "name": "肥皂盒",
+   "rarity": "exclusive",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "泡泡盾",
+    "护盾"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "bubble01"
+   },
+   "excludes": [],
+   "icon": "shield",
+   "text": "泡泡盾给 2 点护盾（原来 1 点）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "bubble_shield_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_rainbow_film",
+   "name": "彩虹膜",
+   "rarity": "exclusive",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "困泡"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "bubble01"
+   },
+   "excludes": [],
+   "icon": "trap",
+   "text": "困泡困 2 轮（原来 1 轮）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "trap_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_bottle_cap",
+   "name": "瓶盖",
+   "rarity": "exclusive",
+   "element": [
+    "水"
+   ],
+   "keywords": [
+    "心力",
+    "开局"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {
+    "unit": "bubble01"
+   },
+   "excludes": [],
+   "icon": "heart",
+   "text": "每场第 1 回合心力 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "heart_start",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_floss",
+   "name": "牙线",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "撬地板",
+    "裂地板"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "tooth01"
+   },
+   "excludes": [],
+   "icon": "crack",
+   "text": "撬地板的范围变成 3×3。",
+   "ops": [
+    {
+     "op": "patch_skill",
+     "skill": "撬地板",
+     "mod": "square",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_milk_tooth_jar",
+   "name": "乳牙罐",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "收牙",
+    "伤害"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "tooth01"
+   },
+   "excludes": [],
+   "icon": "chest",
+   "text": "每场开局就有 2 颗牙（收牙：每 2 颗牙伤害 +1）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "teeth",
+     "value": 2
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_pillowcase",
+   "name": "枕套",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "钻洞",
+    "行动"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "tooth01"
+   },
+   "excludes": [],
+   "icon": "moon",
+   "text": "钻洞以后本回合还能再出手一次（每回合 1 次）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "burrow_act",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_gold_tooth",
+   "name": "金牙",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "硬币",
+    "金钱"
+   ],
+   "role": "economy",
+   "both_sides": false,
+   "requires": {
+    "unit": "tooth01"
+   },
+   "excludes": [],
+   "icon": "coin",
+   "text": "硬币多给 5 金（打倒一个敌人 +10 金）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "coin_bonus",
+     "value": 5
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_button_eyes",
+   "name": "纽扣眼睛",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "替身"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "doll01"
+   },
+   "excludes": [],
+   "icon": "teddy",
+   "text": "场上最多 3 个替身布偶。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "decoy_max",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_gunpowder_cotton",
+   "name": "火药棉",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "爆棉",
+    "爆炸"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "doll01"
+   },
+   "excludes": [],
+   "icon": "bomb",
+   "text": "爆棉（和火绒的自爆）每格 3 点。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "burst_dmg",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_rainbow_thread",
+   "name": "彩线",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "缝补",
+    "回血"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {
+    "unit": "doll01"
+   },
+   "excludes": [],
+   "icon": "bandaid",
+   "text": "缝补每场次数不限。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "mend_max",
+     "value": 96
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_patch",
+   "name": "补丁",
+   "rarity": "exclusive",
+   "element": [],
+   "keywords": [
+    "替身",
+    "复活"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {
+    "unit": "doll01"
+   },
+   "excludes": [],
+   "icon": "teddy",
+   "text": "每场一次：缝线布偶倒下时，如果场上还有替身，它换到那个替身的位置以 1 血站起来（替身消失）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "doll_revive",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §4"
+  },
+  {
+   "id": "r_fridge_magnet",
+   "name": "冰箱贴",
+   "rarity": "common",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "冰冷"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "snowflake",
+   "text": "冰冷多持续 1 轮。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "chill_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §5.2"
+  },
+  {
+   "id": "r_frozen_pipe",
+   "name": "冻住的水管",
+   "rarity": "rare",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "水洼",
+    "冰面",
+    "开局"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "ice",
+   "text": "每场开局，场上的水洼全部冻成冰面。",
+   "ops": [
+    {
+     "op": "add_trigger",
+     "on": "battle_start",
+     "do": {
+      "convert": {
+       "from": [
+        "水洼"
+       ],
+       "to": "冰面"
+      }
+     }
+    }
+   ],
+   "source": "策划案 20 §5.2"
+  },
+  {
+   "id": "r_ice_cleats",
+   "name": "冰爪",
+   "rarity": "rare",
+   "element": [
+    "霜"
+   ],
+   "keywords": [
+    "冰面",
+    "推动"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "skate",
+   "text": "我方单位在冰面上不打滑。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "ice_grip",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §5.2"
+  },
+  {
+   "id": "r_crayon_box",
+   "name": "蜡笔盒",
+   "rarity": "common",
+   "element": [
+    "蜡"
+   ],
+   "keywords": [
+    "熔蜡"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "wax",
+   "text": "熔蜡多 1 轮才凝固。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "wax_melt_bonus",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §5.2"
+  },
+  {
+   "id": "r_wax_earplug",
+   "name": "蜡耳塞",
+   "rarity": "rare",
+   "element": [
+    "蜡"
+   ],
+   "keywords": [
+    "定身",
+    "减伤"
+   ],
+   "role": "util",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "wax",
+   "text": "定身的敌人宣告的攻击对我方 −1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "rooted_weak",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §5.2"
+  },
+  {
+   "id": "r_party_hat",
+   "name": "生日帽",
+   "rarity": "rare",
+   "element": [
+    "蜡"
+   ],
+   "keywords": [
+    "蜡块",
+    "撞击"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "cake",
+   "text": "敌人撞上蜡块时多受 1 点。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "wax_hat",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §5.2"
+  },
+  {
+   "id": "r_wildflower",
+   "name": "野花种",
+   "rarity": "common",
+   "element": [
+    "草"
+   ],
+   "keywords": [
+    "高草"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "seed",
+   "text": "草攻打中空地直接长出高草。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "wild_seed",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §5.2"
+  },
+  {
+   "id": "r_wind_chime",
+   "name": "风铃",
+   "rarity": "common",
+   "element": [
+    "风"
+   ],
+   "keywords": [
+    "推动"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "gale",
+   "text": "我方风攻的推动距离 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "wind_chime",
+     "value": 1
+    }
+   ],
+   "source": "策划案 20 §5.2"
+  },
+  {
    "id": "r_kneepads",
    "name": "护膝",
    "rarity": "common",

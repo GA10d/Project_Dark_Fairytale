@@ -141,7 +141,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 	var reach := r.reachable(e) if can_move else {}
 	var cells: Array = [e.pos] + reach.keys()
 	cells.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
-	var targets: Array = s.alive_units("hero") + s.alive_units("target").filter(func(t): return Rules.obj_role(t) == "guard")
+	var targets: Array = s.alive_units("hero") + s.alive_units("target").filter(func(t): return Rules.obj_role(t) in ["guard", "decoy"])
 	var best := {}
 	var best_key := []
 	var home: Vector2i = e.pos
@@ -228,6 +228,7 @@ static func _gust_bonus(s: GState, h, d: Vector2i, n: int) -> int:
 static func _score_hit(w: Dictionary, t, skill: String, planned: Dictionary, lethal: Dictionary, r: Rules):
 	if ranged(skill) and t.side == "hero" and r.hidden(t): return null   # 高草里隐匿
 	if t.side == "enemy": return int(w["friendly_fire"])
+	if t.side == "target" and Rules.obj_role(t) == "decoy": return int(w["hit_new"]) + 40   # 替身布偶（20 §4.8）：敌人优先打它
 	if t.side == "target" and Rules.obj_role(t) != "guard": return null  # 摧毁目标：敌人不瞄准（误伤照算）
 	if t.side == "target" and int(planned.get("n%d" % t.uid, 0)) >= int(w["guard_attackers_max"]): return null  # 守护目标每轮最多被 2 个敌人瞄准
 	var dmg: int = dmg_on(t, skill)

@@ -13,7 +13,7 @@ void fragment(){
  float tips=smoothstep(.65,.91,min(q.x,q.y));
  float shimmer=1.+pulse*.13*sin(TIME*3.);
  float a=0.;
- if(mode==0){a=.107+.65*edge+.16*tips;}
+ if(mode==0){a=.2+.75*edge+.16*tips;}   // 底色 .107 → .2：棋盘提亮以后移动范围也要看得见
  else if(mode==1){a=edge+.15*tips;}
  else if(mode==2){
   float u=fract((UV.x+UV.y)*7.-TIME*.22);

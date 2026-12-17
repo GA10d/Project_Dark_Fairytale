@@ -16,8 +16,18 @@ var run := {}
 var last_settle := {}
 ## 读档时正在打的那一场（RunSave 的 battle），战斗场景开场时取走
 var resume_battle := {}
+## 测试 / 截图在跑（tests/ 下的场景或 --test=）：新手提示默认不弹，免得改到存档；--tips 打开（截图用）
+var testing := false
+var force_tips := false
+## 这次启动游戏已经过了标题画面（23 §1：只在第一次进安全屋时出标题）
+var title_done := false
 
 func _ready() -> void:
+	for a in OS.get_cmdline_args():
+		if a.begins_with("res://tests/"): testing = true
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--test="): testing = true
+		if a == "--tips": force_tips = true
 	var save_path := Profile.SAVE_PATH
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--profile="): save_path = a.substr(10)
@@ -46,6 +56,7 @@ func start_run(team: Array, loadouts: Dictionary) -> void:
 	RunSave.clear()
 	var spare := profile.kinds().filter(func(k): return not team.has(k))
 	Expedition.begin(RunState.start(randi()), team, first, {"spare": spare, "last_run": profile.last_result})     # 这一局的种子、遗物、金钱、安稳度、门（13、14）
+	RunState.current.loadouts = loadouts.duplicate(true)     # 升级卡从携带的技能里抽（24）
 
 ## 一局中途加入的怪物（事件招募）：用它的当前预设
 func join_run(kind: String) -> void:
@@ -54,6 +65,7 @@ func join_run(kind: String) -> void:
 	var m := profile.member(kind)
 	var ps: Array = m.get("presets", [])
 	run["loadouts"][kind] = ps[int(m.get("active_preset", 0))]["skills"].duplicate() if ps.size() else Profile.starter_ids(kind)
+	if RunState.current: RunState.current.loadouts[kind] = run["loadouts"][kind].duplicate()
 	run["members"][kind] = {"battles": 0, "downs": 0, "hand_kills": 0}
 
 ## 有没有没走完的一局（安全屋里问要不要继续）
@@ -110,6 +122,19 @@ func note_bosses() -> Array:
 	if out.size() or rs.beaten.size(): profile.save()
 	return out
 
+## 暂停菜单"放弃这一局，回家"：一局里先到走廊看一夜回顾（23 §6），再从那里回家结算；
+## 直接试玩（不在一局结构里）照旧马上回家
+func abandon_run() -> void:
+	var rs := RunState.current
+	if not in_run() or rs == null or not rs.expedition or rs.phase == "end":
+		end_run("abandon")
+		return
+	Expedition.finish(rs, "abandon")
+	RunSave.save(rs.to_dict(), run)      # 在回顾页退出游戏，下次读档回到回顾页，不会回到放弃的那一场
+	Settings.enter_battle(false)
+	get_tree().paused = false
+	get_tree().change_scene_to_file(RUN)
+
 ## 结算并回安全屋。result：clear / be / abandon
 func end_run(result: String) -> void:
 	if in_run():
@@ -125,7 +150,7 @@ func end_run(result: String) -> void:
 	go_home()
 
 func go_home() -> void:
-	Engine.time_scale = 1.0
+	Settings.enter_battle(false)
 	var tree := get_tree()
 	tree.paused = false
 	tree.change_scene_to_file(SAFEHOUSE)

@@ -546,6 +546,8 @@ static func apply_mods(run: RunState, card: Dictionary, m: Dictionary, mods: Arr
 				_mod_ground_add(card, m, md, r)
 			"ground_convert":
 				_mod_ground_convert(card, m, md, r)
+			"track_loop":
+				_mod_track_loop(card, m)
 			"hero_status", "hero_hp":
 				var hm: Array = card.get("hero_mods", [])
 				hm.append(md.duplicate(true))
@@ -655,6 +657,24 @@ static func _mod_ground_add(card: Dictionary, m: Dictionary, md: Dictionary, r: 
 				if _where_ok(m, deploy, c, where, _danger(g)): cand.append(c)
 	var n := int(md.get("n", cand.size()))
 	for c in _pick_cells(r, cand, n): card["start_ground"]["%d,%d" % [c.x, c.y]] = g
+
+## 轨道玩具套装（20 §4.5）：地图中间一圈 4×4 的玩具轨道，顺时针；只铺在空地上（部署格、障碍、别的地形跳过）
+static func _mod_track_loop(card: Dictionary, m: Dictionary) -> void:
+	var h: int = m["map"].size()
+	var w: int = str(m["map"][0]).length()
+	var x0 := w / 2 - 2
+	var y0 := h / 2 - 2
+	for i in 4:
+		for j in 4:
+			if i != 0 and i != 3 and j != 0 and j != 3: continue
+			var c := Vector2i(x0 + i, y0 + j)
+			var g := "玩具轨道→"
+			if j == 0 and i < 3: g = "玩具轨道→"
+			elif i == 3 and j < 3: g = "玩具轨道↓"
+			elif j == 3 and i > 0: g = "玩具轨道←"
+			else: g = "玩具轨道↑"
+			if c.y < h and c.x < str(m["map"][c.y]).length() and _is_floor(card, m, c):
+				card["start_ground"]["%d,%d" % [c.x, c.y]] = g
 
 ## from 里可以写 "[可燃]"（带 flammable 的地形）；to 为空 = 变回空地；n 不写 = 全部
 static func _mod_ground_convert(card: Dictionary, m: Dictionary, md: Dictionary, r: RandomNumberGenerator) -> void:
@@ -835,6 +855,12 @@ static func level_of(card: Dictionary, run: RunState = null) -> Dictionary:
 	if run != null:
 		L["bonds"] = run.bonds.duplicate(true)       # 羁绊、请战（21）：上场的怪物定了以后在 Levels.build_from 里生效
 		L["volunteer"] = Bonds.volunteer(run)
+		# 技能强化和升级（24）：和遗物改技能同一条路（patch_skill）
+		var ups := SkillUps.ops(run)
+		if ups.size():
+			var ops: Array = L["ops"].duplicate()
+			for op in ups: ops.append(["skill_up", op])
+			L["ops"] = ops
 	return L
 
 ## 每只怪物开局的改动：{kind 或 "*": {max_hp, hp, shield, burn, wet, poison}}
@@ -900,6 +926,11 @@ static func battle_done(run: RunState, outcome: Dictionary) -> Dictionary:
 	run.stats["battles"] += 1
 	run.stats["downs"] += int(st.get("hero_downs", 0))
 	run.stats["hand_kills"] += int(st.get("hand_kills", 0))
+	# 一夜回顾（23 §6）：每只怪物亲手击杀了几只
+	var kb: Dictionary = run.stats.get("kills_by", {})
+	var kb_in: Dictionary = outcome.get("kills_by", {})
+	for k in kb_in: kb[k] = int(kb.get(k, 0)) + int(kb_in[k])
+	run.stats["kills_by"] = kb
 	run.stats["env_kills"] += int(st.get("env_kills", 0))
 	run.rooms[run.room_index]["downs"] = int(run.room().get("downs", 0)) + int(st.get("hero_downs", 0))
 	if int(st.get("hero_downs", 0)) > 0:

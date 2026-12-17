@@ -364,6 +364,8 @@ static func mod_text(m: Dictionary) -> String:
 			return "%s多 1 只%s%s" % ["开局" if m.get("when", "start") == "start" else "第 1 波增援", "精英" if m.get("elite", false) else "", nm]
 		"enemy_status":
 			return "开局敌人全部%s %d" % [STATUS_NAME.get(m["status"], m["status"]), int(m.get("n", 1))]
+		"track_loop":
+			return "地图中间铺一圈玩具轨道（顺时针）"
 		"ground_add":
 			if m.get("where", "empty") == "spawns": return "出生点变成%s" % m["ground"]
 			var where: String = {"enemy_half": "敌人一侧", "near_deploy": "部署区附近"}.get(m.get("where", "empty"), "")

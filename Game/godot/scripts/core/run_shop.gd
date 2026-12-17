@@ -123,6 +123,22 @@ static func bandage(run: RunState, kind: String) -> bool:
 	return true
 
 ## 卖遗物：约买价的 1/3；契约和事件给的不能卖
+## 重修（14 §5.5、24）：撤销最近一次升级，用同一组三张卡重选。每家店 1 次
+static func respec_price(run: RunState) -> int:
+	return _ceil5((int(cfg().get("respec_price", 30)) + service_add(run)) * mult(run))
+
+static func respec_why(run: RunState) -> String:
+	if run.lv_hist.is_empty(): return "这一局还没有升过级"
+	if run.shop.get("respec", false): return "这家店已经重修过"
+	if run.gold < respec_price(run): return "金币不够"
+	return ""
+
+static func respec(run: RunState) -> bool:
+	if respec_why(run) != "": return false
+	Expedition.spend(run, respec_price(run))
+	run.shop["respec"] = true
+	return Bonds.respec(run)
+
 static func sell_price(id: String) -> int:
 	return int(cfg().get("sell", {}).get(Relics.def(id).get("rarity", ""), 0))
 

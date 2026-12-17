@@ -7,14 +7,17 @@ const INK := Color(0.039, 0.063, 0.096)
 const TEXT := Color(0.92, 0.9, 0.95)
 const DIM := Color("8f9bb0")
 const ELEM_COL := {"火": Color(1.0, 0.45, 0.12), "水": Color(0.3, 0.7, 1.0), "毒": Color(0.6, 0.9, 0.2), "电": Color(1.0, 0.92, 0.35), "": Color(0.85, 0.82, 0.9)}
-const HERO_ELEM := {"fire01": "火", "poison01": "毒", "water01": "水", "elec01": "电", "frost01": "霜", "wax01": "蜡", "grass01": "草", "wind01": "风"}
+const HERO_ELEM := {"fire01": "火", "poison01": "毒", "water01": "水", "elec01": "电", "frost01": "霜", "wax01": "蜡", "grass01": "草", "wind01": "风", "train01": "", "bubble01": "水", "tooth01": "", "doll01": ""}
+
+## 界面字体：按顺序找电脑上有的（Windows 微软雅黑 → macOS 苹方 → Linux 思源 / 文泉驿），都没有就用系统无衬线
+const FONT_NAMES := ["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", "SimHei", "sans-serif"]
 
 static var _theme: Theme
 
 static func theme() -> Theme:
 	if _theme: return _theme
 	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "sans-serif"])
+	font.font_names = PackedStringArray(FONT_NAMES)
 	font.font_weight = 600
 	_theme = Theme.new()
 	_theme.default_font = font
@@ -103,6 +106,7 @@ static func button(txt: String, primary := false, size := 20) -> Button:
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_color_override("font_disabled_color", Color(0.45, 0.45, 0.5))
 	b.pressed.connect(func(): Audio.sfx("ui_confirm" if primary else "ui_click", -4.0))
+	b.mouse_entered.connect(func(): if not b.disabled: Audio.sfx("ui_hover", -10.0, 0.03))
 	return b
 
 static func hbox(sep := 8, align := BoxContainer.ALIGNMENT_BEGIN) -> HBoxContainer:

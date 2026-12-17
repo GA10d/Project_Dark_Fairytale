@@ -1,0 +1,17 @@
+{
+  "_doc": "标题画面和制作人员页（策划案 23 §1、§7）。title 是游戏名：正式名还没定，改这里即可。",
+  "title": "暗黑童话",
+  "subtitle": "PROJECT  DARK  FAIRYTALE",
+  "tagline": "孩子睡着以后，守着他的怪物们出门了",
+  "version": "开发版",
+  "sections": [
+    {"head": "制作", "lines": ["GA10d", "Claude（策划、程序、美术管线、测试）"]},
+    {"head": "引擎", "lines": ["Godot Engine 4.8 · MIT 许可 · godotengine.org"]},
+    {"head": "模型与场景", "lines": ["Blender 脚本程序生成（Art/source）", "Blender · GPL 许可（只用作工具，生成的模型不受 GPL 约束）"]},
+    {"head": "插画", "lines": ["事件插画：剪纸风 SVG 程序生成（Art/source/events）", "怪物头像与概念图：Art/concept（生成提示词见 prompts.md）"]},
+    {"head": "音乐与音效", "lines": ["全部由 tools/audio 程序合成（numpy + scipy），不含任何外部素材"]},
+    {"head": "字体", "lines": ["系统字体：微软雅黑 / 苹方 / 思源黑体（Noto Sans CJK）/ 文泉驿（按电脑上有的顺序）"]},
+    {"head": "参考与致敬", "lines": ["陷阵之志、Tactical Breach Wizards、杀戮尖塔、哈迪斯、暗黑地牢、喵喵的结合（Mewgenics）"]},
+    {"head": "", "lines": ["谢谢你陪它们走过这一夜。"]}
+  ]
+}

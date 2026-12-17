@@ -1,0 +1,86 @@
+{
+ "schema": 1,
+ "id": "ev_sewing_basket",
+ "title": "针线筐",
+ "rooms": [
+  "attic"
+ ],
+ "room_weight": {},
+ "tags": [
+  "recruit"
+ ],
+ "weight": 1,
+ "appear": [
+  {
+   "k": "spare_has",
+   "v": "doll01"
+  }
+ ],
+ "ready": true,
+ "text": "阁楼角落里有一只旧针线筐，线团滚了一地。筐底坐着一个布娃娃，一只眼睛是黄纽扣，手里攥着一根比它还长的针。",
+ "options": [
+  {
+   "id": "A",
+   "text": "把它抱出来",
+   "preview": "缝线布偶加入这一局",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "doll01",
+     "choices": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "拿走筐里的顶针",
+   "preview": "+30 金",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 30
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "把线团绕回去",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "D",
+   "text": "【蓝】烛泪替它封好线头",
+   "preview": "队伍里有烛泪：缝线布偶加入这一局，+1 安稳度",
+   "effects": [
+    {
+     "op": "recruit",
+     "kind": "doll01",
+     "choices": 1
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "wax01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}

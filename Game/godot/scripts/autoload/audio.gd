@@ -7,7 +7,7 @@ extends Node
 const MUSIC_DIR := "res://assets/audio/music/"
 const SFX_DIR := "res://assets/audio/sfx/"
 const LOOPS := ["m_lullaby", "m_pad", "m_pulse", "m_bass", "m_strings", "m_drums", "h_fire", "h_poison", "h_water", "h_elec"]
-const HERO_LAYER := {"fire01": "h_fire", "poison01": "h_poison", "water01": "h_water", "elec01": "h_elec", "frost01": "h_water", "wax01": "h_fire", "grass01": "h_poison", "wind01": "h_elec"}
+const HERO_LAYER := {"fire01": "h_fire", "poison01": "h_poison", "water01": "h_water", "elec01": "h_elec", "frost01": "h_water", "wax01": "h_fire", "grass01": "h_poison", "wind01": "h_elec", "train01": "h_fire", "bubble01": "h_water", "tooth01": "h_elec", "doll01": "h_poison"}
 const LEVELS := [
 	{"m_lullaby": 1.0, "m_pad": 0.75},
 	{"m_lullaby": 0.85, "m_pad": 0.9, "m_pulse": 0.7},
@@ -148,6 +148,12 @@ func set_intensity(level: int) -> void:
 		if not n.begins_with("h_"):
 			target[n] = L.get(n, 0.0)
 
+## 直接给常驻分轨定音量（标题画面只留八音盒）；没写的分轨淡出。set_intensity 会盖掉它
+func set_mix(mix: Dictionary) -> void:
+	for n in players:
+		if not n.begins_with("h_"):
+			target[n] = float(mix.get(n, 0.0))
+
 ## 英雄行动：下一拍切进它的乐器，持续 bars 小节
 func hero_cue(kind: String, bars := 4.0) -> void:
 	var n: String = HERO_LAYER.get(kind, "")
@@ -190,7 +196,7 @@ func sfx(sfx_name: String, vol_db := 0.0, pitch_var := 0.06, pitch := 1.0) -> vo
 	if st == null: return
 	# 分类音量：音效都是 -1 dBFS 峰值，界面声要压低
 	var cat := 0.0
-	if sfx_name.begins_with("ui_") or sfx_name == "intent_tick": cat = -12.0
+	if sfx_name.begins_with("ui_") or sfx_name == "intent_tick": cat = -12.0 + Settings.ui_db()
 	elif sfx_name.begins_with("step_"): cat = -6.0
 	_play(st, vol_db + cat, pitch * (1.0 + randf_range(-pitch_var, pitch_var)))
 

@@ -14,7 +14,7 @@ const ELEM_COL := {"火": Color(1, 0.5, 0.15), "水": Color(0.4, 0.72, 1), "毒"
 	"电": Color(1, 0.9, 0.3), "草": Color(0.45, 0.85, 0.4), "雾": Color(0.75, 0.78, 0.88),
 	"风": Color(0.78, 0.93, 0.9), "霜": Color(0.7, 0.9, 1.0), "蜡": Color(1.0, 0.82, 0.55)}
 ## 怪物的元素（抽取时按队伍元素加权）
-const UNIT_ELEM := {"fire01": "火", "poison01": "毒", "water01": "水", "elec01": "电", "frost01": "霜", "wax01": "蜡", "grass01": "草", "wind01": "风"}
+const UNIT_ELEM := {"fire01": "火", "poison01": "毒", "water01": "水", "elec01": "电", "frost01": "霜", "wax01": "蜡", "grass01": "草", "wind01": "风", "bubble01": "水"}
 ## 掷稀有度：房间序号 1~4（超过 4 按 4），普通 / 稀有 / 传说
 const RARITY_ROLL := [[70, 27, 3], [60, 32, 8], [50, 38, 12], [45, 40, 15]]
 const GENERAL := ["common", "rare", "legendary"]
@@ -135,6 +135,10 @@ static func battle_start(s: GState) -> Array:
 				if u.wet: continue
 				u.wet = true
 				r.status_ev(u, "wet")
+		if d.has("convert"):
+			# 冻住的水管：场上某些地形全部换成另一种
+			for c in s.ground.keys():
+				if s.g(c) in d["convert"].get("from", []): r.set_ground(c, str(d["convert"].get("to", "")), "遗物")
 		if d.has("ground") and d.has("around"):
 			# 种子袋（20 §4.3）：某只我方怪物周围 8 格的空地长出地形
 			for h in s.alive_units("hero"):

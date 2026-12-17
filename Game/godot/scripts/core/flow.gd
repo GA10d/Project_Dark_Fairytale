@@ -386,7 +386,7 @@ func boss_round() -> Array:
 func result() -> String:
 	if s.alive_units("hero").is_empty(): return "lose"
 	var goal: String = L.get("goal", "")
-	if goal == "guard" and s.alive_units("target").is_empty(): return "lose"
+	if goal == "guard" and s.alive_units("target").filter(func(o): return Rules.obj_role(o) == "guard").is_empty(): return "lose"
 	if goal == "sweep" and s.alive_units("enemy").is_empty() and s.pending_spawns.is_empty():
 		for r in L.get("waves", {}):
 			if r > s.turn_no: return ""
