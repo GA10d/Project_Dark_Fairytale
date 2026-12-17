@@ -1,4 +1,4 @@
-"""头像：shot.gd 拍透明底模型 → 这里加哥特窗底光、轮廓光、暗角，存 Game/godot/assets/portraits/<kind>.png。
+"""（旧版，已被 paint.py 取代：paint.py 出手绘厚涂风，和 guardians.png 一个路子）头像：shot.gd 拍透明底模型 → 这里加哥特窗底光、轮廓光、暗角，存 Game/godot/assets/portraits/<kind>.png。
 运行：xvfb-run -a godot --path Game/godot --rendering-driver opengl3 -s Art/source/portraits/shot.gd -- frost01 wax01
       python3 Art/source/portraits/compose.py
 """

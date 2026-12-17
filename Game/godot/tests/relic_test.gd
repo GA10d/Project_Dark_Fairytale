@@ -49,8 +49,8 @@ func has_ev(ev: Array, t: String, key := "", val = null) -> bool:
 # ---------------------------------------------------------------- 数据
 func test_data_complete() -> void:
 	var ids := Relics.all_ids()
-	ok(ids.size() == 175, "遗物池应为 175 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 26 故障 10 件 + 27 地下室 8 件 + 29 阁楼主卧 6 件 + 31 客厅 8 件进池以后），实际 %d" % ids.size())
-	var want := {"common": 52, "rare": 45, "legendary": 14, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4, "glitch": 10}
+	ok(ids.size() == 181, "遗物池应为 181 件（20 的专属 40 件 + 通用新元素 8 件 + 22 屋顶 8 件 + 门外的路 8 件 + 26 故障 10 件 + 27 地下室 8 件 + 29 阁楼主卧 6 件 + 31 客厅 8 件 + 32 长夜奖励 6 件进池以后），实际 %d" % ids.size())
+	var want := {"common": 53, "rare": 47, "legendary": 17, "contract": 6, "resonance": 4, "exclusive": 40, "event": 4, "glitch": 10}
 	var got := {}
 	for id in ids:
 		var d := Relics.def(id)
@@ -1535,3 +1535,63 @@ func test_master_strong_perfume() -> void:
 		s.ground[e.pos] = "毒雾"; s.gtime[e.pos] = 3
 		Rules.new(s).scene_phase()
 		ok(e.poison == pair[1], "浓香水 %s：站在毒雾里叠 %d 层，实际 %d" % [pair[0], pair[1], e.poison])
+
+# ---------------------------------------------------------------- 长夜奖励遗物（32 §4）
+func test_asc_glow_star_snack_quilt() -> void:
+	for t in [[["r_glow_star"], 0, 1], [["r_midnight_snack"], 1, 0], [["r_old_quilt"], 1, 0]]:
+		for id in t[0]: tested[id] = true
+		var s := Levels.build(0, ["fire01", "water01", "elec01"], t[0], 5)
+		for h in s.alive_units("hero"):
+			var d := Data.unit_def(h.kind)
+			ok(h.max_hp == int(d["hp"]) + t[1] and h.shield == t[2], "%s：%s 血量上限 %d、开场护盾 %d" % [t[0], h.kind, h.max_hp, h.shield])
+	var s := rb(["r_glow_star"])
+	var h := s.add_unit("water01", "hero", Vector2i(3, 3))
+	var r := Rules.new(s)
+	var ev := r.start_player_turn()
+	ok(h.move_range() == 5 and has_ev(ev, "relic", "id", "r_glow_star"), "夜光星星：第 1 回合移动 4+1（%d）" % h.move_range())
+	var s2 := rb(["r_midnight_snack"])
+	var h2 := s2.add_unit("water01", "hero", Vector2i(3, 3))
+	var r2 := Rules.new(s2)
+	r2.start_player_turn()
+	var ev2 := r2.start_player_turn()
+	ok(h2.shield == 1 and has_ev(ev2, "relic", "id", "r_midnight_snack"), "夜宵：第 2 回合护盾 1（%d）" % h2.shield)
+	var s3 := rb(["r_old_quilt"])
+	var a := s3.add_unit("water01", "hero", Vector2i(3, 3))
+	var r3 := Rules.new(s3)
+	r3.damage(a, 99, "物理")
+	ok(a.alive and a.hp == 1 and has_ev(r3.ev, "relic", "id", "r_old_quilt"), "旧被窝：第一次倒下留 1 血")
+
+func test_asc_alarm_music_light() -> void:
+	ok(_hit_with(["r_alarm_clock"], 1).hp == 8 and _hit_with(["r_alarm_clock"], 2).hp == 9, "闹钟：第 1 回合伤害 +1，第 2 回合不加")
+	ok(int(Relics.preview_params(["r_alarm_clock"]).get("goal_rounds_delta", 0)) == -1, "闹钟：撑过 / 守护的回合数 −1")
+	ok(_hit_with(["r_first_light"]).hp == 9 and _hit_with(["r_first_light"], 0, true).hp == 7, "第一缕晨光：普通敌人不加、精英 +2")
+	var hearts := []
+	for ids in [[], ["r_music_box"]]:
+		var s := rb(ids)
+		s.add_unit("water01", "hero", Vector2i(3, 3))
+		var r := Rules.new(s)
+		r.start_player_turn()
+		s.heart = 0
+		r.start_player_turn()
+		hearts.append(s.heart)
+	ok(hearts[1] == hearts[0] + 1, "八音盒：每回合心力多 1（%s）" % [hearts])
+
+func test_asc_relic_gate() -> void:
+	var party := ["fire01", "poison01", "water01"]
+	var gated := Relics.all_ids().filter(func(id): return Ascension.relic_need(id) >= 0)
+	ok(gated.size() == 6, "长夜奖励遗物 6 件，实际 %d" % gated.size())
+	var locked := RunState.new(); locked.meta_info = {"asc_top": -1}
+	var some := RunState.new(); some.meta_info = {"asc_top": 4}
+	for id in gated:
+		ok(not Relics.eligible(id, [], party, locked), "%s：没通关过不进池" % id)
+		ok(Relics.eligible(id, [], party, some) == (Ascension.relic_need(id) <= 4), "%s：通关长夜 4 以后按等级进池" % id)
+	var seen := {}
+	for sd in 80:
+		var run := RunState.new(); run.seed_value = sd; run.meta_info = {"asc_top": -1}
+		for id in Relics.offer(run, 3, party, run.reward_slots()): seen[id] = true
+	ok(gated.all(func(id): return not seen.has(id)), "没通关过：80 次提供里一件长夜遗物也没有")
+	seen = {}
+	for sd in 200:
+		var run := RunState.new(); run.seed_value = sd; run.meta_info = {"asc_top": 12}
+		for id in Relics.offer(run, 3, party, run.reward_slots()): seen[id] = true
+	ok(gated.filter(func(id): return seen.has(id)).size() >= 4, "全部通关：200 次提供里至少见到 4 件长夜遗物（%d）" % gated.filter(func(id): return seen.has(id)).size())

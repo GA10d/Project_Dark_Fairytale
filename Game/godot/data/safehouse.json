@@ -29,5 +29,5 @@
   {"unit": "train01", "cell": [4, 5], "face": [4, 4], "fidget": "steam_spin", "target": [4, 6]},
   {"unit": "bubble01", "cell": [3, 3], "face": [2, 4], "fidget": "blow_bubble", "target": [0, 4]}, {"unit": "tooth01", "cell": [1, 1], "face": [2, 2], "fidget": "peek_pillow", "target": [0, 0]}, {"unit": "doll01", "cell": [6, 5], "face": [5, 5], "fidget": "pull_stuffing", "target": [7, 5]}
  ],
- "free_nest_cells": [[4, 3], [5, 4], [3, 4], [6, 3], [3, 2], [5, 2]]
+ "night_stars": {"_doc": "长夜（32 §4）：北墙上的夜光星星贴纸，每通关一级（含普通难度）一颗，最高一级换成月亮。from / to = 贴在哪几格的墙上，y = 高度范围", "from": [0, 0], "to": [2, 0], "y": [1.2, 2.05]}, "free_nest_cells": [[4, 3], [5, 4], [3, 4], [6, 3], [3, 2], [5, 2]]
 }
