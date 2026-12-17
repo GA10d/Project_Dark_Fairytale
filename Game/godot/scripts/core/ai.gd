@@ -98,6 +98,155 @@ static func skill_now(e) -> String:
 	if not ck.is_empty() and e.clock == 1: return str(ck.get("skill", ""))
 	return skill_of(e.kind)
 
+## 场景机制给站位加分的钩子（25 §4）：Callable(s: GState, e, cell: Vector2i) -> int。房间代码（客厅的电视……）往里加
+static var cell_bonus: Array = []
+
+# ---------------------------------------------------------------- 模拟结算打分（25 §3）
+## 把这一轮已经宣告、会在 e 之前执行的攻击（uid 比 e 小的敌人）先在克隆棋盘上结算掉：
+## 「先泼湿再电」「先倒油再点火」这种配合，后面的敌人就看得见。返回克隆，不改 s
+static func project(s: GState, e) -> GState:
+	var p := s.clone()
+	var r := Rules.new(p)
+	r.preview = true
+	var es: Array = p.units.filter(func(o): return o.alive and o.side == "enemy" and o.uid < e.uid and not o.intent.is_empty())
+	es.sort_custom(func(a, b): return a.uid < b.uid)
+	for o in es:
+		if o.alive and not o.intent.is_empty(): r.execute_intent(o)
+	return p
+
+## 敌人眼里的「我方」：我方怪物 + 守护目标 + 替身布偶（敌人会去打的东西）
+static func _foe_side(u) -> bool:
+	return u.side == "hero" or (u.side == "target" and Rules.obj_role(u) in ["guard", "decoy"])
+
+## 两个棋盘之间对敌人来说发生了什么（before 结算前、after 结算后，同一批 uid）：
+## hero_loss 我方掉的血 + 护盾（倒下按剩余血量算）、hero_down 倒下几个、ally_loss / ally_down 敌人自己的、
+## status 我方新挂上的状态（燃烧、中毒、潮湿、冰冷、冻结、定身各算 1）、wet_new 新变潮湿的我方、
+## threat 结算后站在危险格（火、会烧过来的草、灾害落点）上、之前没站在上面的我方；loss = {uid: 掉了多少}
+static func metrics(before: GState, after: GState, d0 = null) -> Dictionary:
+	var m := {"hero_loss": 0, "hero_down": 0, "ally_loss": 0, "ally_down": 0, "status": 0, "wet_new": 0, "threat": 0, "loss": {}}
+	var by_uid := {}
+	for a in after.units: by_uid[a.uid] = a
+	var d1 = null     # 结算后的危险格：有我方挪了位置、或者地面 / 灾害变了才要重算
+	for b in before.units:
+		if not b.alive: continue
+		var a = by_uid.get(b.uid)
+		if a == null: continue
+		var foe := _foe_side(b)
+		if not foe and b.side != "enemy": continue
+		var lost: int = (b.hp + b.shield) - ((a.hp + a.shield) if a.alive else 0)
+		if not a.alive: lost = maxi(lost, b.hp + b.shield)
+		lost = maxi(0, lost)
+		if foe:
+			m["hero_loss"] += lost
+			if lost > 0: m["loss"][b.uid] = lost
+			if not a.alive:
+				m["hero_down"] += 1
+				continue
+			if b.side != "hero": continue
+			if a.burn > b.burn: m["status"] += 1
+			if a.poison > b.poison: m["status"] += 1
+			if a.wet and not b.wet: m["status"] += 1; m["wet_new"] += 1
+			if a.chill > b.chill or a.frozen > b.frozen: m["status"] += 1
+			if a.rooted > b.rooted: m["status"] += 1
+			if d1 == null:
+				if d0 == null: d0 = Rules.new(before).danger_cells()     # 同一张 before 要比很多次时，调用方先算好传进来
+				d1 = d0 if after.ground == before.ground and after.hazards == before.hazards else Rules.new(after).danger_cells()
+			if d1.has(a.pos) and not d0.has(b.pos): m["threat"] += 1
+		else:
+			m["ally_loss"] += lost
+			if not a.alive: m["ally_down"] += 1
+	return m
+
+## 有没有别的活着的敌人会用这种元素打人（潮湿的我方对电系敌人才有用）
+static func _allies_with(s: GState, e, el: String) -> bool:
+	for o in s.units:
+		if o.alive and o.side == "enemy" and o != e and elem(skill_of(o.kind)) == el: return true
+	return false
+
+## 把 metrics 折成分数（enemy_ai.json 的 react_* 权重）。direct = 普通打分已经算过的直接伤害 {uid: 点数}，这部分不重复加
+static func judge(before: GState, after: GState, w: Dictionary, direct := {}, e = null) -> int:
+	var m := metrics(before, after)
+	return _judge_m(m, w, direct, before, e)
+
+static func _judge_m(m: Dictionary, w: Dictionary, direct: Dictionary, before: GState, e) -> int:
+	var extra := 0
+	for uid in m["loss"]: extra += maxi(0, int(m["loss"][uid]) - int(direct.get(uid, 0)))
+	var v := int(w.get("react_dmg", 0)) * extra
+	v += int(w.get("react_status", 0)) * int(m["status"])
+	if e != null and int(m["wet_new"]) > 0 and _allies_with(before, e, "电"): v += int(w.get("react_setup", 0)) * int(m["wet_new"])
+	v += int(w.get("react_threat", 0)) * int(m["threat"])
+	v += int(w.get("react_friendly", 0)) * int(m["ally_loss"])
+	return v
+
+## 这次攻击值不值得模拟：带元素、会推拉、会留地形、打到的格子或旁边有地形 / 灾害，或者场上有要模拟才看得懂的东西（ai_sim）
+## 不值得模拟的（返回 false）：落点和四周都是空地、没有灾害，打到的单位身上什么状态都没有、也不导电，
+## 攻击不推不拉不留地形 —— 这时结果就是「直接伤害 + 给这个单位上一个元素」，用 _plain_status 估
+static func _wants_sim(s: GState, sk: String, cells: Array, always: bool) -> bool:
+	if always: return true
+	var fx: Dictionary = Rules.FX.get(sk, {})
+	if fx.has("push") or fx.has("ground") or fx.has("splash") or fx.has("root") or fx.has("self_damage") or intent_shape(sk) in ["hook", "roll", "gust"]: return true
+	if not s.marks.is_empty() and elem(sk) != "": return true
+	for c in cells:
+		if s.g(c) != "" or not s.hazard_at(c).is_empty(): return true
+		var u = s.unit_at(c)
+		if u != null and (u.wet or u.burn > 0 or u.poison > 0 or u.chill > 0 or u.frozen > 0 or u.rooted > 0 or u.bubbled or Rules.unit_has_prop(u, "conductor")): return true
+		for d in Rules.D4:
+			if s.g(c + d) != "": return true
+			var n = s.unit_at(c + d)
+			if n != null and elem(sk) == "电" and (n.wet or n.poison > 0 or Rules.unit_has_prop(n, "conductor")): return true
+	return false
+
+## 没模拟时的估计：元素打在一个干干净净的单位上，会给它挂几个状态（同一种单位、元素只真结算一次，记下来）
+static var _status_memo := {}
+static func _plain_status(base: GState, t, sk: String) -> Dictionary:
+	var el := elem(sk)
+	if el == "" or t.side != "hero": return {}
+	var k := "%s|%s|%s" % [el, t.kind, t.affix]
+	if not _status_memo.has(k):
+		var mini := GState.new()
+		mini.w = base.w; mini.h = base.h; mini.params = base.params; mini.rs = base.rs
+		var u = t.clone()
+		u.hp = 99; u.max_hp = 99; u.shield = 0
+		mini.units = [u]
+		var r := Rules.new(mini)
+		r.preview = true
+		r.element_unit(u, el)
+		_status_memo[k] = {"status": int(u.burn > 0) + int(u.poison > 0) + int(u.wet) + int(u.chill > 0 or u.frozen > 0) + int(u.rooted > 0), "wet": u.wet}
+	return _status_memo[k]
+
+## 场上有没有标了 ai_sim 的地形或单位（房间机制：一律模拟）
+static func _board_sim(s: GState) -> bool:
+	for c in s.ground:
+		if s.gprop(s.g(c), "ai_sim"): return true
+	for u in s.units:
+		if u.alive and Rules.unit_has_prop(u, "ai_sim"): return true
+	return false
+
+## 模拟结果什么时候和攻击者站哪无关：单格攻击（不推、不往回拉）、攻击者站在空地上、身上不潮湿（不导电）。
+## 这时按 [技能, 落点] 记一次就够了；返回 [] = 不能共用
+static func _sim_key(s: GState, e, c: Vector2i, opt: Dictionary, cells: Array) -> Array:
+	var sk: String = opt["skill"]
+	if intent_shape(sk) != "cell" or e.wet or s.g(c) != "": return []
+	var fx: Dictionary = Rules.FX.get(sk, {})
+	if fx.has("push") or fx.has("self_damage"): return []
+	if skill_data(sk).get("type", "") == "抛射" and not s.in_bounds(cells[0]): return []
+	return [sk, cells[0]]
+
+## 在 base 上把 e 放到 c、宣告 opt，结算一次，返回 {v: 分数, m: metrics}
+static func _simulate(base: GState, e, c: Vector2i, opt: Dictionary, w: Dictionary, direct: Dictionary, d0: Dictionary) -> Dictionary:
+	var sim := base.clone()
+	var se = sim.unit(e.uid)
+	if se == null: return {"v": 0, "m": {}}
+	se.pos = c
+	se.intent = opt.duplicate(true)
+	var r := Rules.new(sim)
+	r.preview = true
+	r.execute_intent(se)
+	var m := metrics(base, sim, d0)
+	var selfd := int(Rules.FX.get(opt["skill"], {}).get("self_damage", 0))
+	if selfd > 0: m["ally_loss"] = maxi(0, int(m["ally_loss"]) - selfd)     # 爆锅自己掉的血是设计好的，不算误伤
+	return {"v": _judge_m(m, w, direct, base, e), "m": m}
+
 static func options(e, r: Rules = null) -> Array:
 	var sk := skill_now(e)
 	var out := []
@@ -148,6 +297,13 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 	var home_intent: Dictionary = e.intent
 	var w := weights(e.kind)
 	var special: bool = not clock_of(e.kind).is_empty() and e.clock == 1
+	# 模拟结算（25 §3）：先把前面敌人已宣告的攻击结算掉，再在这张棋盘上试每个选项
+	var sim_on: bool = int(w.get("react_dmg", 0)) != 0 or int(w.get("react_status", 0)) != 0
+	var base: GState = project(s, e) if sim_on else null
+	var always: bool = sim_on and _board_sim(s)
+	var d0: Dictionary = Rules.new(base).danger_cells() if sim_on else {}
+	var memo := {}     # 结果和站位无关的模拟（单格攻击、站在空地上）按落点记下来，不重复算
+	_status_memo = {}  # 遗物会改规则表，每次打分重新记
 	for c in cells:
 		# 06 §5：危险格、会被友军打到的格、出生点直接排除。原地也一样，只有无处可去时才留在原地
 		var vetoed: bool = (danger.has(c) and int(w["avoid_danger"]) > 0) or claimed.has(c) or s.spawn_points.has(c)
@@ -158,11 +314,15 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 		if c.x == 0 or c.y == 0 or c.x == s.w - 1 or c.y == s.h - 1: pos_score += int(w["edge"])
 		var near := 999
 		for t in targets: near = mini(near, Rules.manhattan(c, t.pos))
+		for hook in cell_bonus: pos_score += int(hook.call(s, e, c))    # 房间机制给站位加分
 		e.pos = c
 		for opt in options(e, r) + ([] if special else [{}]):
 			var score := 0
 			var victim = null
 			var vids := []     # 范围攻击打中的我方单位（登记已计划伤害用）
+			var direct := {}   # 普通打分已经算过的直接伤害 {uid: 点数}（模拟时不重复加）
+			var extra_hits := {}
+			var aim = null     # 只打地形时，模拟里受伤的那个我方（只用来算站位距离）
 			if not opt.is_empty() and intent_shape(opt["skill"]) == "self":
 				score = 0     # 对自己放（19 §3）：时钟到了就放，不看打到谁
 			elif not opt.is_empty() and intent_shape(opt["skill"]) == "gust":
@@ -177,6 +337,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 				var hit_cells := r.intent_cells(e)
 				if hit_cells.is_empty() or not s.in_bounds(hit_cells[0]): continue
 				var burst := intent_shape(opt["skill"]) in ["burst", "ground"]
+				var sim_it: bool = sim_on and _wants_sim(base, opt["skill"], hit_cells, always)
 				var ts := []
 				if burst:
 					for hc in hit_cells:
@@ -184,8 +345,9 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 						if u != null and u != e: ts.append(u)
 				else:
 					var t0 = s.unit_at(hit_cells[0])
-					if t0 == null or t0 == e: continue
-					ts = [t0]
+					if t0 == e: continue
+					if t0 == null and not sim_it: continue
+					if t0 != null: ts = [t0]     # 没人的格子：只打地形（点油、电水洼），全看模拟
 				var skip := false
 				for t in ts:
 					var sc = _score_hit(w, t, opt["skill"], planned, lethal, r)
@@ -195,22 +357,56 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 					score += int(sc)
 					if t.side != "enemy" and victim == null: victim = t
 					if burst and t.side != "enemy": vids.append(t.uid)
+					if t.side != "enemy":
+						direct[t.uid] = mini(dmg_on(t, opt["skill"]), maxi(0, t.hp + t.shield - int(planned.get(t.uid, 0))))
 				if skip: continue
+				if sim_it:
+					var mk := _sim_key(s, e, c, opt, hit_cells)
+					var sr: Dictionary = memo.get(mk, {}) if mk.size() else {}
+					if sr.is_empty():
+						sr = _simulate(base, e, c, opt, w, {}, d0)
+						if mk.size(): memo[mk] = sr
+					sr = {"m": sr["m"], "v": _judge_m(sr["m"], w, direct, base, e) if not sr["m"].is_empty() else 0}
+					var m: Dictionary = sr["m"]
+					if not m.is_empty():
+						# 致死上限照样管模拟出来的击杀：已经有人要被打死了，就不再靠连锁多打死一个
+						var over := false
+						for uid in m["loss"]:
+							var u = s.unit(uid)
+							if u == null: continue
+							var ex := maxi(0, int(m["loss"][uid]) - int(direct.get(uid, 0)))
+							if ex <= 0: continue
+							extra_hits[uid] = ex
+							if int(planned.get(uid, 0)) + int(direct.get(uid, 0)) + ex >= u.hp + u.shield and not lethal.is_empty() and not lethal.has(uid): over = true
+						if over and not special: continue
+						score += int(sr["v"])
+						if victim == null:
+							for uid in extra_hits:
+								aim = s.unit(uid); break
+				elif sim_on:
+					for t in ts:
+						if t.side != "hero" or not direct.has(t.uid) or direct[t.uid] >= t.hp + t.shield: continue
+						var ps := _plain_status(base, t, opt["skill"])
+						if ps.is_empty(): continue
+						score += int(w.get("react_status", 0)) * int(ps["status"])
+						if ps["wet"] and _allies_with(s, e, "电"): score += int(w.get("react_setup", 0))
 				if score <= 0 and not special: continue     # 大招没打到人也照样宣告（时钟到了）
 			else:
 				score = 0
-			var dist_to_victim := Rules.manhattan(c, victim.pos) if victim else 0
+			var focus = victim if victim else aim
+			var dist_to_victim := Rules.manhattan(c, focus.pos) if focus else 0
 			var stand: Dictionary = w.get("stand_on", {})
 			if stand.size() and s.g(c) in stand.get("ground", []): score += int(stand.get("w", 0))   # 蘑菇王：更想站在草上（19 §2）
 			var key := [0 if vetoed else 1, score, pos_score if score > 0 else pos_score + int(w["approach"]) * near, int(w["dist"]) * dist_to_victim]
 			if best_key.is_empty() or _better(key, best_key):
 				best_key = key
-				best = {"cell": c, "intent": opt, "victim": victim.uid if victim else -1, "path": reach.get(c, [])}
+				best = {"cell": c, "intent": opt, "victim": victim.uid if victim else -1, "path": reach.get(c, []), "key": key}
 				if vids.size() > 1: best["victims"] = vids
+				if not extra_hits.is_empty(): best["extra_hits"] = extra_hits
 	e.pos = home
 	e.intent = home_intent
 	if best.is_empty():
-		best = {"cell": home, "intent": {}, "victim": -1, "path": []}
+		best = {"cell": home, "intent": {}, "victim": -1, "path": [], "key": []}
 	# 记账交给 commit()：宣告真正落定之后再登记一次
 	return best
 
@@ -258,4 +454,11 @@ static func commit(s: GState, planned: Dictionary, lethal: Dictionary, res: Dict
 		var dmg: int = dmg_on(t, res["intent"]["skill"])
 		planned[v] = int(planned.get(v, 0)) + dmg
 		planned["n%d" % v] = int(planned.get("n%d" % v, 0)) + 1
+		if planned[v] >= t.hp + t.shield: lethal[v] = true
+	# 模拟出来的额外伤害（连锁、点燃、推进坑……，25 §3）也登记，后面的敌人别重复补刀
+	var ex: Dictionary = res.get("extra_hits", {})
+	for v in ex:
+		var t = s.unit(v)
+		if t == null: continue
+		planned[v] = int(planned.get(v, 0)) + int(ex[v])
 		if planned[v] >= t.hp + t.shield: lethal[v] = true
