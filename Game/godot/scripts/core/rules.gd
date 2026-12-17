@@ -20,6 +20,13 @@ static var BASE_RS: Dictionary = make_rs(DB)
 static var OBJ: Dictionary = _load_json("res://data/objects.json")
 
 ## 目标物的作用：guard（守护）/ destroy（摧毁）/ ""（不是目标物）
+## 技能效果积木（P2，data/skill_fx.json）：按技能名查。没写的技能 = 默认选点 + [{op: attack}]
+static var FX: Dictionary = _load_json("res://data/skill_fx.json").get("skills", {})
+const DEFAULT_EFFECTS := [{"op": "attack"}]
+
+static func fx_of(sk: Dictionary) -> Dictionary:
+	return FX.get(sk.get("name", ""), {})
+
 static func obj_role(u) -> String:
 	if u == null or u.side != "target": return ""
 	return str(OBJ.get(u.kind, {}).get("role", "guard"))
@@ -601,7 +608,7 @@ func links(c: Vector2i) -> Array:
 
 func _poison01_pos():
 	for u in s.units:
-		if u.alive and u.kind == "poison01": return u.pos
+		if u.alive and unit_has_prop(u, "marks_anchor"): return u.pos     # 众口的标记和谁相连（噤声婆）
 	return null
 
 func conductor_net(c: Vector2i) -> Array:
@@ -805,9 +812,9 @@ func skill_usable(u, sk: Dictionary) -> bool:
 	if sk.is_empty() or sk.get("kind") == "被动": return false
 	if u.frozen > 0: return false                  # 冻结：不能行动
 	sk = mod_skill(sk)
-	if u.kind == "fire01":
-		if sk["name"] == "扑火" and u.rage <= 0: return false
-		if sk["name"] == "火蛾" and u.rage > 0: return false
+	match fx_of(sk).get("usable", ""):
+		"rage": if u.rage <= 0: return false          # 扑火：只有狂怒形态能用
+		"no_rage": if u.rage > 0: return false        # 火蛾：狂怒形态换成扑火
 	if sk.get("cost") == "心力" and int(sk.get("costAmount", 0)) > s.heart: return false
 	if sk.get("type") in ["射击", "抛射"] and blind(u): return false
 	return targets(u, sk).size() > 0
@@ -818,56 +825,8 @@ func targets(u, sk: Dictionary) -> Array:
 	var out := []
 	var t: Dictionary = sk.get("target", {})
 	var mode: String = t.get("mode", "格子")
-	var nm: String = sk["name"]
-	if nm == "吸火":
-		var seen := {}
-		for e in s.alive_units("enemy"):
-			if e.burn <= 0: continue
-			for d in D4:
-				var c: Vector2i = e.pos + d
-				if s.is_free(c) and not seen.has([c, e.uid]):
-					seen[[c, e.uid]] = true
-					out.append({"cell": c, "dir": d * -1, "victim": e.uid})
-		return out
-	if nm == "恐惧":
-		for e in s.alive_units("enemy"):
-			if not e.intent.is_empty(): out.append({"cell": e.pos, "dir": Vector2i.ZERO})
-		return out
-	if nm == "众口":
-		for y in s.h:
-			for x in s.w:
-				var c := Vector2i(x, y)
-				if not s.blocked(c): out.append({"cell": c, "dir": Vector2i.ZERO})
-		return out
-	if nm == "众口同声":
-		if s.alive_units("enemy").any(func(e): return e.poison > 0):
-			out.append({"cell": u.pos, "dir": Vector2i.ZERO})
-		return out
-	if nm == "趋光":
-		# 中心必须是火焰格，或者站着燃烧的单位
-		for p in t.get("cells", []):
-			var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
-			if not s.in_bounds(c) or s.blocked(c): continue
-			var o = s.unit_at(c)
-			if gscene(s.g(c), "spread_fire") or (o and o.burn > 0): out.append({"cell": c, "dir": Vector2i.ZERO})
-		return out
-	if nm == "传话":
-		# 两段选点：src = 来源（菱形 4 以内中毒的单位，可以是自己），cell = 去向（离来源菱形 3 以内的另一个单位）
-		for a in s.units:
-			if not a.alive or a.side == "target" or a.poison <= 0 or manhattan(a.pos, u.pos) > 4: continue
-			for b in s.units:
-				if b == a or not b.alive or b.side == "target" or manhattan(a.pos, b.pos) > 3: continue
-				out.append({"cell": b.pos, "dir": Vector2i.ZERO, "src": a.pos})
-		return out
-	if nm == "牵云":
-		# 两段选点：src = 一格乌云，cell = 它要挪到的格子（方向 × 1 或 2 格）
-		for c in s.ground.keys():
-			if not gprop(s.g(c), "cloud"): continue
-			for d in D4:
-				for k in [1, 2]:
-					var to: Vector2i = c + d * k
-					if s.in_bounds(to): out.append({"cell": to, "dir": d, "src": c, "dist": k})
-		return out
+	var fx := fx_of(sk)
+	if fx.has("target"): return _targeter(u, sk, str(fx["target"]))
 	match mode:
 		"自身", "全场":
 			out.append({"cell": u.pos, "dir": u.facing})
@@ -885,7 +844,7 @@ func targets(u, sk: Dictionary) -> Array:
 				var tp: String = sk.get("type", "")
 				var tu = s.unit_at(cell)
 				if tp in ["射击", "抛射"] and tu and tu.side != u.side and hidden(tu): continue
-				if nm == "拍打" and not s.is_free(cell): continue
+				if fx.get("target_free", false) and not s.is_free(cell): continue   # 拍打：跳过去，只能点能落脚的格子
 				if tp == "射击" and s.blocked(cell): continue
 				if tp == "射击" and impact(u, sk, cell) == u.pos: continue   # 贴脸就是障碍：打不出去
 				out.append({"cell": cell, "dir": dominant(cell - u.pos)})
@@ -944,55 +903,8 @@ func cast(u, sk: Dictionary, cell: Vector2i, dir: Vector2i, extra := {}) -> Arra
 		if int(sk.get("costAmount", 0)) > 0: ev.append({"t": "heart", "value": s.heart, "gain": -int(sk["costAmount"])})
 	if cell != u.pos: u.facing = dominant(cell - u.pos) if dir == Vector2i.ZERO else dir
 	ev.append({"t": "cast", "uid": u.uid, "skill": nm, "cell": cell, "dir": dir, "kind": u.kind})
-	match nm:
-		"吸火": _absorb(u, cell, int(extra.get("victim", -1)))
-		"恐惧":
-			var e = s.unit_at(cell)
-			if e and not e.intent.is_empty():
-				e.intent["dir"] = e.intent["dir"] * -1
-				e.intent["offset"] = e.intent["offset"] * -1
-				ev.append({"t": "fear", "uid": e.uid})
-		"爆燃":
-			for a in area(u, sk, cell, dir):
-				var t = s.unit_at(a["cell"])
-				if t and t.burn > 0:
-					t.burn *= 2; status_ev(t, "burn")
-			ev.append({"t": "flare", "cells": area(u, sk, cell, dir).map(func(a): return a["cell"])})
-		"众口":
-			var cells: Array = extra.get("cells", [cell])
-			var uniq := []
-			for c in cells:
-				if c != null and not uniq.has(c): uniq.append(c)
-			s.marks = uniq.slice(0, prm("marks_max"))
-			ev.append({"t": "marks", "cells": s.marks})
-		"众口同声":
-			for e in s.alive_units("enemy"):
-				if e.poison > 0: add_poison(e, 2)
-		"冲浪": _surf(u, sk, dir)
-		"垂灯": _drop_lamp(u, cell)
-		"趋光": _phototaxis(u, sk, cell)
-		"吐息": _breath(u, cell)
-		"传话": _pass_poison(u, extra.get("src", cell), cell)
-		"咽下": _swallow(u)
-		"触须": _tentacle(u, sk, cell)
-		"雨幕": _curtain(u, sk, cell, dir)
-		"啸叫": _screech(u)
-		"牵云": _drag_cloud(u, extra.get("src", cell), dir, int(extra.get("dist", 1)))
-		"拍打":
-			var from: Vector2i = u.pos
-			leave(u, from)
-			u.pos = cell
-			ev.append({"t": "jump", "uid": u.uid, "from": from, "to": cell})
-			enter(u, cell)
-			_area_attack(u, sk, area(u, sk, cell, dir), cell)
-		_:
-			var at := impact(u, sk, cell)
-			if sk.get("type") == "射击": ev.append({"t": "projectile", "from": u.pos, "to": at, "uid": u.uid})
-			elif sk.get("type") == "抛射": ev.append({"t": "lob", "from": u.pos, "to": at, "uid": u.uid})
-			var cells := area(u, sk, at, dir if sk.get("target", {}).get("mode") in ["方向", "斜向"] else dominant(at - u.pos))
-			# 方向类技能：推动"从远到近"以施法者为准，和点了哪一格无关
-			var mode: String = sk.get("target", {}).get("mode", "格子")
-			_area_attack(u, sk, cells, at, u.pos if mode in ["方向", "斜向", "自身"] else at)
+	for op in fx_of(sk).get("effects", DEFAULT_EFFECTS):
+		run_op(u, sk, op, cell, dir, extra)
 	u.acted = true
 	# 发条：这次攻击引发了导电，本回合还能再走一次（最多 2 格），之后不能再行动
 	if conducted and u.alive and not u.clock_used and unit_has_passive(u, "clockwork"):
@@ -1003,7 +915,7 @@ func cast(u, sk: Dictionary, cell: Vector2i, dir: Vector2i, extra := {}) -> Arra
 	ev.append({"t": "end"})
 	return ev
 
-func _area_attack(u, sk: Dictionary, cells: Array, center: Vector2i, push_from := Vector2i(-99, -99)) -> void:
+func _area_attack(u, sk: Dictionary, cells: Array, center: Vector2i, push_from := Vector2i(-99, -99), pull_first := false) -> void:
 	if push_from == Vector2i(-99, -99): push_from = center
 	# 先记下每格原来站的单位（推动针对它们）
 	var victims := {}
@@ -1011,8 +923,7 @@ func _area_attack(u, sk: Dictionary, cells: Array, center: Vector2i, push_from :
 		var t = s.unit_at(a["cell"])
 		if t: victims[a["cell"]] = t
 	ev.append({"t": "area", "cells": cells.map(func(a): return a["cell"]), "el": cells[0]["el"] if cells.size() else "", "center": center, "skill": sk["name"], "uid": u.uid})
-	# 漩涡：先拉，再对被拉的单位结算伤害（单位跟着伤害走，不是格子）
-	var pull_first: bool = sk["name"] == "漩涡"
+	# pull_first（漩涡）：先拉，再对被拉的单位结算伤害（单位跟着伤害走，不是格子）
 	if pull_first:
 		_do_pushes(cells, victims, push_from)
 	for a in cells:
@@ -1165,42 +1076,179 @@ func _surf(u, sk: Dictionary, dir: Vector2i) -> void:
 		if u.alive: enter(u, land)
 	u.pos = land
 
+# ---------------------------------------------------------------- 积木：选点规则（skill_fx 的 target）
+func _targeter(u, sk: Dictionary, kind: String) -> Array:
+	var out := []
+	var t: Dictionary = sk.get("target", {})
+	match kind:
+		"beside_burning_enemy":
+			# 吸火：燃烧的敌人旁边能落脚的格子（victim = 选中的敌人）
+			var seen := {}
+			for e in s.alive_units("enemy"):
+				if e.burn <= 0: continue
+				for d in D4:
+					var c: Vector2i = e.pos + d
+					if s.is_free(c) and not seen.has([c, e.uid]):
+						seen[[c, e.uid]] = true
+						out.append({"cell": c, "dir": d * -1, "victim": e.uid})
+		"enemy_with_intent":
+			for e in s.alive_units("enemy"):
+				if not e.intent.is_empty(): out.append({"cell": e.pos, "dir": Vector2i.ZERO})
+		"any_open_cell":
+			for y in s.h:
+				for x in s.w:
+					var c := Vector2i(x, y)
+					if not s.blocked(c): out.append({"cell": c, "dir": Vector2i.ZERO})
+		"self_if_enemy_poisoned":
+			if s.alive_units("enemy").any(func(e): return e.poison > 0):
+				out.append({"cell": u.pos, "dir": Vector2i.ZERO})
+		"fire_or_burning":
+			# 趋光：中心必须是火焰格，或者站着燃烧的单位
+			for p in t.get("cells", []):
+				var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
+				if not s.in_bounds(c) or s.blocked(c): continue
+				var o = s.unit_at(c)
+				if gscene(s.g(c), "spread_fire") or (o and o.burn > 0): out.append({"cell": c, "dir": Vector2i.ZERO})
+		"poisoned_to_unit":
+			# 传话：两段选点。src = 菱形 4 以内中毒的单位（可以是自己），cell = 离来源菱形 3 以内的另一个单位
+			for a in s.units:
+				if not a.alive or a.side == "target" or a.poison <= 0 or manhattan(a.pos, u.pos) > 4: continue
+				for b in s.units:
+					if b == a or not b.alive or b.side == "target" or manhattan(a.pos, b.pos) > 3: continue
+					out.append({"cell": b.pos, "dir": Vector2i.ZERO, "src": a.pos})
+		"cloud_drag":
+			# 牵云：两段选点。src = 一格乌云，cell = 它要挪到的格子（方向 × 1 或 2 格）
+			for c in s.ground.keys():
+				if not gprop(s.g(c), "cloud"): continue
+				for d in D4:
+					for k in [1, 2]:
+						var to: Vector2i = c + d * k
+						if s.in_bounds(to): out.append({"cell": to, "dir": d, "src": c, "dist": k})
+		var bad: push_error("未知的选点规则：" + str(bad))
+	return out
+
+# ---------------------------------------------------------------- 积木：效果（skill_fx 的 effects，按顺序执行）
+func run_op(u, sk: Dictionary, op: Dictionary, cell: Vector2i, dir: Vector2i, extra: Dictionary) -> void:
+	match str(op.get("op", "attack")):
+		"attack":
+			# 默认的范围攻击：射击 / 抛射先发弹道，再对范围格逐格结算伤害、元素、地面、推动
+			if op.get("at", "impact") == "target":
+				var c2: Vector2i = cell
+				_area_attack(u, sk, area(u, sk, c2, dir), c2, c2 if op.get("push_from", "") == "target" else Vector2i(-99, -99), bool(op.get("pull_first", false)))
+				return
+			var at := impact(u, sk, cell)
+			if sk.get("type") == "射击": ev.append({"t": "projectile", "from": u.pos, "to": at, "uid": u.uid})
+			elif sk.get("type") == "抛射": ev.append({"t": "lob", "from": u.pos, "to": at, "uid": u.uid})
+			var cells := area(u, sk, at, dir if sk.get("target", {}).get("mode") in ["方向", "斜向"] else dominant(at - u.pos))
+			# 方向类技能：推动"从远到近"以施法者为准，和点了哪一格无关
+			var mode: String = sk.get("target", {}).get("mode", "格子")
+			_area_attack(u, sk, cells, at, u.pos if mode in ["方向", "斜向", "自身"] else at, bool(op.get("pull_first", false)))
+		"jump":
+			# 跳到目标格（拍打）
+			var from: Vector2i = u.pos
+			leave(u, from)
+			u.pos = cell
+			ev.append({"t": "jump", "uid": u.uid, "from": from, "to": cell})
+			enter(u, cell)
+		"absorb": _absorb(u, cell, int(extra.get("victim", -1)))
+		"reverse_intent":
+			# 恐惧：目标宣告的攻击掉头
+			var e = s.unit_at(cell)
+			if e and not e.intent.is_empty():
+				e.intent["dir"] = e.intent["dir"] * -1
+				e.intent["offset"] = e.intent["offset"] * -1
+				ev.append({"t": "fear", "uid": e.uid})
+		"multiply_status":
+			# 爆燃：范围里的单位某个状态 ×n
+			var st: String = op.get("status", "burn")
+			for a in area(u, sk, cell, dir):
+				var t = s.unit_at(a["cell"])
+				if t and int(t.get(st)) > 0:
+					t.set(st, int(t.get(st)) * int(op.get("n", 2))); status_ev(t, st)
+			if op.has("event"): ev.append({"t": op["event"], "cells": area(u, sk, cell, dir).map(func(a): return a["cell"])})
+		"set_marks":
+			# 众口：一次标记几格（extra.cells）
+			var cells: Array = extra.get("cells", [cell])
+			var uniq := []
+			for c in cells:
+				if c != null and not uniq.has(c): uniq.append(c)
+			s.marks = uniq.slice(0, prm("marks_max"))
+			ev.append({"t": "marks", "cells": s.marks})
+		"status_all":
+			# 众口同声：某阵营里满足条件的单位全部加状态
+			for e in s.alive_units(str(op.get("side", "enemy"))):
+				if op.get("when", "") != "" and not _fx_match(e, {"when": op["when"]}): continue
+				if op.has("poison"): add_poison(e, int(op["poison"]))
+		"surf": _surf(u, sk, dir)
+		"ignite_or_place": _drop_lamp(u, cell, str(op.get("el", "火")), str(op.get("ground", "火焰")), sk["name"])
+		"push_units": _push_units(u, sk, op, cell)
+		"place_ground": _place_ground(u, sk, op, cell, dir)
+		"transfer_poison": _pass_poison(u, extra.get("src", cell), cell)
+		"swallow": _swallow(u)
+		"hook": _tentacle(u, sk, cell, str(op.get("el", "水")))
+		"drag_cloud": _drag_cloud(u, extra.get("src", cell), dir, int(extra.get("dist", 1)))
+		var bad: push_error("未知的效果积木：" + str(bad))
+
 # ---------------------------------------------------------------- 12 第 3.7 节的新技能
-## 垂灯：选中格生成火焰（不是火攻）。按地面反应结算：毒雾 / 毒池爆炸、水洼变雾、草和荆棘点燃；没有反应的地面直接换成火焰
-func _drop_lamp(u, c: Vector2i) -> void:
+## ignite_or_place（垂灯）：选中格先按元素 el 结算地面反应（毒雾 / 毒池爆炸、水洼变雾、草点燃）；没有反应的地面直接换成 ground。
+## 格上有单位而且最后是 ground，按走进结算（叠燃烧）
+func _drop_lamp(u, c: Vector2i, el := "火", gname := "火焰", why := "垂灯") -> void:
 	ev.append({"t": "lob", "from": u.pos, "to": c, "uid": u.uid})
-	ev.append({"t": "area", "cells": [c], "el": "火", "center": c, "skill": "垂灯", "uid": u.uid})
+	ev.append({"t": "area", "cells": [c], "el": el, "center": c, "skill": why, "uid": u.uid})
 	var before := s.g(c)
 	var n0 := ev.size()
-	element_ground(c, "火")
+	element_ground(c, el)
 	var changed := ev.slice(n0).any(func(e): return e["t"] in ["ground", "explode"])
-	if not changed: set_ground(c, "火焰", "垂灯")
-	elif before != "火焰" and s.g(c) != "火焰": return
+	if not changed: set_ground(c, gname, why)
+	elif before != gname and s.g(c) != gname: return
 	var t = s.unit_at(c)
-	if t and s.g(c) == "火焰": enter(t, c)
+	if t and s.g(c) == gname: enter(t, c)
 
-## 趋光：中心周围离 2 格的上下左右 4 格，单位各被拉近 1 格（北东南西依次结算）
-func _phototaxis(u, sk: Dictionary, c: Vector2i) -> void:
-	var cells := area(u, sk, c, Vector2i(0, -1))
-	ev.append({"t": "area", "cells": cells.map(func(a): return a["cell"]), "el": "火", "center": c, "skill": "趋光", "uid": u.uid})
+## push_units：推一批单位 1 格。cells = area（技能范围，方向读范围格的 move；趋光）/ adjacent（上下左右，方向向外；啸叫）。
+## skill_push = 算不算施法者技能本身的推拉（涟漪只认这个）
+func _push_units(u, sk: Dictionary, op: Dictionary, c: Vector2i) -> void:
 	var who := []
-	for a in cells:
-		var t = s.unit_at(a["cell"])
-		if t and t.side != "target": who.append([t, a["mv"]])
-	skill_push = true
+	var shown := []
+	var center := c
+	if op.get("cells", "area") == "adjacent":
+		center = u.pos
+		for d in D4:
+			var t = s.unit_at(u.pos + d)
+			if t and t.side != "target": who.append([t, d])
+		shown = D4.map(func(d): return u.pos + d).filter(func(x): return s.in_bounds(x))
+	else:
+		var cells := area(u, sk, c, Vector2i(0, -1))
+		shown = cells.map(func(a): return a["cell"])
+		for a in cells:
+			var t = s.unit_at(a["cell"])
+			if t and t.side != "target": who.append([t, a["mv"]])
+	ev.append({"t": "area", "cells": shown, "el": op.get("el", ""), "center": center, "skill": sk["name"], "uid": u.uid})
+	var sp: bool = op.get("skill_push", false)
+	if sp: skill_push = true
 	for w in who:
-		if w[0].alive: push(w[0], w[1], 1)
-	skill_push = false
+		if w[0].alive: push(w[0], w[1], int(op.get("dist", 1)))
+	if sp: skill_push = false
 
-## 吐息：脚下或相邻一格生成毒雾；落在火焰上立刻爆炸
-func _breath(u, c: Vector2i) -> void:
-	ev.append({"t": "area", "cells": [c], "el": "毒", "center": c, "skill": "吐息", "uid": u.uid})
-	if gscene(s.g(c), "spread_fire"):
-		explode(c)
-		return
-	set_ground(c, "毒雾", "吐息")
-	var t = s.unit_at(c)
-	if t: enter(t, c)
+## place_ground：生成地形（不是元素攻击）。cells = target（选中的一格；吐息）/ area（技能范围；雨幕）。
+## only_on = 只在这些地面上生成；explode_on = 落在带这个场景效果的格子上（火焰）时直接爆炸
+func _place_ground(u, sk: Dictionary, op: Dictionary, c: Vector2i, dir: Vector2i) -> void:
+	var gname: String = op["ground"]
+	var cells: Array
+	var center := c
+	if op.get("cells", "target") == "area":
+		cells = area(u, sk, c, dir).map(func(a): return a["cell"])
+		center = u.pos
+	else:
+		cells = [c]
+	ev.append({"t": "area", "cells": cells, "el": op.get("el", ""), "center": center, "skill": sk["name"], "uid": u.uid})
+	for x in cells:
+		if op.has("explode_on") and gscene(s.g(x), str(op["explode_on"])):
+			explode(x)
+			continue
+		if op.has("only_on") and (s.blocked(x) or not (s.g(x) in op["only_on"])): continue
+		set_ground(x, gname, sk["name"])
+		var t = s.unit_at(x)
+		if t: enter(t, x)
 
 ## 传话：来源的中毒全部挪给去向；加到 5 层立刻毒爆一次（回到 1 层），多出来的作废
 func _pass_poison(u, from: Vector2i, to: Vector2i) -> void:
@@ -1237,42 +1285,21 @@ func _swallow(u) -> void:
 		if u.alive: add_poison(u, 1)
 
 ## 触须：打中路上第一个单位，先吃一次水攻，再沿直线拉向施法者（P4-B 之前最多拉 pull_max 格）
-func _tentacle(u, sk: Dictionary, cell: Vector2i) -> void:
+func _tentacle(u, sk: Dictionary, cell: Vector2i, el := "水") -> void:
 	var at := impact(u, sk, cell)
 	ev.append({"t": "projectile", "from": u.pos, "to": at, "uid": u.uid})
-	ev.append({"t": "area", "cells": [at], "el": "水", "center": at, "skill": "触须", "uid": u.uid})
+	ev.append({"t": "area", "cells": [at], "el": el, "center": at, "skill": sk["name"], "uid": u.uid})
 	var t = s.unit_at(at)
 	if t:
-		ev.append({"t": "hit", "uid": t.uid, "cell": at, "el": "水", "by": u.uid})
-		element_unit(t, "水")
-	element_ground(at, "水")
+		ev.append({"t": "hit", "uid": t.uid, "cell": at, "el": el, "by": u.uid})
+		element_unit(t, el)
+	element_ground(at, el)
 	if t and t.alive and t.side != "target":
 		var n := mini(manhattan(t.pos, u.pos) - 1, prm("pull_max"))
 		if n > 0:
 			skill_push = true
 			push(t, dominant(u.pos - t.pos), n)
 			skill_push = false
-
-## 雨幕：一个方向直线 3 格，只在空地上生成雾
-func _curtain(u, sk: Dictionary, cell: Vector2i, dir: Vector2i) -> void:
-	var cells := area(u, sk, cell, dir)
-	ev.append({"t": "area", "cells": cells.map(func(a): return a["cell"]), "el": "水", "center": u.pos, "skill": "雨幕", "uid": u.uid})
-	for a in cells:
-		var c: Vector2i = a["cell"]
-		if s.blocked(c) or s.g(c) != "": continue
-		set_ground(c, "雾", "雨幕")
-		var t = s.unit_at(c)
-		if t: enter(t, c)
-
-## 啸叫：上下左右相邻的单位各推开 1 格，按北东南西依次结算
-func _screech(u) -> void:
-	var who := []
-	for d in D4:
-		var t = s.unit_at(u.pos + d)
-		if t and t.side != "target": who.append([t, d])
-	ev.append({"t": "area", "cells": D4.map(func(d): return u.pos + d).filter(func(c): return s.in_bounds(c)), "el": "", "center": u.pos, "skill": "啸叫", "uid": u.uid})
-	for w in who:
-		if w[0].alive: push(w[0], w[1], 1)
 
 ## 牵云：整片相连的乌云沿一个方向逐格平移 1~2 格。挪过去的格子原来的地面被盖掉；出界或撞上障碍的那部分消失。
 ## 乌云保留剩余持续时间；移到单位头上不立刻放电（等场景回合）。
@@ -1447,7 +1474,7 @@ func scene_phase() -> Array:
 	# 避雷针：发条兔站在乌云里时，乌云放电不伤我方
 	if s.rs["filters"].has("cloud_zap_if_elec01"):
 		for u in s.alive_units("hero"):
-			if u.kind == "elec01" and gscene(s.g(u.pos), "zap"): spare_side = "hero"
+			if unit_has_prop(u, "lightning_rod") and gscene(s.g(u.pos), "zap"): spare_side = "hero"
 	for c in s.ground.keys().filter(func(c): return gscene(s.g(c), "zap")):
 		ev.append({"t": "lightning", "cell": c})
 		elec_at(c, prm("cloud_zap_dmg"))
@@ -1509,7 +1536,7 @@ func start_player_turn() -> Array:
 		u.clock_used = false; u.move_cap = -1
 	# 火翼：狂怒形态下，每个我方回合开始时再烧一次
 	for u in s.alive_units("hero"):
-		if u.kind == "fire01" and u.rage > 0:
+		if u.rage > 0:     # 狂怒只有吸火给（天蛾人）
 			actor = u; reacted = {}; scaled = {}
 			fire_wings(u)
 			actor = null

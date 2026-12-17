@@ -368,7 +368,7 @@ func _refresh_hud() -> void:
 			var cost := int(sk.get("costAmount", 0)) if sk.get("cost") == "心力" else 0
 			var dmg := "+".join(Data.hits_of(sk).map(func(x): return str(x)))
 			var tipt := "[b]%s[/b]   [color=#ff8899]%s[/color]\n[color=#aaaab8]%s[/color]" % [sk["name"], "◆".repeat(cost), sk.get("effect", "")]
-			list.append({"name": sk["name"], "icon": HUD.SKILL_ICON.get(sk["name"], "area"), "col": col, "cost": cost,
+			list.append({"name": sk["name"], "icon": UIKit.skill_icon(sk) if UIKit.skill_icon(sk) != "self" else "area", "col": col, "cost": cost,
 				"usable": phase == "player" and not u.acted and r.skill_usable(u, sk), "active": sel_skill.get("id") == sk.get("id"),
 				"basic": sk.get("kind") == "普攻", "tip": tipt})
 	hud.set_skills(list)
@@ -396,7 +396,7 @@ func _on_skill(i: int) -> void:
 	_mark_targets()
 	# 自身 / 全场技能：直接预览
 	var mode: String = sk.get("target", {}).get("mode", "格子")
-	if targets.size() == 1 and (mode in ["自身", "全场"]) and sk["name"] != "恐惧":
+	if targets.size() == 1 and (mode in ["自身", "全场"]) and not Rules.fx_of(sk).get("confirm", false):
 		_preview(targets[0])
 	_refresh_hud()
 
@@ -419,7 +419,7 @@ func _mark_targets() -> void:
 ## 技能额外参数：目标条目里除了 cell / dir 的字段都带上（吸火 victim；传话、牵云 src / dist）
 func _extra_of(t: Dictionary) -> Dictionary:
 	var extra := {}
-	if sel_skill.get("name", "") == "众口": extra["cells"] = pend_marks + [t["cell"]]
+	if Rules.fx_of(sel_skill).has("multi"): extra["cells"] = pend_marks + [t["cell"]]
 	for k in t:
 		if k != "cell" and k != "dir": extra[k] = t[k]
 	return extra
@@ -642,7 +642,8 @@ func _click(c: Vector2i) -> void:
 			if u0 and u0.side == "hero": _select(u0.uid)
 			else: Audio.sfx("ui_deny", -6.0)
 			return
-		if sel_skill["name"] == "众口" and pend_marks.size() < int(s.params["marks_max"]) - 1 and not pend_marks.has(c):
+		var multi: String = str(Rules.fx_of(sel_skill).get("multi", ""))
+		if multi != "" and pend_marks.size() < int(s.params[multi]) - 1 and not pend_marks.has(c):
 			pend_marks.append(c)
 			board.mark("target", [c], Color(0.6, 1.0, 0.3), 0, 1.5, 1.0)
 			Audio.sfx("ui_click")
@@ -1194,7 +1195,7 @@ func _test_step(step: String, dir: String) -> void:
 					if plan["t"].has("src"): pend_src = plan["t"]["src"]
 					var t: Variant = _target_for(plan["t"]["cell"])
 					if t == null: continue
-					if plan["sk"]["name"] == "众口":
+					if Rules.fx_of(plan["sk"]).has("multi"):
 						pend_marks = [t["cell"]]
 						var c2: Vector2i = t["cell"] + Vector2i(1, 0)
 						if _target_for(c2) != null: t = _target_for(c2)

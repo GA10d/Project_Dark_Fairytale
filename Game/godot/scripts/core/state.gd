@@ -43,7 +43,7 @@ class GUnit:
 		var r := move
 		if Rules.unit_has_passive(self, "silence"):
 			r = move + poison         # 噤声：每层中毒 +1 移动
-		elif kind == "fire01" and rage > 0:
+		elif rage > 0:
 			r = move + 1              # 狂怒形态：移动 3 → 4
 		if move_cap >= 0: r = mini(r, move_cap)
 		return r

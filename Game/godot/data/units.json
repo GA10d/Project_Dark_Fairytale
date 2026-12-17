@@ -1,10 +1,10 @@
 {
  "schema": 2,
- "_doc": "游戏侧的单位规则属性（技能、血量、移动仍读技能配置）。顶层字段是单位天生就有的；skills 下按被动技能 id 分组，只有带上这个被动时才生效（D67：被动可以卸下）。单位的 loadout 为空 = 全部被动都生效（敌人、测试、旧存档）。immune：不受这些伤害类型；reaction_immune：这些元素对它不触发单位反应（不叠状态）；props：conductor = 本身导电；passives：被动名，代码里有对应处理。opt_in: true = 只有配装里明确带上时才生效（loadout 为空时不生效），给 12 第 3.7 节那些改规则的新被动用，免得敌人、压力测试和旧存档被它们改掉。",
+ "_doc": "游戏侧的单位规则属性（技能、血量、移动仍读技能配置）。顶层字段是单位天生就有的；skills 下按被动技能 id 分组，只有带上这个被动时才生效（D67：被动可以卸下）。单位的 loadout 为空 = 全部被动都生效（敌人、测试、旧存档）。immune：不受这些伤害类型；reaction_immune：这些元素对它不触发单位反应（不叠状态）；props：conductor = 本身导电，marks_anchor = 众口标记和它相连，lightning_rod = 遗物避雷针认它，flying = 不会掉坑；passives：被动名，代码里有对应处理。opt_in: true = 只有配装里明确带上时才生效（loadout 为空时不生效），给 12 第 3.7 节那些改规则的新被动用，免得敌人、压力测试和旧存档被它们改掉。",
  "units": {
   "fire01": {"skills": {"s_100": {"immune": ["火", "爆炸"], "reaction_immune": ["火"]}, "n_fire01_passlamp": {"opt_in": true, "passives": ["pass_lamp"]}, "n_fire01_scales": {"opt_in": true, "passives": ["scales"]}}},
   "water01": {"skills": {"s_103": {"immune": ["水"], "passives": ["water_body"]}, "n_water01_ripple": {"opt_in": true, "passives": ["ripple"]}, "n_water01_leftover": {"opt_in": true, "passives": ["leftover"]}}},
-  "elec01": {"skills": {"s_104": {"immune": ["电"], "props": ["conductor"]}, "n_elec01_clockwork": {"opt_in": true, "passives": ["clockwork"]}, "n_elec01_ground": {"opt_in": true, "passives": ["grounding"]}}},
-  "poison01": {"skills": {"s_102": {"immune": ["中毒"], "passives": ["burst_heal", "silence"]}, "n_poison01_skirt": {"opt_in": true, "passives": ["skirt"]}, "n_poison01_family": {"opt_in": true, "passives": ["family"]}}}
+  "elec01": {"props": ["lightning_rod"], "skills": {"s_104": {"immune": ["电"], "props": ["conductor"]}, "n_elec01_clockwork": {"opt_in": true, "passives": ["clockwork"]}, "n_elec01_ground": {"opt_in": true, "passives": ["grounding"]}}},
+  "poison01": {"props": ["marks_anchor"], "skills": {"s_102": {"immune": ["中毒"], "passives": ["burst_heal", "silence"]}, "n_poison01_skirt": {"opt_in": true, "passives": ["skirt"]}, "n_poison01_family": {"opt_in": true, "passives": ["family"]}}}
  }
 }
