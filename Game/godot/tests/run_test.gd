@@ -24,6 +24,7 @@ func _ready() -> void:
 	test_rules()
 	test_events()
 	test_shop()
+	test_goals()
 	if mode == "bot": sim_bot(runs)
 	else: sim_quick(runs)
 	print("RUN_TEST time=%.1fs" % ((Time.get_ticks_msec() - t0) / 1000.0))
@@ -271,7 +272,10 @@ func _try_battle(c: Dictionary, rng: RandomNumberGenerator, run: RunState = null
 		var cell := Vector2i(int(p[0]), int(p[1]))
 		check(bs.s.g(cell) == c["start_ground"][k] and bs.s.props.get(cell, "") == "", "%s：生成的地形在空地上（%s）" % [c["map"], k])
 	if c["goal"]["type"] == "guard": check(bs.s.alive_units("target").size() == 1, "%s：守护卡有玻璃球" % c["map"])
-	else: check(bs.s.alive_units("target").is_empty(), "%s：非守护卡没有玻璃球" % c["map"])
+	elif c["goal"]["type"] == "destroy": check(bs.s.alive_units("target").size() >= int(c["goal"]["need"]), "%s：摧毁卡的目标物够数" % c["map"])
+	else: check(bs.s.alive_units("target").is_empty(), "%s：其他卡没有目标物" % c["map"])
+	if c["goal"]["type"] == "assassinate":
+		check(bs.s.units.filter(func(u): return u.flee).size() == 1 and L["exit_cells"].size() >= 2, "%s：有逃跑者和出口" % c["map"])
 	bs.open()
 	for r in 2:
 		bs.end_turn()
@@ -507,3 +511,69 @@ func test_shop() -> void:
 	check(RunShop.slot_types(run).size() == 4, "倾向遗物多 1 格")
 	RunShop.leave(run)
 	check(Expedition.node_type(run) == "boss" and run.shop.is_empty(), "离开商店去首领")
+
+# ---------------------------------------------------------------- 摧毁、击杀逃跑者（14 §3.2.2、§3.2.4）
+func _goal_card(goal_type: String) -> Dictionary:
+	var run := RunState.start(61)
+	Expedition.begin(run, HEROES)
+	Expedition.choose_door(run, 0)
+	for tid in Expedition.TEMPLATES:
+		for g in Expedition.TEMPLATES[tid].get("goals", []):
+			if g["type"] == goal_type: return Expedition.build_card(run, tid, g, 0, false)
+	return {}
+
+func test_goals() -> void:
+	for gt in ["destroy", "assassinate"]:
+		var n := 0
+		for tid in Expedition.TEMPLATES:
+			if Expedition.TEMPLATES[tid].get("goals", []).any(func(g): return g["type"] == gt): n += 1
+		check(n >= 5, "至少 5 张模板能出%s（%d）" % [gt, n])
+	# 摧毁：茧不被敌人瞄准、会被点燃、会孵化、打掉够数就赢
+	var c := _goal_card("destroy")
+	var L := Expedition.level_of(c)
+	var bs := BattleSim.new(L, ["fire01", "water01", "elec01"])
+	var cocoons: Array = bs.s.alive_units("target")
+	check(cocoons.size() == 3 and cocoons.all(func(u): return Rules.obj_role(u) == "destroy" and u.hp == 2), "3 个蛛丝茧，各 2 血")
+	bs.open()
+	var r := Rules.new(bs.s)
+	for e in bs.s.alive_units("enemy"):
+		if e.intent.is_empty(): continue
+		var hc := r.intent_cells(e)
+		check(hc.is_empty() or not cocoons.has(bs.s.unit_at(hc[0])), "敌人不瞄准茧")
+	r.add_burn(cocoons[0], 1)
+	check(cocoons[0].burn > 0, "茧会被点燃")
+	cocoons[0].burn = 0
+	bs.end_turn()
+	check(bs.s.pending_spawns.any(func(p): return p.has("from")), "第 2 轮之前排好孵化（提前一轮显示）")
+	r = Rules.new(bs.s)
+	r.damage(cocoons[1], 99, "测试")
+	check(bs.flow.result() == "", "打掉 1 个还不够")
+	r.damage(cocoons[2], 99, "测试")
+	check(bs.flow.result() == "win", "打掉 2 个就赢")
+	# 孵化：茧被打掉以后，排好的孵化取消
+	var bs2 := BattleSim.new(L, ["fire01", "water01", "elec01"])
+	bs2.open()
+	bs2.end_turn()
+	var hatch: Array = bs2.s.pending_spawns.filter(func(p): return p.has("from"))
+	if hatch.size():
+		Rules.new(bs2.s).damage(bs2.s.unit(int(hatch[0]["from"])), 99, "测试")
+		check(bs2.flow.emerge_one(hatch[0]).get("cancel", false), "茧没了，孵化取消")
+	# 击杀逃跑者：它往出口跑，跑到就输；打倒就赢
+	var a := _goal_card("assassinate")
+	var LA := Expedition.level_of(a)
+	var b3 := BattleSim.new(LA, ["fire01", "water01", "elec01"])
+	b3.open()
+	var d0 := b3.flow.flee_left()
+	check(d0 >= 6, "逃跑者开局离出口至少 6 步（%d）" % d0)
+	b3.end_turn()
+	check(b3.flow.flee_left() < d0 or b3.result != "", "逃跑者往出口跑")
+	for i in 6:
+		if b3.result != "": break
+		b3.end_turn()
+	check(b3.result == "lose" and int(b3.s.stats.get("escaped", 0)) == 1, "不管它就跑掉了，输（%s）" % b3.result)
+	var b4 := BattleSim.new(LA, ["fire01", "water01", "elec01"])
+	b4.open()
+	var f = b4.s.units.filter(func(u): return u.flee)[0]
+	check(f.intent.is_empty(), "逃跑者不攻击")
+	Rules.new(b4.s).damage(f, 99, "测试")
+	check(b4.flow.result() == "win", "打倒逃跑者就赢")

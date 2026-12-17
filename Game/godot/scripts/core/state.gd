@@ -26,10 +26,11 @@ class GUnit:
 	var move_cap := -1        # 发条：这次补的移动最多几格（-1 = 不限）
 	var elite := false        # 精英（14 §2.5；词缀等敌人文档，现在只加血）
 	var boss := false         # 首领（Boss 战的目标）
+	var flee := false         # 逃跑者（主目标"击杀逃跑者"，14 §3.2.2）：不攻击，往出口跑
 
 	func clone() -> GUnit:
 		var u := GUnit.new()
-		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss"]:
+		for k in ["uid", "kind", "side", "pos", "hp", "max_hp", "move", "shield", "burn", "poison", "wet", "rage", "moved", "acted", "alive", "facing", "clock_used", "move_cap", "elite", "boss", "flee"]:
 			u.set(k, get(k))
 		u.intent = intent.duplicate(true)
 		u.loadout = loadout   # 一局里不变，共享即可

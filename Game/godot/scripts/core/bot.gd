@@ -33,7 +33,7 @@ static func threats(st: GState) -> int:
 		if e.intent.is_empty(): continue
 		for c in r.intent_cells(e):
 			var t := st.unit_at(c)
-			if t and t.side != "enemy": n += 2 if t.side == "target" else 1
+			if t and t.side != "enemy" and Rules.obj_role(t) != "destroy": n += 2 if t.side == "target" else 1
 	return n
 
 ## 技能需要的额外参数（众口要两格，吸火要选中的敌人）
@@ -50,9 +50,15 @@ static func score_events(s: GState, ev: Array) -> int:
 		match e["t"]:
 			"damage":
 				var vu := s.unit(e["uid"])
-				if vu: score += (e["amount"] if vu.side == "enemy" else (-12 if vu.side == "target" else -2) * e["amount"])
+				if vu:
+					var role := Rules.obj_role(vu)
+					if role == "destroy": score += 6 * e["amount"]       # 摧毁目标：打它就是在完成主目标
+					elif vu.flee: score += 4 * e["amount"]              # 逃跑者：主目标
+					else: score += (e["amount"] if vu.side == "enemy" else (-12 if vu.side == "target" else -2) * e["amount"])
 			"death":
-				score += 5 if e["side"] == "enemy" else -20
+				var du := s.unit(int(e.get("uid", -1)))
+				if du and (Rules.obj_role(du) == "destroy" or du.flee): score += 15
+				else: score += 5 if e["side"] == "enemy" else -20
 			"ground", "status":
 				score += 1
 	return score

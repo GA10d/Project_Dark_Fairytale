@@ -5,9 +5,9 @@ extends Node3D
 const ELEM_COL := {
 	"fire01": Color(1.0, 0.45, 0.12), "poison01": Color(0.6, 0.9, 0.2), "water01": Color(0.3, 0.7, 1.0), "elec01": Color(1.0, 0.92, 0.35),
 	"crawler": Color(0.9, 0.2, 0.15), "spitter": Color(0.55, 0.95, 0.5), "roller": Color(0.85, 0.6, 0.25), "lamplighter": Color(1.0, 0.55, 0.15),
-	"globe": Color(0.75, 0.9, 1.0),
+	"globe": Color(0.75, 0.9, 1.0), "cocoon": Color(0.85, 0.82, 0.76),
 }
-const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85}
+const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85, "cocoon": 0.95}
 
 var uid := 0
 var kind := ""
@@ -38,7 +38,7 @@ func setup(u, camera: Camera3D) -> void:
 	t = randf() * 10.0
 	model = Models.make(kind)
 	add_child(model)
-	rank = "boss" if u.boss else ("elite" if u.elite else "")
+	rank = "boss" if u.boss else ("flee" if u.flee else ("elite" if u.elite else ""))
 	if rank != "": model.scale = Vector3.ONE * (1.4 if rank == "boss" else 1.12)
 	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Leg_1","Leg_2","Leg_3","Leg_4","Leg_5","Leg_6","Leg_7","Leg_8"]:
 		var n := Models.part(model, p)
@@ -151,6 +151,9 @@ func _process(delta: float) -> void:
 		"lamplighter":
 			_sway("Lantern", Vector3(sin(t * 1.8) * 0.18, 0, 0))
 			_breathe(b, 0.02)
+		"cocoon":
+			var sac := Models.part(model, "Sac")
+			if sac: sac.rotation.z = sin(t * 2.3) * 0.06 + sin(t * 7.1) * 0.015
 		"globe":
 			var sl := Models.part(model, "Sleeper")
 			if sl: sl.position.y = rest["Sleeper"].origin.y + sin(t * 1.2) * .007
@@ -356,7 +359,7 @@ func refresh_status() -> void:
 		sp.position = Vector3(x0 + i * w, 0, 0)
 		status_root.add_child(sp)
 	if rank != "":
-		var badge := _sprite("crown" if rank == "boss" else "star", Color(1.0, 0.8, 0.35) if rank == "boss" else Color(0.85, 0.55, 1.0), 0.0034 if rank == "boss" else 0.0026)
+		var badge := _sprite({"boss": "crown", "flee": "move"}.get(rank, "star"), {"boss": Color(1.0, 0.8, 0.35), "flee": Color(1.0, 0.75, 0.3)}.get(rank, Color(0.85, 0.55, 1.0)), 0.0034 if rank == "boss" else 0.0026)
 		badge.position = Vector3(x0 - w - 0.06, 0.01, 0)
 		status_root.add_child(badge)
 	# 状态图标

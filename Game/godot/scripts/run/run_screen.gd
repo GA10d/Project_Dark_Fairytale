@@ -314,13 +314,14 @@ static func mission_card(c: Dictionary) -> Control:
 	es.add_child(UIKit.label("敌人", 16, UIKit.DIM))
 	var counts := {}
 	for e in c.get("enemies", []):
-		var key: String = e["kind"] + ("*" if e.get("elite", false) else "") + ("!" if e.get("boss", false) else "")
+		var key: String = e["kind"] + ("~" if e.get("flee", false) else (("*" if e.get("elite", false) else "") + ("!" if e.get("boss", false) else "")))
 		counts[key] = counts.get(key, 0) + 1
 	for key in counts:
-		var kind: String = key.trim_suffix("!").trim_suffix("*")
+		var kind: String = key.trim_suffix("!").trim_suffix("*").trim_suffix("~")
 		var nmk: String = HUD.UNIT_NAME.get(kind, kind)
 		var t := "%s×%d" % [nmk, counts[key]]
 		if key.ends_with("!"): t = "首领 %s" % nmk
+		elif key.ends_with("~"): t = "逃跑的%s" % nmk
 		elif key.ends_with("*"): t = "★" + t
 		es.add_child(UIKit.label(t, 17, MiniMap.ENEMY_COL.get(kind, Color.WHITE)))
 	v.add_child(es)

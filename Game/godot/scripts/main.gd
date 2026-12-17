@@ -234,6 +234,7 @@ func _start_level() -> void:
 	hud.set_visible_hud(false)
 	hud.title_card(L.get("motto", ""), L.get("motto_sub", ""))
 	board.setup(s)
+	_mark_zones()
 	for v in views.values(): v.queue_free()
 	views.clear()
 	for u in s.units: _spawn_view(u)
@@ -302,6 +303,13 @@ func _update_goal() -> void:
 			var bs := s.units.filter(func(u): return u.boss and u.alive)
 			hud.set_goal("%d" % (bs[0].hp if bs.size() else 0), Color(1.0, 0.7, 0.45))
 			hud.set_round(maxi(1, s.turn_no))
+		"destroy":
+			hud.set_goal("%d/%d" % [flow.destroyed(), int(L.get("need", 1))], Color(0.95, 0.9, 0.8))
+			hud.set_round(maxi(1, s.turn_no), flow.rounds())
+		"assassinate":
+			var left := flow.flee_left()
+			hud.set_goal("离出口 %d" % left if left >= 0 else "✓", Color(1.0, 0.75, 0.35))
+			hud.set_round(maxi(1, s.turn_no), flow.rounds())
 
 # ---------------------------------------------------------------- 我方回合
 func _player_turn() -> void:
@@ -754,6 +762,7 @@ func _emerge() -> void:
 		var c: Vector2i = sp["cell"]
 		var p := board.cell_pos(c)
 		var res := flow.emerge_one(sp)
+		if res.get("cancel", false): continue      # 孵化的茧已经被打掉了
 		if res["unit"] == null:
 			# 堵门：出生取消，站着的单位受 1 点伤害
 			FX.one_shot(board, FX.smoke(14, Vector3(0.3, 0.05, 0.3), Color(0.2, 0.1, 0.25, 0.7), 1.0, 1.0), p, 2.5)
@@ -852,6 +861,7 @@ func _resume_battle(b: Dictionary) -> void:
 	be = false
 	over = false
 	board.setup(s)
+	_mark_zones()
 	for v in views.values(): v.queue_free()
 	views.clear()
 	for u in s.units:
@@ -876,6 +886,12 @@ func _resume_battle(b: Dictionary) -> void:
 	refresh_marks()
 	_refresh_hud()
 	hud.show_banner("接着打", "moon", Color(0.75, 0.85, 1.0), "回到了上次离开的地方", 1.2)
+
+## 出口（击杀逃跑者）一直标在地上
+func _mark_zones() -> void:
+	board.clear_marks("zone")
+	var ex: Array = L.get("exit_cells", [])
+	if ex.size(): board.mark("zone", ex, Color(1.0, 0.72, 0.3), 0, 0.9, 1.0, 0.02)
 
 ## 新钻出来的敌人：原地宣告
 func _enemy_plan_new() -> void:

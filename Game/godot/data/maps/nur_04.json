@@ -29,6 +29,12 @@
   },
   {
    "type": "sweep"
+  },
+  {
+   "type": "destroy",
+   "need": 2,
+   "rounds": 5,
+   "object": "cocoon"
   }
  ],
  "scaling": "auto",
@@ -107,5 +113,28 @@
   "2": 4,
   "3": 4,
   "4": 4
- }
+ },
+ "objects": [
+  {
+   "kind": "cocoon",
+   "pos": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    5,
+    1
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    2,
+    2
+   ]
+  }
+ ]
 }

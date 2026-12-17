@@ -29,6 +29,12 @@
   {
    "type": "survive",
    "rounds": 5
+  },
+  {
+   "type": "destroy",
+   "need": 2,
+   "rounds": 5,
+   "object": "cocoon"
   }
  ],
  "scaling": "auto",
@@ -101,5 +107,28 @@
   "2": [
    "spitter"
   ]
- }
+ },
+ "objects": [
+  {
+   "kind": "cocoon",
+   "pos": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    6,
+    1
+   ]
+  },
+  {
+   "kind": "cocoon",
+   "pos": [
+    2,
+    2
+   ]
+  }
+ ]
 }

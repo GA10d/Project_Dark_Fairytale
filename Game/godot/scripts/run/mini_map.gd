@@ -48,13 +48,27 @@ func _draw() -> void:
 				draw_rect(r.grow(-cs * 0.32), Color(0.45, 0.7, 1.0, 0.6))
 			elif ch == "G":
 				draw_circle(r.get_center(), cs * 0.3, Color(0.75, 0.92, 1.0))
+	# 主目标的东西：摧毁目标（茧）、出口
+	var tm: Dictionary = Expedition.TEMPLATES.get(card.get("map", ""), {})
+	var gt: String = card.get("goal", {}).get("type", "")
+	if gt == "assassinate":
+		for q in tm.get("zones", {}).get("exit", []):
+			var r := Rect2(off + Vector2(float(q[0]), float(q[1])) * cs + Vector2(1, 1), Vector2(cs, cs) - Vector2(2, 2))
+			draw_rect(r, Color(1.0, 0.72, 0.3, 0.35))
+			draw_rect(r, Color(1.0, 0.72, 0.3, 0.9), false, 1.5)
+	if gt == "destroy":
+		for o in tm.get("objects", []):
+			var q := off + Vector2(float(o["pos"][0]) + 0.5, float(o["pos"][1]) + 0.5) * cs
+			draw_texture_rect(Icons.tex("chrysalis"), Rect2(q - Vector2(cs, cs) * 0.42, Vector2(cs, cs) * 0.84), false, Color(0.92, 0.9, 0.84))
 	for e in card.get("enemies", []):
 		var p := off + Vector2(float(e["pos"][0]) + 0.5, float(e["pos"][1]) + 0.5) * cs
 		var col: Color = ENEMY_COL.get(e["kind"], Color.WHITE)
 		var rad := cs * (0.42 if e.get("boss", false) else 0.3)
 		draw_circle(p, rad + 1.5, Color(0, 0, 0, 0.8))
 		draw_circle(p, rad, col)
-		if e.get("boss", false) or e.get("elite", false):
+		if e.get("flee", false):
+			draw_arc(p, rad + 3.0, 0, TAU, 20, Color(1.0, 0.75, 0.3), 2.0)
+		elif e.get("boss", false) or e.get("elite", false):
 			var tex := Icons.tex("crown" if e.get("boss", false) else "star")
 			var s := cs * 0.5
 			draw_texture_rect(tex, Rect2(p + Vector2(rad * 0.2, -rad - s * 0.6), Vector2(s, s)), false, Color(1, 0.82, 0.35) if e.get("boss", false) else Color(0.9, 0.6, 1.0))

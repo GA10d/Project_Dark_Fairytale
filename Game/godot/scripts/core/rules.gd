@@ -16,6 +16,17 @@ static var TPROPS: Dictionary = _index_props(DB.get("terrain", {}))   # 地形�
 static var UDB: Dictionary = _load_json(UNITS_PATH).get("units", {})
 ## 默认规则表（没有遗物时每场都直接引用这一份；遗物改的是 Relics.apply 复制出来的副本）
 static var BASE_RS: Dictionary = make_rs(DB)
+## 目标物（14 §3.2.4）：玻璃球、蛛丝茧……
+static var OBJ: Dictionary = _load_json("res://data/objects.json")
+
+## 目标物的作用：guard（守护）/ destroy（摧毁）/ ""（不是目标物）
+static func obj_role(u) -> String:
+	if u == null or u.side != "target": return ""
+	return str(OBJ.get(u.kind, {}).get("role", "guard"))
+
+## 目标物吃不吃这个元素（D58：守护目标什么都不吃；蛛丝茧会被点燃）
+static func obj_accepts(u, el: String) -> bool:
+	return OBJ.get(u.kind, {}).get("accept", []).has(el)
 
 ## 规则表：GState.rs 的形状。terrain / 反应两张表来自 rules.json，其余是遗物用的扩展点（默认都是空）。
 static func make_rs(db: Dictionary) -> Dictionary:
@@ -391,7 +402,7 @@ func run_fx(u, rows: Array, c: Vector2i) -> void:
 ## 单位反应：元素 el 打到单位，按 unit_reactions 的顺序取第一条匹配的。n < 0 时用表里的 n
 ## 带 pass: true 的行执行完继续往下找（遗物加的"附带效果"行，例如磷火）
 func unit_react(u, el: String, n := -1) -> void:
-	if u.side == "target": return   # D58：守护目标不吃状态
+	if u.side == "target" and not obj_accepts(u, el): return   # D58：守护目标不吃状态（目标物另有 accept）
 	if el in unit_rule(u).get("reaction_immune", []): return
 	for row in s.rs["unit_reactions"]:
 		if row["el"] != el or not _fx_match(u, row): continue
@@ -422,7 +433,7 @@ func poison_burst(u, depth := 0) -> void:
 		if o: add_poison(o, prm("poison_burst_spread"), depth + 1)
 
 func element_unit(u, el: String) -> void:
-	if u == null or not u.alive or u.side == "target": return
+	if u == null or not u.alive or (u.side == "target" and not obj_accepts(u, el)): return
 	var n := -1
 	if el == "火" and actor != null and actor.side == "hero" and prm("hero_burn_bonus") > 0:
 		n = 1 + prm("hero_burn_bonus")     # 火柴盒：我方火攻多叠燃烧

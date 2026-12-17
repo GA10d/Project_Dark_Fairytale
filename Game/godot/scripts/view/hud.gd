@@ -19,8 +19,9 @@ const SKILL_ICON := {
 }
 const HERO_ICON := {"fire01": "burn", "poison01": "poison", "water01": "wet", "elec01": "zap"}
 const HERO_NAME := {"fire01":"天蛾人", "poison01":"噤声婆", "water01":"溺水童灵", "elec01":"发条兔"}
-const GOAL_ICON := {"sweep": "skull", "survive": "hourglass", "guard": "globe", "terraform": "grass", "boss": "crown"}
-const GOAL_TEXT := {"sweep": "消灭所有敌人", "survive": "存活 %d 回合", "guard": "守护玻璃球 %d 回合", "terraform": "%d 回合内改造地形", "boss": "击败首领"}
+const GOAL_ICON := {"sweep": "skull", "survive": "hourglass", "guard": "globe", "terraform": "grass", "boss": "crown", "destroy": "chrysalis", "assassinate": "move"}
+const GOAL_TEXT := {"sweep": "消灭所有敌人", "survive": "存活 %d 回合", "guard": "守护玻璃球 %d 回合", "terraform": "%d 回合内改造地形", "boss": "击败首领",
+	"destroy": "%d 回合内摧毁目标物", "assassinate": "%d 回合内击杀逃跑者，别让它跑到出口"}
 const REPORT_COL := {"good": Color(0.55, 1.0, 0.75), "bad": Color(1.0, 0.5, 0.45), "gold": Color(1.0, 0.82, 0.35), "dim": Color(0.6, 0.62, 0.7)}
 
 var font: SystemFont
@@ -548,7 +549,7 @@ func _row(items: Array, caption: String) -> void:
 		line.add_child(cap)
 	info_box.add_child(line)
 
-const UNIT_NAME := {"crawler": "爬行者", "spitter": "吐丝者", "roller": "滚动者", "lamplighter": "点灯者", "globe": "玻璃球"}
+const UNIT_NAME := {"crawler": "爬行者", "spitter": "吐丝者", "roller": "滚动者", "lamplighter": "点灯者", "globe": "玻璃球", "cocoon": "蛛丝茧"}
 const IMMUNE := {"fire01": [["fire", "flare"], "免疫火焰和爆炸伤害，自己不会燃烧"], "water01": [["wet"], "免疫水伤害；被点燃会立刻变潮湿"],
 	"elec01": [["zap"], "免疫电伤害"], "poison01": [["poison"], "中毒不扣它的血；毒爆反而回 1 血"]}
 
@@ -568,7 +569,8 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 		var col: Color = UnitView.ELEM_COL.get(unit.kind, Color.WHITE)
 		if unit.side == "enemy": col = Color(1, 0.45, 0.4)
 		elif unit.side == "target": col = Color(0.7, 0.9, 1.0)
-		row.add_child(_icon(HERO_ICON.get(unit.kind, "globe" if unit.side == "target" else (intent_icon if intent_icon != "" else "skull")), 26, col))
+		var t_icon := "chrysalis" if unit.kind == "cocoon" else "globe"
+		row.add_child(_icon(HERO_ICON.get(unit.kind, t_icon if unit.side == "target" else (intent_icon if intent_icon != "" else "skull")), 26, col))
 		row.add_child(_label(UNIT_NAME.get(unit.kind, HERO_NAME.get(unit.kind, unit.kind)), 20, col.lightened(0.2)))
 		info_box.add_child(row)
 		var pips := HBoxContainer.new()
@@ -604,7 +606,11 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 			for ic in im[0]: items.append([ic, Color(0.75, 0.75, 0.8)])
 			items.append("✕")
 			_row(items, im[1])
-		if unit.side == "target":
+		if unit.side == "enemy" and unit.flee:
+			_row([["move", Color(1.0, 0.8, 0.4)]], "逃跑者：不攻击，每回合往出口跑；跑到出口就输。挡住它的路，或者在它跑掉之前打倒它")
+		if unit.side == "target" and Rules.obj_role(unit) == "destroy":
+			_row([["chrysalis", Color(0.9, 0.9, 0.8)]], str(Rules.OBJ.get(unit.kind, {}).get("text", "摧毁目标")))
+		elif unit.side == "target":
 			_row([["globe", Color(0.7, 0.9, 1)]], "被打碎就输：不能移动，也不能被推动")
 			_row([["burn", Color(0.75, 0.75, 0.8)], ["poison", Color(0.75, 0.75, 0.8)], ["wet", Color(0.75, 0.75, 0.8)], "✕"], "不吃燃烧、中毒、潮湿：只有直接伤害能打碎它")
 	if ground != "":
