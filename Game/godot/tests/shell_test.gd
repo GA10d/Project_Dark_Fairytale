@@ -113,7 +113,8 @@ func test_title() -> void:
 	var t := TitleScreen.new()
 	add_child(t)
 	var items := t.menu.get_children().map(func(b): return b.text.strip_edges())
-	ok(Audio.theme == "title" and Audio.target.get("lead", 0.0) == 1.0, "title music: the slow lullaby")
+	# 没拉 LFS / 没导入音频时分轨加载不到（players 为空），只查选了哪首曲子；分轨本身由 music_test 管
+	ok(Audio.theme == "title" and (Audio.players.is_empty() or Audio.target.get("lead", 0.0) == 1.0), "title music: the slow lullaby")
 	ok(items == ["进入梦境", "设置", "帮助", "制作人员", "退出"] if not Meta.can_resume() else items[0] == "继续这一夜", "title menu " + str(items))
 	t._open_credits()
 	ok(t.sub_page != null and not t.column.visible, "credits page")
@@ -122,7 +123,7 @@ func test_title() -> void:
 	var was_done := Meta.title_done
 	t.enter()
 	Meta.title_done = was_done
-	ok(Audio.theme == "safehouse" and Audio.target.get("pad", 0.0) > 0.0, "safe-house music after title")
+	ok(Audio.theme == "safehouse" and (Audio.players.is_empty() or Audio.target.get("pad", 0.0) > 0.0), "safe-house music after title")
 	t.free()
 
 ## 一局里放弃：先到走廊的一夜回顾，再回家结算（23 §6）
