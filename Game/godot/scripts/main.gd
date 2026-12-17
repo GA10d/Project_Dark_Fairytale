@@ -799,7 +799,7 @@ func refresh_intents() -> void:
 		if path.size(): board.mark("intent_path", path, Color(1.0, 0.5, 0.2), 3, 1.0, 0.0, 0.022)
 		for c in cells:
 			var icon: String = str(Rules.FX.get(e.intent["skill"], {}).get("icon", "claw"))
-			var dmg: int = EnemyAI.dmg(e.intent["skill"])
+			var dmg: int = EnemyAI.dmg(e.intent["skill"], s)
 			var dtxt := "?" if e.intent.get("masked", false) else str(dmg)    # 夜惊：第 1 回合不显示伤害
 			_float_icons("intent", board.cell_pos(c, 0.55), [[icon, Color(1, 0.35, 0.3), dtxt]], 0.0034)
 			_arrow("intent", e.pos, c, Color(1.0, 0.3, 0.25))
@@ -1246,8 +1246,12 @@ func _finish(win: bool) -> void:
 		run.gold += s.gold        # 碎镜子这类遗物在战斗里给的钱
 		var rep := Expedition.battle_done(run, {"win": win and not be, "all_down": s.alive_units("hero").is_empty(), "stats": s.stats,
 			"turn_no": s.turn_no, "party": hero_kinds, "kills_by": s.kills_by, "downed": downed})
+		var calm0 := Expedition.calm_start({"houses_beaten": Meta.profile.houses_beaten()})
 		for k in Meta.note_bosses():      # 打败 Boss：新怪物入住安全屋（策划案 20 §2）
 			rep["lines"].append(["star", "新伙伴：%s 会在安全屋等你" % Profile.display_name(k), "good"])
+		var calm1 := Expedition.calm_start({"houses_beaten": Meta.profile.houses_beaten()})
+		if calm1 > calm0:      # 第一次打败这个房子的 Boss：之后每局开局安稳度 +1（局外成长）
+			rep["lines"].append(["calm", "以后每次出发，开局安稳度 +%d（现在 %d）" % [calm1 - calm0, calm1], "good"])
 		if run.rooms.size() and run.rooms[0].get("result", "") == "clear": Meta.run["room1_cleared"] = true
 		battle_log = []
 		if run.phase != "end": RunSave.save(run.to_dict(), Meta.run)      # 这一场结束：存结算后的局状态，不再带战斗
@@ -1319,7 +1323,7 @@ func _music() -> void:
 	for e in s.alive_units("enemy"):
 		for c in r.intent_cells(e):
 			var t := s.unit_at(c)
-			if t and t.side != "enemy" and t.hp <= EnemyAI.dmg(e.intent.get("skill", "")): lethal += 1
+			if t and t.side != "enemy" and t.hp <= EnemyAI.dmg(e.intent.get("skill", ""), s): lethal += 1
 	if lethal > 0: lvl += 1
 	if L["goal"] in ["survive", "guard"] and s.turn_no >= flow.rounds(): lvl = 4
 	if s.alive_units("hero").any(func(h): return h.rage > 0): lvl = maxi(lvl, 3)
@@ -1636,12 +1640,12 @@ func _unit_extra(u) -> Dictionary:
 				tgt = HUD.HERO_ICON.get(t.kind, "globe" if t.side == "target" else "skull")
 				break
 		var sk: String = u.intent["skill"]
-		ex["intent"] = {"icon": str(Rules.FX.get(sk, {}).get("icon", "claw")), "dmg": EnemyAI.dmg(sk), "name": sk,
+		ex["intent"] = {"icon": str(Rules.FX.get(sk, {}).get("icon", "claw")), "dmg": EnemyAI.dmg(sk, s), "name": sk,
 			"effect": str(Data.skill(u.kind, sk).get("effect", "")), "target": tgt}
 	elif u.side != "enemy":
 		var inc := 0
 		for e in _attackers(u):
-			inc += EnemyAI.dmg(e.intent["skill"])
+			inc += EnemyAI.dmg(e.intent["skill"], s)
 		if inc > 0:
 			ex["incoming"] = inc
 			ex["lethal"] = inc >= u.hp + u.shield

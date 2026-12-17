@@ -2894,7 +2894,7 @@ func execute_intent(e) -> Array:
 		if pt != null and pt.alive:
 			ev.append({"t": "area", "cells": [pt.pos], "el": "", "center": pt.pos, "skill": sk, "uid": e.uid})
 			ev.append({"t": "hit", "uid": pt.uid, "cell": pt.pos, "el": "", "by": e.uid})
-			damage(pt, EnemyAI.dmg(sk), "物理")
+			damage(pt, EnemyAI.dmg(sk, s), "物理")
 		ev.append({"t": "end"})
 		return ev
 	if EnemyAI.ranged(sk) and blind(e):
@@ -2971,7 +2971,7 @@ func execute_intent(e) -> Array:
 				var t = s.unit_at(e.pos + d)
 				if t:
 					ev.append({"t": "hit", "uid": t.uid, "cell": t.pos, "el": el, "by": e.uid})
-					damage(t, EnemyAI.dmg(sk), el if el != "" else "物理")
+					damage(t, EnemyAI.dmg(sk, s), el if el != "" else "物理")
 		_:
 			var off: Vector2i = e.intent["offset"]      # 先记下：打中以后攻击者自己可能被困泡（连泡），意图会被清掉
 			var c: Vector2i = e.pos + off
@@ -3059,7 +3059,7 @@ func _gust(e, sk: String, d: Vector2i) -> void:
 		if not o.alive: continue
 		if o.side == "hero":
 			ev.append({"t": "hit", "uid": o.uid, "cell": o.pos, "el": "风", "by": e.uid})
-			damage(o, EnemyAI.dmg(sk), "风")
+			damage(o, EnemyAI.dmg(sk, s), "风")
 			if not o.alive: continue
 			if prm("wind_anchor") > 0:
 				relic_ev("r_pinwheel", o.pos)       # 纸风车：敌人的风攻推不动我方
@@ -3103,11 +3103,11 @@ func _intent_hit(e, sk: String, c: Vector2i, el: String, with_ground: bool) -> v
 	if el == "电":
 		# 电攻和我方的一样顺着导体传（潮湿 ×2），elec_at 自己会对地面结算电
 		if t: ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": el, "by": e.uid})
-		elec_at(c, EnemyAI.dmg(sk))
+		elec_at(c, EnemyAI.dmg(sk, s))
 	else:
 		if t:
 			ev.append({"t": "hit", "uid": t.uid, "cell": c, "el": el, "by": e.uid})
-			damage(t, EnemyAI.dmg(sk), el if el != "" else "物理")
+			damage(t, EnemyAI.dmg(sk, s), el if el != "" else "物理")
 			if el != "" and t.alive: element_unit(t, el)
 		if el != "" and with_ground: element_ground(c, el)
 	# 落点生成地形（skill_fx 的 ground，空地才放）

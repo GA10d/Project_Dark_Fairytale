@@ -49,7 +49,8 @@ func run() -> void:
 	await tree.process_frame
 	var run := RunState.current
 	if not check(Meta.in_run() and run.expedition and run.phase == "doors", "出发后进走廊选门"): return
-	if not check(run.door_offer.size() == 2 and run.calm == 5 and run.gold == 30, "第一次 2 扇门，安稳度 5，30 金"): return
+	var calm0 := Expedition.calm_start({"houses_beaten": Meta.profile.houses_beaten()})
+	if not check(run.door_offer.size() == 2 and run.calm == calm0 and run.gold == 30, "第一次 2 扇门，开局安稳度（%d），30 金" % calm0): return
 	if not check(run.first_run, "账号第一局"): return
 	Expedition.choose_door(run, 0)
 	cor.refresh()
@@ -75,7 +76,7 @@ func run() -> void:
 	var water = game.s.alive_units("hero").filter(func(u): return u.kind == "water01")[0]
 	Rules.new(game.s).damage(water, 99, "测试")
 	await game._check_end()
-	if not check(run.calm == 4, "倒地实时扣安稳度（%d）" % run.calm): return
+	if not check(run.calm == calm0 - 1, "倒地实时扣安稳度（%d）" % run.calm): return
 	# 直接判赢：基础金入账，往前走一个节点
 	var g0 := run.gold
 	await game._finish(true)

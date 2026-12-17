@@ -32,15 +32,18 @@ static func skill_data(skill: String) -> Dictionary:
 	return _data_cache[skill]
 
 ## 敌人攻击伤害只有一份：读技能配置里的 damage / hits（B3）。execute_intent、AI 打分、HUD 预告都走 dmg()
+## st 给了的话加上规则参数 enemy_dmg_bonus（难度表按房间写，难度第二轮）：本来就有伤害的攻击 +N，0 伤害的（熄灯、产卵）不变
 static var _dmg_cache := {}
-static func dmg(skill: String) -> int:
+static func dmg(skill: String, st: GState = null) -> int:
 	if not _dmg_cache.has(skill):
 		var v := 1
 		var data := skill_data(skill)
 		if data.is_empty(): push_error("技能配置里找不到敌人技能：%s" % skill)
 		else: v = int(Data.hits_of(data)[0])
 		_dmg_cache[skill] = v
-	return _dmg_cache[skill]
+	var base: int = _dmg_cache[skill]
+	if st != null and base > 0: base += int(st.params.get("enemy_dmg_bonus", 0))
+	return base
 
 static func is_skill(skill: String) -> bool:
 	return skill != "" and Rules.FX.get(skill, {}).has("intent")
@@ -74,11 +77,11 @@ static func weights(kind: String) -> Dictionary:
 	return w
 
 ## 这一下对 t 实际能造成多少伤害（算免疫）
-static func dmg_on(t, skill: String) -> int:
-	if t.side == "target" or t.side == "enemy": return dmg(skill)
+static func dmg_on(t, skill: String, st: GState = null) -> int:
+	if t.side == "target" or t.side == "enemy": return dmg(skill, st)
 	var el := elem(skill)
 	if el != "" and Rules.unit_immune(t, el): return 0
-	return dmg(skill)
+	return dmg(skill, st)
 
 ## Boss 时钟（15 §7）：enemy_ai.json 的 units.<种类>.clock = {every, skill}；没有 = {}
 static func clock_of(kind: String) -> Dictionary:
@@ -358,7 +361,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 					if t.side != "enemy" and victim == null: victim = t
 					if burst and t.side != "enemy": vids.append(t.uid)
 					if t.side != "enemy":
-						direct[t.uid] = mini(dmg_on(t, opt["skill"]), maxi(0, t.hp + t.shield - int(planned.get(t.uid, 0))))
+						direct[t.uid] = mini(dmg_on(t, opt["skill"], s), maxi(0, t.hp + t.shield - int(planned.get(t.uid, 0))))
 				if skip: continue
 				if sim_it:
 					var mk := _sim_key(s, e, c, opt, hit_cells)
@@ -377,7 +380,7 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 							var ex := maxi(0, int(m["loss"][uid]) - int(direct.get(uid, 0)))
 							if ex <= 0: continue
 							extra_hits[uid] = ex
-							if int(planned.get(uid, 0)) + int(direct.get(uid, 0)) + ex >= u.hp + u.shield and not lethal.is_empty() and not lethal.has(uid): over = true
+							if int(planned.get(uid, 0)) + int(direct.get(uid, 0)) + ex >= u.hp + u.shield and lethal.size() >= maxi(1, int(s.params.get("ai_lethal_cap", 1))) and not lethal.has(uid): over = true
 						if over and not special: continue
 						score += int(sr["v"])
 						if victim == null:
@@ -427,15 +430,17 @@ static func _score_hit(w: Dictionary, t, skill: String, planned: Dictionary, let
 	if t.side == "target" and Rules.obj_role(t) == "decoy": return int(w["hit_new"]) + 40   # 替身布偶（20 §4.8）：敌人优先打它
 	if t.side == "target" and Rules.obj_role(t) != "guard": return null  # 摧毁目标：敌人不瞄准（误伤照算）
 	if t.side == "target" and int(planned.get("n%d" % t.uid, 0)) >= int(w["guard_attackers_max"]): return null  # 守护目标每轮最多被 2 个敌人瞄准
-	var dmg: int = dmg_on(t, skill)
+	var dmg: int = dmg_on(t, skill, r.s)
 	if dmg <= 0: return null   # 打不动（免疫）
 	var before: int = planned.get(t.uid, 0)
 	var remain: int = t.hp + t.shield - before
 	if remain <= 0: return 0
 	var score: int = int(w["hit_again"]) if before > 0 else int(w["hit_new"])
 	if dmg >= remain:
-		if not lethal.is_empty() and not lethal.has(t.uid): return null  # 致死上限
-		score += int(w["lethal"])
+		# 致死上限：同一轮最多几个我方单位处在致死威胁下（默认 1）；ai_lethal_add = 能打死时多加的分（越大越爱围殴）。
+		# 两个都是规则参数，难度表按第几个房间写（difficulty.json params，难度第二轮）
+		if lethal.size() >= maxi(1, int(r.s.params.get("ai_lethal_cap", 1))) and not lethal.has(t.uid): return null
+		score += int(w["lethal"]) + int(r.s.params.get("ai_lethal_add", 0))
 	return score + _prefer_bonus(w, t)
 
 static func _better(a: Array, b: Array) -> bool:
@@ -451,7 +456,7 @@ static func commit(s: GState, planned: Dictionary, lethal: Dictionary, res: Dict
 		if v < 0: continue
 		var t = s.unit(v)
 		if t == null: continue
-		var dmg: int = dmg_on(t, res["intent"]["skill"])
+		var dmg: int = dmg_on(t, res["intent"]["skill"], s)
 		planned[v] = int(planned.get(v, 0)) + dmg
 		planned["n%d" % v] = int(planned.get("n%d" % v, 0)) + 1
 		if planned[v] >= t.hp + t.shield: lethal[v] = true

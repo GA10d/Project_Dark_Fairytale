@@ -89,7 +89,7 @@ func test_center_maps() -> void:
 		for sl in m.get("enemy_slots", []):
 			var c := Vector2i(int(sl["pos"][0]), int(sl["pos"][1]))
 			ok(z.all(func(q): return _cheb(q, c) >= 2), "%s 敌人位 %s 不贴着布阵区" % [id, c])
-	for house in ["nursery", "bathroom", "kitchen", "attic", "backyard", "roof", "basement", "street"]:
+	for house in ["nursery", "bathroom", "kitchen", "attic", "backyard", "roof", "basement", "street", "master"]:
 		ok(int(per_house.get(house, 0)) >= 2, "%s 至少 2 张被包围的图（%d）" % [house, int(per_house.get(house, 0))])
 
 ## 摆位：布阵区里随便摆、换位；出了布阵区、两只叠在一起都不行（整组不动）
