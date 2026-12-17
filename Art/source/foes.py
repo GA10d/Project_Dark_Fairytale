@@ -3251,13 +3251,13 @@ def _vane(phase):
     if phase == 1:
         body = Part('Body', (0, 0, 0.3), None, jit=0.005)
         # a chunk of roof ridge: two slate slopes meeting along X, snow on top, icicles under the eaves
-        R = 0.3
+        R, E = 0.4, 0.15                                                       # ridge and eave heights
         for sd in (1, -1):
             rows = 4
             for rr in range(rows):
                 u0, u1 = rr / rows, (rr + 1) / rows
-                y0, z0 = sd * 0.42 * u0, R - 0.26 * u0
-                y1, z1 = sd * 0.42 * u1, R - 0.26 * u1
+                y0, z0 = sd * 0.42 * u0, R - (R - E) * u0
+                y1, z1 = sd * 0.42 * u1, R - (R - E) * u1
                 for c in range(5):
                     x0 = -0.44 + 0.176 * c + (0.088 if rr % 2 else 0.0) - 0.04
                     x1 = min(0.44, x0 + 0.17)
@@ -3267,7 +3267,7 @@ def _vane(phase):
                     lift = 0.012
                     _poly(body, [V(x0, y0, z0 + lift), V(x1, y0, z0 + lift), V(x1, y1, z1 - 0.005),
                                  V(x0, y1, z1 - 0.005)][::(-1 if sd < 0 else 1)], SLATE if (rr + c) % 3 else SLATE2)
-        pent = lambda x: [V(x, -0.43, 0.0), V(x, -0.43, 0.04), V(x, 0, R), V(x, 0.43, 0.04), V(x, 0.43, 0.0)]
+        pent = lambda x: [V(x, -0.43, 0.0), V(x, -0.43, E), V(x, 0, R), V(x, 0.43, E), V(x, 0.43, 0.0)]
         body.rings([pent(-0.44), pent(0.44)], SLATE2, cap0=True, cap1=True)     # the ridge chunk itself
         body.bar(V(-0.46, 0, R + 0.01), V(0.46, 0, R + 0.01), 0.035, IRON, sides=4)          # ridge cap
         rng = random.Random(21)
@@ -3276,7 +3276,7 @@ def _vane(phase):
             low = []
             for i in range(10):
                 u = 0.45 + 0.35 * rng.random() * (0.4 if i in (0, 9) else 1.0)
-                low.append(V(-0.45 + 0.1 * i + rng.uniform(-0.02, 0.02), sd * 0.42 * u, R - 0.26 * u + 0.022))
+                low.append(V(-0.45 + 0.1 * i + rng.uniform(-0.02, 0.02), sd * 0.42 * u, R - (R - E) * u + 0.022))
             mid = [a.lerp(b, 0.5) + V(0, 0, 0.012) for a, b in zip(top, low)]
             body.rings([top, mid, low], SNOW, closed=False, fm=lambda i, k: SNOW2 if (i == 1 and k % 4 == 1) else SNOW,
                        j=0.004)
@@ -3284,39 +3284,39 @@ def _vane(phase):
         body.ico(V(0, 0, R + 0.04), (0.42, 0.06, 0.03), SNOW, sub=1, j=0.008)
         for k in range(8):                                                       # icicles along the front eave
             x = -0.4 + 0.11 * k
-            _icicle(body, V(x, -0.42, 0.035), 0.05 + 0.04 * ((k * 5) % 3), 0.015, ICE, sides=4)
+            _icicle(body, V(x, -0.43, E - 0.01), 0.05 + 0.035 * ((k * 5) % 3), 0.015, ICE, sides=4)
         # pole, bolted bracket, the compass cross
         body.box(V(0, 0, R + 0.06), (0.1, 0.12, 0.08), IRON2, j=0.004)
         for sd in (1, -1):
             body.ico(V(0.035 * sd, -0.06, R + 0.06), 0.012, IRON, sub=0, j=0.0)
-        body.bar(V(0, 0, R + 0.05), V(0, 0, 1.06), 0.022, IRON, sides=6)
-        cz = 0.78
+        body.bar(V(0, 0, R + 0.05), V(0, 0, 1.0), 0.022, IRON, sides=6)
+        cz = 0.76
         body.ico(V(0, 0, cz), 0.04, IRON2, sub=1)
         for ch, d in (('N', V(0, 1, 0)), ('S', V(0, -1, 0)), ('E', V(1, 0, 0)), ('W', V(-1, 0, 0))):
             body.bar(V(0, 0, cz), V(0, 0, cz) + d * 0.3, 0.011, IRON, sides=4)
             body.ico(V(0, 0, cz) + d * 0.3, 0.017, IRON2, sub=0, j=0.0)
             ax = V(1, 0, 0) if d.x == 0 else V(0, 1, 0)
             _letter(body, ch, V(0, 0, cz) + d * 0.38, ax, 0.1, 0.075, 0.009, VERD if ch == 'N' else IRON)
-        body.cone(V(0, 0, 1.06), V(0, 0, 1.1), 0.02, IRON2, sides=4)
+        body.cone(V(0, 0, 1.0), V(0, 0, 1.04), 0.02, IRON2, sides=4)
 
         # the rooster on the arrow: Head spins round the pole
-        O = V(0, 0.0, 1.1)
-        hd = Part('Head', V(0, 0, 1.06), body, jit=0.003)
+        O = V(0, 0.0, 1.04)
+        hd = Part('Head', V(0, 0, 1.0), body, jit=0.003)
         hd.bar(O + V(0, -0.42, -0.02), O + V(0, 0.38, -0.02), 0.012, IRON, sides=4)
         hd.cone(O + V(0, -0.4, -0.02), O + V(0, -0.53, -0.02), 0.045, IRON2, sides=4)              # arrow head
         _poly(hd, [O + V(0, 0.3, -0.02), O + V(0, 0.42, 0.06), O + V(0, 0.46, 0.06), O + V(0, 0.38, -0.02)], VERD)
         _poly(hd, [O + V(0, 0.3, -0.02), O + V(0, 0.42, -0.1), O + V(0, 0.46, -0.1), O + V(0, 0.38, -0.02)], VERD)
         _poly(hd, [O + V(0, 0.38, -0.02), O + V(0, 0.46, 0.06), O + V(0, 0.42, 0.06), O + V(0, 0.3, -0.02)], VERD)
         _poly(hd, [O + V(0, 0.38, -0.02), O + V(0, 0.46, -0.1), O + V(0, 0.42, -0.1), O + V(0, 0.3, -0.02)], VERD)
-        tl = Part('Tail', O + V(0, 0.18, 0.25), hd, jit=0.003)
-        _rooster(hd, hd, tl, O, 1.45, M)
+        tl = Part('Tail', O + V(0, 0.16, 0.22), hd, jit=0.003)
+        _rooster(hd, hd, tl, O, 1.2, M)
     else:
         # torn off the pole: the rooster walks on its bent pole and a snapped compass arm
-        s = 2.0
-        O = V(0, 0.04, 0.6)
-        body = Part('Body', O + V(0, 0.03, 0.3), None, jit=0.004)
-        hd = Part('Head', O + V(0, -0.11, 0.48), body, jit=0.004)
-        tl = Part('Tail', O + V(0, 0.26, 0.4), body, jit=0.003)
+        s = 1.75
+        O = V(0, -0.04, 0.62)
+        body = Part('Body', O + V(0, 0.03, 0.28), None, jit=0.004)
+        hd = Part('Head', O + V(0, -0.17, 0.42), body, jit=0.004)
+        tl = Part('Tail', O + V(0, 0.23, 0.33), body, jit=0.003)
         _rooster(body, hd, tl, O, s, M, frost=True)
         # torn bracket under the belly, a stub of the arrow
         body.box(O + V(0, 0.0, 0.12), (0.09, 0.1, 0.07), IRON2, rot=(rad(8), 0, rad(10)), j=0.006)
