@@ -186,28 +186,35 @@ func _poison_pool() -> Node3D:
 	n.add_child(mist)
 	return n
 
+## 雾：一格一块。几层水平雾片叠成雾块（只画在本格方框里，贴地层带细框），
+## 再加几团不乱飘的小烟（local 坐标、没有湍流），所以一眼看得出雾占了哪几格。
+## 以前用 FogVolume + 大颗随机飘的烟：体积雾按视锥体素算，会糊出格子，烟会往外飘。
+const FOG_LAYERS := [0.03, 0.2, 0.38, 0.56]
+
 func _fog(col: Color, vol: Color) -> Node3D:
 	var n := Node3D.new()
-	var fv := FogVolume.new()
-	fv.size = Vector3(1.05, 1.3, 1.05)
-	fv.position.y = 0.55
-	var fm := FogMaterial.new()
-	fm.density = 0.35
-	fm.albedo = vol
-	fm.emission = Color(vol.r, vol.g, vol.b) * 0.05
-	fm.height_falloff = 1.5
-	fm.edge_fade = 0.6
-	fv.material = fm
-	n.add_child(fv)
-	var g := FX.gas(col, 13, Vector3(0.33, 0.12, 0.33), .86, 4.0, 0.06)
-	g.position.y = 0.165
+	var pm := PlaneMesh.new(); pm.size = Vector2(TILE * 0.98, TILE * 0.98)
+	for i in FOG_LAYERS.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = pm
+		mi.material_override = FX.smat("fog_tile", {"tint": Color(vol.r, vol.g, vol.b, col.a + 0.08),
+			"rim_col": Color(vol.r * 1.1, vol.g * 1.1, vol.b * 1.1, 0.65), "layer": float(i) / (FOG_LAYERS.size() - 1)})
+		mi.position.y = FOG_LAYERS[i]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(mi)
+	var g := FX.particles({"amount": 7, "life": 3.5, "box": Vector3(0.24, 0.08, 0.24), "dir": Vector3.UP, "spread": 4.0,
+		"v0": 0.01, "v1": 0.035, "s0": 0.32, "s1": 0.46, "scale_curve": [[0, 0.6], [1, 1.0]], "local": true,
+		"quad": Vector2(1, 1), "mat": FX.soft_mat(Color(col.r, col.g, col.b, col.a * 0.9), 0.3, 0.6)})
+	g.position.y = 0.2
 	g.preprocess = 4.0
 	n.add_child(g)
 	return n
 
 func _cloud() -> Node3D:
 	var n := _fog(Color(0.25, 0.26, 0.32, 0.25), Color(0.4, 0.42, 0.5))
-	var puffs := FX.gas(Color(0.13, 0.13, 0.17, 0.85), 14, Vector3(0.45, 0.12, 0.45), 1.0, 3.5, 0.04)
+	var puffs := FX.particles({"amount": 12, "life": 3.5, "box": Vector3(0.26, 0.08, 0.26), "dir": Vector3.UP, "spread": 4.0,
+		"v0": 0.0, "v1": 0.02, "s0": 0.4, "s1": 0.58, "scale_curve": [[0, 0.6], [1, 1.0]], "local": true,
+		"quad": Vector2(1, 1), "mat": FX.soft_mat(Color(0.13, 0.13, 0.17, 0.85), 0.3, 0.6)})
 	puffs.position.y = 1.49
 	puffs.preprocess = 3.0
 	n.add_child(puffs)
@@ -282,6 +289,41 @@ func ripple(c: Vector2i) -> void:
 		var m: ShaderMaterial = surf.material_override
 		var tw := surf.create_tween()
 		tw.tween_method(func(v): m.set_shader_parameter("ripple", v), 1.0, 0.0, 1.4)
+
+## 通电：电沿导体网传到这一格时调用。水面整片爬满电弧（按世界坐标取噪声，相邻水格的电弧连成一片），
+## 乌云里闪；站着的导体单位身上缠几道电弧。水面不另加闪电模型（HDR 闪电叠在高光水面上会整格泛白，盖住电弧）。
+func electrify(c: Vector2i, dur := 1.3) -> void:
+	var col := Color(0.6, 0.82, 1.0)
+	var n: Node3D = terrain.get(c)
+	var base := cell_pos(c)
+	if n and n.has_meta("pool"):
+		var surf := n.get_node_or_null("Surface")
+		if surf:
+			var m: ShaderMaterial = surf.material_override
+			if surf.has_meta("shock_tw"):
+				var old_tw: Tween = surf.get_meta("shock_tw")
+				if old_tw and old_tw.is_valid(): old_tw.kill()
+			var tw := surf.create_tween()
+			surf.set_meta("shock_tw", tw)
+			tw.tween_method(func(v): m.set_shader_parameter("shock", v), 0.0, 1.0, 0.06)
+			tw.tween_interval(dur * 0.45)
+			tw.tween_method(func(v): m.set_shader_parameter("shock", v), 1.0, 0.0, dur * 0.55).set_ease(Tween.EASE_IN)
+	if n and Rules.has_prop(s.g(c), "cloud"):
+		_crackle(base, 1.45, 0.3, 0.15, 2, dur, col)
+	var u = s.unit_at(c)
+	if u and u.alive:
+		_crackle(base, 0.55, 0.26, 0.3, 2, dur, col)
+
+## 在 base 附近一段时间内反复跳出小闪电：y 高度，r 横向半径，dy 上下抖动
+func _crackle(base: Vector3, y: float, r: float, dy: float, per: int, dur: float, col: Color) -> void:
+	var rounds := 4
+	for k in rounds:
+		get_tree().create_timer(dur * k / rounds, false).timeout.connect(func():
+			if not is_inside_tree(): return
+			for i in per:
+				var a := base + Vector3(randf_range(-r, r), y + randf_range(-dy, dy), randf_range(-r, r))
+				var b := base + Vector3(randf_range(-r, r), y + randf_range(-dy, dy), randf_range(-r, r))
+				FX.bolt(self, a, b, col, 0.16, 0.06 + dy * 0.2, 0.018))
 
 # ---------------------------------------------------------------- 标记
 func clear_marks(layer: String) -> void:

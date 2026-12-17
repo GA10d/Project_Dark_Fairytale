@@ -434,20 +434,37 @@ func explosion(p: Vector3) -> void:
 	m.sfx.punch(0.015, 0.35, m.rig.screen_uv(p))
 	m.sfx.flash(Color(1, 0.8, 0.5), 0.18)
 
+## 导电：闪电沿导体网一格一格传过去（沿着真正相连的两格画，不是按列表顺序乱连），
+## 每格都通电：水面爬满电弧，乌云和导体单位身上跳电。
 func zap_chain(cells: Array, origin: Vector2i) -> void:
 	Audio.sfx("zap_chain" if cells.size() > 1 else "zap")
-	var prev := P(origin, 0.5)
-	FX.one_shot(m.board, FX.sparks(EL_COL["电"], 30, 3.0, 0.4, -4.0, 0.04), prev, 1.0)
+	FX.one_shot(m.board, FX.sparks(EL_COL["电"], 30, 3.0, 0.4, -4.0, 0.04), P(origin, _zap_y(origin)), 1.0)
+	m.board.electrify(cells[0] if cells.size() > 0 else origin)
 	for i in range(1, cells.size()):
-		var p := P(cells[i], 0.5)
-		FX.bolt(m.board, prev, p, EL_COL["电"], 0.35, 0.18, 0.04)
-		FX.one_shot(m.board, FX.sparks(EL_COL["电"], 24, 3.0, 0.4, -4.0, 0.04), p, 1.0)
-		FX.flash_light(m.board, p, Color(0.6, 0.8, 1.0), 4.0, 3.0, 0.25)
-		prev = p
+		var c: Vector2i = cells[i]
+		var from: Vector2i = origin
+		for j in i:
+			var d: Vector2i = cells[j] - c
+			if absi(d.x) + absi(d.y) == 1:
+				from = cells[j]; break
+		var a := P(from, _zap_y(from))
+		var p := P(c, _zap_y(c))
+		FX.bolt(m.board, a, p, EL_COL["电"], 0.35, 0.12 if _zap_y(c) < 0.2 and _zap_y(from) < 0.2 else 0.18, 0.04)
+		FX.one_shot(m.board, FX.sparks(EL_COL["电"], 10, 2.5, 0.35, -4.0, 0.035), p, 1.0)
+		# 水面高光很亮，灯打在水上会整格泛白、盖住电弧：贴着水走的那几格只给一点点光
+		FX.flash_light(m.board, P(c, 0.5), Color(0.6, 0.8, 1.0), 2.5 if _zap_y(c) > 0.2 else 0.8, 3.0 if _zap_y(c) > 0.2 else 1.5, 0.25)
+		m.board.electrify(c)
 		await wait(0.05)
 	if cells.size() > 1:
 		m.sfx.flash(Color(0.75, 0.85, 1.0), 0.12)
 		m.rig.shake(0.4, 0.2)
+
+## 电在这一格从多高经过：有单位在身上，乌云在云里，否则贴着水面
+func _zap_y(c: Vector2i) -> float:
+	var u = m.s.unit_at(c)
+	if u and u.alive: return 0.5
+	if Rules.has_prop(m.s.g(c), "cloud"): return 1.4
+	return 0.06
 
 func sky_bolt(p: Vector3, big := false) -> void:
 	var top := p + Vector3(randf_range(-0.6, 0.6), 7.0, randf_range(-0.6, 0.6))
