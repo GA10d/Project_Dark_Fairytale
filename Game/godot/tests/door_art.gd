@@ -16,6 +16,7 @@ const DOORS := {
 	"master": [Vector3(2.4, 1.3, -5.22), Vector3(1.4, 0.5, 4.6)],
 	"backyard": [Vector3(1.8, 1.4, -5.22), Vector3(1.0, 0.9, 5.6)],
 	"garden": [Vector3(1.8, 1.2, -5.22), Vector3(2.2, 0.3, 4.2)],
+	"roof": [Vector3(-0.2, 0.8, -5.7), Vector3(0.8, 1.25, 4.3)],      # 门 = 屋顶上撑开的天窗（回家的路），右边是阁楼的老虎窗
 }
 
 func _ready() -> void:
