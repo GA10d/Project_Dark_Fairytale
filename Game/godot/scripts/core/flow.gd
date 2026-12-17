@@ -9,6 +9,7 @@ var L: Dictionary
 var planned := {}
 var lethal := {}
 var claimed := {}
+var next_order := 1     # 下一个宣告的敌人排第几个出手（38 §3）
 
 func _init(state: GState, level: Dictionary) -> void:
 	s = state
@@ -51,17 +52,27 @@ func begin_plan() -> void:
 	planned = {}
 	lethal = {}
 	claimed = {}
+	next_order = 1
 
-## 按 uid 顺序排好的、还活着的敌人
+## 按出手顺序排好的、还活着的敌人（38 §3：宣告时排的号，同号 / 没号按 uid）。执行宣告的攻击走这个
 func enemies_in_order() -> Array:
 	var es := s.alive_units("enemy")
-	es.sort_custom(func(a, b): return a.uid < b.uid)
+	es.sort_custom(EnemyAI.acts_before)
+	return es
+
+## 这一轮按什么顺序规划（= 出手顺序）：EnemyAI.prio 小的先（打底的先、引爆的后），同档按 uid
+func plan_queue() -> Array:
+	var es := s.alive_units("enemy")
+	var pr := {}
+	for e in es: pr[e.uid] = EnemyAI.prio(e)
+	es.sort_custom(func(a, b): return pr[a.uid] < pr[b.uid] or (pr[a.uid] == pr[b.uid] and a.uid < b.uid))
 	return es
 
 ## 一个敌人：（可选）移动，然后宣告下回合的攻击。返回移动产生的事件。
 func plan_one(e, can_move: bool) -> Array:
 	if not e.alive: return []
 	e.intent = {}
+	e.order = 0
 	if e.frozen > 0: return []      # 冻结：不移动、不宣告
 	if e.flee: return _flee(e, can_move)
 	if can_move and s.gprop(s.g(e.pos), "snare"):
@@ -147,7 +158,10 @@ func _declare(e, res: Dictionary) -> void:
 	if s.turn_no == 0 and not e.intent.is_empty() and int(s.params.get("hide_intent_dmg_turn1", 0)) > 0:
 		e.intent["masked"] = true     # 夜惊：第 1 回合的意图不显示伤害
 	EnemyAI.commit(s, planned, lethal, res)
+	e.order = 0
 	if not e.intent.is_empty():
+		e.order = next_order     # 宣告的先后就是出手的先后（38 §3）
+		next_order += 1
 		if e.intent["dir"] != Vector2i.ZERO: e.facing = e.intent["dir"]
 		for c in Rules.new(s).intent_cells(e): claimed[c] = true
 
@@ -157,12 +171,13 @@ func plan_new() -> void:
 	var r := Rules.new(s)
 	for e in enemies_in_order():
 		if e.intent.is_empty(): continue
+		next_order = maxi(next_order, e.order + 1)     # 新钻出来的排在老敌人后面
 		var hc := r.intent_cells(e)
 		for c in hc: claimed[c] = true
 		var t0 = s.unit_at(hc[0]) if hc.size() else null
 		if t0 and t0.side != "enemy":
 			EnemyAI.commit(s, planned, lethal, {"victim": t0.uid, "intent": e.intent})
-	for e in enemies_in_order():
+	for e in plan_queue():
 		if e.intent.is_empty():
 			# 原地重新宣告不换模型：故障体保持现在的形态，复制者只用现在扮的那只的技能（26）
 			if Glitch.mimics(e) and e.mask != "": _declare(e, Glitch.plan_mimic(self, e, false, true))

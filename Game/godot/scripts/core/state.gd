@@ -45,6 +45,8 @@ class GUnit:
 	var drift := Vector2i.ZERO  # 电器每个场景回合怎么动：电视往这个方向挪 1 格（挡住就掉头）；落地扇和这个方向轮流吹
 	var glitch := ""          # 故障房（26）：故障单位的原种类（变形以后 kind 会变，这个不变）；"" = 不是故障单位
 	var mask := ""            # 复制者（26 §4）：画面上扮成哪只我方怪物；"" = 原形
+	var order := 0            # 敌人出手顺序（38 §3）：这一轮第几个执行宣告的攻击，头上标数字；0 = 没有宣告
+	var grudge := -1          # 记仇（38 §4）：上一次打中它的我方单位的 uid；-1 = 没有
 
 	## 下一个血量关卡（没有 = 0）
 	func next_gate() -> int:
@@ -59,7 +61,7 @@ class GUnit:
 		u.flee = flee; u.chill = chill; u.frozen = frozen; u.rooted = rooted; u.affix = affix; u.clock = clock; u.phase = phase
 		u.shifting = shifting; u.cyc = cyc; u.boost = boost; u.dmg_up = dmg_up; u.extra_acts = extra_acts; u.tin = tin; u.bubbled = bubbled
 		u.link = link; u.drift = drift
-		u.glitch = glitch; u.mask = mask
+		u.glitch = glitch; u.mask = mask; u.order = order; u.grudge = grudge
 		u.gates = gates.duplicate()
 		u.intent = intent.duplicate(true)
 		u.loadout = loadout   # 一局里不变，共享即可

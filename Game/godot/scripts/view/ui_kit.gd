@@ -59,6 +59,8 @@ static func portrait(kind: String, width: int) -> TextureRect:
 		im.custom_minimum_size = Vector2(width, width)
 		im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		im.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		im.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # 小头像（40–52px）不起锯齿
 		return im
 	if idx < 0: idx = 0
 	atlas.region = Rect2(size * Vector2(idx % 2, floori(idx / 2.0)) + Vector2(3, 3), size - Vector2(6, 6))

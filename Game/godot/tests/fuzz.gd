@@ -158,7 +158,7 @@ func _play(li: int, team: Array, sd: int, rel := []) -> String:
 	# 开局：遗物开战触发器，敌人原地宣告，排第一波增援
 	_ev("开战", flow.battle_start())
 	flow.begin_plan()
-	for e in flow.enemies_in_order(): _ev("开局宣告", flow.plan_one(e, false))
+	for e in flow.plan_queue(): _ev("开局宣告", flow.plan_one(e, false))
 	_ev("开局之后", flow.after_opening())
 	flow.schedule_spawns()
 	if not _check("开局"): return "error"
@@ -188,7 +188,7 @@ func _play(li: int, team: Array, sd: int, rel := []) -> String:
 			if not _check("执行意图"): return "error"
 			if flow.result() != "": return flow.result()
 		flow.begin_plan()
-		for e in flow.enemies_in_order():
+		for e in flow.plan_queue():
 			_ev("移动宣告 %s#%d" % [e.kind, e.uid], flow.plan_one(e, true))
 			if not _check("移动宣告"): return "error"
 		for sp in s.pending_spawns:

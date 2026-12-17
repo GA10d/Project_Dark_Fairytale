@@ -2,7 +2,11 @@
 
 Runs either inside Blender (-P build_heroes2.py -- names) or with the bpy module (python build_heroes2.py names).
 Writes Art/overlay/assets/models/<name>.glb, re-imports each to check parts and pivots, then copies the
-GLB into Game/godot/assets/models (the game reads it from there)."""
+GLB into Game/godot/assets/models (the game reads it from there).
+
+NOTE (2026-12-17): the shipped GLBs of the 8 new monsters (frost01 wax01 grass01 wind01 train01 bubble01
+tooth01 doll01) are the owner-supplied remakes, not this script's output. Running it overwrites them.
+Their node names, parents and pivots match PARTS here, so animations keep working."""
 from pathlib import Path
 import sys, shutil, random
 base = Path(__file__).resolve().parent

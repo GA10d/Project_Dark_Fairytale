@@ -673,7 +673,8 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 		if not it.is_empty():
 			var items := [[it["icon"], Color(1, 0.35, 0.3)], str(it["dmg"]), "→"]
 			if it.get("target", "") != "": items.append([it["target"], Color(0.9, 0.9, 1)])
-			_row(items, "下回合：%s。%s" % [it["name"], it.get("effect", "")])
+			var nth := "第 %d 个出手：" % int(it["order"]) if int(it.get("order", 0)) > 0 else ""     # 出手顺序（38 §3）
+			_row(items, "下回合%s%s。%s" % ["，" + nth if nth != "" else "：", it["name"], it.get("effect", "")])
 		var inc: int = extra.get("incoming", 0)
 		if inc > 0:
 			_row([["skull" if extra.get("lethal", false) else "hp", C_BAD], "-%d" % inc], "敌人下回合会打中它" + ("，会死" if extra.get("lethal", false) else ""))
