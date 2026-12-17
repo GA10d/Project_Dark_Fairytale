@@ -137,7 +137,11 @@
     "oil_splat",
     "steam_hiss",
     "ui_page",
-    "tip_chime"
+    "tip_chime",
+    "tooth_tink",
+    "floor_crack",
+    "needle_stitch",
+    "cotton_burst"
   ],
   "sfx_loops": [
     "fire_loop",

@@ -1,0 +1,121 @@
+{
+ "schema": 2,
+ "id": "boss_car",
+ "room": "",
+ "room_type": "street",
+ "kind": "boss",
+ "tiers": [
+  1,
+  4
+ ],
+ "weight": 1,
+ "title": "那辆开走的车",
+ "sub": "就是那辆车。孩子追了一路，它就停在路中间，车灯一直亮着。",
+ "music_base": 3,
+ "map": [
+  "#S....S#",
+  "........",
+  "........",
+  "........",
+  "........",
+  ".#....#.",
+  "........",
+  "##PPPP##"
+ ],
+ "goals": [
+  {
+   "type": "boss"
+  }
+ ],
+ "scaling": "auto",
+ "boss_pos": [
+  3,
+  1
+ ],
+ "enemy_slots": [
+  {
+   "pos": [
+    1,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    6,
+    1
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    2,
+    5
+   ],
+   "role": "any"
+  },
+  {
+   "pos": [
+    5,
+    5
+   ],
+   "role": "any"
+  }
+ ],
+ "goal": "sweep",
+ "rounds": 0,
+ "enemies": [
+  {
+   "kind": "crawler",
+   "pos": [
+    3,
+    1
+   ]
+  }
+ ],
+ "waves": {},
+ "boss_target_add": -1,
+ "hazards": [
+  {
+   "id": "car",
+   "n": 1,
+   "from": 2,
+   "every": 2,
+   "lanes": [
+    {
+     "row": 3,
+     "side": -1
+    },
+    {
+     "row": 4,
+     "side": 1
+    }
+   ]
+  }
+ ],
+ "phases": {
+  "car2": {
+   "ground": {
+    "雾": [
+     [
+      2,
+      2
+     ],
+     [
+      5,
+      2
+     ]
+    ]
+   },
+   "spawn": [
+    {
+     "kind": "stray",
+     "pos": [
+      4,
+      2
+     ]
+    }
+   ]
+  }
+ }
+}

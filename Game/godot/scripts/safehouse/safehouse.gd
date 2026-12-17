@@ -32,6 +32,7 @@ func _ready() -> void:
 	_build_world()
 	rig = CamRig.new(); add_child(rig)
 	board = BoardView.new(); add_child(board)
+	board.readable = false      # 安全屋不要战斗的格线、舞台光
 	s = GState.new()
 	s.w = int(data.get("size", [8, 8])[0]); s.h = int(data.get("size", [8, 8])[1])
 	board.setup(s)

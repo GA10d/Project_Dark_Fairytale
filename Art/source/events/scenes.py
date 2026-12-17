@@ -1991,6 +1991,562 @@ def ev_toybox_bottom(sc=None):
 	return sc
 
 
+# ===================================================================== 门外的路
+# 孩子家大门外的夜路：蓝黑的夜、灰的雾、湿的黑沥青。唯一的暖色是钠灯的橙（路灯、远处人家的窗）；
+# 车灯和售货机是冷白；红绿灯的红是事件本身要的，只在 ev_crosswalk 里出现。
+PAL["street"] = {"top": "#03050b", "bot": "#1a2238", "floor": "#07090f", "glow": "#ff9f45", "sil": "#030409", "mid": "#121827", "accent": "#ff9f45", "paper": "none"}
+ST_LAMP = "#ff9f45"     # 钠灯的橙
+ST_LAMP_HI = "#ffd29a"  # 灯泡芯
+ST_FOG = "#8d96a8"      # 雾
+ST_ASPH = "#0a0d15"     # 沥青
+ST_WALK = "#171c29"     # 人行道
+ST_COLD = "#d6e4ff"     # 车灯、售货机的冷白
+
+
+def st_fog_filter(sc, sd=22):
+	"""登记一个大半径模糊（雾团用），返回 url(#id)"""
+	fid = "stfog%d" % sd
+	if not any('id="%s"' % fid in d for d in sc.defs):
+		sc.defs.append('<filter id="%s" x="-60%%" y="-60%%" width="220%%" height="220%%"><feGaussianBlur stdDeviation="%d"/></filter>' % (fid, sd))
+	return "url(#%s)" % fid
+
+
+def st_ground(sc, hy, c0="#1d2333", c1=ST_WALK):
+	"""地平线以下的一整片地（人行道），远处被雾冲淡"""
+	sc.wall('<rect x="0" y="%s" width="%d" height="%s" fill="%s"/>' % (_f(hy), W, _f(H - hy + 10), grad(sc, [(0, c0, 1), (1, c1, 1)], user=(0, hy, 0, H))))
+
+
+def st_road(sc, vx, vy, xl, xr, yb=H + 20, dashes=14, far="#1b2131", near=ST_ASPH, curb=True):
+	"""一条往远处收拢的马路：沥青梯形（远处发灰），两边路沿，中间一条虚线。返回 x(y, side) 求路沿位置"""
+	sc.wall('<polygon points="%s,%s %s,%s %s,%s %s,%s" fill="%s"/>' % (_f(vx - 3), _f(vy), _f(vx + 3), _f(vy), _f(xr), _f(yb), _f(xl), _f(yb), grad(sc, [(0, far, 1), (1, near, 1)], user=(0, vy, 0, yb))))
+	if curb:
+		sc.wall('<g stroke="#39415a" stroke-width="5" stroke-opacity="0.8"><line x1="%s" y1="%s" x2="%s" y2="%s"/><line x1="%s" y1="%s" x2="%s" y2="%s"/></g>' % (_f(vx - 3), _f(vy), _f(xl), _f(yb), _f(vx + 3), _f(vy), _f(xr), _f(yb)))
+	cb = (xl + xr) / 2
+	out = []
+	for k in range(dashes):
+		t0, t1 = (k / dashes) ** 2.1, ((k + 0.45) / dashes) ** 2.1
+		pts = []
+		for t, sgn in ((t0, -1), (t1, -1), (t1, 1), (t0, 1)):
+			y = vy + (yb - vy) * t
+			x = vx + (cb - vx) * t
+			pts.append("%s,%s" % (_f(x + sgn * (0.5 + 9 * t)), _f(y)))
+		pts = pts[:2] + pts[2:]
+		out.append('<polygon points="%s"/>' % " ".join(pts))
+	if dashes:
+		sc.wall('<g fill="#9a9a92" opacity="0.5">%s</g>' % "".join(out))
+
+	def edge(y, side=-1):
+		t = (y - vy) / (yb - vy)
+		return vx + ((xl if side < 0 else xr) - vx) * t
+	return edge
+
+
+def st_skyline(sc, y, h=110, x0=-20, x1=980, fill="#070a12", lit=0.18, wmin=50, wmax=130):
+	"""远处的楼和平房：平顶、坡顶混着，零星几扇亮着的窗（钠灯色，偶尔一扇电视的冷蓝）"""
+	rng = sc.rng
+	body, wins = [], []
+	x = x0
+	while x < x1:
+		w = rng.uniform(wmin, wmax)
+		hh = h * rng.uniform(0.35, 1.0)
+		if rng.random() < 0.35:
+			body.append('<path d="M%s %s v%s l%s %s l%s %s v%s z"/>' % (_f(x), _f(y), _f(-hh), _f(w / 2), _f(-w * 0.32), _f(w / 2), _f(w * 0.32), _f(hh)))
+		else:
+			body.append(rr(x, y - hh, w, hh + 2, 0))
+			if rng.random() < 0.3:
+				body.append(rr(x + w * 0.2, y - hh - 14, 6, 14, 0) + rr(x + w * 0.2 - 8, y - hh - 16, 22, 3, 0))
+		for cx in range(int(x + 8), int(x + w - 12), 18):
+			for cy in range(int(y - hh + 12), int(y - 14), 22):
+				if rng.random() < lit:
+					c = "#7d93c4" if rng.random() < 0.15 else ST_LAMP
+					wins.append('<rect x="%d" y="%d" width="8" height="10" fill="%s" opacity="%s"/>' % (cx, cy, c, _f(rng.uniform(0.3, 0.75))))
+		x += w + rng.uniform(-4, 8)
+	sc.wall('<g fill="%s">%s</g>%s' % (fill, "".join(body), "".join(wins)))
+
+
+def st_lamp(x, y, h=360, s=1.0, flip=False):
+	"""一根路灯（原点 = 杆子底部）：底座、往上收的杆、弯出去的灯臂、扁扁的灯罩"""
+	b = rr(-14, -22, 28, 22, 3) + path("M-7 -22 L-4 %s L4 %s L7 -22z" % (_f(-h), _f(-h)))
+	b += path("M-4 %s q0 -40 46 -42 h44 v10 h-44 q-38 2 -38 32z" % _f(-h + 2))
+	b += path("M66 %s q34 -16 70 0 q-35 8 -70 0z" % _f(-h - 30))
+	return g(b, x, y, s, flip)
+
+
+def st_lamp_head(x, y, h=360, s=1.0, flip=False):
+	"""路灯灯泡的位置（画光用）"""
+	return (x + (-101 if flip else 101) * s, y + (-h - 27) * s)
+
+
+def st_lamp_light(sc, hx, hy, gy, s=1.0, spread=0.5, op=0.4, glow=1.0, pool=True):
+	"""钠灯：灯泡、光晕、往下的一锥光、地上一圈光"""
+	wb = (gy - hy) * spread
+	sc.beam([(hx - 22 * s, hy), (hx + 22 * s, hy), (hx + wb, gy), (hx - wb, gy)], op, ST_LAMP)
+	if pool:
+		pid = "stpool%d" % len(sc.defs)
+		sc.defs.append('<radialGradient id="%s"><stop offset="0" stop-color="%s" stop-opacity="%s"/><stop offset="0.6" stop-color="%s" stop-opacity="%s"/><stop offset="1" stop-color="%s" stop-opacity="0"/></radialGradient>' % (pid, ST_LAMP, _f(0.55 * glow), ST_LAMP, _f(0.18 * glow), ST_LAMP))
+		sc.wall('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="url(#%s)"/>' % (_f(hx), _f(gy), _f(wb * 1.3), _f(wb * 0.3), pid))
+	sc.glow(hx, hy, 130 * s * glow, ST_LAMP, 0.75)
+	sc.glow(hx, hy, 40 * s * glow, ST_LAMP_HI, 0.9)
+	sc.fore('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s"/>' % (_f(hx), _f(hy - 1 * s), _f(26 * s), _f(4.5 * s), ST_LAMP_HI))
+
+
+def st_blob(sc, x, y, r, op=0.8):
+	"""雾里只剩一团黄的路灯"""
+	sc.glow(x, y, r, ST_LAMP, op)
+	sc.glow(x, y, r * 0.35, ST_LAMP_HI, min(1, op + 0.1))
+
+
+def st_fog(sc, y0, y1, n=10, op=(0.10, 0.25), rx=(220, 420), ry=(18, 40), x0=-100, x1=1060, col=ST_FOG, layer="fore", sd=22):
+	"""横着的一条条雾（大模糊的椭圆）"""
+	f = st_fog_filter(sc, sd)
+	out = []
+	for i in range(n):
+		out.append('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" opacity="%s"/>' % (_f(sc.rng.uniform(x0, x1)), _f(sc.rng.uniform(y0, y1)), _f(sc.rng.uniform(*rx)), _f(sc.rng.uniform(*ry)), _f(sc.rng.uniform(*op))))
+	svg = '<g fill="%s" filter="%s">%s</g>' % (col, f, "".join(out))
+	if layer == "fore":
+		sc.fore(svg)
+	else:
+		sc.wall(svg)
+
+
+def st_reflect(sc, x, y0, L, w, op=0.7, c=ST_LAMP, n=16):
+	"""湿路面上一盏灯的倒影：竖着拉长、一截一截断开的光（水面的波纹）"""
+	f = st_fog_filter(sc, 5)
+	sc.wall('<rect x="%s" y="%s" width="%s" height="%s" fill="%s" opacity="%s" filter="%s"/>' % (_f(x - w * 0.35), _f(y0), _f(w * 0.7), _f(L), grad(sc, [(0, c, 1), (1, c, 0)], user=(0, y0, 0, y0 + L)), _f(op * 0.5), f))
+	out = []
+	for i in range(n):
+		t = i / n
+		yy = y0 + L * t
+		ww = w * (1 - 0.55 * t) * sc.rng.uniform(0.5, 1.15)
+		out.append('<rect x="%s" y="%s" width="%s" height="%s" rx="2" opacity="%s"/>' % (_f(x - ww / 2 + sc.rng.uniform(-3, 3)), _f(yy), _f(ww), _f(2 + 3 * t), _f(op * (1 - t) ** 1.3)))
+	sc.wall('<g fill="%s">%s</g>' % (c, "".join(out)))
+	sc.wall('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s" opacity="%s" filter="%s"/>' % (_f(x), _f(y0 + 4), _f(w * 0.45), _f(w * 0.12), ST_LAMP_HI, _f(op * 0.8), f))
+
+
+def st_puddle(sc, cx, cy, rx, ry, refl=(), sky=0.25):
+	"""一汪水坑：黑亮的水面、一圈湿的边，refl = [(x, y, w, L)] 水里倒映的灯（画面坐标）"""
+	cid = "stpd%d" % len(sc.defs)
+	d = "M%s %s q%s %s %s %s q%s %s %s %s q%s %s %s %s q%s %s %s %s z" % (
+		_f(cx - rx), _f(cy), _f(rx * 0.1), _f(-ry * 1.1), _f(rx * 0.9), _f(-ry), _f(rx * 0.7), _f(-ry * 0.1), _f(rx * 1.1), _f(ry * 0.05),
+		_f(rx * 0.2), _f(ry * 0.9), _f(-rx * 0.8), _f(ry * 0.95), _f(-rx * 0.8), _f(ry * 0.1), _f(-rx * 1.2), _f(0))
+	sc.defs.append('<clipPath id="%s"><path d="%s"/></clipPath>' % (cid, d))
+	sc.wall('<path d="%s" fill="%s"/>' % (d, grad(sc, [(0, "#151b2b", 1), (1, "#020306", 1)], user=(0, cy - ry, 0, cy + ry))))
+	inner = []
+	for (x, y, w, L) in refl:
+		inner.append('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s" opacity="0.4" filter="%s"/>' % (_f(x), _f(y + L * 0.3), _f(w * 2.2), _f(L * 0.6), ST_LAMP, st_fog_filter(sc, 8)))
+		inner.append('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s" opacity="0.95"/>' % (_f(x), _f(y), _f(w), _f(w * 0.3), ST_LAMP_HI))
+		for i in range(1, 9):
+			t = i / 9
+			ww = w * (1.3 - 0.7 * t) * sc.rng.uniform(0.6, 1.1)
+			inner.append('<rect x="%s" y="%s" width="%s" height="%s" rx="1.5" fill="%s" opacity="%s"/>' % (_f(x - ww / 2), _f(y + L * t), _f(ww), _f(1.5 + 2.5 * t), ST_LAMP, _f(0.85 * (1 - t))))
+	sc.wall('<g clip-path="url(#%s)">%s<path d="M%s %s h%s" stroke="#c6d2ea" stroke-width="2" opacity="%s"/></g>' % (cid, "".join(inner), _f(cx - rx * 0.6), _f(cy - ry * 0.55), _f(rx * 0.7), _f(sky)))
+	sc.wall('<path d="%s" fill="none" stroke="#4a5470" stroke-width="1.5" stroke-opacity="0.35"/>' % d)
+
+
+def st_bus_stop(x, y, s=1.0):
+	"""公交站棚（原点 = 地上中点）：顶棚、两根立柱、后面一块挡板的框、一条长椅"""
+	b = path("M-170 -262 h340 l14 18 h-368z") + rr(-166, -248, 12, 248, 2) + rr(154, -248, 12, 248, 2)
+	b += rr(-156, -232, 310, 8, 1) + rr(-156, -40, 310, 6, 1) + rr(-6, -232, 8, 196, 1)
+	b += rr(-130, -96, 230, 12, 3) + rr(-120, -86, 8, 86, 2) + rr(82, -86, 8, 86, 2)
+	return g(b, x, y, s)
+
+
+def st_bus_sign(x, y, s=1.0):
+	"""站牌：一根杆子顶着一块圆牌，下面挂着一块时刻表"""
+	b = rr(-6, -330, 12, 330, 2) + circ(0, -332, 38) + rr(-40, -270, 80, 96, 4)
+	return g(b, x, y, s)
+
+
+def st_dog(x, y, s=1.0, flip=False):
+	"""一只蹲着的野狗（侧面，朝右）：尖耳朵、长嘴、前腿撑着地、尾巴盘在地上。眼睛另画：st_dog_eye"""
+	b = ell(-18, -22, 26, 22) + path("M-38 -8 Q-42 -52 -10 -78 L12 -98 Q32 -72 26 -30 L24 0 H-38z")
+	b += rr(8, -62, 9, 62, 3) + rr(18, -60, 8, 60, 3) + ell(-8, -3, 18, 5)
+	b += ell(20, -104, 17, 14) + path("M28 -114 L62 -104 Q64 -96 56 -93 L28 -92z")
+	b += path("M6 -110 L4 -136 L22 -116z M16 -114 L22 -138 L30 -114z")
+	b += path("M-40 -6 q-28 2 -32 -20 q10 14 32 10z")
+	b += path("M-36 -46 l-8 6 l8 -1 l-6 8 l9 -4 M-30 -64 l-8 4 l8 1")
+	return g(b, x, y, s, flip)
+
+
+def st_dog_eye(sc, x, y, s=1.0, flip=False, c="#7dff6a"):
+	"""st_dog 那只朝外的眼睛（侧面只看得见一只）"""
+	ex, ey = x + (-30 if flip else 30) * s, y - 108 * s
+	sc.glow(ex, ey, 26 * s, c, 0.75)
+	sc.fore('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s"/>' % (_f(ex), _f(ey), _f(4.6 * s), _f(3.2 * s), c))
+
+
+def st_dog_stand(x, y, s=1.0, flip=False):
+	"""一只站着的瘦狗（侧面，朝右）。眼睛另画：(x + 70s, y - 86s)"""
+	b = path("M-60 -70 Q-30 -84 30 -76 Q52 -74 58 -82 L74 -98 l8 4 l2 -18 l8 16 q16 6 20 14 l-6 8 q-14 0 -24 4 l-14 18 Q48 -40 30 -40 Q-20 -36 -54 -44z")
+	for (lx, ang) in ((-50, 8), (-36, -6), (24, 6), (38, -4)):
+		b += '<g transform="translate(%d -48) rotate(%d)">%s</g>' % (lx, ang, rr(-4, 0, 8, 50, 3))
+	b += path("M-58 -66 q-26 4 -36 30 q18 -16 36 -20z")
+	return g(b, x, y, s, flip)
+
+
+def st_traffic_light(x, y, h=300, s=1.0):
+	"""红绿灯（原点 = 杆子底部）：一根杆、顶上一只竖着的灯箱、三只带帽檐的灯。灯心另画"""
+	b = rr(-7, -h, 14, h, 2) + rr(-20, -16, 40, 16, 3)
+	b += rr(-30, -h - 170, 60, 176, 10)
+	for k in range(3):
+		cy = -h - 142 + k * 54
+		b += path("M-26 %s q26 -22 52 0 l-4 6 q-22 -14 -44 0z" % _f(cy - 18))
+	return g(b, x, y, s)
+
+
+def st_light_spot(sc, x, y, r, c, op=1.0):
+	"""一盏信号灯的灯心 + 光"""
+	sc.fore('<circle cx="%s" cy="%s" r="%s" fill="%s"/><circle cx="%s" cy="%s" r="%s" fill="#fff" opacity="0.45"/>' % (_f(x), _f(y), _f(r), c, _f(x - r * 0.25), _f(y - r * 0.25), _f(r * 0.4)))
+	sc.glow(x, y, r * 7, c, 0.85 * op)
+
+
+def st_home(x, y, s=1.0):
+	"""孩子的家（远处）：坡屋顶的小楼、一根烟囱、门口的矮院墙和铁门"""
+	b = path("M-110 0 V-150 L0 -230 L110 -150 V0z") + rr(46, -230, 22, 60, 1)
+	b += rr(-220, -46, 104, 46, 1) + rr(116, -46, 104, 46, 1)
+	b += path("M-116 -46 h-10 v-20 h10z M116 -46 h10 v-20 h-10z")
+	return g(b, x, y, s)
+
+
+def st_shadow_cast(sc, fx, fy, lx, ly, L, w0, w1, op=0.8):
+	"""被身后的灯拉长的影子：从脚下 (fx,fy) 往远离光源 (lx,ly) 的方向铺开"""
+	dx, dy = fx - lx, fy - ly
+	n = math.hypot(dx, dy)
+	dx, dy = dx / n, dy / n
+	px, py = -dy, dx
+	pts = [(fx + px * w0 / 2, fy + py * w0 / 2), (fx + dx * L + px * w1 / 2, fy + dy * L + py * w1 / 2), (fx + dx * L - px * w1 / 2, fy + dy * L - py * w1 / 2), (fx - px * w0 / 2, fy - py * w0 / 2)]
+	sc.fore('<polygon points="%s" fill="#010205" opacity="%s" filter="url(#soft)"/>' % (" ".join("%s,%s" % (_f(a), _f(b)) for a, b in pts), _f(op)))
+
+
+@scene
+def ev_last_bus(sc=None):
+	sc = Scene("street", 111, light=(250, 240), light_r=420, floor=False)
+	hy = 410
+	st_skyline(sc, hy, 120)
+	st_fog(sc, hy - 60, hy + 20, 8, (0.12, 0.25), layer="wall")
+	st_ground(sc, hy)
+	st_road(sc, 700, hy, 380, 1500)
+	# 远处的车灯：雾里两点冷白，前面拖出一点光
+	for hx in (690, 712):
+		sc.glow(hx, hy + 6, 70, ST_COLD, 0.85)
+		sc.glow(hx, hy + 6, 16, "#ffffff", 1.0)
+	sc.beam([(682, hy + 8), (720, hy + 8), (900, H), (560, H)], 0.16, ST_COLD)
+	st_reflect(sc, 701, hy + 14, 120, 22, 0.35, ST_COLD, 10)
+	# 路边远一点的两盏灯
+	for (lx, ly, ls) in ((900, hy + 40, 0.45), (1020, hy + 90, 0.7)):
+		sc.add(st_lamp(lx, ly, 360, ls, True))
+		hx, hh = st_lamp_head(lx, ly, 360, ls, True)
+		st_lamp_light(sc, hx, hh, ly, ls, 0.45, 0.25, 0.7)
+	# 站棚 + 头顶这盏路灯
+	sc.add(st_lamp(70, 690, 440, 1.0))
+	hx, hh = st_lamp_head(70, 690, 440, 1.0)
+	st_lamp_light(sc, hx, hh, 690, 1.0, 0.55, 0.42)
+	sc.add(st_bus_stop(270, 640, 0.95))
+	sc.wall('<rect x="125" y="410" width="290" height="190" fill="#3a4660" opacity="0.25"/>')
+	# 挡板上的广告灯箱（冷的，空白的）
+	sc.fore('<rect x="282" y="438" width="114" height="150" fill="%s" opacity="0.18"/>' % ST_COLD)
+	sc.shadow(270, 642, 190)
+	# 站牌 + 时刻表
+	sc.add(st_bus_sign(470, 660, 0.95))
+	sc.fore('<circle cx="470" cy="345" r="30" fill="#d8cdb8"/><text x="470" y="355" text-anchor="middle" font-family="WenQuanYi Zen Hei" font-size="28" fill="#0a0c14">站</text>')
+	sc.fore('<rect x="436" y="406" width="68" height="80" rx="3" fill="#cdbfa6"/>' + "".join('<rect x="444" y="%d" width="%d" height="4" fill="#3a3a40" opacity="0.6"/>' % (414 + k * 9, 52 - (k % 3) * 10) for k in range(5)))
+	sc.fore('<text x="470" y="476" text-anchor="middle" font-family="WenQuanYi Zen Hei" font-size="12" fill="#7a1e10">末班 23:40</text>')
+	sc.glow(470, 400, 90, ST_LAMP, 0.35)
+	# 坐在长椅上等车的孩子和怪物
+	sc.add(kid(200, 640, 0.95))
+	sc.shadow(200, 642, 40)
+	party(sc, 290, 640, 0.42, ("rabbit", "ghost"), 75)
+	party(sc, 600, 690, 0.5, ("hag",), 0)
+	st_fog(sc, hy - 30, hy + 60, 6, (0.08, 0.18))
+	return sc
+
+
+@scene
+def ev_headlights(sc=None):
+	sc = Scene("street", 112, light=(480, 370), light_r=300, light_col="#dfe8ff", floor=False)
+	hy = 372
+	st_skyline(sc, hy, 90, lit=0.08)
+	st_ground(sc, hy)
+	st_road(sc, 480, hy, -260, 1220)
+	# 路两边的灯都暗着（只剩杆子）
+	for (lx, ly, ls, fl) in ((150, 560, 0.9, False), (800, 560, 0.9, True), (330, 440, 0.45, False), (640, 440, 0.45, True)):
+		sc.add(st_lamp(lx, ly, 360, ls, fl))
+	# 两束车灯：从路的那头扫过来，越近越宽，把雾照成两道白
+	L1, L2 = (452, hy + 8), (508, hy + 8)
+	sc.beam([(L1[0] - 4, L1[1]), (L1[0] + 4, L1[1]), (380, 760), (-260, 760)], 0.55, ST_COLD)
+	sc.beam([(L2[0] - 4, L2[1]), (L2[0] + 4, L2[1]), (1220, 760), (580, 760)], 0.55, ST_COLD)
+	sc.beam([(L1[0], L1[1]), (L2[0], L2[1]), (900, 760), (60, 760)], 0.3, ST_COLD)
+	for (x, y) in (L1, L2):
+		sc.glow(x, y, 200, ST_COLD, 0.8)
+		sc.glow(x, y, 60, "#ffffff", 1.0)
+	sc.fore('<g fill="#ffffff"><ellipse cx="%d" cy="%d" rx="12" ry="7"/><ellipse cx="%d" cy="%d" rx="12" ry="7"/></g>' % (L1 + L2))
+	# 车灯照亮的雾
+	st_fog(sc, hy - 80, hy + 40, 12, (0.12, 0.3), col="#c8d4ea")
+	# 路上的人和影子：影子朝镜头这边拉得老长
+	figs = [(300, 560, "kid"), (420, 575, "rabbit"), (560, 565, "moth"), (680, 580, "ghost")]
+	for (fx, fy, w) in figs:
+		st_shadow_cast(sc, fx, fy, 480, hy, 420, 26, 120)
+	sc.add(kid(300, 560, 0.85))
+	party(sc, 420, 575, 0.36, ("rabbit",), 0)
+	party(sc, 560, 565, 0.36, ("moth",), 0)
+	party(sc, 680, 580, 0.36, ("ghost",), 0)
+	# 多出来的几个影子：脚下没有人
+	for (fx, fy) in ((210, 610), (500, 640), (790, 620)):
+		st_shadow_cast(sc, fx, fy, 480, hy, 360, 28, 120, 0.85)
+	# 晃眼：车灯一圈刺白
+	sc.glow(480, hy + 8, 300, "#e6eeff", 0.25)
+	return sc
+
+
+@scene
+def ev_stray_dogs(sc=None):
+	sc = Scene("street", 113, light=(470, 220), light_r=420, floor=False)
+	hy = 440
+	st_skyline(sc, hy, 140, lit=0.1)
+	st_fog(sc, hy - 70, hy + 10, 8, (0.1, 0.22), layer="wall")
+	st_ground(sc, hy, "#1a1f2d", "#0f131c")
+	st_road(sc, 150, hy, -900, 120, dashes=10)
+	# 正中一盏路灯，光圈里蹲着几只狗
+	sc.add(st_lamp(370, 600, 430, 1.0))
+	hx, hh = st_lamp_head(370, 600, 430, 1.0)
+	st_lamp_light(sc, hx, hh, 610, 1.0, 0.62, 0.5)
+	for (dx, dy, ds, fl) in ((370, 612, 0.85, False), (480, 624, 0.95, False), (585, 606, 0.8, False), (672, 590, 0.68, False)):
+		sc.add(st_dog(dx, dy, ds, fl))
+		sc.shadow(dx - 8 * ds, dy + 2, 50 * ds)
+		st_dog_eye(sc, dx, dy, ds, fl)
+	sc.add(st_dog_stand(250, 610, 0.85))
+	sc.shadow(270, 612, 70)
+	eyes_glow(sc, 250 + 92 * 0.85, 610 - 94 * 0.85, 4, 3.6, "#7dff6a")
+	# 光圈外面的黑里，还有几双眼睛
+	for (ex, ey) in ((760, 520), (840, 560), (110, 500), (880, 470)):
+		eyes_glow(sc, ex, ey, 14, 3.2, "#6ef060")
+	# 近处：孩子和怪物站在光圈边上
+	sc.add(kid(790, 700, 1.05, True))
+	sc.shadow(790, 702, 44)
+	party(sc, 890, 712, 0.4, ("rabbit",), 0)
+	party(sc, 60, 710, 0.45, ("hag",), 0)
+	st_fog(sc, 560, 720, 6, (0.05, 0.12))
+	return sc
+
+
+@scene
+def ev_street_vending(sc=None):
+	sc = Scene("street", 114, light=(620, 420), light_r=360, light_col="#cfe0ff", floor=False)
+	hy = 470
+	st_skyline(sc, hy, 120, lit=0.06)
+	st_ground(sc, hy, "#151a27", "#090c13")
+	# 后面一堵墙，售货机靠着墙
+	sc.wall('<rect x="300" y="250" width="680" height="%d" fill="#0c101a"/>' % (hy - 250 + 30))
+	sc.wall('<g stroke="#000" stroke-opacity="0.35" stroke-width="2">%s</g>' % "".join('<line x1="300" y1="%d" x2="980" y2="%d"/>' % (y, y) for y in range(270, hy + 30, 26)))
+	# 远处一盏灯，很暗
+	sc.add(st_lamp(120, 520, 360, 0.6))
+	hx, hh = st_lamp_head(120, 520, 360, 0.6)
+	st_lamp_light(sc, hx, hh, 520, 0.6, 0.45, 0.22, 0.6)
+	# 售货机：侧面是剪影，正面发冷白的光
+	X0, Y0, X1, Y1 = 540, 190, 780, 620
+	sc.add(path("M%d %d h-30 l-10 6 v%d h40z" % (X0, Y0 + 6, Y1 - Y0)) + rr(X0 - 6, Y0 - 8, X1 - X0 + 12, 14, 4))
+	face = grad(sc, [(0, "#eef4ff", 1), (1, "#9fb2d4", 1)], user=(0, Y0, 0, Y1))
+	sc.fore('<rect x="%d" y="%d" width="%d" height="%d" fill="%s"/>' % (X0, Y0, X1 - X0, Y1 - Y0, face))
+	sc.fore('<rect x="%d" y="%d" width="%d" height="34" fill="#25324f"/><text x="%d" y="%d" text-anchor="middle" font-family="WenQuanYi Zen Hei" font-size="20" fill="%s">冰 镇 饮 料</text>' % (X0 + 10, Y0 + 10, X1 - X0 - 20, (X0 + X1) // 2, Y0 + 34, ST_COLD))
+	# 陈列窗：四排瓶子，几瓶的颜色从来没见过
+	sc.fore('<rect x="%d" y="%d" width="%d" height="250" fill="#141a2a"/>' % (X0 + 14, Y0 + 54, X1 - X0 - 28))
+	odd = ["#3ad6c8", "#b46bff", "#9cff4a", "#62a8ff", "#e8f4ff", "#56e0ff", "#c4a0ff", "#2affb0"]
+	bots = []
+	for r_ in range(4):
+		by = Y0 + 112 + r_ * 62
+		for c_ in range(6):
+			bx = X0 + 34 + c_ * 34
+			cc = odd[(r_ * 7 + c_ * 3) % len(odd)]
+			if (r_, c_) in ((0, 4), (2, 1), (3, 3)):
+				cc = "url(#stodd)"
+			bots.append('<path d="M%d %d v-30 q0 -8 6 -10 v-8 h6 v8 q6 2 6 10 v30z" fill="%s"/>' % (bx - 9, by, cc))
+			bots.append('<rect x="%d" y="%d" width="22" height="12" rx="2" fill="#1a2238"/>' % (bx - 11, by + 6))
+		bots.append('<rect x="%d" y="%d" width="%d" height="3" fill="#8a9ab8"/>' % (X0 + 14, by + 22, X1 - X0 - 28))
+	sc.defs.append('<linearGradient id="stodd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7ae6"/><stop offset="0.5" stop-color="#7affd8"/><stop offset="1" stop-color="#7a8cff"/></linearGradient>')
+	sc.fore("".join(bots))
+	sc.fore('<rect x="%d" y="%d" width="%d" height="250" fill="#ffffff" opacity="0.08"/><path d="M%d %d l60 -60 M%d %d l90 -90" stroke="#fff" stroke-width="6" opacity="0.12"/>' % (X0 + 14, Y0 + 54, X1 - X0 - 28, X0 + 30, Y0 + 180, X0 + 40, Y0 + 280))
+	# 投币口、按钮、取货口
+	sc.fore('<rect x="%d" y="%d" width="34" height="56" rx="3" fill="#2a3450"/><rect x="%d" y="%d" width="4" height="22" fill="#0a0c14"/>' % (X1 - 56, Y0 + 318, X1 - 41, Y0 + 328))
+	sc.fore('<rect x="%d" y="%d" width="160" height="56" rx="4" fill="#0a0d16"/>' % (X0 + 20, Y1 - 76))
+	sc.fore('<rect x="%d" y="%d" width="%d" height="%d" fill="none" stroke="#0a0c14" stroke-width="8"/>' % (X0, Y0, X1 - X0, Y1 - Y0))
+	sc.glow((X0 + X1) / 2, (Y0 + Y1) / 2 - 40, 360, "#bcd2ff", 0.6)
+	# 光洒到地上
+	sc.beam([(X0, Y1), (X1, Y1), (X1 + 160, H), (X0 - 260, H)], 0.4, "#bcd2ff")
+	# 绕着光飞的小虫
+	sc.fore('<g fill="#e8f0ff">%s</g>' % "".join('<circle cx="%s" cy="%s" r="%s" opacity="%s"/>' % (_f(sc.rng.uniform(X0 - 60, X1 + 60)), _f(sc.rng.uniform(Y0 - 80, Y0 + 160)), _f(sc.rng.uniform(1, 2.6)), _f(sc.rng.uniform(0.4, 0.9))) for i in range(24)))
+	sc.fore('<text x="800" y="200" font-family="WenQuanYi Zen Hei" font-size="34" fill="#cfe0ff" opacity="0.8" transform="rotate(8 800 200)">嗡——</text>')
+	# 孩子和怪物凑过去看
+	sc.add(kid(420, 680, 1.05))
+	sc.shadow(420, 682, 44)
+	party(sc, 140, 690, 0.46, ("ghost", "moth"), 130)
+	party(sc, 870, 700, 0.44, ("rabbit",), 0)
+	return sc
+
+
+@scene
+def ev_rain_road(sc=None):
+	sc = Scene("street", 115, light=(640, 260), light_r=380, floor=False)
+	hy = 360
+	vx = 380
+	st_skyline(sc, hy, 110, lit=0.15)
+	st_fog(sc, hy - 50, hy + 20, 8, (0.12, 0.25), layer="wall")
+	st_ground(sc, hy, "#1a2030", "#0b0e16")
+	edge = st_road(sc, vx, hy, 120, 1120, dashes=12, far="#1d2434", near="#06080e")
+	# 左边一堵墙，墙根是人行道
+	sc.wall('<polygon points="-20,40 %d,%d %d,%d -20,760" fill="#0b0f19"/>' % (vx - 6, hy - 90, vx - 6, hy + 2))
+	sc.wall('<g stroke="#000" stroke-opacity="0.4" stroke-width="2">%s</g>' % "".join('<line x1="-20" y1="%d" x2="%d" y2="%s"/>' % (40 + k * 72, vx - 6, _f(hy - 90 + k * 9.2)) for k in range(11)))
+	# 右边一排路灯往远处排过去，每一盏在湿路面上拉出一道倒影
+	lamps = [(640, 1.0), (500, 0.56), (430, 0.34), (395, 0.2), (377, 0.12)]
+	for (ly, ls) in lamps:
+		lx = edge(ly, 1) + 14 * ls
+		sc.add(st_lamp(lx, ly, 380, ls, True))
+		hx, hh = st_lamp_head(lx, ly, 380, ls, True)
+		st_lamp_light(sc, hx, hh, ly, ls, 0.4, 0.2, 0.8, pool=False)
+		if ly < H:
+			st_reflect(sc, hx, ly - 4 * ls, (ly - hh) * 0.9, 60 * ls, 0.7)
+	# 近处的几个水坑，每个里面都有一盏灯
+	st_puddle(sc, 470, 660, 170, 34, [(500, 634, 18, 56)])
+	st_puddle(sc, 330, 550, 80, 15, [(342, 540, 9, 22)])
+	st_puddle(sc, 640, 560, 70, 13, [(650, 550, 8, 18)])
+	st_puddle(sc, 520, 470, 46, 8, [(526, 464, 5, 10)])
+	# 水坑上一圈圈的涟漪
+	for (cx, cy, r_) in ((430, 668, 28), (350, 552, 12)):
+		sc.fore('<g fill="none" stroke="#ffc890" stroke-opacity="0.35" stroke-width="1.5"><ellipse cx="%d" cy="%d" rx="%d" ry="%s"/><ellipse cx="%d" cy="%d" rx="%d" ry="%s"/></g>' % (cx, cy, r_, _f(r_ * 0.22), cx, cy, r_ * 2, _f(r_ * 0.44)))
+	# 孩子贴着墙根走，怪物跟在后面
+	sc.add(kid(170, 640, 1.0))
+	sc.shadow(170, 642, 40)
+	st_reflect(sc, 170, 646, 70, 30, 0.12, "#8a9ab8", 8)
+	party(sc, 60, 690, 0.42, ("hag",), 0)
+	party(sc, 250, 590, 0.32, ("rabbit", "ghost"), 56)
+	# 灯罩边上还在往下滴水
+	rain(sc, 0, 960, 0, 700, 50, "#ffd0a0", 0.18)
+	return sc
+
+
+@scene
+def ev_street_fog(sc=None):
+	sc = Scene("street", 116, light=(480, 330), light_r=440, light_col="#c9a37a", floor=False)
+	hy = 360
+	st_skyline(sc, hy, 100, fill="#141a28", lit=0.04)
+	st_ground(sc, hy, "#2a3040", "#0d1018")
+	st_road(sc, 480, hy, -140, 1100, dashes=12, far="#2a3142")
+	# 两排路灯：近的还看得见杆子，远的只剩一团黄
+	for (lx, ly, ls, fl) in ((90, 640, 0.95, False), (870, 640, 0.95, True), (270, 480, 0.5, False), (690, 480, 0.5, True)):
+		sc.add_far(st_lamp(lx, ly, 380, ls, fl))
+		hx, hh = st_lamp_head(lx, ly, 380, ls, fl)
+		st_blob(sc, hx, hh, 160 * ls, 0.75)
+	for (bx, by, r_) in ((365, 365, 45), (595, 365, 45), (420, 345, 26), (540, 345, 26), (455, 336, 14), (505, 336, 14)):
+		st_blob(sc, bx, by, r_ * 2.2, 0.7)
+	# 雾：先盖住远处，再从下水道口往上冒
+	st_fog(sc, hy - 70, hy + 50, 10, (0.15, 0.3), col="#7e8798")
+	# 下水道盖：铁栅格，缝里往外冒白气
+	mx, my = 470, 660
+	sc.wall('<ellipse cx="%d" cy="%d" rx="130" ry="36" fill="#05070c"/><ellipse cx="%d" cy="%d" rx="118" ry="30" fill="#1a1e28"/>' % (mx, my, mx, my))
+	sc.wall('<g stroke="#05070c" stroke-width="5">%s</g>' % "".join('<line x1="%d" y1="%d" x2="%d" y2="%d"/>' % (mx + k * 22, my - 28 + abs(k) * 1.2, mx + k * 22, my + 28 - abs(k) * 1.2) for k in range(-4, 5)))
+	sc.wall('<ellipse cx="%d" cy="%d" rx="118" ry="30" fill="none" stroke="#3a4152" stroke-width="3"/>' % (mx, my))
+	# 孩子和怪物站在雾里，雾已经漫过了膝盖
+	sc.add(kid(240, 640, 1.05))
+	sc.shadow(240, 642, 40)
+	party(sc, 590, 640, 0.46, ("moth", "ghost", "rabbit"), 135)
+	f = st_fog_filter(sc, 26)
+	fp = st_fog_filter(sc, 12)
+	sc.glow(mx, my - 10, 160, "#dfe6f2", 0.5)
+	for k in range(14):
+		t = k / 13
+		r_ = 50 + 70 * t
+		cy = my - 14 - 330 * t
+		cx = mx + math.sin(t * 5) * 70 * t
+		sc.fore('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="#d4dae6" opacity="%s" filter="%s"/>' % (_f(cx), _f(cy), _f(r_), _f(r_ * 0.45), _f(0.42 * (1 - t) ** 1.4 + 0.04), fp))
+	for k in range(5):
+		sc.fore('<path d="M%d %d q-18 -40 6 -80 q22 -40 -4 -90" stroke="#eef2fa" stroke-width="%d" stroke-opacity="0.25" fill="none" stroke-linecap="round" filter="%s"/>' % (mx - 80 + k * 40, my - 10, 10 + k % 2 * 6, fp))
+	# 地上的雾：一层一层往上漫
+	st_fog(sc, 590, 760, 12, (0.2, 0.38), rx=(260, 460), ry=(30, 60), col="#a4acbc", sd=28)
+	sc.fore('<rect x="0" y="560" width="960" height="160" fill="%s" filter="%s"/>' % (grad(sc, [(0, "#a4acbc", 0), (0.5, "#a4acbc", 0.25), (1, "#b8c0ce", 0.45)], user=(0, 560, 0, 720)), f))
+	# 井盖从雾里透出来一圈
+	sc.fore('<ellipse cx="%d" cy="%d" rx="118" ry="30" fill="none" stroke="#1a1e28" stroke-width="4" opacity="0.4"/>' % (mx, my))
+	return sc
+
+
+@scene
+def ev_crosswalk(sc=None):
+	sc = Scene("street", 117, light=(760, 160), light_r=380, light_col="#ff5a3a", floor=False)
+	# 站在路沿上看过去：一条横着的马路，斑马线像一排钢琴键，对面路口的红灯一直亮着
+	st_skyline(sc, 330, 150, lit=0.14)
+	sc.wall('<rect x="0" y="330" width="960" height="60" fill="#151a26"/>')
+	sc.wall('<rect x="0" y="384" width="960" height="8" fill="#39415a"/>')
+	sc.wall('<polygon points="0,392 960,392 960,610 0,610" fill="%s"/>' % grad(sc, [(0, "#121725", 1), (1, "#07090f", 1)], user=(0, 392, 0, 610)))
+	# 斑马线：往对面收拢的白条
+	vx, vy = 480, -600
+	keys = []
+	for k in range(-6, 7):
+		xn0, xn1 = 480 + k * 78 - 28, 480 + k * 78 + 28
+		pts = []
+		for (xn, y) in ((xn0, 610), (xn1, 610)):
+			pts.append((xn, y))
+		t = (404 - 610) / (vy - 610)
+		pts += [(xn1 + (vx - xn1) * t, 404), (xn0 + (vx - xn0) * t, 404)]
+		keys.append('<polygon points="%s"/>' % " ".join("%s,%s" % (_f(a), _f(b)) for a, b in pts))
+	sc.wall('<g fill="%s">%s</g>' % (grad(sc, [(0, "#8d93a2", 1), (1, "#d4d6dc", 1)], user=(0, 404, 0, 610)), "".join(keys)))
+	sc.wall('<g fill="#000" opacity="0.22">%s</g>' % "".join('<rect x="%s" y="%s" width="%s" height="3"/>' % (_f(sc.rng.uniform(0, 940)), _f(sc.rng.uniform(410, 600)), _f(sc.rng.uniform(10, 40))) for i in range(40)))
+	# 红光映在湿的白条上
+	sc.wall('<ellipse cx="740" cy="470" rx="380" ry="70" fill="#ff3a2a" opacity="0.16" filter="%s"/>' % st_fog_filter(sc, 30))
+	# 近处的路沿和人行道
+	sc.wall('<rect x="0" y="610" width="960" height="14" fill="#3a4258"/><rect x="0" y="624" width="960" height="110" fill="%s"/>' % grad(sc, [(0, "#1a2030", 1), (1, "#0a0d14", 1)], user=(0, 624, 0, 720)))
+	# 对面路口的红绿灯（红灯）和人行灯（红色小人）
+	sc.add(st_traffic_light(760, 390, 150, 1.0))
+	st_light_spot(sc, 760, 390 - 150 - 142, 19, "#ff3324")
+	for k in (1, 2):
+		sc.fore('<circle cx="760" cy="%d" r="17" fill="#1a1416"/>' % (390 - 150 - 142 + k * 54))
+	sc.add(rr(220, 230, 12, 160, 2) + rr(196, 200, 60, 66, 6))
+	sc.fore('<g fill="#ff3324">%s</g>' % (circ(226, 216, 6) + path("M218 224 h16 l2 24 h-4 l-1 14 h-10 l-1 -14 h-4z")))
+	sc.glow(226, 233, 90, "#ff3324", 0.6)
+	sc.fore('<text x="300" y="180" font-family="WenQuanYi Zen Hei" font-size="26" fill="#ff8a7a" opacity="0.65" transform="rotate(-6 300 180)">……还是红的</text>')
+	# 一盏钠灯照在路口
+	sc.add(st_lamp(40, 640, 480, 0.95))
+	hx, hh = st_lamp_head(40, 640, 480, 0.95)
+	st_lamp_light(sc, hx, hh, 640, 0.95, 0.45, 0.3, 0.8)
+	# 孩子和怪物站在路沿上等
+	sc.add(kid(400, 700, 1.0))
+	sc.shadow(400, 702, 42)
+	party(sc, 590, 700, 0.42, ("moth", "hag"), 175)
+	party(sc, 210, 712, 0.44, ("rabbit",), 0)
+	st_fog(sc, 300, 400, 6, (0.06, 0.14))
+	return sc
+
+
+@scene
+def ev_home_window(sc=None):
+	sc = Scene("street", 118, light=(500, 300), light_r=300, floor=False)
+	stars(sc, 40, 260)
+	hy = 360
+	st_skyline(sc, hy, 90, lit=0.05, fill="#090c16")
+	st_fog(sc, hy - 40, hy + 30, 8, (0.1, 0.22), layer="wall")
+	st_ground(sc, hy, "#1a2030", "#0b0e16")
+	st_road(sc, 500, hy + 6, -200, 1180, dashes=13)
+	# 路的那头就是家：一栋小楼，只有一扇窗亮着，窗帘后面有个人影
+	sc.add_far(st_home(500, hy + 8, 0.4))
+	wx, wy, ww, wh = 479, hy - 46, 24, 28
+	sc.fore('<rect x="%d" y="%d" width="%d" height="%d" fill="%s"/>' % (wx, wy, ww, wh, grad(sc, [(0, "#ffd9a0", 1), (1, ST_LAMP, 1)], user=(0, wy, 0, wy + wh))))
+	sc.fore('<path d="M%d %d q8 20 2 %d h-8z M%d %d q-8 20 -2 %d h8z" fill="#d07a2a" opacity="0.9"/>' % (wx, wy, wh, wx + ww, wy, wh, ))
+	sc.fore(g(circ(0, -30, 6) + path("M-8 -24 q8 -4 16 0 l3 24 h-22z"), wx + ww / 2 + 1, wy + wh, 0.7, extra='fill="#5a2e10" opacity="0.8"'))
+	sc.fore('<g stroke="#0a0c14" stroke-width="3" fill="none"><rect x="%d" y="%d" width="%d" height="%d"/><line x1="%d" y1="%d" x2="%d" y2="%d"/></g>' % (wx, wy, ww, wh, wx, wy + wh // 2, wx + ww, wy + wh // 2))
+	sc.glow(wx + ww / 2, wy + wh / 2, 110, ST_LAMP, 0.85)
+	sc.glow(wx + ww / 2, wy + wh / 2, 34, ST_LAMP_HI, 0.9)
+	# 门口的铁门开着一道缝
+	sc.fore('<g stroke="#000" stroke-width="2" opacity="0.8">%s</g>' % "".join('<line x1="%s" y1="%d" x2="%s" y2="%d"/>' % (_f(x), hy - 10, _f(x), hy + 8) for x in range(450, 462, 4)))
+	# 一路走过来的几盏灯
+	for (lx, ly, ls, fl) in ((60, 700, 1.0, False), (900, 700, 1.0, True), (300, 470, 0.42, False), (700, 470, 0.42, True), (410, 398, 0.2, False), (590, 398, 0.2, True)):
+		sc.add(st_lamp(lx, ly, 400, ls, fl))
+		hx, hh = st_lamp_head(lx, ly, 400, ls, fl)
+		st_lamp_light(sc, hx, hh, ly, ls, 0.45, 0.25 if ls > 0.5 else 0.3, 0.8)
+	# 孩子背对着我们回头看家，一只手举起来挥
+	sc.add(kid(420, 690, 1.15, True, reach=0.7))
+	sc.shadow(420, 692, 46)
+	party(sc, 560, 700, 0.45, ("ghost", "rabbit", "moth"), 105)
+	st_fog(sc, hy - 20, hy + 70, 6, (0.06, 0.14))
+	return sc
+
+
 # ===================================================================== 客厅（电 / 风）
 # 深夜的客厅：深蓝的屋子，唯一的大光源是没关的电视——蓝白的雪花光，一闪一闪；
 # 暖色只留给小东西（台灯、硬币、插线板过载的橘光）。

@@ -17,6 +17,7 @@ const DOORS := {
 	"backyard": [Vector3(1.8, 1.4, -5.22), Vector3(1.0, 0.9, 5.6)],
 	"garden": [Vector3(1.8, 1.2, -5.22), Vector3(2.2, 0.3, 4.2)],
 	"roof": [Vector3(-0.2, 0.8, -5.7), Vector3(0.8, 1.25, 4.3)],      # 门 = 屋顶上撑开的天窗（回家的路），右边是阁楼的老虎窗
+	"street": [Vector3(0.5, 2.3, 7.87), Vector3(-1.5, -0.8, -8.87)],   # 门 = 孩子家敞开的院门（从路上看），门边一盏路灯，后面是亮着的窗
 	"living": [Vector3(1.05, 1.3, -5.22), Vector3(0.5, 0.35, 4.9)],    # 门在北墙右边，左边是没关的电视（雪花光）
 }
 
@@ -45,6 +46,7 @@ func _ready() -> void:
 	for room in rooms:
 		for c in holder.get_children(): c.free()
 		var stage := preload("res://night/stage.gd").new()
+		stage.readable = false
 		holder.add_child(stage)
 		var d: Array = DOORS[room]
 		cam.position = d[0] + d[1]

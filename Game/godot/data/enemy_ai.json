@@ -69,6 +69,14 @@
   "vane2": {"tags": [], "skill": "铁喙", "clock": {"every": 2, "skill": "暴风雪"}},
   "snowking": {"tags": [], "clock": {"every": 3, "skill": "塌雪"}},
   "snowball": {"tags": []},
-  "blackcat": {"tags": ["finisher"], "clock": {"every": 3, "skill": "炸毛"}}
+  "blackcat": {"tags": ["finisher"], "clock": {"every": 3, "skill": "炸毛"}},
+  "stray": {"tags": ["finisher"]},
+  "lamppost": {"tags": ["sniper"], "max": 2},
+  "umbrella": {"tags": []},
+  "car": {"tags": [], "clock": {"every": 3, "skill": "远光灯"}, "phase": {"at": 0.5, "to": "car2", "name": "爆胎", "text": "砰的一声，车胎爆了。车门开了一条缝，有什么东西跳了出来"}},
+  "car2": {"tags": [], "skill": "冲撞", "clock": {"every": 2, "skill": "喇叭"}},
+  "light_green": {"tags": [], "cycle": {"every": 2, "to": "light_red", "name": "红灯", "ops": [{"op": "cars"}]}},
+  "light_red": {"tags": [], "cycle": {"every": 2, "to": "light_green", "name": "绿灯"}},
+  "streetman": {"tags": [], "clock": {"every": 3, "skill": "招手"}}
  }
 }

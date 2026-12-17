@@ -142,6 +142,8 @@ python tools/audio/make_audio.py
 | `train_chug` | 铁皮小火车：两声 choo-choo + 铁轨咔嗒 |
 | `oil_splat` / `steam_hiss` | 油泼洒 / 蒸汽嘶 |
 | `ui_page` / `tip_chime` | 翻页（帮助、制作人员）/ 提示卡出现的两声钢片琴 |
+| `tooth_tink` / `floor_crack` | 牙仙：小牙齿的"叮" + 小硬币（敲牙、枕头下、撬地板）/ 木地板吱嘎断裂 + 闷响（踩塌、塌陷、新的裂地板） |
+| `needle_stitch` / `cotton_burst` | 缝线布偶：针扎布 + 拉线的嗖（拉线头、缝补、线连、替身、傀儡）/ 替身炸开的闷"噗" + 棉絮沙沙（爆棉） |
 
 新加的音效排在 `sfx.SFX` 列表最后，前面音效的随机种子（5000 + 序号）不变；只重渲新音效可以不动旧文件（策划案 23 §8 D）。
 

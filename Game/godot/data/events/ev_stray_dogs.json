@@ -1,0 +1,89 @@
+{
+ "schema": 1,
+ "id": "ev_stray_dogs",
+ "title": "一群野狗",
+ "rooms": [
+  "street"
+ ],
+ "room_weight": {},
+ "tags": [],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "路灯底下蹲着几只野狗，眼睛是绿的。它们不叫，就那么看着孩子。",
+ "options": [
+  {
+   "id": "A",
+   "text": "分它们点吃的",
+   "preview": "−15 金；+1 安稳度",
+   "effects": [
+    {
+     "op": "gold",
+     "v": -15,
+     "clamp": true
+    },
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "跺脚把它们赶走",
+   "preview": "+15 金（狗窝里叼来的东西）；下一场开局多 1 只野狗",
+   "effects": [
+    {
+     "op": "gold",
+     "v": 15
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "stray",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "让火系怪物亮一下火",
+   "preview": "从 3 件火类遗物里选 1；下一场开局多 1 只野狗（它记住你了）",
+   "effects": [
+    {
+     "op": "relic",
+     "tier": "common",
+     "tags": [
+      "火"
+     ],
+     "choices": 3
+    },
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "enemy_add",
+       "kind": "stray",
+       "when": "start"
+      }
+     ]
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_element",
+     "v": "火"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}
