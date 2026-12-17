@@ -394,6 +394,8 @@ static func plan(s: GState, e, planned: Dictionary, lethal: Dictionary, claimed:
 		var pos_score := 0
 		if c.x == 0 or c.y == 0 or c.x == s.w - 1 or c.y == s.h - 1: pos_score += int(w["edge"])
 		if c == home and can_move: pos_score += int(w.get("stay", 0))     # 闲不住（38 §4）：原地不动扣分
+		if not esc.is_empty() and c != home and int(w.get("block", 0)) != 0:
+			pos_score += int(w.get("block", 0)) * pin_gain(esc, [c], w)     # 堵路（38 §2）：站进被瞄准的我方的退路
 		var near := 999
 		for t in targets: near = mini(near, Rules.manhattan(c, t.pos))
 		for hook in cell_bonus: pos_score += int(hook.call(s, e, c))    # 房间机制给站位加分

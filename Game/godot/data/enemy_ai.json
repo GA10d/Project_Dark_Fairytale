@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "敌人 AI（P3，06 §5，R7）。敌人的攻击是技能配置里它的普攻（伤害、范围、tag 都读技能配置），怎么宣告读 data/skill_fx.json 的 intent（cell = 选一格打 / line = 沿直线打第一个单位 / roll = 沿直线滚到撞上）。这里只写打分：weights 是默认权重，tags 是行为标签（在默认权重上覆盖），units 给每种敌人挂标签；max = 一场开局 + 增援里最多几只（光环敌人 1 只，15 §4）；clock = Boss 时钟 {every, skill}：倒数到 1 时宣告大招，放完重新倒数（15 §7）；phase = 多阶段 Boss 的下一阶段 {at: 血量比例, to: 换成的种类, name, text}：血量降到 at × 开场血量时卡住（多出来的伤害作废，本次行动剩下的伤害免疫），然后换成 to 这个种类（技能、移动、时钟、免疫都跟着换），地图 phases.<to> 里写的地形和增援同时生效（18 §6）；cycle = 换形态 {every, to, name}：每 every 轮（场景回合末）换成 to 这个种类，dry: yes = 换过去时擦干（19 §3）。标签 grass_lover 的 stand_on = 站在这些地形上的格子加分。react_* = 模拟结算打分（25 §2）：每个候选在克隆棋盘上真结算一次，react_dmg 我方每多掉 1 点（直接打中的不算）、react_status 每个新状态、react_setup 新变潮湿且场上有别的电系敌人、react_threat 结算后站进危险格、react_friendly 自己人每掉 1 点；react_dmg 和 react_status 都是 0 = 不模拟（旧 AI）。pin / pin_k / trap = 封走位（38 §2）：打的格子盖住被瞄准的我方的退路，退路少于 pin_k 格时每少一格 +pin，一格不剩再 +trap；stay = 原地不动的站位分。order = 出手顺序（38 §3）。打分的顺序：不在危险格 > 分数 > 站位 > 离目标的距离（dist 权重）。",
+ "_doc": "敌人 AI（P3，06 §5，R7）。敌人的攻击是技能配置里它的普攻（伤害、范围、tag 都读技能配置），怎么宣告读 data/skill_fx.json 的 intent（cell = 选一格打 / line = 沿直线打第一个单位 / roll = 沿直线滚到撞上）。这里只写打分：weights 是默认权重，tags 是行为标签（在默认权重上覆盖），units 给每种敌人挂标签；max = 一场开局 + 增援里最多几只（光环敌人 1 只，15 §4）；clock = Boss 时钟 {every, skill}：倒数到 1 时宣告大招，放完重新倒数（15 §7）；phase = 多阶段 Boss 的下一阶段 {at: 血量比例, to: 换成的种类, name, text}：血量降到 at × 开场血量时卡住（多出来的伤害作废，本次行动剩下的伤害免疫），然后换成 to 这个种类（技能、移动、时钟、免疫都跟着换），地图 phases.<to> 里写的地形和增援同时生效（18 §6）；cycle = 换形态 {every, to, name}：每 every 轮（场景回合末）换成 to 这个种类，dry: yes = 换过去时擦干（19 §3）。标签 grass_lover 的 stand_on = 站在这些地形上的格子加分。react_* = 模拟结算打分（25 §2）：每个候选在克隆棋盘上真结算一次，react_dmg 我方每多掉 1 点（直接打中的不算）、react_status 每个新状态、react_setup 新变潮湿且场上有别的电系敌人、react_threat 结算后站进危险格、react_friendly 自己人每掉 1 点；react_dmg 和 react_status 都是 0 = 不模拟（旧 AI）。pin / pin_k / trap = 封走位（38 §2）：打的格子盖住被瞄准的我方的退路，退路少于 pin_k 格时每少一格 +pin，一格不剩再 +trap；block = 站位也算：站进被瞄准的我方的退路，按同样的分 × block 加到站位分里；stay = 原地不动的站位分。order = 出手顺序（38 §3）。打分的顺序：不在危险格 > 分数 > 站位 > 离目标的距离（dist 权重）。",
  "weights": {
   "hit_new": 10,
   "hit_again": 4,
@@ -19,6 +19,7 @@
   "pin": 2,
   "pin_k": 3,
   "trap": 4,
+  "block": 1,
   "stay": 0,
   "prefer": {}
  },
