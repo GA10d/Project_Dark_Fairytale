@@ -6,6 +6,7 @@ const ELEM_COL := {
 	"fire01": Color(1.0, 0.45, 0.12), "poison01": Color(0.6, 0.9, 0.2), "water01": Color(0.3, 0.7, 1.0), "elec01": Color(1.0, 0.92, 0.35),
 	"frost01": Color(0.62, 0.88, 1.0), "wax01": Color(1.0, 0.78, 0.5), "grass01": Color(0.55, 0.9, 0.4), "wind01": Color(0.85, 0.93, 1.0),
 	"train01": Color(0.95, 0.4, 0.3), "bubble01": Color(0.8, 0.92, 1.0),
+	"tooth01": Color(0.95, 0.93, 0.85), "doll01": Color(0.85, 0.3, 0.38), "decoy": Color(0.85, 0.3, 0.38),
 	"crawler": Color(0.9, 0.2, 0.15), "spitter": Color(0.55, 0.95, 0.5), "roller": Color(0.85, 0.6, 0.25), "lamplighter": Color(1.0, 0.55, 0.15),
 	"globe": Color(0.75, 0.9, 1.0), "cocoon": Color(0.85, 0.82, 0.76),
 	"puffball": Color(0.85, 0.95, 0.55), "windup": Color(0.95, 0.75, 0.35), "moldbear": Color(0.55, 0.8, 0.35),
@@ -17,7 +18,7 @@ const ELEM_COL := {
 	"pigeon": Color(0.7, 0.78, 0.9), "icicle": Color(0.6, 0.85, 1.0), "snowman": Color(0.8, 0.9, 1.0), "snowball": Color(0.78, 0.86, 0.95),
 	"vane": Color(0.45, 0.85, 0.75), "vane2": Color(0.62, 0.9, 1.0), "snowking": Color(0.7, 0.88, 1.0), "blackcat": Color(0.82, 1.0, 0.3),
 }
-const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "frost01": 1.2, "wax01": 1.18, "grass01": 1.0, "wind01": 1.3, "train01": 0.95, "bubble01": 1.0, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85, "cocoon": 0.95,
+const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "frost01": 1.2, "wax01": 1.18, "grass01": 1.0, "wind01": 1.3, "train01": 0.95, "bubble01": 1.0, "tooth01": 1.0, "doll01": 1.0, "decoy": 0.72, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85, "cocoon": 0.95,
 	"puffball": 0.95, "windup": 1.05, "moldbear": 0.9, "bubbler": 1.0, "sparker": 0.5, "soapbug": 0.6, "bedbeast": 0.6, "drainer": 0.75,
 	"oilcan": 0.6, "kettle": 0.55, "bellows": 0.68, "cook": 1.45,
 	"vine": 0.62, "flytrap": 0.78, "sunflower": 1.15, "oak": 2.0, "oak2": 2.05, "oak3": 2.05,
@@ -212,6 +213,22 @@ func _process(delta: float) -> void:
 			if b: b.scale = Vector3(1.0 + 0.03 * sin(t * 2.1), 1.0 - 0.03 * sin(t * 2.1), 1.0 + 0.03 * sin(t * 2.1))
 			_sway("Wand", Vector3(sin(t * 1.5) * 0.12, 0, sin(t * 1.1) * 0.1))
 			_sway("Orbit", Vector3(0, t * 0.9, 0))
+		"tooth01":
+			# 牙仙：飘着上下浮，翅膀扑扇，星星棒一挥一挥
+			model.position.y = 0.08 + sin(t * 1.8) * 0.06
+			_sway("WingL", Vector3(0, sin(t * 11.0) * 0.35, 0))
+			_sway("WingR", Vector3(0, -sin(t * 11.0) * 0.35, 0))
+			_sway("ArmR", Vector3(sin(t * 1.7) * 0.15, 0, sin(t * 1.2) * 0.08))
+			_sway("ArmL", Vector3(0, 0, sin(t * 2.0) * 0.06))
+		"doll01":
+			# 缝线布偶：头歪向一边又歪回来，软手软脚晃，拿针的手一戳一戳
+			_breathe(b, 0.015)
+			_sway("Head", Vector3(sin(t * 0.7) * 0.05, sin(t * 0.4) * 0.12, 0.12 + sin(t * 0.9) * 0.08))
+			_sway("ArmL", Vector3(sin(t * 1.3) * 0.1, 0, sin(t * 1.1) * 0.06))
+			_sway("ArmR", Vector3(-abs(sin(t * 2.2)) * 0.2, 0, 0))
+		"decoy":
+			# 替身布偶：软塌塌地晃
+			_sway("Head", Vector3(sin(t * 0.8) * 0.06, 0, 0.1 + sin(t * 0.6) * 0.1))
 		"crawler":
 			for i in 6:
 				_sway("Leg_%d" % (i + 1), Vector3(0, sin(t * 6.0 + i * 1.7) * 0.15, 0))

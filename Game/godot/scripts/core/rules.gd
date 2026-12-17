@@ -359,6 +359,11 @@ func set_ground(c: Vector2i, gname: String, why := "", dur := 0) -> void:
 	if old == "荆棘" and gname != "" and gscene(gname, "spread_fire") and holder("thorn_crown") != null:
 		dur = (dur if dur > 0 else s.dur(gname)) + 1     # 荆冠（20 §4.3）：荆棘烧起来多烧 1 轮
 		passive_ev("荆冠", holder("thorn_crown").uid, c)
+	if gname == "低草" and why == "播种" and prm("wild_seed") > 0:
+		gname = "高草"      # 野花种：草攻打中空地直接长高草
+		relic_ev("r_wildflower", c)
+	if gname == "熔蜡" and prm("wax_melt_bonus") > 0:
+		dur = (dur if dur > 0 else s.dur(gname)) + prm("wax_melt_bonus")     # 蜡笔盒：熔蜡多 1 轮
 	if old == gname:
 		if s.has_dur(gname): s.gtime[c] = dur if dur > 0 else s.dur(gname)
 		return
@@ -404,6 +409,8 @@ func atk_bonus(src, t, base: int) -> int:
 	if prm("seal_dmg") > 0 and t.rooted > 0:
 		b += prm("seal_dmg"); relic_ev("r_wax_seal", t.pos)     # 火漆印章：打定身的敌人 +1
 	b += src.dmg_up      # 恋人同时上场、请战"憋着一口气"（21）
+	if unit_has_passive(src, "tooth_collect") and prm("teeth") >= 2:
+		b += prm("teeth") / 2      # 收牙（20 §4.7）：每 2 颗牙 +1
 	return b
 
 func damage(u, amount: int, kind: String) -> void:
@@ -453,6 +460,22 @@ func damage(u, amount: int, kind: String) -> void:
 		if a <= 0:
 			ev.append({"t": "immune", "uid": u.uid, "kind": kind})
 			return
+	if kind == "爆炸" and unit_has_passive(u, "cotton"):
+		a -= 1      # 棉花（20 §4.8）：爆炸 −1
+		passive_ev("棉花", u.uid, u.pos)
+	if actor != null and actor.side == "enemy" and actor.rooted > 0 and s.phase == "enemy" and prm("rooted_weak") > 0 and u.side != "enemy":
+		a -= prm("rooted_weak")     # 蜡耳塞：定身的敌人宣告的攻击 −1
+		relic_ev("r_wax_earplug", u.pos)
+	if a <= 0:
+		ev.append({"t": "immune", "uid": u.uid, "kind": kind})
+		return
+	if s.thread.has(u.uid) and a >= 2:
+		var dl = s.unit(int(s.thread[u.uid]))
+		if dl != null and dl.alive and dl != u:
+			var half := a / 2      # 线连（20 §4.8）：一半（向下取整）转给缝线布偶
+			a -= half
+			passive_ev("线连", dl.uid, u.pos)
+			damage(dl, half, "线连")
 	var absorbed := mini(u.shield, a)
 	u.shield -= absorbed; a -= absorbed
 	if kind == "燃烧" and a > 0:
@@ -469,6 +492,21 @@ func damage(u, amount: int, kind: String) -> void:
 		s.phase_queue.append(u.uid)
 	ev.append({"t": "damage", "uid": u.uid, "amount": amount, "absorbed": absorbed, "kind": kind, "hp": u.hp, "max_hp": u.max_hp, "shield": u.shield})
 	if u.shifting: ev.append({"t": "phase_gate", "uid": u.uid, "cell": u.pos, "phase": u.phase})
+	if u.hp <= 0 and u.side == "hero" and u.kind == "doll01" and prm("doll_revive") > 0:
+		var dc: Array = s.units.filter(func(o): return o.alive and o.kind == "decoy")
+		if dc.size():
+			# 补丁（20 §4.8）：换到一个替身的位置，1 血站起来，那个替身消失
+			s.params["doll_revive"] = prm("doll_revive") - 1
+			var d0 = dc[0]
+			var to: Vector2i = d0.pos
+			d0.alive = false; d0.hp = 0
+			ev.append({"t": "death", "uid": d0.uid, "kind": d0.kind, "side": d0.side, "cell": to})
+			ev.append({"t": "jump", "uid": u.uid, "from": u.pos, "to": to})
+			u.pos = to
+			u.max_hp = maxi(1, u.max_hp); u.hp = 1
+			ev.append({"t": "heal", "uid": u.uid, "amount": 1, "hp": u.hp, "max_hp": u.max_hp, "cell": u.pos})
+			relic_ev("r_patch", to)
+			return
 	if u.hp <= 0 and u.side == "hero" and prm("revive") > 0:
 		# 旧玩偶熊：每场一次，我方第一个被打倒的单位留 1 血
 		s.params["revive"] = prm("revive") - 1
@@ -518,6 +556,15 @@ func kill(u) -> void:
 		s.bump("hand_kills" if s.phase == "player" else "env_kills")
 		if s.phase == "player" and actor != null and actor.side == "hero":
 			s.kills_by[actor.kind] = int(s.kills_by.get(actor.kind, 0)) + 1     # 经验：亲手击杀记在出手的怪物上（14 §5.5）
+			if unit_has_passive(actor, "tooth_collect"):
+				s.params["teeth"] = prm("teeth") + 1      # 收牙（20 §4.7）
+				passive_ev("收牙", actor.uid, u.pos)
+			if unit_has_passive(actor, "tooth_coin"):
+				var g := 5 + prm("coin_bonus")         # 硬币（20 §4.7；金牙 +5）
+				s.gold += g
+				ev.append({"t": "gold", "value": g, "cell": u.pos})
+				passive_ev("硬币", actor.uid, u.pos)
+				if prm("coin_bonus") > 0: relic_ev("r_gold_tooth", u.pos)
 		if u.burn > 0: s.bump("burning_kills")
 	elif u.side == "hero":
 		s.bump("hero_downs")
@@ -529,6 +576,8 @@ func kill(u) -> void:
 	if u.burn > 0 and unit_rule(u).get("kindling", {}).get("on_death", false): kindle(u)   # 草身：烧着死掉，原地剩一堆火
 	if u.side == "enemy" and u.burn > 0: _pass_lamp(u)
 	if u.side == "hero" and u.kind == "wax01" and prm("wax_tears") > 0: _wax_tears(u)
+	if u.kind == "decoy" and holder("stuffing") != null and s.g(u.pos) == "" and not s.solid(u.pos):
+		set_ground(u.pos, "低草", "棉絮")     # 填充物（20 §4.8）：替身倒下留一片低草
 	if unit_has_passive(u, "foam_body") and s.g(u.pos) == "" and not s.solid(u.pos):
 		set_ground(u.pos, "泡沫", "泡身")      # 泡身（20 §4.6）：倒下时原地留一片泡沫
 	if u.uid == s.bounty_uid and s.bounty_gold > 0:
@@ -624,6 +673,9 @@ func _fx_apply(u, row: Dictionary, c: Vector2i, n: int) -> void:
 	if row.has("damage"): damage(u, num(row["damage"]), row.get("kind", "物理"))
 	if row.has("heal"): heal(u, num(row["heal"]))
 	if row.has("react"): react(row["react"], c)
+	if row.get("status", "") == "chill" and prm("chill_bonus") > 0 and u.chill > 0:
+		u.chill += prm("chill_bonus")      # 冰箱贴：冰冷多 1 轮
+		relic_ev("r_fridge_magnet", u.pos)
 	if row.has("status"): status_ev(u, row["status"])
 	if row.has("apply"): unit_react(u, row["apply"], num(row.get("n", 1)))
 	if row.has("ground_to"): set_ground(c, row["ground_to"], row.get("why", row.get("react", "")))
@@ -1033,7 +1085,9 @@ func push(u, dir: Vector2i, dist := 1) -> void:
 			set_ground(to, "", "吹散")         # 开着的窗：我方推着单位穿过雾、毒雾，把它们吹散
 			relic_ev("r_open_window", to)
 		var gn := s.g(to)
-		var sliding: bool = (gprop(gn, "slide") and not unit_has_passive(u, "snow_body") and not (gn == "泡沫" and unit_has_passive(u, "foam_body"))) or slides(u)
+		var grip: bool = gn == "冰面" and u.side == "hero" and prm("ice_grip") > 0     # 冰爪：我方在冰面上不滑
+		if grip and gprop(gn, "slide"): relic_ev("r_ice_cleats", to)
+		var sliding: bool = (gprop(gn, "slide") and not grip and not unit_has_passive(u, "snow_body") and not (gn == "泡沫" and unit_has_passive(u, "foam_body"))) or slides(u)
 		if gprop(gn, "stop") or (left <= 0 and not sliding): break
 		if sliding and left <= 0: ev.append({"t": "slide", "uid": u.uid, "cell": to, "dir": dir})
 		var rows: Array = s.tdef(gn).get("pass", [])
@@ -1059,6 +1113,9 @@ func _bump(u, dir: Vector2i, to: Vector2i, o, slid := false) -> void:
 	if o == null and s.in_bounds(to) and s.g(to) in ["蜡块", "裂蜡块"] and holder("wax_bump") != null:
 		self_extra += 1     # 加固（20 §4.2）：撞上蜡块多 1 点
 		passive_ev("加固", holder("wax_bump").uid, to)
+	if o == null and s.in_bounds(to) and s.g(to) in ["蜡块", "裂蜡块"] and u.side == "enemy" and prm("wax_hat") > 0:
+		self_extra += prm("wax_hat")     # 生日帽：敌人撞碎蜡块再受 1 点
+		relic_ev("r_party_hat", to)
 	var kite = holder("kite_string") if u.side == "hero" else null
 	if soft_push or kite != null:
 		if kite != null: passive_ev("风筝线", kite.uid, u.pos)   # 风筝线 / 顺风：我方被推不受撞击伤害
@@ -1088,7 +1145,7 @@ func _bump(u, dir: Vector2i, to: Vector2i, o, slid := false) -> void:
 ## 单位被挪进一格后（推、滑、滚、冲浪路过）：裂地板塌陷、坑洞坠落。返回 true = 掉下去了 / 退回了，移动到此为止
 func _land_check(u, from: Vector2i) -> bool:
 	var c: Vector2i = u.pos
-	if gprop(s.g(c), "crack"): _crack(c)
+	if gprop(s.g(c), "crack") and not unit_has_passive(u, "tooth_wings"): _crack(c)     # 小翅膀（20 §4.7）：落上裂地板不塌
 	if gprop(s.g(c), "fall") and not unit_has_prop(u, "flying"):
 		_fall(u, from)
 		return true
@@ -1105,14 +1162,29 @@ func _crack(c: Vector2i) -> void:
 func _fall(u, from: Vector2i) -> void:
 	if not u.alive: return
 	ev.append({"t": "fall", "uid": u.uid, "cell": u.pos})
+	var sk_h = holder("sinkhole") if u.side == "enemy" else null
+	if sk_h != null:
+		# 地陷（20 §4.7）：敌人掉进坑，周围 8 格的空地变裂地板
+		passive_ev("地陷", sk_h.uid, u.pos)
+		for d in D4 + DG:
+			var n: Vector2i = u.pos + d
+			if s.in_bounds(n) and s.g(n) == "" and not s.solid(n) and not s.blocked(n): set_ground(n, "裂地板", "地陷")
 	var guard: bool = u.side == "hero" and prm("pit_guard") > 0     # 绳梯：我方掉坑和精英一样退回、受伤
 	if guard: relic_ev("r_rope_ladder", u.pos)
 	if u.elite or u.boss or u.side == "target" or guard:
 		var back: Vector2i = from if s.is_free(from) or from == u.pos else u.pos
+		if guard and back == u.pos:
+			# 绳梯：脚下原地塌了（踩塌、20 §4.7），爬到旁边一格能站的地方
+			for d in D4:
+				var n: Vector2i = u.pos + d
+				if s.in_bounds(n) and s.is_free(n) and not gprop(s.g(n), "fall"):
+					back = n
+					break
 		if back != u.pos:
 			ev.append({"t": "push", "uid": u.uid, "from": u.pos, "to": back, "dir": back - u.pos})
 			u.pos = back
 		damage(u, prm("fall_big_dmg"), "坠落")
+		if guard and u.alive and gprop(s.g(u.pos), "fall"): kill(u)     # 四面都没地方爬：还是掉下去了
 		return
 	kill(u)
 
@@ -1276,6 +1348,11 @@ func cast(u, sk: Dictionary, cell: Vector2i, dir: Vector2i, extra := {}) -> Arra
 		u.move_cap = 2 + prm("swirl_bonus")
 		passive_ev("回旋", u.uid, u.pos)
 		if prm("swirl_bonus") > 0: relic_ev("r_paper_plane", u.pos)
+	# 枕套（20 §4.7）：钻洞以后本回合还能出手一次
+	if nm == "钻洞" and prm("burrow_act") > 0 and u.alive and not u.clock_used:
+		u.clock_used = true
+		u.acted = false
+		relic_ev("r_pillowcase", u.pos)
 	# 请战"抢着上"（21）：第一次出手以后还能再出手一次（不能再走）
 	if u.extra_acts > 0 and u.alive:
 		u.extra_acts -= 1
@@ -1349,7 +1426,11 @@ func _do_pushes(cells: Array, victims: Dictionary, center: Vector2i) -> void:
 	skill_push = true
 	for a in pushes:
 		var t = victims[a["cell"]]
-		if t.alive: push(t, a["mv"], a["dist"])
+		var extra := 0
+		if a["el"] == "风" and actor != null and actor.side == "hero" and prm("wind_chime") > 0:
+			extra = prm("wind_chime")      # 风铃：我方风攻推远 1 格
+			relic_ev("r_wind_chime", a["cell"])
+		if t.alive: push(t, a["mv"], a["dist"] + extra)
 	skill_push = false
 
 ## 鳞粉：给队友 1 点护盾（每次行动每人一次，鳞粉的护盾最多存到 2 点）；潮湿的照常烘干
@@ -1524,6 +1605,44 @@ func _targeter(u, sk: Dictionary, kind: String) -> Array:
 			for p in t.get("cells", []):
 				var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
 				if s.in_bounds(c) and s.g(c) in GAS: out.append({"cell": c, "dir": dominant(c - u.pos)})
+		"burrow":
+			# 钻洞：范围内挨着坑洞 / 裂地板的空格
+			for p in t.get("cells", []):
+				var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
+				if not s.is_free(c) or gprop(s.g(c), "fall"): continue
+				if D4.any(func(d): return s.in_bounds(c + d) and (gprop(s.g(c + d), "fall") or gprop(s.g(c + d), "crack"))):
+					out.append({"cell": c, "dir": Vector2i.ZERO})
+		"crack":
+			# 踩塌：范围内的一格裂地板
+			for p in t.get("cells", []):
+				var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
+				if s.in_bounds(c) and gprop(s.g(c), "crack"): out.append({"cell": c, "dir": Vector2i.ZERO})
+		"unit_other":
+			# 换位：范围内的另一个单位（敌我都行，目标物不行）
+			for p in t.get("cells", []):
+				var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
+				var o = s.unit_at(c)
+				if o and o != u and o.alive and o.side != "target": out.append({"cell": c, "dir": Vector2i.ZERO})
+		"adjacent_free":
+			# 替身：范围内能放东西的空格（场上替身没满时）
+			if s.units.filter(func(o): return o.alive and o.kind == "decoy").size() < prm("decoy_max"):
+				for p in t.get("cells", []):
+					var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
+					if s.is_free(c) and not gprop(s.g(c), "fall"): out.append({"cell": c, "dir": Vector2i.ZERO})
+		"decoy":
+			# 爆棉：范围内的一个替身布偶
+			for p in t.get("cells", []):
+				var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
+				var o = s.unit_at(c)
+				if o and o.alive and o.kind == "decoy": out.append({"cell": c, "dir": Vector2i.ZERO})
+		"enemy_intent":
+			# 傀儡：范围内宣告了攻击的敌人（场上还得有别的敌人可打）
+			if s.alive_units("enemy").size() >= 2:
+				for p in t.get("cells", []):
+					var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
+					var o = s.unit_at(c)
+					if o and o.alive and o.side == "enemy" and not o.intent.is_empty() and EnemyAI.intent_shape(o.intent["skill"]) != "self":
+						out.append({"cell": c, "dir": Vector2i.ZERO})
 		"enemy":
 			# 困泡：范围内的一个敌人
 			for p in t.get("cells", []):
@@ -1646,6 +1765,42 @@ func run_op(u, sk: Dictionary, op: Dictionary, cell: Vector2i, dir: Vector2i, ex
 				cells.append(a.pos)
 			ev.append({"t": "area", "cells": cells, "el": "水", "center": u.pos, "skill": sk["name"], "uid": u.uid})
 		"soap": _soap(u, sk, cell, dir)
+		"pry": _pry(u, sk, cell, dir)
+		"collapse":
+			ev.append({"t": "area", "cells": [cell], "el": "", "center": cell, "skill": sk["name"], "uid": u.uid})
+			_crack(cell)
+		"swap": _swap(u, cell)
+		"pillow":
+			var t = s.unit_at(cell)
+			if t and t.alive and t.side != "target":
+				var dmg := int(Data.hits_of(sk)[0]) + (1 if t.poison > 0 or t.burn > 0 or t.chill > 0 or t.frozen > 0 else 0)
+				ev.append({"t": "area", "cells": [cell], "el": "", "center": cell, "skill": sk["name"], "uid": u.uid})
+				ev.append({"t": "hit", "uid": t.uid, "cell": cell, "el": "", "by": u.uid})
+				damage(t, dmg + atk_bonus(u, t, dmg), "物理")
+		"decoy": _decoy(u, sk, cell)
+		"burst_decoy":
+			var t = s.unit_at(cell)
+			if t and t.alive and t.kind == "decoy": _burst_decoy(u, t)
+		"mend": _mend(u, sk, cell)
+		"link":
+			var t = s.unit_at(cell)
+			if t and t.alive and t.side == u.side and t != u:
+				for k in s.thread.keys():
+					if int(s.thread[k]) == u.uid: s.thread.erase(k)     # 同时只连一个
+				s.thread[t.uid] = u.uid
+				ev.append({"t": "area", "cells": [cell, u.pos], "el": "", "center": cell, "skill": sk["name"], "uid": u.uid})
+				passive_ev("线连", u.uid, cell)
+		"puppet":
+			var e = s.unit_at(cell)
+			if e and e.alive and e.side == "enemy" and not e.intent.is_empty():
+				var best = null
+				for o in s.alive_units("enemy"):
+					if o == e: continue
+					if best == null or manhattan(o.pos, e.pos) < manhattan(best.pos, e.pos): best = o
+				if best != null:
+					e.intent["puppet"] = best.uid
+					ev.append({"t": "area", "cells": [cell, best.pos], "el": "", "center": cell, "skill": sk["name"], "uid": u.uid})
+					ev.append({"t": "fear", "uid": e.uid})
 		var bad: push_error("未知的效果积木：" + str(bad))
 
 # ---------------------------------------------------------------- 20 的新怪物
@@ -2028,6 +2183,73 @@ func _soap(u, sk: Dictionary, cell: Vector2i, dir: Vector2i) -> void:
 		push(e, dominant(e.pos - u.pos), 1)
 		skill_push = false
 
+# ---------------------------------------------------------------- 策划案 20 第 4 批：牙仙、缝线布偶
+## 撬地板：范围里空地变裂地板，已经是裂地板的塌成坑洞（牙线：3×3）
+func _pry(u, sk: Dictionary, cell: Vector2i, dir: Vector2i) -> void:
+	var cells := area(u, sk, cell, dir).map(func(a): return a["cell"])
+	ev.append({"t": "area", "cells": cells, "el": "", "center": cell, "skill": sk["name"], "uid": u.uid})
+	if sk.get("_mod", {}).has("square"): relic_ev("r_floss", cell)
+	for c in cells:
+		if gprop(s.g(c), "crack"): _crack(c)
+		elif s.g(c) == "" and not s.solid(c) and not s.blocked(c): set_ground(c, "裂地板", sk["name"])
+
+## 换位：和另一个单位交换位置；换过去的格子按落地结算（裂地板塌、坑洞掉）
+func _swap(u, cell: Vector2i) -> void:
+	var t = s.unit_at(cell)
+	if t == null or t == u or not t.alive or t.side == "target": return
+	var a: Vector2i = u.pos
+	leave(u, a); leave(t, cell)
+	if not u.alive or not t.alive: return
+	u.pos = cell; t.pos = a
+	ev.append({"t": "jump", "uid": u.uid, "from": a, "to": cell})
+	ev.append({"t": "jump", "uid": t.uid, "from": cell, "to": a})
+	for p in [[t, cell], [u, a]]:
+		var w = p[0]
+		if not w.alive: continue
+		if _land_check(w, p[1]): continue
+		enter(w, w.pos)
+
+## 替身：相邻空格放一个替身布偶（填充物 3 血）
+func _decoy(u, sk: Dictionary, cell: Vector2i) -> void:
+	if not s.is_free(cell): return
+	if s.units.filter(func(o): return o.alive and o.kind == "decoy").size() >= prm("decoy_max"): return
+	var k := s.add_unit("decoy", "target", cell)
+	k.hp = 3 if unit_has_passive(u, "stuffing") else int(OBJ.get("decoy", {}).get("hp", 2))
+	k.max_hp = k.hp; k.move = 0
+	if prm("decoy_max") > 2: relic_ev("r_button_eyes", cell)
+	ev.append({"t": "summon", "uid": k.uid, "cell": cell, "kind": "decoy", "from": u.uid, "why": "object"})
+
+## 爆棉：替身炸开，周围 8 格各 burst_dmg 点爆炸（火药棉 +1），可燃的地形点燃
+func _burst_decoy(u, d) -> void:
+	var c: Vector2i = d.pos
+	var cells := []
+	for dd in D4 + DG:
+		if s.in_bounds(c + dd): cells.append(c + dd)
+	ev.append({"t": "explode", "cell": c, "cells": cells})
+	kill(d)
+	if prm("burst_dmg") > 2: relic_ev("r_gunpowder_cotton", c)
+	for x in cells:
+		var t = s.unit_at(x)
+		if t and t.alive: damage(t, prm("burst_dmg"), "爆炸")
+		if gprop(s.g(x), "flammable"): element_ground(x, "火")
+
+## 缝补：相邻队友回 1 血（每场每人 mend_max 次；针脚再给 1 护盾）
+func _mend(u, sk: Dictionary, cell: Vector2i) -> void:
+	var t = s.unit_at(cell)
+	if t == null or not t.alive or t.side != u.side or t == u: return
+	var n := int(s.mends.get(t.uid, 0))
+	if n >= prm("mend_max"):
+		ev.append({"t": "immune", "uid": t.uid, "kind": "缝补"})
+		return
+	s.mends[t.uid] = n + 1
+	if prm("mend_max") > 3: relic_ev("r_rainbow_thread", cell)
+	ev.append({"t": "area", "cells": [cell], "el": "", "center": cell, "skill": sk["name"], "uid": u.uid})
+	heal(t, 1)
+	if unit_has_passive(u, "stitch"):
+		t.shield += 1
+		passive_ev("针脚", u.uid, cell)
+		status_ev(t, "shield")
+
 # ---------------------------------------------------------------- 12 第 3.7 节的新技能
 ## ignite_or_place（垂灯）：选中格先按元素 el 结算地面反应（毒雾 / 毒池爆炸、水洼变雾、草点燃）；没有反应的地面直接换成 ground。
 ## 格上有单位而且最后是 ground，按走进结算（叠燃烧）
@@ -2178,6 +2400,10 @@ func dot_phase() -> Array:
 	aura_phase()
 	for u in s.units.duplicate():
 		if not u.alive: continue
+		if u.burn > 0 and u.kind == "decoy" and holder("tinder") != null:
+			passive_ev("火绒", holder("tinder").uid, u.pos)     # 火绒（20 §4.8）：燃烧的替身不扣血，直接自爆
+			_burst_decoy(holder("tinder"), u)
+			continue
 		if u.burn > 0:
 			ev.append({"t": "burn_tick", "uid": u.uid})
 			damage(u, prm("burn_tick_dmg"), "燃烧")
@@ -2255,6 +2481,9 @@ func aura_phase() -> void:
 ## 敌人宣告的攻击格（相对它当前的位置）。形状读 skill_fx 的 intent（P3）
 func intent_cells(e) -> Array:
 	if e.intent.is_empty() or not e.alive: return []
+	if e.intent.has("puppet"):
+		var pt = s.unit(int(e.intent["puppet"]))     # 傀儡（20 §4.8）：改打另一个敌人
+		return [pt.pos] if pt != null and pt.alive else []
 	var d: Vector2i = e.intent["dir"]
 	match EnemyAI.intent_shape(e.intent["skill"]):
 		"self":
@@ -2330,6 +2559,14 @@ func execute_intent(e) -> Array:
 	var d: Vector2i = e.intent["dir"]
 	e.facing = d if d != Vector2i.ZERO else e.facing
 	ev.append({"t": "cast", "uid": e.uid, "skill": sk, "cell": e.pos + e.intent["offset"], "dir": d, "kind": e.kind})
+	if e.intent.has("puppet"):
+		var pt = s.unit(int(e.intent["puppet"]))
+		if pt != null and pt.alive:
+			ev.append({"t": "area", "cells": [pt.pos], "el": "", "center": pt.pos, "skill": sk, "uid": e.uid})
+			ev.append({"t": "hit", "uid": pt.uid, "cell": pt.pos, "el": "", "by": e.uid})
+			damage(pt, EnemyAI.dmg(sk), "物理")
+		ev.append({"t": "end"})
+		return ev
 	if EnemyAI.ranged(sk) and blind(e):
 		# D32/D59：远程攻击被致盲（站在雾、毒雾里）就打不出去
 		ev.append({"t": "fizzle", "uid": e.uid})
@@ -2665,6 +2902,11 @@ func start_player_turn() -> Array:
 			u.shield += prm("turn2_shield")
 			status_ev(u, "shield")
 		relic_ev("r_wool_sweater")
+	if s.turn_no == 1:
+		for u in s.alive_units("hero"):
+			if unit_has_passive(u, "cotton"):
+				u.max_hp += 1; u.hp += 1      # 棉花（20 §4.8）：血量上限 +1
+				ev.append({"t": "heal", "uid": u.uid, "amount": 1, "hp": u.hp, "max_hp": u.max_hp, "cell": u.pos})
 	if s.turn_no > 1: root_heal()
 	if prm("hero_regen") > 0 and s.turn_no > 1:
 		for u in s.alive_units("hero"): heal(u, prm("hero_regen"))     # 事件规则：我方每回合回血（16 §2）

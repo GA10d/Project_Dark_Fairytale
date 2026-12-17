@@ -1836,7 +1836,7 @@ func test_wax01_passives() -> void:
 	ok(w.burn == 0, "长明：不会燃烧")
 
 func test_new_monsters_in_pools() -> void:
-	for k in ["frost01", "wax01", "grass01", "wind01", "train01", "bubble01"]:
+	for k in ["frost01", "wax01", "grass01", "wind01", "train01", "bubble01", "tooth01", "doll01"]:
 		var ids := Profile.slot_ids(k)
 		ok(ids.size() == 10, "%s 技能池 10 个，实际 %d" % [k, ids.size()])
 		ok(Profile.starter_ids(k).size() == 4, "%s 起始 4 个" % k)
@@ -2451,3 +2451,144 @@ func test_track_loop_mod() -> void:
 	ok(sg.get("2,2", "") == "玩具轨道→" and sg.get("5,2", "") == "玩具轨道↓" and sg.get("5,5", "") == "玩具轨道←" and sg.get("2,5", "") == "玩具轨道↑", "轨道一圈顺时针，实际 %s" % sg)
 	ok(not sg.has("3,2") and not sg.has("3,3"), "障碍上、圈里面不铺")
 	ok(sg.size() == 11, "4×4 一圈 12 格去掉 1 格障碍，实际 %d" % sg.size())
+
+# ---------------------------------------------------------------- 策划案 20 第 4 批：牙仙、缝线布偶
+func test_tooth01_knock_pry_stomp() -> void:
+	var s := board()
+	var t := s.add_unit("tooth01", "hero", Vector2i(3, 4))
+	var e := _tough(s, "crawler", "enemy", Vector2i(3, 3))
+	cast_(s, t, "敲牙", e.pos)
+	ok(e.hp == 8 and s.g(Vector2i(3, 3)) == "裂地板", "敲牙：1 点，脚下变裂地板")
+	t.acted = false
+	cast_(s, t, "敲牙", e.pos)
+	ok(not e.alive, "敲牙：再打一下，裂地板塌了，敌人掉坑")
+	var s2 := board()
+	var t2 := s2.add_unit("tooth01", "hero", Vector2i(1, 1))
+	var f := _tough(s2, "crawler", "enemy", Vector2i(4, 3))
+	ground_(s2, Vector2i(4, 3), "裂地板")
+	cast_(s2, t2, "撬地板", Vector2i(3, 3))
+	ok(s2.g(Vector2i(3, 2)) == "裂地板" and s2.g(Vector2i(2, 3)) == "裂地板", "撬地板：十字空地变裂地板")
+	ok(not f.alive and s2.g(Vector2i(4, 3)) == "坑洞", "撬地板：已经是裂地板的塌成坑洞，上面的敌人掉下去")
+	t2.acted = false
+	var g := _tough(s2, "crawler", "enemy", Vector2i(3, 2))
+	cast_(s2, t2, "踩塌", Vector2i(3, 2))
+	ok(not g.alive, "踩塌：裂地板塌掉，敌人掉坑")
+	var r := Rules.new(s2)
+	ground_(s2, Vector2i(1, 2), "裂地板")
+	r.push(t2, Vector2i(0, 1), 1)
+	ok(t2.alive and s2.g(Vector2i(1, 2)) == "裂地板", "小翅膀：被推上裂地板不塌，也不会掉")
+
+func test_tooth01_burrow_swap_pillow() -> void:
+	var s := board()
+	var t := s.add_unit("tooth01", "hero", Vector2i(2, 2))
+	ground_(s, Vector2i(4, 4), "坑洞")
+	var ts := Rules.new(s).targets(t, sk("tooth01", "钻洞"))
+	ok(ts.size() > 0 and ts.all(func(x): return Rules.manhattan(x["cell"], Vector2i(4, 4)) == 1), "钻洞：只能钻到坑边")
+	cast_(s, t, "钻洞", Vector2i(3, 4))
+	ok(t.pos == Vector2i(3, 4), "钻洞：传送过去")
+	var s2 := board()
+	var t2 := s2.add_unit("tooth01", "hero", Vector2i(1, 1))
+	var e := _tough(s2, "crawler", "enemy", Vector2i(3, 3))
+	ground_(s2, Vector2i(1, 1), "裂地板")
+	cast_(s2, t2, "换位", e.pos)
+	ok(t2.pos == Vector2i(3, 3) and not e.alive, "换位：敌人换到裂地板上，塌了掉下去")
+	var s3 := board()
+	var t3 := s3.add_unit("tooth01", "hero", Vector2i(3, 4))
+	var p := _tough(s3, "crawler", "enemy", Vector2i(3, 3))
+	cast_(s3, t3, "枕头下", p.pos)
+	ok(p.hp == 8, "枕头下：1 点")
+	p.poison = 1
+	t3.acted = false
+	cast_(s3, t3, "枕头下", p.pos)
+	ok(p.hp == 6, "枕头下：中毒的再 +1")
+
+func test_tooth01_collect_coin_sink() -> void:
+	var s := board()
+	var t := s.add_unit("tooth01", "hero", Vector2i(3, 4))
+	_lo(t, ["n_tooth01_knock", "n_tooth01_collect", "n_tooth01_coin", "n_tooth01_sink"])
+	s.phase = "player"
+	for i in 2:
+		var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+		e.hp = 1
+		t.acted = false
+		cast_(s, t, "敲牙", Vector2i(3, 3))
+		s.ground.erase(Vector2i(3, 3))
+	ok(int(s.params["teeth"]) == 2, "收牙：打倒 2 个敌人 2 颗牙")
+	ok(s.gold == 10, "硬币：每个 +5 金，实际 %d" % s.gold)
+	var big := _tough(s, "crawler", "enemy", Vector2i(3, 3))
+	t.acted = false
+	cast_(s, t, "敲牙", Vector2i(3, 3))
+	ok(big.hp == 9 - 2, "收牙：2 颗牙伤害 +1，实际 -%d" % (9 - big.hp))
+	var f := _tough(s, "crawler", "enemy", Vector2i(6, 6))
+	ground_(s, Vector2i(6, 6), "坑洞")
+	Rules.new(s)._fall(f, Vector2i(5, 6))
+	ok(s.g(Vector2i(5, 5)) == "裂地板" and s.g(Vector2i(7, 7)) == "裂地板", "地陷：敌人掉坑，周围空地变裂地板")
+	Rules._rule_cache.clear()
+
+func test_doll01_decoy_ai_burst() -> void:
+	var s := board()
+	var d := s.add_unit("doll01", "hero", Vector2i(3, 5))
+	var h := s.add_unit("water01", "hero", Vector2i(1, 1))
+	cast_(s, d, "替身", Vector2i(3, 4))
+	var dc = s.unit_at(Vector2i(3, 4))
+	ok(dc != null and dc.kind == "decoy" and dc.side == "target" and dc.hp == 2, "替身：相邻空格放一个 2 血的替身")
+	d.acted = false
+	cast_(s, d, "替身", Vector2i(2, 5))
+	d.acted = false
+	ok(Rules.new(s).targets(d, sk("doll01", "替身")).is_empty(), "替身：最多 2 个")
+	var e := s.add_unit("crawler", "enemy", Vector2i(3, 2))
+	var res := EnemyAI.plan(s, e, {}, {}, {}, true)
+	var vt = s.unit(int(res["victim"]))
+	ok(vt != null and vt.kind == "decoy", "替身：敌人优先打替身，实际 %s" % (vt.kind if vt else "无"))
+	e.pos = Vector2i(4, 3)
+	var x := _tough(s, "crawler", "enemy", Vector2i(4, 4))
+	ground_(s, Vector2i(2, 3), "低草")
+	d.acted = false
+	cast_(s, d, "爆棉", Vector2i(3, 4))
+	ok(not dc.alive and x.hp == 9 - 2 and e.hp < e.max_hp, "爆棉：替身炸开，周围各 2 点")
+	ok(s.g(Vector2i(2, 3)) == "火焰", "爆棉：低草点燃")
+	ok(d.hp == d.max_hp - 1, "爆棉：布偶自己在范围里也吃（棉花 −1），实际 %d/%d" % [d.hp, d.max_hp])
+	var s2 := board()
+	var d2 := s2.add_unit("doll01", "hero", Vector2i(3, 5))
+	s2.turn_no = 0
+	Rules.new(s2).start_player_turn()
+	ok(d2.max_hp == 5, "棉花：开局血量上限 +1，实际 %d" % d2.max_hp)
+	Rules.new(s2).damage(d2, 2, "爆炸")
+	ok(d2.hp == 4, "棉花：爆炸 −1")
+
+func test_doll01_stuff_tinder_mend_link_puppet() -> void:
+	var s := board()
+	var d := s.add_unit("doll01", "hero", Vector2i(3, 5))
+	_lo(d, ["n_doll01_decoy", "n_doll01_stuff", "n_doll01_tinder", "n_doll01_stitch", "n_doll01_mend"])
+	cast_(s, d, "替身", Vector2i(3, 4))
+	var dc = s.unit_at(Vector2i(3, 4))
+	ok(dc.hp == 3, "填充物：替身 3 血")
+	var e := _tough(s, "crawler", "enemy", Vector2i(4, 4))
+	dc.burn = 1
+	Rules.new(s).dot_phase()
+	ok(not dc.alive and e.hp == 9 - 2, "火绒：燃烧的替身不扣血，自爆")
+	ok(s.g(Vector2i(3, 4)) == "低草" or s.g(Vector2i(3, 4)) == "火焰", "填充物：倒下留低草")
+	var m := _tough(s, "water01", "hero", Vector2i(2, 5))
+	m.hp = 1
+	for i in 4:
+		d.acted = false
+		cast_(s, d, "缝补", m.pos)
+	ok(m.hp == 4 and int(s.mends[m.uid]) == 3, "缝补：每场最多 3 次，实际 %d" % m.hp)
+	ok(m.shield == 3, "针脚：每次缝补 +1 护盾")
+	var s2 := board()
+	var d2 := s2.add_unit("doll01", "hero", Vector2i(3, 5))
+	var w := s2.add_unit("water01", "hero", Vector2i(5, 5))
+	cast_(s2, d2, "线连", w.pos)
+	var hw := w.hp; var hd := d2.hp
+	Rules.new(s2).damage(w, 3, "物理")
+	ok(hw - w.hp == 2 and hd - d2.hp == 1, "线连：3 点里 1 点转给布偶，实际 -%d -%d" % [hw - w.hp, hd - d2.hp])
+	var a := _tough(s2, "crawler", "enemy", Vector2i(3, 3))
+	var b := _tough(s2, "crawler", "enemy", Vector2i(6, 3))
+	a.intent = {"skill": "撕咬", "dir": Vector2i(0, 1), "offset": Vector2i(0, 1)}
+	d2.acted = false
+	cast_(s2, d2, "傀儡", a.pos)
+	ok(int(a.intent.get("puppet", -1)) == b.uid, "傀儡：改打最近的另一个敌人")
+	ok(Rules.new(s2).intent_cells(a) == [b.pos], "傀儡：意图格显示在那个敌人身上")
+	Rules.new(s2).execute_intent(a)
+	ok(b.hp < 9, "傀儡：攻击打在另一个敌人身上")
+	Rules._rule_cache.clear()

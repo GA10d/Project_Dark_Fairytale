@@ -1,9 +1,1 @@
-{
- "schema": 1,
- "_doc": "目标物（14 §3.2.4）。都是 side = target 的单位：不能移动；只吃 accept 里的元素（D58）；role：guard 守护物（敌人会瞄准它）/ destroy 摧毁目标（敌人不瞄准，误伤照算）。hp 为空时用规则参数（玻璃球 guard_hp）。hatch：每 every 轮在旁边孵出一只 kind，提前一轮显示（和增援同一套，站在那一格上能堵住）",
- "globe":  {"name": "玻璃球", "role": "guard", "accept": []},
- "cocoon": {"name": "蛛丝茧", "role": "destroy", "hp": 3, "accept": ["火"], "hatch": {"every": 2, "kind": "crawler"},
-            "text": "3 血，打掉它就算摧毁。每 2 轮在旁边孵出一只爬行者（提前一轮显示，站在那一格上能堵住）；会被点燃"},
- "eggsac": {"name": "卵囊", "role": "destroy", "hp": 2, "accept": [], "hatch": {"every": 3, "kind": "crawler"},
-            "text": "蛛后的护符（19 §2）：2 血，还有卵囊时蛛后不受伤。每 3 轮在旁边孵出一只爬行者（提前一轮显示，站在那一格上能堵住）"}
-}
+{"schema": 1, "_doc": "目标物（14 §3.2.4）。都是 side = target 的单位：不能移动；只吃 accept 里的元素（D58）；role：guard 守护物（敌人会瞄准它）/ destroy 摧毁目标（敌人不瞄准，误伤照算）。hp 为空时用规则参数（玻璃球 guard_hp）。hatch：每 every 轮在旁边孵出一只 kind，提前一轮显示（和增援同一套，站在那一格上能堵住）；decoy 替身（20 §4.8）：敌人优先瞄准，不算守护目标", "globe": {"name": "玻璃球", "role": "guard", "accept": []}, "cocoon": {"name": "蛛丝茧", "role": "destroy", "hp": 3, "accept": ["火"], "hatch": {"every": 2, "kind": "crawler"}, "text": "3 血，打掉它就算摧毁。每 2 轮在旁边孵出一只爬行者（提前一轮显示，站在那一格上能堵住）；会被点燃"}, "eggsac": {"name": "卵囊", "role": "destroy", "hp": 2, "accept": [], "hatch": {"every": 3, "kind": "crawler"}, "text": "蛛后的护符（19 §2）：2 血，还有卵囊时蛛后不受伤。每 3 轮在旁边孵出一只爬行者（提前一轮显示，站在那一格上能堵住）"}, "decoy": {"name": "替身布偶", "role": "decoy", "hp": 2, "accept": ["火"], "text": "缝线布偶放的替身：敌人选目标时优先打它（20 §4.8）。会被点燃。"}}

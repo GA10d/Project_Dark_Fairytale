@@ -7,7 +7,7 @@ const INK := Color(0.039, 0.063, 0.096)
 const TEXT := Color(0.92, 0.9, 0.95)
 const DIM := Color("8f9bb0")
 const ELEM_COL := {"火": Color(1.0, 0.45, 0.12), "水": Color(0.3, 0.7, 1.0), "毒": Color(0.6, 0.9, 0.2), "电": Color(1.0, 0.92, 0.35), "": Color(0.85, 0.82, 0.9)}
-const HERO_ELEM := {"fire01": "火", "poison01": "毒", "water01": "水", "elec01": "电", "frost01": "霜", "wax01": "蜡", "grass01": "草", "wind01": "风", "train01": "", "bubble01": "水"}
+const HERO_ELEM := {"fire01": "火", "poison01": "毒", "water01": "水", "elec01": "电", "frost01": "霜", "wax01": "蜡", "grass01": "草", "wind01": "风", "train01": "", "bubble01": "水", "tooth01": "", "doll01": ""}
 
 static var _theme: Theme
 

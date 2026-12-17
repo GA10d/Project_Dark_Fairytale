@@ -587,6 +587,24 @@ def bubble_doll(x, y=FLOOR + 40, s=1.0, flip=False):
 	return g(b, x, y, s, flip)
 
 
+def tooth_fairy(x, y=FLOOR + 40, s=1.0, flip=False):
+	"""牙仙（策划案 20）：一颗长翅膀的乳牙（方圆的牙冠 + 两条牙根），举着星星棒"""
+	b = path("M-44 -160q0 -26 22 -26q12 0 22 8q10 -8 22 -8q22 0 22 26q0 30 -10 50q-6 14 -8 34q-2 16 -12 16q-10 0 -10 -24q0 -10 -4 -10q-4 0 -4 10q0 24 -10 24q-10 0 -12 -16q-2 -20 -8 -34q-10 -20 -10 -50z")
+	b += path("M-40 -150q-60 -50 -76 -14q-6 24 46 34z") + path("M40 -150q60 -50 76 -14q6 24 -46 34z")
+	b += rr(50, -232, 5, 70, 2) + path("M52 -248l6 12l13 2l-10 9l3 13l-12 -6l-12 6l3 -13l-10 -9l13 -2z")
+	return g(b, x, y, s, flip)
+
+
+def rag_doll(x, y=FLOOR + 40, s=1.0, flip=False):
+	"""缝线布偶（策划案 20）：大头、两束毛线辫、裙子、手里一根长针拖着线"""
+	b = circ(0, -150, 40) + ell(-40, -150, 12, 28) + ell(40, -150, 12, 28)
+	b += path("M-34 -110h68l20 100h-108z") + rr(-26, -12, 16, 14, 4) + rr(10, -12, 16, 14, 4)
+	b += path("M-34 -100l-26 50l8 4l26 -46z") + path("M34 -100l26 50l-8 4l-26 -46z")
+	b += path("M58 -46l44 -110l4 2l-40 110z")
+	b += path("M66 -60q30 30 10 60q-10 16 20 30", 'fill="none" stroke="#0b0a10" stroke-width="3"')
+	return g(b, x, y, s, flip)
+
+
 def crawler(x, y=FLOOR + 40, s=1.0, flip=False):
 	"""爬行者：一团身子很多条腿"""
 	b = ell(0, -40, 60, 34) + circ(46, -54, 22)

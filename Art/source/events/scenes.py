@@ -42,6 +42,10 @@ def party(sc, x, y, s=0.6, who=("moth", "hag", "ghost", "rabbit"), gap=110):
 			sc.add(tin_train(px, py, s * 0.8))
 		elif w == "bubble":
 			sc.add(bubble_doll(px, py, s * 0.85))
+		elif w == "tooth":
+			sc.add(tooth_fairy(px, py - 30, s * 0.85))
+		elif w == "doll":
+			sc.add(rag_doll(px, py, s * 0.9))
 
 
 # ===================================================================== 通用
@@ -1929,4 +1933,59 @@ def ev_foam_flood(sc=None):
 		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#ffffff" opacity="0.7"/>' % (_f(x - r * 0.35), _f(y - r * 0.35), _f(r * 0.2)))
 	sc.glow(480, FLOOR + 60, 200, "#eaf4ff", 0.3)
 	party(sc, 120, FLOOR + 200, 0.44, ("bubble", "rabbit"), 130)
+	return sc
+
+
+# ===================================================================== 新怪物第四批（策划案 20 §4.7–4.8）
+@scene
+def ev_pillow_tooth(sc=None):
+	sc = Scene("bathroom", 213, light=(520, 300), light_r=420, light_col="#f6efd8")
+	sc.add_far(sink_mirror(330, FLOOR + 10, 1.0))
+	sc.add(toothbrush_cup(560, FLOOR + 20, 0.7, 3))
+	sc.add(tooth_fairy(560, FLOOR - 140, 1.0))
+	sc.glow(560, FLOOR - 270, 140, "#fff2c0", 0.4)
+	sc.glow(612, FLOOR - 375, 14, "#ffffff", 0.9)
+	party(sc, 150, FLOOR + 200, 0.46, ("moth", "ghost"), 120)
+	return sc
+
+
+@scene
+def ev_loose_floor(sc=None):
+	sc = Scene("any", 214, light=(470, 330), light_r=440, light_col="#e8d2b0")
+	sc.add_far(bed(760, FLOOR + 30, 0.9))
+	# 一片翘起来的地板，缝里黑漆漆的，透出一点光
+	sc.glow(470, FLOOR + 40, 90, "#ffcf8a", 0.35)
+	for i in range(6):
+		x = 300 + i * 66
+		tilt = (-16, 0, 22, -10, 0, 14)[i]
+		lift = (8, 0, 22, 14, 0, 6)[i]
+		sc.add(g(rr(-30, -8, 60, 16, 2), x, FLOOR + 40 - lift, 1.0, rot=tilt))
+	sc.add(path("M380 %s l40 -14 l50 18 l60 -8 l16 22 l-84 12 l-66 -10z" % _f(FLOOR + 50)))
+	party(sc, 150, FLOOR + 210, 0.44, ("tooth", "rabbit"), 140)
+	return sc
+
+
+@scene
+def ev_sewing_basket(sc=None):
+	sc = Scene("attic", 215, light=(500, 320), light_r=420, light_col="#ffd9b0")
+	sc.add_far(dress_form(260, FLOOR + 30, 1.0))
+	sc.add(path("M470 %s h180 l-16 70 h-148z" % _f(FLOOR + 10)))         # 针线筐
+	for (bx, by, r) in ((690, FLOOR + 60, 22), (420, FLOOR + 80, 16), (760, FLOOR + 95, 14)):
+		sc.add(circ(bx, by, r))
+	sc.add(rag_doll(560, FLOOR - 10, 0.9))
+	sc.glow(560, FLOOR - 130, 140, "#ffd9b0", 0.3)
+	party(sc, 140, FLOOR + 200, 0.46, ("candle", "hag"), 120)
+	return sc
+
+
+@scene
+def ev_toybox_bottom(sc=None):
+	sc = Scene("any", 216, light=(480, 320), light_r=440, light_col="#ffe2c0")
+	sc.add(trunk(480, FLOOR + 60, 1.2, open_=True))
+	for i in range(14):
+		x, y = sc.rng.gauss(480, 90), FLOOR - sc.rng.uniform(0, 40)
+		sc.fore('<circle cx="%s" cy="%s" r="%s" fill="#f2ece0" opacity="0.5"/>' % (_f(x), _f(y), _f(sc.rng.uniform(6, 14))))
+	sc.fore(path("M420 %s q40 -60 80 -10 q30 40 70 -20" % _f(FLOOR - 20), 'fill="none" stroke="#d84a5c" stroke-width="3" opacity="0.8"'))
+	sc.glow(480, FLOOR - 30, 150, "#ffe2c0", 0.3)
+	party(sc, 140, FLOOR + 200, 0.44, ("doll", "seed"), 130)
 	return sc

@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "id": "ev_loose_floor",
+ "title": "松动的地板",
+ "rooms": [
+  "any"
+ ],
+ "room_weight": {},
+ "tags": [
+  "battle_rule"
+ ],
+ "weight": 2,
+ "appear": [],
+ "ready": true,
+ "text": "这一片地板一踩就响，有几块已经翘起来了。缝里黑漆漆的，好像很深。",
+ "options": [
+  {
+   "id": "A",
+   "text": "故意踩松几块",
+   "preview": "下一场：6 格空地变成裂地板；+30 金",
+   "effects": [
+    {
+     "op": "next_battle",
+     "mods": [
+      {
+       "op": "ground_add",
+       "ground": "裂地板",
+       "n": 6,
+       "where": "empty"
+      }
+     ]
+    },
+    {
+     "op": "gold",
+     "v": 30
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "B",
+   "text": "绕着走",
+   "preview": "+1 安稳度",
+   "effects": [
+    {
+     "op": "calm",
+     "v": 1
+    }
+   ],
+   "requires": [],
+   "blue": false
+  },
+  {
+   "id": "C",
+   "text": "【蓝】牙仙在缝里找到了东西",
+   "preview": "队伍里有牙仙：得到它的一件专属遗物",
+   "effects": [
+    {
+     "op": "relic",
+     "pool": "exclusive",
+     "unit": "tooth01"
+    }
+   ],
+   "requires": [
+    {
+     "k": "team_has_unit",
+     "v": "tooth01"
+    }
+   ],
+   "blue": true
+  }
+ ]
+}
