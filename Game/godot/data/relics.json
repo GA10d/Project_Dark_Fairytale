@@ -4772,6 +4772,188 @@
     }
    ],
    "source": "策划案 31 §9"
+  },
+  {
+   "id": "r_glow_star",
+   "name": "夜光星星",
+   "rarity": "common",
+   "element": [],
+   "keywords": [
+    "护盾",
+    "移动"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "star",
+   "text": "每场开始时，我方怪物各有 1 点护盾；第 1 回合移动 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_shield_start",
+     "value": 1
+    },
+    {
+     "op": "add_param",
+     "key": "first_turn_move",
+     "value": 1
+    }
+   ],
+   "unlock": {
+    "ascension": 0
+   },
+   "source": "策划案 32 §4"
+  },
+  {
+   "id": "r_midnight_snack",
+   "name": "夜宵",
+   "rarity": "rare",
+   "element": [],
+   "keywords": [
+    "血量",
+    "护盾"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "milk",
+   "text": "我方怪物血量上限 +1；每场第 2 回合开始时，我方怪物各得 1 点护盾。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_hp_bonus",
+     "value": 1
+    },
+    {
+     "op": "add_param",
+     "key": "turn2_shield",
+     "value": 1
+    }
+   ],
+   "unlock": {
+    "ascension": 2
+   },
+   "source": "策划案 32 §4"
+  },
+  {
+   "id": "r_alarm_clock",
+   "name": "闹钟",
+   "rarity": "rare",
+   "element": [],
+   "keywords": [
+    "回合",
+    "伤害"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "alarm",
+   "text": "“撑过 N 回合”和“守护 N 回合”的目标回合数 −1；每场第 1 回合，我方技能打中敌人时伤害 +1。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "goal_rounds_delta",
+     "value": -1
+    },
+    {
+     "op": "add_param",
+     "key": "first_turn_dmg",
+     "value": 1
+    }
+   ],
+   "unlock": {
+    "ascension": 4
+   },
+   "source": "策划案 32 §4"
+  },
+  {
+   "id": "r_music_box",
+   "name": "八音盒",
+   "rarity": "legendary",
+   "element": [],
+   "keywords": [
+    "心力"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "musicbox",
+   "text": "每回合心力 +1（没有代价的契约）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "heart_per_turn",
+     "value": 1
+    }
+   ],
+   "unlock": {
+    "ascension": 6
+   },
+   "source": "策划案 32 §4"
+  },
+  {
+   "id": "r_old_quilt",
+   "name": "旧被窝",
+   "rarity": "legendary",
+   "element": [],
+   "keywords": [
+    "血量",
+    "倒下"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "quilt",
+   "text": "我方怪物血量上限 +1；每场一次：我方怪物受伤倒下时，改为留 1 血。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "hero_hp_bonus",
+     "value": 1
+    },
+    {
+     "op": "add_param",
+     "key": "revive",
+     "value": 1
+    }
+   ],
+   "unlock": {
+    "ascension": 8
+   },
+   "source": "策划案 32 §4"
+  },
+  {
+   "id": "r_first_light",
+   "name": "第一缕晨光",
+   "rarity": "legendary",
+   "element": [],
+   "keywords": [
+    "精英",
+    "首领",
+    "伤害"
+   ],
+   "role": "amp",
+   "both_sides": false,
+   "requires": {},
+   "excludes": [],
+   "icon": "sun",
+   "text": "我方技能打中精英、首领时伤害 +2（只加在本来有伤害的攻击上）。",
+   "ops": [
+    {
+     "op": "add_param",
+     "key": "big_foe_dmg",
+     "value": 2
+    }
+   ],
+   "unlock": {
+    "ascension": 10
+   },
+   "source": "策划案 32 §4"
   }
  ]
 }

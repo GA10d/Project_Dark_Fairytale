@@ -126,6 +126,14 @@ func _top() -> void:
 			chip.tooltip_text = md["text"]
 			wb.add_child(chip)
 	top.add_child(where)
+	if run.ascension > 0:     # 长夜（32）：这一局的等级，悬停看全部效果
+		var ap := UIKit.panel(0.85, Color(0.72, 0.78, 1.0, 0.5))
+		var ab := UIKit.hbox(6)
+		ap.add_child(ab)
+		ab.add_child(UIKit.icon("nightsky", 26, Color(0.72, 0.78, 1.0)))
+		ab.add_child(UIKit.label("长夜 %d" % run.ascension, 22, Color(0.72, 0.78, 1.0)))
+		ap.tooltip_text = "长夜 %d（累计生效）\n" % run.ascension + "\n".join(Ascension.lines(run.ascension))
+		top.add_child(ap)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(sp)
@@ -841,6 +849,9 @@ func _end() -> void:
 	var end := Expedition.ending(run)
 	var title := {"clear": str(end["title"]), "be": "孩子醒了", "abandon": "提前回家"}.get(run.result, "结束")
 	var sub := {"clear": str(end["sub"]), "be": "安稳度耗尽。梦碎了，但你们走过的路还在", "abandon": "怪物们被叫醒，先回家"}.get(run.result, "")
+	if win and run.ascension >= Ascension.max_level():     # 最长的一夜（32 §4）
+		var top_end: Dictionary = Ascension.DB.get("ending_top", {})
+		title = str(top_end.get("title", title)); sub = str(top_end.get("sub", sub))
 	v.add_child(_title(title, sub))
 	v.add_child(_recap_path())
 	var cols := UIKit.hbox(18, BoxContainer.ALIGNMENT_CENTER)
@@ -855,6 +866,13 @@ func _end() -> void:
 	lv.add_child(_stat("coin", "金币", "一共得到 %d，剩下 %d" % [run.stats["gold_earned"], run.gold]))
 	var bosses := run.beaten.map(func(b): return str(Expedition.boss_of(str(b.get("house", "")), str(b.get("boss", ""))).get("name", b.get("boss", ""))))
 	lv.add_child(_stat("crown", "打败的 Boss", "、".join(bosses) if bosses.size() else "没有"))
+	if run.ascension > 0 or (win and Meta.profile and Meta.profile.asc_top < 0):
+		var at := "长夜 %d" % run.ascension if run.ascension > 0 else "普通"
+		if win and Meta.profile and run.ascension > Meta.profile.asc_top:     # 第一次熬过这一级（回安全屋时才记进存档）
+			if run.ascension == 0: at = "第一次天亮：长夜开放了"
+			elif run.ascension < Ascension.max_level(): at += "，第一次熬过：长夜 %d 开放了" % (run.ascension + 1)
+			else: at += "，最长的一夜也熬过了"
+		lv.add_child(_stat("nightsky", "夜", at))
 	var rl := UIKit.hbox(12)
 	rl.add_child(UIKit.icon("chest", 22, UIKit.BRASS))
 	var rn := UIKit.label("遗物 %d" % run.relics.size(), 18, UIKit.DIM)

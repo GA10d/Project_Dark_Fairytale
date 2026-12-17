@@ -21,6 +21,9 @@ var last_result := ""     # 上一局：win / lose（事件"它认出了你"读�
 var beaten := {}          # 打败过的 Boss：房子 -> [Boss id]（新怪物的解锁条件，策划案 20 §2）
 var tips_seen: Array = []  # 看过的提示卡 id（策划案 23 §4）
 var coach_done := false   # 第一场战斗的引导做完 / 跳过了（23 §3）
+var asc_top := -1          # 长夜（32）：通关过的最高等级；-1 = 还没通关过，0 = 普通难度通关过
+var asc_pick := 0          # 上次出征选的长夜等级（第 ③ 步的默认）
+var asc_best := {}         # 怪物 -> 带着它通关过的最高长夜等级（"贴纸"，32 §4）
 var path := SAVE_PATH
 
 # ---------------------------------------------------------------- 静态：技能池
@@ -120,7 +123,8 @@ func save() -> void:
 	f.store_string(JSON.stringify(to_dict(), " "))
 
 func to_dict() -> Dictionary:
-	return {"schema": SCHEMA, "roster": roster.duplicate(true), "last_team": last_team.duplicate(), "runs_done": runs_done, "last_result": last_result, "beaten": beaten.duplicate(true), "tips_seen": tips_seen.duplicate(), "coach_done": coach_done}
+	return {"schema": SCHEMA, "roster": roster.duplicate(true), "last_team": last_team.duplicate(), "runs_done": runs_done, "last_result": last_result, "beaten": beaten.duplicate(true), "tips_seen": tips_seen.duplicate(), "coach_done": coach_done,
+		"asc_top": asc_top, "asc_pick": asc_pick, "asc_best": asc_best.duplicate()}
 
 func from_dict(d: Dictionary) -> void:
 	roster = {}
@@ -142,6 +146,11 @@ func from_dict(d: Dictionary) -> void:
 	for h in bt: beaten[str(h)] = Array(bt[h]).map(func(x): return str(x))
 	tips_seen = Array(d.get("tips_seen", [])).map(func(x): return str(x))
 	coach_done = bool(d.get("coach_done", false))
+	asc_top = clampi(int(d.get("asc_top", -1)), -1, Ascension.max_level())
+	asc_pick = clampi(int(d.get("asc_pick", 0)), 0, asc_unlocked())
+	asc_best = {}
+	var ab: Dictionary = d.get("asc_best", {})
+	for k in ab: asc_best[str(k)] = int(ab[k])
 	check_unlocks()
 
 ## 设置里"重新看一遍"：提示卡和第一场引导都再来一次
@@ -413,6 +422,31 @@ func _behind(kind: String, snapshot: Dictionary) -> bool:
 	var mid := others.size() / 2
 	var med: int = others[mid] if others.size() % 2 == 1 else (others[mid - 1] + others[mid]) / 2
 	return med - int(snapshot[kind]) >= int(cfg("catchup_gap", 2))
+
+# ---------------------------------------------------------------- 长夜（32）
+## 能选到第几级：从没通关过 = 0（只有普通）；通关过长夜 n = n + 1（不超过最高级）
+func asc_unlocked() -> int:
+	return 0 if asc_top < 0 else mini(asc_top + 1, Ascension.max_level())
+
+## 带着这只怪物通关过的最高等级；-1 = 没有
+func asc_best_of(kind: String) -> int:
+	return int(asc_best.get(kind, -1))
+
+## 用长夜 lv 通关（team = 这一局带去的怪物）：记最高等级和每只怪物的贴纸。
+## 返回 {level, first: 第一次通关这一级, unlocked: 新开放的等级（没有 = -1）, rewards: [说明], best: [刷新了贴纸的怪物]}
+func clear_ascension(lv: int, team: Array) -> Dictionary:
+	lv = clampi(lv, 0, Ascension.max_level())
+	var before := asc_unlocked()
+	var first := lv > asc_top
+	if first: asc_top = lv
+	var out := {"level": lv, "first": first, "unlocked": asc_unlocked() if asc_unlocked() > before else -1,
+		"rewards": Ascension.reward_lines(lv) if first else [], "best": []}
+	for k in team:
+		if asc_best_of(k) < lv:
+			asc_best[k] = lv
+			out["best"].append(k)
+	if out["unlocked"] > 0: asc_pick = out["unlocked"]     # 下一次出征默认选刚开放的那一级
+	return out
 
 # ---------------------------------------------------------------- 气泡（第 1.6 节）
 ## 优先级最高的一个：unlock / new / hurt / ""

@@ -296,6 +296,42 @@ func _build_props() -> void:
 				n2.position = base
 				n2.rotation.y = deg_to_rad(float(p.get("rot", 0)))
 				add_child(n2)
+	_build_stars()
+
+## 长夜（32 §4）：北墙上的夜光星星，通关过几级贴几颗（普通难度的第一次通关算第 1 颗），熬过最高一级再挂一个月亮。
+## 位置是固定的散点（每颗星的位置不随数量变），颜色是夜光贴纸的黄绿色
+const STAR_SPOTS := [[0.12, 0.35], [0.3, 0.75], [0.46, 0.2], [0.62, 0.62], [0.8, 0.3], [0.95, 0.8], [0.05, 0.9],
+	[0.22, 0.05], [0.4, 0.95], [0.55, 0.42], [0.72, 0.05], [0.88, 0.58], [0.98, 0.15]]
+
+func _build_stars() -> void:
+	var cfg: Dictionary = data.get("night_stars", {})
+	var top := Meta.profile.asc_top if Meta.profile else -1
+	if cfg.is_empty() or top < 0: return
+	var x0 := cell_pos(_cell(cfg.get("from", [0, 0]))).x - 0.35
+	var x1 := cell_pos(_cell(cfg.get("to", [2, 0]))).x + 0.35
+	var ys: Array = cfg.get("y", [1.45, 2.35])
+	var z := -s.w * 0.5 + 0.02
+	var n := mini(top + 1, STAR_SPOTS.size())
+	var glow := Color(0.82, 1.0, 0.62) if not dawn else Color(0.85, 0.9, 0.7)
+	for i in n:
+		var sp := Sprite3D.new()
+		sp.texture = Icons.tex("star", 1.0)
+		sp.pixel_size = 0.0034 if i > 0 else 0.0046
+		sp.shaded = false
+		sp.modulate = glow * Color(1.15, 1.15, 1.15, 1.0) if not dawn else glow
+		sp.position = Vector3(lerpf(x0, x1, STAR_SPOTS[i][0]), lerpf(float(ys[0]), float(ys[1]), STAR_SPOTS[i][1]), z)
+		sp.rotation.z = deg_to_rad(float((i * 37) % 50 - 25))
+		add_child(sp)
+	if top >= Ascension.max_level():
+		var moon := Sprite3D.new()
+		moon.texture = Icons.tex("moon", 1.0)
+		moon.pixel_size = 0.007
+		moon.shaded = false
+		moon.modulate = Color(1.0, 0.95, 0.7) * Color(1.8, 1.8, 1.8, 1.0)
+		moon.position = Vector3(lerpf(x0, x1, 0.5), float(ys[1]) + 0.12, z)
+		add_child(moon)
+	var label := "墙上的夜光星星：第一次天亮" if top == 0 else "墙上的夜光星星：熬过了长夜 %d" % top
+	hotspots.append({"id": "stars", "pos": Vector3(lerpf(x0, x1, 0.5), lerpf(float(ys[0]), float(ys[1]), 0.5), z), "r": 60.0, "label": label})
 
 ## 孩子：床上被子下的一个轮廓，永远不露脸；呼吸起伏 4 秒一次
 func _child_on_bed(bed: Node3D) -> void:
@@ -551,6 +587,7 @@ func activate(h: Dictionary) -> void:
 		"archive": _unfocus(); ui.open_archive(focused if focused != "" else Meta.profile.kinds()[0])
 		"diary": _unfocus(); ui.open_diary()
 		"toybox": Audio.sfx("ui_deny", -6.0)
+		"stars": Audio.sfx("ui_click", -6.0)
 		"monster": focus_monster(h["kind"])
 
 func focus_monster(kind: String) -> void:
@@ -639,6 +676,12 @@ func _run_test() -> void:
 				# 假装刚回家：破晓光照 + 结算栏
 				dawn = true; _apply_light(); ui.set_dawn(true)
 				ui.show_settlement({"result": "be", "room1_cleared": true, "members": {"fire01": {"sortie": true, "unlocks": 2, "epilogues": 0}, "water01": {"sortie": true, "unlocks": 1, "epilogues": 0}, "poison01": {"sortie": false, "unlocks": 0, "epilogues": 0}}})
+				await get_tree().create_timer(0.5).timeout
+			"dawn_asc":
+				# 假装刚用长夜通关回家：结算栏里的长夜奖励（32）
+				dawn = true; _apply_light(); ui.set_dawn(true)
+				ui.show_settlement({"result": "clear", "room1_cleared": true, "members": {"fire01": {"sortie": true, "unlocks": 1, "epilogues": 0}, "water01": {"sortie": true, "unlocks": 1, "epilogues": 0}},
+					"asc": {"level": 4, "first": true, "unlocked": 5, "rewards": Ascension.reward_lines(4), "best": ["fire01", "water01"]}})
 				await get_tree().create_timer(0.5).timeout
 			"grant":
 				# 假装刚出征回来：给 a[1] 待领取的解锁 a[2] 次
