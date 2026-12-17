@@ -71,15 +71,24 @@ func _random_foes(L0: Dictionary) -> Dictionary:
 	var L := L0.duplicate(true)
 	var kinds: Array = EnemyAI.DB.get("units", {}).keys()
 	kinds.sort()
+	var afx: Array = Rules.AFFIX.keys()
+	afx.sort()
+	var es := []
 	for e in L.get("enemies", []):
-		e[0] = kinds[rng.randi_range(0, kinds.size() - 1)]      # [种类, 位置]
+		var ne: Array = [kinds[rng.randi_range(0, kinds.size() - 1)], e[1]]      # [种类, 位置, 额外]
+		if rng.randf() < 0.3: ne.append({"elite": true, "affix": afx[rng.randi_range(0, afx.size() - 1)]})
+		es.append(ne)
+	L["enemies"] = es
 	var waves: Dictionary = L.get("waves", {})
 	for k in waves:
 		var arr: Array = waves[k]
 		for i in arr.size():
 			var nk: String = kinds[rng.randi_range(0, kinds.size() - 1)]
-			if arr[i] is Dictionary: arr[i]["kind"] = nk
-			else: arr[i] = nk
+			if not arr[i] is Dictionary: arr[i] = {"kind": nk}
+			arr[i]["kind"] = nk
+			if rng.randf() < 0.3:
+				arr[i]["elite"] = true
+				arr[i]["affix"] = afx[rng.randi_range(0, afx.size() - 1)]
 	return L
 
 func _shuffle(a: Array) -> void:

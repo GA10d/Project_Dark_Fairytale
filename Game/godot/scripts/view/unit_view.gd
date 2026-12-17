@@ -8,9 +8,10 @@ const ELEM_COL := {
 	"globe": Color(0.75, 0.9, 1.0), "cocoon": Color(0.85, 0.82, 0.76),
 	"puffball": Color(0.85, 0.95, 0.55), "windup": Color(0.95, 0.75, 0.35), "moldbear": Color(0.55, 0.8, 0.35),
 	"bubbler": Color(0.6, 0.85, 1.0), "sparker": Color(1.0, 0.9, 0.35), "soapbug": Color(1.0, 0.75, 0.85),
+	"bedbeast": Color(1.0, 0.84, 0.42), "drainer": Color(0.45, 0.88, 1.0),
 }
 const HEIGHT := {"fire01": 1.45, "poison01": 1.25, "water01": 1.25, "elec01": 1.09, "crawler": 0.56, "spitter": 0.65, "roller": 0.65, "lamplighter": 1.52, "globe": 0.85, "cocoon": 0.95,
-	"puffball": 0.95, "windup": 1.05, "moldbear": 0.9, "bubbler": 1.0, "sparker": 0.5, "soapbug": 0.6}
+	"puffball": 0.95, "windup": 1.05, "moldbear": 0.9, "bubbler": 1.0, "sparker": 0.5, "soapbug": 0.6, "bedbeast": 0.6, "drainer": 0.75}
 
 var uid := 0
 var kind := ""
@@ -35,6 +36,8 @@ var fx := {}
 var wings: Node3D
 var busy := false
 var rest := {}   # 部件的初始变换
+var affix := ""  # 精英词缀（15 §6）：星标旁边加词缀图标
+var clock := 0   # Boss 时钟（15 §7）：还有几轮放大招；0 = 没有时钟
 var rank := ""   # boss（首领：放大、王冠）/ elite（精英：略大、星标）
 
 func setup(u, camera: Camera3D) -> void:
@@ -45,6 +48,7 @@ func setup(u, camera: Camera3D) -> void:
 	model = Models.make(kind)
 	add_child(model)
 	rank = "boss" if u.boss else ("flee" if u.flee else ("elite" if u.elite else ""))
+	affix = u.affix; clock = u.clock
 	if rank != "": model.scale = Vector3.ONE * (1.4 if rank == "boss" else 1.12)
 	for p in ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "Cloak", "Lantern", "Skirt", "Torso", "Bell", "Tentacles", "Key", "EarL", "EarR", "Jaw", "Abdomen", "Shell", "Pole", "Glass", "Sleeper", "Seeds", "Stem", "Core", "Orbit", "Spark", "EyeL", "EyeR", "Hat", "Leg_1","Leg_2","Leg_3","Leg_4","Leg_5","Leg_6","Leg_7","Leg_8"]:
 		var n := Models.part(model, p)
@@ -183,6 +187,17 @@ func _process(delta: float) -> void:
 			_breathe(b, 0.035)
 			_sway("EyeL", Vector3(sin(t * 1.9) * 0.2, 0, sin(t * 1.3) * 0.15))
 			_sway("EyeR", Vector3(sin(t * 1.6 + 1.0) * 0.2, 0, -sin(t * 1.2) * 0.15))
+		"bedbeast":
+			_breathe(b, 0.04)
+			_sway("ArmL", Vector3(0, sin(t * 0.6) * 0.06, sin(t * 2.3) * 0.02))
+			_sway("ArmR", Vector3(0, -sin(t * 0.7 + 1.0) * 0.06, sin(t * 2.1) * 0.02))
+			_sway("Head", Vector3(0, sin(t * 0.4) * 0.15, 0))
+		"drainer":
+			var hr := Models.part(model, "Tentacles")
+			if hr and rest.has("Tentacles"):
+				hr.transform = rest["Tentacles"] * Transform3D(Basis.from_euler(Vector3(sin(t * 0.9) * 0.05, t * 0.15, sin(t * 0.7) * 0.05)), Vector3.ZERO)
+				hr.scale = Vector3(1.0, 1.0 + 0.06 * sin(t * 1.3), 1.0)
+			_sway("Head", Vector3(0, sin(t * 0.5) * 0.4, 0))
 		"cocoon":
 			var sac := Models.part(model, "Sac")
 			if sac: sac.rotation.z = sin(t * 2.3) * 0.06 + sin(t * 7.1) * 0.015
@@ -399,6 +414,20 @@ func refresh_status() -> void:
 		var badge := _sprite({"boss": "crown", "flee": "move"}.get(rank, "star"), {"boss": Color(1.0, 0.8, 0.35), "flee": Color(1.0, 0.75, 0.3)}.get(rank, Color(0.85, 0.55, 1.0)), 0.0034 if rank == "boss" else 0.0026)
 		badge.position = Vector3(x0 - w - 0.06, 0.01, 0)
 		status_root.add_child(badge)
+	if affix != "":
+		var ad: Dictionary = Rules.AFFIX.get(affix, {})
+		var ab := _sprite(str(ad.get("icon", "star")), Color(0.85, 0.55, 1.0), 0.0026)
+		ab.position = Vector3(x0 - w - 0.06 - 0.16, 0.01, 0)
+		status_root.add_child(ab)
+	if clock > 0:
+		# 时钟：沙漏 + 还有几轮；到 1 变红（这一轮宣告的就是大招）
+		var cc := Color(1.0, 0.3, 0.25) if clock == 1 else Color(1.0, 0.85, 0.5)
+		var hg := _sprite("hourglass", cc, 0.0028)
+		hg.position = Vector3(-x0 + w + 0.07, 0.01, 0)
+		status_root.add_child(hg)
+		var cl := _label(str(clock), cc, 44)
+		cl.position = hg.position + Vector3(0.13, -0.02, 0.01)
+		status_root.add_child(cl)
 	# 状态图标
 	var icons := []
 	if burn > 0: icons.append(["burn", Color(1, 0.5, 0.15), burn])
@@ -434,8 +463,14 @@ func apply(ev: Dictionary) -> void:
 	refresh_fx()
 
 func sync(u) -> void:
-	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage; chill = u.chill; frozen = u.frozen; rooted = u.rooted
+	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage; chill = u.chill; frozen = u.frozen; rooted = u.rooted; clock = u.clock
 	refresh_status(); refresh_fx()
+
+## Boss 时钟变了就重画（每轮宣告后由 main 调）
+func set_clock(n: int) -> void:
+	if n == clock: return
+	clock = n
+	refresh_status()
 
 # ---------------------------------------------------------------- 状态特效
 func _clear_status_fx() -> void:

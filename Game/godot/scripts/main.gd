@@ -718,6 +718,7 @@ func refresh_intents() -> void:
 	if s == null: return
 	var r := Rules.new(s)
 	for e in s.alive_units("enemy"):
+		if views.has(e.uid): views[e.uid].set_clock(e.clock)
 		if e.intent.is_empty(): continue
 		var cells := r.intent_cells(e)
 		board.mark("intent", cells, Color(1.0, 0.15, 0.12), 2, 1.3, 1.0, 0.025)
@@ -1136,14 +1137,16 @@ func _test_step(step: String, dir: String) -> void:
 			if Rules.has_duration(a[3]): s.gtime[c] = Rules.duration_of(a[3])
 			board.set_ground(c, a[3])
 		"foe":
-			# foe:种类:x:y[:elite|boss]  —— 放一只敌人并让它原地宣告（截新敌人用）
+			# foe:种类:x:y[:elite|boss|词缀]—— 放一只敌人并让它原地宣告（截新敌人用）
 			var c := Vector2i(int(a[2]), int(a[3]))
 			var old := s.unit_at(c)
 			if old and old.side == "enemy":
 				old.alive = false
 				if views.has(old.uid): views[old.uid].queue_free(); views.erase(old.uid)
 			var extra := {}
-			if a.size() > 4: extra[a[4]] = true
+			if a.size() > 4:
+				if a[4] in ["elite", "boss"]: extra[a[4]] = true
+				else: extra = {"elite": true, "affix": a[4]}     # foe:种类:x:y:词缀 = 带词缀的精英
 			var u := Flow.place_enemy(s, a[1], c, extra)
 			_spawn_view(u)
 			flow.plan_new()

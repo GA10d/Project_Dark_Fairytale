@@ -55,6 +55,10 @@
   "拍": {"icon": "slap", "intent": "cell"},
   "吹泡": {"icon": "bubble", "intent": "cell"},
   "漏电": {"icon": "zap", "intent": "line"},
-  "黏": {"icon": "claw", "intent": "cell"}
+  "黏": {"icon": "claw", "intent": "cell"},
+  "抓脚踝": {"icon": "tentacle", "intent": "hook"},
+  "翻身": {"icon": "slap", "intent": "burst", "push": "away"},
+  "吸": {"icon": "vortex", "intent": "hook"},
+  "倒灌": {"icon": "wave", "intent": "burst", "push": "away", "ground": "水洼"}
  }
 }

@@ -361,9 +361,156 @@ def m_soapbug():
         c = V(0.035 * s, -0.31, 0.05)
         hd.loft([c, c + V(0.02 * s, -0.04, -0.01)], [0.01, 0.0], SLUG2, sides=4, j=0.0)
 
+# ============================================================================
+# 床底的大家伙 bedbeast — nursery boss: a patchwork quilt humped over something,
+# two eyes in the dark under the hem, two long pale arms reaching out across the floor
+# ============================================================================
+def m_bedbeast():
+    Q1 = mat('QuiltBlue', '#2b3242', rough=0.95)
+    Q2 = mat('QuiltRose', '#4a3038', rough=0.95)
+    Q3 = mat('QuiltMustard', '#4d4632', rough=0.95)
+    HEM = mat('QuiltHem', '#8f8572', rough=0.9)
+    DARK = mat('UnderBedDark', '#08070a', rough=1.0)
+    SKIN = mat('PaleLimb', '#5f5a52', rough=0.7)
+    NAIL = mat('GreyNail', '#5c5650', rough=0.5)
+    EYE = mat('EyeUnderBed', '#ffd66a', emit=5.0)
+    TOOTH = mat('ToothDull', '#e8e0c8', rough=0.6)
+    THREAD = mat('StitchThread', '#c9b79a')
+
+    # the quilt: a lumpy hump, open at the front (-Y) where the dark gap is
+    body = Part('Body', (0, 0.05, 0.25), None, jit=0.01)
+
+    def hump(i, k, t, p):
+        # lumps from whatever is underneath, and a ruffled hem that sags onto the floor
+        lump = 0.05 * math.sin(3 * t + 0.7) * math.sin(2.0 * i + 0.3) + 0.03 * math.sin(7 * t)
+        p = p + Vector((p.x, p.y, 0)).normalized() * lump if (p.x or p.y) else p
+        return p
+    prof = [(0.02, 0.4, 0.37, 0.06), (0.08, 0.4, 0.37, 0.06), (0.2, 0.37, 0.34, 0.08), (0.33, 0.3, 0.28, 0.1),
+            (0.43, 0.2, 0.19, 0.13), (0.49, 0.08, 0.08, 0.15), (0.5, 0.0, 0.0, 0.15)]
+    # patchwork: colour each face band by a checker of rows x columns
+    pal = [Q1, Q2, Q3, Q1, Q3, Q2]
+
+    def patch(i, k, m=None):
+        return pal[int(i + int(k) // 2) % len(pal)]
+    body.lathe(prof, Q1, sides=16, pfn=hump, cap0=False, fm=patch)
+    # stitch crosses along the patch seams
+    for k in range(16):
+        a = 2 * pi * k / 16
+        for z, r in ((0.15, 0.38), (0.29, 0.32)):
+            c = V(math.cos(a) * r, math.sin(a) * r + 0.06, z)
+            body.bar(c + V(0, 0, 0.015), c - V(0, 0, 0.015), 0.004, THREAD, sides=3, j=0.0)
+    # ruffled hem
+    for k in range(16):
+        a = 2 * pi * k / 16
+        if abs(a - 1.5 * pi) > 0.28 * pi:     # no ruffle across the open front
+            c = V(math.cos(a) * 0.41, math.sin(a) * 0.38 + 0.06, 0.03)
+            body.ico(c, (0.045, 0.045, 0.022), HEM, sub=1, j=0.006)
+    # a corner of the quilt flipped back at the front, and the dark mouth under it
+    body.ico(V(0, -0.24, 0.12), (0.25, 0.11, 0.1), DARK, sub=2, j=0.004)
+    body.ico(V(0, -0.27, 0.24), (0.24, 0.07, 0.035), Q2, sub=2, rot=(rad(-25), 0, 0), j=0.01)
+
+    # eyes and teeth in the dark gap
+    hd = Part('Head', (0, -0.3, 0.12), body, jit=0.0)
+    for s in (1, -1):
+        hd.ico(V(0.08 * s, -0.33, 0.16), (0.032, 0.012, 0.02), EYE, sub=1)
+    for k in range(7):
+        x = -0.11 + 0.037 * k
+        hd.cone(V(x, -0.33, 0.085), V(x, -0.34, 0.05 if k % 2 else 0.06), 0.011, TOOTH, sides=3, j=0.0)
+
+    # two long, thin arms with too many knuckles, hands flat on the floor
+    for s, nm in ((1, 'ArmL'), (-1, 'ArmR')):
+        S = V(0.17 * s, -0.27, 0.07)
+        arm = Part(nm, S, body, jit=0.004)
+        pts = [S, S + V(0.05 * s, -0.1, 0.07), S + V(0.1 * s, -0.22, 0.09), S + V(0.13 * s, -0.33, 0.03),
+               S + V(0.14 * s, -0.4, -0.045)]
+        arm.loft(pts, [0.045, 0.038, 0.034, 0.03, 0.028], SKIN, sides=7)
+        for q in pts[2:3]:
+            arm.ico(q, 0.04, SKIN, sub=1, j=0.002)     # one knobbly elbow
+        H = pts[-1]
+        arm.ico(H + V(0, -0.03, -0.01), (0.055, 0.05, 0.018), SKIN, sub=1, j=0.003)
+        for f in range(4):
+            a = rad(-50 + 33 * f) * s
+            d = V(math.sin(a), -math.cos(a), 0)
+            b = H + V(0, -0.04, -0.015) + d * 0.04
+            tip = b + d * 0.1 + V(0, 0, -0.005)
+            arm.loft([b, b + d * 0.05 + V(0, 0, 0.018), tip], [0.013, 0.011, 0.008], SKIN, sides=5, j=0.0)
+            arm.cone(tip, tip + d * 0.035 + V(0, 0, -0.01), 0.006, NAIL, sides=3, j=0.0)
+
+
+# ============================================================================
+# 排水口里的东西 drainer — bathroom boss: a round floor drain, black hair welling
+# up through the slots, one wet eye looking out between the bars
+# ============================================================================
+def m_drainer():
+    CHROME = mat('DrainChrome', '#7d868c', rough=0.3)
+    CHROME2 = mat('DrainChromeDark', '#59626a', rough=0.35)
+    GRIME = mat('DrainGrime', '#3d3a2c', rough=1.0)
+    HOLE = mat('DrainHole', '#040506', rough=1.0)
+    HAIR = mat('WetHair', '#0c0b0d', rough=0.35)
+    HAIR2 = mat('WetHairSheen', '#2a2a33', rough=0.2)
+    EYE = mat('DrainEyeWhite', '#d9e4e0', rough=0.2)
+    IRIS = mat('DrainIris', '#6fe0ff', emit=4.5)
+    WATER = mat('DrainWater', '#3c5562', alpha=0.55, rough=0.05)
+
+    body = Part('Body', (0, 0, 0.03), None, jit=0.0)
+    # puddle round the drain
+    body.disc(V(0, 0, 0.006), V(0, 0, 1), (0.62, 0.55), WATER, sides=16, j=0.0)
+    # chrome rim and grate
+    body.torus(V(0, 0, 0.03), 0.36, 0.035, CHROME, segs=20, sides=6)
+    body.disc(V(0, 0, 0.012), V(0, 0, 1), 0.34, HOLE, sides=20, j=0.0)
+    for k in range(-3, 4):
+        x = k * 0.085
+        h = math.sqrt(max(0.0, 0.33 ** 2 - x ** 2))
+        body.box(V(x, 0, 0.035), (0.03, 2 * h, 0.022), CHROME2 if k % 2 else CHROME, j=0.0)
+    body.torus(V(0, 0, 0.04), 0.16, 0.014, CHROME, segs=14, sides=4)
+    for k in range(6):
+        a = 2 * pi * k / 6 + 0.4
+        body.ico(V(math.cos(a) * 0.37, math.sin(a) * 0.37, 0.04), (0.05, 0.04, 0.015), GRIME, sub=1, j=0.008)
+
+    # hair: thick wet strands welling up and drooping over the rim
+    hair = Part('Tentacles', (0, 0, 0.05), body, jit=0.004)
+    # many thin wet strands in locks: rise out of the slots, droop over the rim onto the floor
+    for k in range(30):
+        a = 2 * pi * k / 30 + 0.13 * math.sin(k * 2.3)
+        if abs(math.sin(a) + 1) < 0.25 and abs(math.cos(a)) < 0.5:
+            continue          # leave the front open for the eye
+        r0 = 0.05 + 0.2 * ((k * 7) % 9) / 8
+        h = 0.1 + 0.16 * ((k * 5) % 7) / 6
+        reach = 0.42 + 0.14 * ((k * 3) % 4) / 3
+        out = V(math.cos(a), math.sin(a), 0)
+        side = V(-math.sin(a), math.cos(a), 0)
+        pts, rr = [], []
+        n = 9
+        for q in range(n):
+            t = q / (n - 1)
+            r = r0 + (reach - r0) * t
+            z = 0.03 + h * math.sin(pi * min(1.0, t * 1.15)) ** 0.6
+            wig = 0.03 * math.sin(t * 7.0 + k) * t
+            pts.append(out * r + side * wig + V(0, 0, max(z, 0.012)))
+            rr.append(0.017 * (1 - t) + 0.003)
+        rr[-1] = 0.0
+        hair.loft(pts, rr, HAIR if k % 3 else HAIR2, sides=4)
+    # matted clumps over the grate
+    for (p, r) in ((V(0.08, 0.1, 0.07), (0.13, 0.11, 0.06)), (V(-0.12, 0.04, 0.06), (0.1, 0.12, 0.05)),
+                   (V(0.0, 0.16, 0.09), (0.09, 0.08, 0.07))):
+        hair.ico(p, r, HAIR, sub=2, j=0.015)
+
+    # one eye between the bars, half veiled by hair
+    hd = Part('Head', (0, -0.1, 0.12), body, jit=0.0)
+    hd.ico(V(0, -0.1, 0.13), (0.12, 0.09, 0.1), EYE, sub=2)
+    hd.ico(V(0, -0.185, 0.14), (0.055, 0.015, 0.06), IRIS, sub=2)
+    hd.ico(V(0, -0.198, 0.14), (0.014, 0.006, 0.042), HOLE, sub=1)
+    # lids of wet hair half over the eye
+    hd.loft([V(-0.14, -0.1, 0.24), V(-0.05, -0.19, 0.22), V(0.06, -0.2, 0.2), V(0.15, -0.1, 0.17)],
+            [0.025, 0.022, 0.02, 0.0], HAIR, sides=5)
+    for x in (-0.06, 0.02, 0.07):
+        hd.loft([V(x, -0.19, 0.22), V(x + 0.01, -0.21, 0.15), V(x + 0.015, -0.205, 0.08)], [0.01, 0.008, 0.0], HAIR2,
+                sides=4)
+
 
 FOES = {'puffball': m_puffball, 'windup': m_windup, 'moldbear': m_moldbear,
-        'bubbler': m_bubbler, 'sparker': m_sparker, 'soapbug': m_soapbug}
+        'bubbler': m_bubbler, 'sparker': m_sparker, 'soapbug': m_soapbug,
+        'bedbeast': m_bedbeast, 'drainer': m_drainer}
 FOE_PARTS = {
     'puffball': ['Body', 'Stem', 'Seeds'],
     'windup': ['Body', 'Key', 'Head', 'Hat', 'ArmL', 'ArmR', 'LegL', 'LegR'],
@@ -371,6 +518,8 @@ FOE_PARTS = {
     'bubbler': ['Body', 'Core', 'Orbit'],
     'sparker': ['Body', 'Head', 'Spark'] + ['Leg_%d' % i for i in range(1, 7)],
     'soapbug': ['Body', 'Shell', 'Head', 'EyeL', 'EyeR'],
+    'bedbeast': ['Body', 'Head', 'ArmL', 'ArmR'],
+    'drainer': ['Body', 'Tentacles', 'Head'],
 }
 MODELS.update(FOES)
 REQUIRED.update(FOE_PARTS)

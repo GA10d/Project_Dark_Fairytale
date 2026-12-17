@@ -14,6 +14,8 @@ const UNITS_PATH := "res://data/units.json"
 static var DB: Dictionary = _load_db()
 static var TPROPS: Dictionary = _index_props(DB.get("terrain", {}))   # 地形名 -> {prop: true}
 static var UDB: Dictionary = _load_json(UNITS_PATH).get("units", {})
+## 精英词缀（15 §6）：units.json 的 affixes，字段和单位规则属性一样，生效时合并进 unit_rule
+static var AFFIX: Dictionary = _load_json(UNITS_PATH).get("affixes", {})
 ## 默认规则表（没有遗物时每场都直接引用这一份；遗物改的是 Relics.apply 复制出来的副本）
 static var BASE_RS: Dictionary = make_rs(DB)
 ## 目标物（14 §3.2.4）：玻璃球、蛛丝茧……
@@ -136,7 +138,8 @@ static var _rule_cache := {}
 static func unit_rule(u) -> Dictionary:
 	var kind: String = u if u is String else u.kind
 	var lo: Array = [] if u is String else u.loadout
-	var key := kind + "|" + ",".join(lo)
+	var afx: String = "" if u is String else u.affix
+	var key := kind + "|" + ",".join(lo) + "|" + afx
 	if _rule_cache.has(key): return _rule_cache[key]
 	var base: Dictionary = UDB.get(kind, {})
 	var out := {}
@@ -154,6 +157,16 @@ static func unit_rule(u) -> Dictionary:
 			for x in grp[k]:
 				if not arr.has(x): arr.append(x)
 			out[k] = arr
+	if afx != "":
+		var ad: Dictionary = AFFIX.get(afx, {})
+		for k in ad:
+			if k.begins_with("_") or k in ["name", "text", "icon"]: continue
+			if ad[k] is Array:
+				var arr: Array = out.get(k, [])
+				for x in ad[k]:
+					if not arr.has(x): arr.append(x)
+				out[k] = arr
+			else: out[k] = ad[k]
 	_rule_cache[key] = out
 	return out
 
@@ -383,6 +396,9 @@ func kill(u) -> void:
 	elif u.side == "hero":
 		s.bump("hero_downs")
 	ev.append({"t": "death", "uid": u.uid, "kind": u.kind, "side": u.side, "cell": u.pos})
+	# 死亡效果（units.json / 词缀的 on_death，15 §6）：毒囊死后原地变毒池
+	var od: Dictionary = unit_rule(u).get("on_death", {})
+	if od.has("ground") and not s.solid(u.pos): set_ground(u.pos, str(od["ground"]), "死亡")
 	if u.side == "enemy" and u.burn > 0: _pass_lamp(u)
 	if u.uid == s.bounty_uid and s.bounty_gold > 0:
 		# 碎镜子：击杀被标记的敌人得金钱
@@ -1383,6 +1399,10 @@ func dot_phase() -> Array:
 ## 光环（units.json 的 aura，15 §5）：敌方回合开始、DoT 之前结算。
 ## aura = {heal: n, on: [地形]}：站在这些地形上的其他同阵营单位回 n 血（霉熊的霉菌）
 func aura_phase() -> void:
+	# 一直潮湿（湿身词缀、排水口里的东西）：每个敌方回合开始重新变潮湿
+	for u in s.units:
+		if u.alive and not u.wet and unit_has_prop(u, "always_wet"):
+			u.wet = true; status_ev(u, "wet")
 	for a in s.units.duplicate():
 		if not a.alive: continue
 		var au: Dictionary = unit_rule(a).get("aura", {})
@@ -1648,6 +1668,9 @@ func fire_wings(u) -> void:
 		element_ground(c, "火")
 
 func end_enemy_round() -> void:
+	# Boss 时钟（15 §7）：每轮末倒数 1，最少到 1（到 1 的那次宣告就是大招，放完由 Flow.execute 重置）
+	for e in s.alive_units("enemy"):
+		if e.clock > 1: e.clock -= 1
 	for u in s.alive_units("hero"):
 		if u.rage > 0:
 			u.rage -= 1
