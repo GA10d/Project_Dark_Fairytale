@@ -1815,7 +1815,8 @@ func _unit_extra(u) -> Dictionary:
 		if sk != "" and not u.flee:
 			ex["act"] = {"icon": str(Rules.FX.get(sk, {}).get("icon", "claw")), "dmg": EnemyAI.dmg(sk, s), "name": sk,
 				"effect": str(Data.skill(u.kind, sk).get("effect", "")), "order": int(EnemyAI.ranks(s).get(u.uid, 0)),
-				"big": not EnemyAI.clock_of(u.kind).is_empty() and u.clock == 1, "scared": u.scared > 0, "charmed": u.charmed > 0}
+				"big": not EnemyAI.clock_of(u.kind).is_empty() and u.clock == 1, "scared": u.scared > 0, "charmed": u.charmed > 0,
+				"lash": EnemyAI.lash_dmg(u, s)}
 	elif u.side != "enemy":
 		var at := _attackers(u)
 		if at.size():

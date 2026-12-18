@@ -1021,6 +1021,42 @@ func test_broken_puppet_first_enemy_turn() -> void:
 	fl.act_one(e)
 	ok(h.hp < hp0, "第 2 轮照常打")
 
+func test_boss_lash_when_out_of_reach() -> void:
+	# 首领隔空出手（2026-12-18）：不能动、谁都打不到时隔空打最近的一只；普通敌人不会
+	var s := board()
+	var far := s.add_unit("poison01", "hero", Vector2i(7, 7))
+	var near := s.add_unit("fire01", "hero", Vector2i(5, 6))
+	var b := Flow.place_enemy(s, "oak", Vector2i(1, 1), {"boss": true})
+	var c := s.add_unit("crawler", "enemy", Vector2i(0, 7))
+	c.rooted = 1
+	var fl := Flow.new(s, {})
+	fl.begin_plan()
+	var f0 := far.hp
+	var n0 := near.hp
+	var ev := fl.act_one(b)
+	ok(near.hp == n0 - EnemyAI.lash_dmg(b, s) and far.hp == f0, "老橡树够不着：隔空打离它最近的那只 -%d" % EnemyAI.lash_dmg(b, s))
+	ok(ev.any(func(x): return x["t"] == "lash"), "有隔空出手的事件（演出用）")
+	ok(b.intent.is_empty(), "打完清掉意图")
+	var h0 := near.hp + far.hp
+	fl.act_one(c)
+	ok(near.hp + far.hp == h0, "普通敌人够不着就不打")
+	ok(EnemyAI.lash_dmg(c, s) == 0, "不是首领：隔空伤害 0")
+
+func test_enemy_hp_pct() -> void:
+	# 难度表 enemy_hp_pct：敌人血量整体乘（加成算完以后），我方不受影响；多阶段首领的血量关卡按乘过的算
+	var s := board()
+	s.params["enemy_hp_pct"] = 200
+	var c := Flow.place_enemy(s, "crawler", Vector2i(1, 1), {"elite": true})
+	ok(c.max_hp == (int(Data.unit_def("crawler").get("hp", 3)) + Flow.ELITE_HP) * 2 and c.hp == c.max_hp, "精英小怪 (血量 + 精英加成) × 2，实际 %d" % c.max_hp)
+	var o := Flow.place_enemy(s, "oak", Vector2i(3, 3), {"boss": true, "hp": 2})
+	ok(o.max_hp == (int(Data.unit_def("oak").get("hp", 10)) + 2) * 2, "首领 (血量 + 首领加成) × 2，实际 %d" % o.max_hp)
+	ok(o.gates.size() > 0 and o.gates[0] == roundi(o.max_hp * float(EnemyAI.phase_of("oak").get("at", 0.5))), "阶段关卡按翻倍后的血量算")
+	var h := s.add_unit("fire01", "hero", Vector2i(5, 5))
+	ok(h.max_hp == int(Data.unit_def("fire01").get("hp", 5)), "我方血量不变")
+	var s2 := board()
+	var c2 := Flow.place_enemy(s2, "crawler", Vector2i(1, 1))
+	ok(c2.max_hp == int(Data.unit_def("crawler").get("hp", 3)), "默认 100%%：血量不变")
+
 func test_ai_tag_flanker_and_grudge() -> void:
 	var s := board()
 	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))

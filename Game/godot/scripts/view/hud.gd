@@ -719,9 +719,18 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 		info_box.add_child(row)
 		var pips := HBoxContainer.new()
 		pips.add_theme_constant_override("separation", 2)
-		for i in unit.max_hp:
-			pips.add_child(_icon("hp", 14, (Color("50d8bd") if unit.side != "enemy" else Color(0.95, 0.3, 0.3)) if i < unit.hp else Color(0.25, 0.12, 0.12)))
-		for i in unit.shield: pips.add_child(_icon("shield", 15, Color(1, 0.7, 0.25)))
+		var hp_col: Color = Color("50d8bd") if unit.side != "enemy" else Color(0.95, 0.3, 0.3)
+		if unit.max_hp + unit.shield > 14:
+			# 血多（敌人血量翻倍以后的首领）：一格图标 + 数字，不然一排放不下
+			pips.add_child(_icon("hp", 14, hp_col))
+			pips.add_child(_label("%d/%d" % [unit.hp, unit.max_hp], 16, hp_col.lightened(0.3)))
+			if unit.shield > 0:
+				pips.add_child(_icon("shield", 15, Color(1, 0.7, 0.25)))
+				pips.add_child(_label(str(unit.shield), 16, Color(1, 0.8, 0.45)))
+		else:
+			for i in unit.max_hp:
+				pips.add_child(_icon("hp", 14, hp_col if i < unit.hp else Color(0.25, 0.12, 0.12)))
+			for i in unit.shield: pips.add_child(_icon("shield", 15, Color(1, 0.7, 0.25)))
 		if unit.side != "target":
 			pips.add_child(Control.new())
 			pips.add_child(_icon("move", 16, Color(0.8, 0.85, 1)))
@@ -738,7 +747,9 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 			else:
 				var lead := "蓄力！这个敌方回合放大招" if it.get("big", false) else "敌方回合"
 				_row([[it["icon"], Color(1, 0.35, 0.3)], str(it["dmg"])], "%s：%s「%s」。%s" % [lead, nth, it["name"], it.get("effect", "")])
-			_row([["eye", Color(0.55, 0.9, 0.85)]], "[color=#7fe0d0]右键[/color]看它能走到哪、打到哪；按住 [color=#7fe0d0]Ctrl[/color] 看全场")
+				if int(it.get("lash", 0)) > 0:
+					_row([["claw", Color(1, 0.45, 0.35)], str(it["lash"])], "首领：轮到它时谁都打不到，就隔空打离它最近的一只（不管射程）")
+			_row([["eye", Color(0.55, 0.9, 0.85)]], "右键看它能走到哪、打到哪；按住 Ctrl 看全场")
 		var th: Dictionary = extra.get("threat", {})
 		if not th.is_empty():
 			_row([["skull" if th.get("lethal", false) else "hp", C_BAD], "%d" % int(th["n"])], "站在这里，敌方回合有 %d 只敌人够得到它（最多 -%d%s）" % [int(th["n"]), int(th["dmg"]), "，可能会倒下" if th.get("lethal", false) else ""])

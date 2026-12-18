@@ -427,7 +427,7 @@ func sim_bot(runs: int, calm_start := -1, seed_off := 0, asc := -1, nights := -1
 					var field := RunEvents.fieldable(run)
 					var party: Array = field.slice(turn % 2, turn % 2 + 3) if field.size() > 3 else field
 					var bs := BattleSim.new(Expedition.level_of(c, run), party, run.relics, rng.randi(), los)
-					var r := bs.bot_play(2.0, rng)
+					var r := bs.bot_play(2.0, rng, 20)     # 真游戏里清场、首领战没有回合上限；敌人血量翻倍以后 12 轮常常打不完
 					var downs := int(bs.s.stats.get("hero_downs", 0))
 					if r == "lose": losses[c["goal"]["type"]] = losses.get(c["goal"]["type"], 0) + 1
 					print("    房间 %d 节点 %d %s%s：%s，倒地 %d，轮 %d" % [run.room_index + 1, run.node_index + 1, c["goal"]["type"], "（噩梦）" if c.get("nightmare", false) else "", r, downs, bs.s.turn_no])

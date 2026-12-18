@@ -2786,6 +2786,9 @@ func intent_cells(e) -> Array:
 	if e.intent.has("puppet"):
 		var pt = s.unit(int(e.intent["puppet"]))     # 傀儡（20 §4.8）：改打另一个敌人
 		return [pt.pos] if pt != null and pt.alive else []
+	if e.intent.has("lash"):
+		var lt = s.unit(int(e.intent["lash"]))       # 首领隔空出手（Flow._lash）
+		return [lt.pos] if lt != null and lt.alive else []
 	if e.intent.get("mimic", false): return Glitch.intent_cells(self, e)     # 复制我方的技能（26 §4）
 	var d: Vector2i = e.intent["dir"]
 	match EnemyAI.intent_shape(e.intent["skill"]):
@@ -2904,6 +2907,15 @@ func execute_intent(e) -> Array:
 			ev.append({"t": "area", "cells": [pt.pos], "el": "", "center": pt.pos, "skill": sk, "uid": e.uid})
 			ev.append({"t": "hit", "uid": pt.uid, "cell": pt.pos, "el": "", "by": e.uid})
 			damage(pt, EnemyAI.dmg(sk, s), "物理")
+		ev.append({"t": "end"})
+		return ev
+	if e.intent.has("lash"):
+		# 首领隔空出手（Flow._lash）：不管射程，直接打那一只；物理伤害，不带元素
+		var lt = s.unit(int(e.intent["lash"]))
+		if lt != null and lt.alive:
+			ev.append({"t": "area", "cells": [lt.pos], "el": "", "center": lt.pos, "skill": sk, "uid": e.uid})
+			ev.append({"t": "hit", "uid": lt.uid, "cell": lt.pos, "el": "", "by": e.uid})
+			damage(lt, EnemyAI.lash_dmg(e, s), "物理")
 		ev.append({"t": "end"})
 		return ev
 	if EnemyAI.ranged(sk) and blind(e):

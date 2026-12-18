@@ -91,8 +91,10 @@ func act_one(e) -> Array:
 		r.walk(e, res["path"])
 		ev.append_array(r.ev)
 	if not e.alive: return ev
-	if no_attack_now(): res["intent"] = {}
-	if res["intent"].is_empty(): return ev
+	if no_attack_now(): return ev
+	if res["intent"].is_empty():
+		ev.append_array(_lash(e))     # 首领谁都打不到：隔空打最近的一只
+		return ev
 	if Glitch.mimics(e): ev.append_array(Glitch.wear(e, res))
 	e.intent = res["intent"]
 	if e.intent.get("dir", Vector2i.ZERO) != Vector2i.ZERO: e.facing = e.intent["dir"]
@@ -160,6 +162,33 @@ func _puppet_act(e) -> Array:
 	e.intent = {"skill": sk, "dir": d, "offset": d, "puppet": best.uid}
 	if d != Vector2i.ZERO: e.facing = d
 	var ev := [{"t": "fear", "uid": e.uid}]
+	ev.append_array(execute(e))
+	return ev
+
+## 首领隔空出手（2026-12-18：店主说关底首领都不怎么攻击）：轮到首领时走完了还是谁都打不到，
+## 就隔空打离它最近的一只我方（或诱饵），伤害 = EnemyAI.lash_dmg（enemy_ai.json boss.lash）。不管射程、不看朝向；
+## 同样守致死上限（这一轮已经打倒够多了，就不挑一下会被打倒的）
+func _lash(e) -> Array:
+	var n := EnemyAI.lash_dmg(e, s)
+	var sk := EnemyAI.skill_of(e.kind)
+	if n <= 0 or e.flee or sk == "": return []
+	var rng := int(EnemyAI.DB.get("boss", {}).get("lash_range", 0))
+	var cap := maxi(1, int(s.params.get("ai_lethal_cap", 1)))
+	var pool: Array = s.alive_units("hero") + s.alive_units("target").filter(func(t): return Rules.obj_role(t) == "decoy")
+	var best = null
+	var best_k := []
+	for t in pool:
+		var dist := Rules.manhattan(t.pos, e.pos)
+		if rng > 0 and dist > rng: continue
+		if lethal.size() >= cap and n >= t.hp + t.shield: continue
+		var k := [dist, t.hp + t.shield, t.uid]
+		if best == null or k < best_k: best = t; best_k = k
+	if best == null: return []
+	var off: Vector2i = best.pos - e.pos
+	var d := Rules.dominant(off)
+	e.intent = {"skill": sk, "dir": d, "offset": off, "lash": best.uid}
+	if d != Vector2i.ZERO: e.facing = d
+	var ev := [{"t": "lash", "uid": e.uid, "cell": best.pos}]
 	ev.append_array(execute(e))
 	return ev
 
@@ -346,6 +375,7 @@ static func place_enemy(st: GState, kind: String, c: Vector2i, extra := {}) -> G
 	if not cy.is_empty(): u.cyc = int(cy.get("every", 2))
 	if bonus != 0:
 		u.max_hp = maxi(1, u.max_hp + bonus); u.hp = u.max_hp
+	scale_hp(st, u)
 	# 多阶段 Boss（18 §6）：按 phase 链算好每个血量关卡（开场血量 × at）
 	var k := kind
 	var guard := 0
@@ -356,6 +386,13 @@ static func place_enemy(st: GState, kind: String, c: Vector2i, extra := {}) -> G
 		u.gates.append(maxi(1, roundi(u.max_hp * float(ph.get("at", 0.5)))))
 		k = str(ph.get("to", ""))
 	return u
+
+## 敌人血量倍率（难度表 params.enemy_hp_pct，百分比，默认 100）：所有加成算完以后整体乘，四舍五入，至少 1。
+## 多阶段首领的血量关卡按乘过的血量算
+static func scale_hp(st: GState, u) -> void:
+	var pct := int(st.params.get("enemy_hp_pct", 100))
+	if pct == 100 or u.side != "enemy": return
+	u.max_hp = maxi(1, roundi(u.max_hp * pct / 100.0)); u.hp = u.max_hp
 
 const ELITE_HP := 2
 

@@ -31,6 +31,7 @@
   "explode_push": 0,
   "poison_elec_bonus": 0,
   "enemy_hp_bonus": 0,
+  "enemy_hp_pct": 100,
   "absorb_adjacent": 0,
   "goal_rounds_delta": 0,
   "opening_no_attack": 0,
