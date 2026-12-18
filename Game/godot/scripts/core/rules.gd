@@ -3207,12 +3207,12 @@ func scene_phase() -> Array:
 				spread[n] = to_ignite[n]
 	_stove_phase(spread)
 	_thaw_phase()
-	elec_hit = {}   # 一个场景回合里，每个单位最多被乌云电一次
 	# 避雷针：发条兔站在乌云里时，乌云放电不伤我方
 	if s.rs["filters"].has("cloud_zap_if_elec01"):
 		for u in s.alive_units("hero"):
 			if unit_has_prop(u, "lightning_rod") and gscene(s.g(u.pos), "zap"): spare_side = "hero"
 	for c in s.ground.keys().filter(func(c): return gscene(s.g(c), "zap")):
+		elec_hit = {}   # 每格乌云各落一次雷、各自导电：连着几格乌云就挨几次（店主 2026-12-18：不设每轮一次的上限）
 		ev.append({"t": "lightning", "cell": c})
 		elec_at(c, prm("cloud_zap_dmg"))
 	spare_side = ""

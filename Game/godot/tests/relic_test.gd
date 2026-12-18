@@ -427,7 +427,8 @@ func test_e_tripped() -> void:
 		ok(e.hp == pair[1], "跳闸 %s：触电打潮湿敌人后 hp 应为 %d，实际 %d" % [pair[0], pair[1], e.hp])
 
 func test_e_lightning_rod() -> void:
-	for pair in [[[], 9], [["r_lightning_rod"], 10]]:
+	# 连着 3 格乌云：每格各落一次雷（店主 2026-12-18），所以挨 3 次
+	for pair in [[[], 7], [["r_lightning_rod"], 10]]:
 		var s := rb(pair[0])
 		var el := tough(s, "elec01", "hero", Vector2i(3, 3))
 		var h := tough(s, "fire01", "hero", Vector2i(4, 3))
@@ -435,7 +436,7 @@ func test_e_lightning_rod() -> void:
 		for c in [el.pos, h.pos, e.pos]:
 			s.ground[c] = "乌云"; s.gtime[c] = 2
 		Rules.new(s).scene_phase()
-		ok(h.hp == pair[1] and e.hp == 9, "避雷针 %s：队友 hp %d（应 %d），敌人照样挨电 %d" % [pair[0], h.hp, pair[1], e.hp])
+		ok(h.hp == pair[1] and e.hp == 7, "避雷针 %s：队友 hp %d（应 %d），敌人照样挨电 %d" % [pair[0], h.hp, pair[1], e.hp])
 
 func test_e_requires_unit() -> void:
 	ok(not Relics.eligible("r_ripple", [], ["fire01", "poison01", "elec01"]), "专属：怪物不在队伍里不出现")

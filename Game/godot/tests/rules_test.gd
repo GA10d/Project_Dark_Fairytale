@@ -42,14 +42,19 @@ func test_ai_lethal_cap_per_enemy_turn() -> void:
 	ok(res2["victim"] != h.uid, "这一轮已经打倒过一个：不再打倒第二个，实际 %s" % str(res2))
 
 # ---------------------------------------------------------------- 乌云（审计 #2）
-func test_cloud_cluster_hits_once() -> void:
+func test_cloud_cluster_hits_per_cell() -> void:
+	# 店主 2026-12-18：乌云不设每轮一次的上限，每格乌云各落一次雷、各自导电
 	var s := board()
 	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
+	e.hp = 20; e.max_hp = 20
+	var far := s.add_unit("crawler", "enemy", Vector2i(7, 7))
+	far.hp = 20; far.max_hp = 20
 	for c in [Vector2i(3, 3), Vector2i(2, 3), Vector2i(4, 3), Vector2i(3, 2), Vector2i(3, 4)]:
 		s.ground[c] = "乌云"; s.gtime[c] = 2
-	var hp0 := e.hp
+	s.ground[Vector2i(7, 6)] = "乌云"; s.gtime[Vector2i(7, 6)] = 2
 	Rules.new(s).scene_phase()
-	ok(hp0 - e.hp == 1, "一片乌云一个场景回合只电 1 次，实际扣了 %d" % (hp0 - e.hp))
+	ok(20 - e.hp == 5, "连着 5 格乌云：挨 5 次，实际扣了 %d" % (20 - e.hp))
+	ok(20 - far.hp == 0, "旁边一格乌云（不在头顶、没导体连着）不电它，实际扣了 %d" % (20 - far.hp))
 
 # ---------------------------------------------------------------- 水弹贴着障碍（审计 #3）
 func test_shot_blocked_at_muzzle() -> void:
