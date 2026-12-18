@@ -1125,13 +1125,17 @@ func _label(txt: String, col: Color, size := 46) -> Label3D:
 	l.fixed_size = false
 	return l
 
+const HP_ROW := 12        # 血条一排最多几格
+const HP_ROW_H := 0.085   # 排和排之间的高度
+
 func refresh_status() -> void:
 	for c in status_root.get_children(): c.queue_free()
 	if dead: return
-	# 血条：一格一个方块，护盾接在后面（金色）
+	# 血条：一格一个方块，护盾接在后面（金色）；超过 HP_ROW 格往上叠一排（敌人血量翻倍以后首领有几十格）
 	var n := max_hp + shield
 	var w := 0.093
-	var x0 := -(n - 1) * w * 0.5
+	var rows := ceili(n / float(HP_ROW))
+	var x0 := -(mini(n, HP_ROW) - 1) * w * 0.5
 	for i in n:
 		var col: Color
 		if i < max_hp:
@@ -1141,8 +1145,9 @@ func refresh_status() -> void:
 		else:
 			col = Color(1.0, 0.7, 0.25)
 		var sp := _sprite("shield" if i >= max_hp else "hp", col, 0.00081 if i < max_hp else 0.0011)
-		sp.position = Vector3(x0 + i * w, 0, 0)
+		sp.position = Vector3(x0 + (i % HP_ROW) * w, floori(i / float(HP_ROW)) * HP_ROW_H, 0)
 		status_root.add_child(sp)
+	var lift := maxi(0, rows - 1) * HP_ROW_H
 	if rank != "":
 		var badge := _sprite({"boss": "crown", "flee": "move"}.get(rank, "star"), {"boss": Color(1.0, 0.8, 0.35), "flee": Color(1.0, 0.75, 0.3)}.get(rank, Color(0.85, 0.55, 1.0)), 0.0034 if rank == "boss" else 0.0026)
 		badge.position = Vector3(x0 - w - 0.06, 0.01, 0)
@@ -1186,7 +1191,7 @@ func refresh_status() -> void:
 	for i in icons.size():
 		var e: Array = icons[i]
 		var sp := _sprite(e[0], e[1], 0.0036)
-		sp.position = Vector3(ix0 + i * 0.2, 0.2, 0)
+		sp.position = Vector3(ix0 + i * 0.2, 0.2 + lift, 0)
 		status_root.add_child(sp)
 		if e[2] > 0:
 			var l := _label(str(e[2]), Color.WHITE, 38)

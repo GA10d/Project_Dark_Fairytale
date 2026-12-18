@@ -124,7 +124,7 @@ static func build_from(L: Dictionary, heroes: Array, seed_i := 0, relics := [], 
 		ob.hp = int(od.get("hp", s.params.get("guard_hp", 3))); ob.max_hp = ob.hp; ob.move = 0
 	for e in L["enemies"]:
 		if e.size() > 2: Flow.place_enemy(s, e[0], e[1], e[2])
-		else: s.add_unit(e[0], "enemy", e[1])
+		else: Flow.scale_hp(s, s.add_unit(e[0], "enemy", e[1]))
 	# 遭到突袭（28）：敌人放好以后把我方随机打散（按这一场的种子，读档回放一样）
 	if Deploy.formation(L) == "ambush": Deploy.scatter(s, L)
 	# 一局里的伤痕和事件给的开局状态（14 §4.2、§5.4）

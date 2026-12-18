@@ -45,6 +45,15 @@ static func dmg(skill: String, st: GState = null) -> int:
 	if st != null and base > 0: base += int(st.params.get("enemy_dmg_bonus", 0))
 	return base
 
+## 首领隔空出手的伤害（Flow._lash）：enemy_ai.json 的 boss.lash，units.<种类>.lash 单独覆盖（0 = 这只不隔空）；
+## 不是首领 = 0。和别的敌人攻击一样吃 enemy_dmg_bonus
+static func lash_dmg(e, st: GState = null) -> int:
+	if e == null or not e.boss: return 0
+	var v := int(DB.get("units", {}).get(e.kind, {}).get("lash", DB.get("boss", {}).get("lash", 0)))
+	if v <= 0: return 0
+	if st != null: v += int(st.params.get("enemy_dmg_bonus", 0))
+	return v
+
 static func is_skill(skill: String) -> bool:
 	return skill != "" and Rules.FX.get(skill, {}).has("intent")
 

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "账号第一局的写死流程（策划案 36）。目标：新玩家第一局打通第 1 个房间（含首领），在第 2 个房间倒下；打得过第 2 个房间就照常往下走，房间 3、4 回到随机。rooms 下标 = 第几个房间 − 1，写了的房间：只开 1 扇门（type 房子、mod 房间修正、bias 倾向、boss 首领 id、line 门上的话代替房子的）；cards 按节点序号（从 0 起，和 layout.json 的节点一一对应）写这一个节点的任务卡 [{map, goal: 地图 goals 的第几个, nightmare}]，不写的节点照常随机；event = 事件节点固定出这个事件；boss_adds = 首领战开场的小怪种类（按首领图的 enemy_slots 放），boss_waves = 首领战的增援 {轮: [种类]}，boss_hp_add = 首领多几点血，boss_target_add = 首领战场上最多多几只，不写就照常随机。地图文件里写 script: first_run 的不进随机池。enabled false = 关掉，第一局和以后一样随机",
+ "_doc": "账号第一局的写死流程（策划案 36）。目标：新玩家第一局打通第 1 个房间（含首领），在第 2 个房间倒下；打得过第 2 个房间就照常往下走，房间 3、4 回到随机。rooms 下标 = 第几个房间 − 1，写了的房间：只开 1 扇门（type 房子、mod 房间修正、bias 倾向、boss 首领 id、line 门上的话代替房子的）；cards 按节点序号（从 0 起，和 layout.json 的节点一一对应）写这一个节点的任务卡 [{map, goal: 地图 goals 的第几个, nightmare}]，不写的节点照常随机；event = 事件节点固定出这个事件；boss_adds = 首领战开场的小怪种类（按首领图的 enemy_slots 放），boss_waves = 首领战的增援 {轮: [种类]}，boss_hp_add = 首领多几点血，boss_target_add = 首领战场上最多多几只，不写就照常随机。难度表 params 里的键（比如 enemy_hp_pct 敌人血量百分比）写在房间上 = 这个房间用这个值（第 1 个房间是教学，敌人血量不翻倍）。地图文件里写 script: first_run 的不进随机池。enabled false = 关掉，第一局和以后一样随机",
  "enabled": true,
  "rooms": [
   {
@@ -8,6 +8,7 @@
    "mod": "",
    "bias": "gold",
    "boss": "boss_sleeper",
+   "enemy_hp_pct": 100,
    "line": "做了噩梦的孩子，总是先往爸爸妈妈的房间跑",
    "cards": {
     "0": [

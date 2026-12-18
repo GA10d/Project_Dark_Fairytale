@@ -679,8 +679,10 @@ static func _diff_ops(card: Dictionary, ri: int, run: RunState = null) -> void:
 	for k in Ascension.param_keys(lv):
 		if not keys.has(k): keys.append(k)
 	keys.sort()
+	var sr := script_room(run, ri) if run != null else {}
 	for k in keys:
 		var base := _per_room_row(ps[k], ri) if ps.has(k) else int(Rules.DB.get("params", {}).get(k, 0))
+		if sr.has(k): base = int(sr[k])     # 账号第一局的写死房间可以单独给（first_run.json rooms[i].enemy_hp_pct：教学房间不翻倍）
 		card["ops"].append(["difficulty", {"op": "set_param", "key": k, "value": base + Ascension.param(lv, k)}])
 
 ## 长夜 10：战斗得到的金币按百分比打折（向下取到 5 的倍数，至少 5）

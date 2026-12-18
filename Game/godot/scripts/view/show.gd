@@ -494,6 +494,13 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 		"gold":
 			m.hud.float_text(screen(P(e["cell"], 1.2)), "+%d 金" % e["value"], Color(1.0, 0.82, 0.35), 30)
 			Audio.sfx("ui_confirm", -8.0)
+		"lash":
+			# 首领隔空出手（Flow._lash）：谁都打不到，就隔空打最近的一只
+			var lu = m.s.unit(e["uid"])
+			if lu != null and view(e["uid"]):
+				m.hud.float_text(screen(P(lu.pos, 1.6)), "隔空出手", Color(1.0, 0.45, 0.35), 26)
+				Audio.sfx("whoosh", -6.0)
+				await wait(0.3)
 		"fizzle":
 			# 敌人的攻击打不出去：雾里看不见 / 潮湿时开大火哑火（17 §6）
 			var fv := view(e["uid"])
