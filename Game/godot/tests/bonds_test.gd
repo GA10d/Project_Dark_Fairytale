@@ -210,6 +210,41 @@ func test_kills_by() -> void:
 	Rules.new(s).damage(e2, 5, "物理")
 	ok(int(s.kills_by.get("water01", 0)) == 1 and int(s.stats.get("env_kills", 0)) == 1, "环境击杀不记在谁身上")
 
+## 击杀当场弹 +经验：death 事件带 xp_by / xp_env，Bonds.kill_xp 每次击杀加起来 = 战后 award_xp 给的
+func test_kill_xp_popups() -> void:
+	var s := board()
+	var w := s.add_unit("water01", "hero", Vector2i(3, 6))
+	s.add_unit("fire01", "hero", Vector2i(6, 6))
+	var e := tough(s, "crawler", "enemy", Vector2i(3, 4), 1)
+	var ev := Rules.new(s).cast(w, sk("water01", "水弹"), e.pos, Vector2i(0, -1))
+	var d1: Array = ev.filter(func(x): return x["t"] == "death")
+	ok(d1.size() == 1 and d1[0].get("xp_by", "") == "water01" and not d1[0].has("xp_env"), "亲手击杀：death 事件写着谁拿经验（%s）" % [d1])
+	var e2 := tough(s, "crawler", "enemy", Vector2i(5, 5), 1)
+	s.phase = "scene"
+	var r2 := Rules.new(s)
+	r2.damage(e2, 5, "物理")
+	var d2: Array = r2.ev.filter(func(x): return x["t"] == "death")
+	ok(d2.size() == 1 and d2[0].get("xp_env", false) and not d2[0].has("xp_by"), "环境击杀：death 事件标 xp_env")
+	var h := tough(s, "fire01", "hero", Vector2i(1, 1), 1)
+	var r3 := Rules.new(s)
+	r3.damage(h, 5, "物理")
+	ok(not r3.ev.filter(func(x): return x["t"] == "death")[0].has("xp_by") and not r3.ev.filter(func(x): return x["t"] == "death")[0].has("xp_env"), "我方倒下不给经验")
+	# 和战后结算一致（带师徒）
+	var run := new_run(8)
+	var party := ["fire01", "water01", "elec01"]
+	Bonds.add_bond(run, "water01", "elec01", "mentor")
+	var deaths := [{"xp_by": "fire01"}, {"xp_by": "water01"}, {"xp_by": "water01"}, {"xp_env": true}, {"xp_by": "poison01"}]
+	var sum := {}
+	for d in deaths:
+		var g := Bonds.kill_xp(party, run.bonds, d)
+		for k in g: sum[k] = int(sum.get(k, 0)) + int(g[k])
+	ok(Bonds.kill_xp(party, run.bonds, {"xp_by": "water01"}) == {"water01": 2, "elec01": 2}, "师徒：徒弟击杀，两只当场都弹 +2")
+	ok(Bonds.kill_xp(party, run.bonds, {"xp_env": true}).size() == 3, "环境击杀：上场的三只各弹 +1")
+	Bonds.award_xp(run, party, {"fire01": 1, "water01": 2, "poison01": 1}, 1)
+	var same := true
+	for k in party: same = same and int(sum.get(k, 0)) == int(run.xp.get(k, 0))
+	ok(same and not sum.has("poison01"), "当场弹的经验加起来 = 战后结算（弹 %s，结算 %s）" % [sum, run.xp])
+
 # ---------------------------------------------------------------- 经验
 func test_xp_and_mentor() -> void:
 	var run := new_run(8)

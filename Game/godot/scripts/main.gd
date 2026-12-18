@@ -38,6 +38,9 @@ var calm_charged := 0        # 这一场已经扣过安稳度的倒地次数
 var be := false              # 安稳度在这一场里归零了
 signal deploy_done             # 布阵阶段点了"开战"（28）
 var deploy_zone: Array = []    # 布阵阶段能摆的格子
+var xp_demo := false          # 测试步骤 xpfx：不在一局里也弹击杀经验（截图用）
+var xp_demo_n := 0
+var battle_xp := {}            # 这一场到目前为止每只拿到的经验（击杀时弹 +经验、攒够了弹"升级"用；真正加经验在战后 Bonds.award_xp）
 
 func _ready() -> void:
 	Settings.enter_battle(true)      # 战斗速度（23 §2）；测试的 fast 步骤会再改
@@ -50,6 +53,7 @@ func _ready() -> void:
 	if timeline is Node: add_child(timeline)
 	show = timeline
 	tips = TipLayer.install(self, Vector2(24, 132))
+	HitchLog.install(self)
 	pause_menu = preload("res://scripts/view/pause_menu.gd").new()
 	pause_menu.run_mode = Meta.in_run()
 	pause_menu.room1_cleared = Meta.in_run() and Meta.run["room1_cleared"]
@@ -246,6 +250,7 @@ func _start_level(resumed := false) -> void:
 		battle_info = {"heroes": hero_kinds.duplicate(), "loadouts": los, "seed": bseed, "seed_i": run.room_index}
 	calm_charged = 0
 	be = false
+	battle_xp = {}
 	for u in s.alive_units("hero"): u.loadout = Meta.battle_loadout(u.kind)
 	if not resumed: Meta.note_battle(hero_kinds)
 	if not exp_L.is_empty():
@@ -266,6 +271,7 @@ func _start_level(resumed := false) -> void:
 	for v in views.values(): v.queue_free()
 	views.clear()
 	for u in s.units: _spawn_view(u)
+	_warm_fx()
 	rig.frame_board(s.w, s.h)
 	hud.set_level("%s" % L["title"], L["goal"], flow.rounds())
 	_hud_relics()
@@ -300,6 +306,70 @@ func _start_level(resumed := false) -> void:
 		refresh_intents()
 	_schedule_spawns()
 	await _player_turn()
+
+## 击杀经验（14 §5.5、D89）：death 事件带着 xp_by（亲手击杀的怪物）或 xp_env（环境击杀），
+## 按 Bonds.kill_xp 算这一下谁拿多少，经验光点从倒下的敌人身上飞过去，落到身上弹 "+N 经验"
+func kill_xp_fx(e: Dictionary, from: Vector3) -> void:
+	var run := RunState.current
+	if (exp_L.is_empty() and not xp_demo) or s == null or run == null: return
+	var gains := Bonds.kill_xp(hero_kinds, run.bonds, e)
+	if xp_demo and gains.size():
+		# 截图：击杀后几个时刻各截一张（光点升起、飞行、落到身上弹字）
+		xp_demo_n += 1
+		var dir := ProjectSettings.globalize_path("res://").path_join("../_shots")
+		for t in [0.25, 0.4, 0.55, 0.7, 0.85, 1.0, 1.4]:
+			var nm := "xp_k%d_%.2f" % [xp_demo_n, t]
+			get_tree().create_timer(t, false).timeout.connect(func(): _shot(dir, nm))
+	var i := 0
+	for k in gains:
+		if not xp_demo and not run.team.has(k): continue
+		var base := int(run.xp.get(k, 0))
+		var lv0 := Bonds.level_for(base + int(battle_xp.get(k, 0)))
+		battle_xp[k] = int(battle_xp.get(k, 0)) + int(gains[k])
+		var lv1 := Bonds.level_for(base + int(battle_xp[k]))
+		var h = _hero(k)
+		if h == null or not views.has(h.uid): continue
+		show.xp_orb(from, views[h.uid], int(gains[k]), lv1 if lv1 > lv0 else 0, i * 0.12)
+		i += 1
+
+## 读档回来：按这一场已有的击杀把 battle_xp 补上
+func _recount_battle_xp() -> void:
+	battle_xp = {}
+	var run := RunState.current
+	if exp_L.is_empty() or s == null or run == null: return
+	var deaths := []
+	for k in s.kills_by:
+		for n in int(s.kills_by[k]): deaths.append({"xp_by": k})
+	for n in int(s.stats.get("env_kills", 0)): deaths.append({"xp_env": true})
+	for d in deaths:
+		var g := Bonds.kill_xp(hero_kinds, run.bonds, d)
+		for k in g: battle_xp[k] = int(battle_xp.get(k, 0)) + int(g[k])
+
+## 特效着色器预热（修出招 / 击杀偶尔卡一下）：开场黑幕后面把常用特效、状态外壳、死亡溶解各放一次，
+## 第一次编译放在黑幕后面；FX.keep_alive 让编过的着色器整局都留着，之后再放同一种特效不再现编
+func _warm_fx() -> void:
+	FX.keep_alive(get_tree())
+	if s == null: return
+	# 放在棋盘中间的地板下面：在镜头视野里（会真的画、真的编译），但被地板挡住看不见（读档没有黑幕也不露馅）
+	var at := board.cell_pos(Vector2i(s.w / 2, s.h / 2), -3.0)
+	await FX.warm(board, at)
+	if not is_inside_tree(): return
+	await board.warm_grounds(at)
+	if not is_inside_tree() or s == null: return
+	var foes := s.units.filter(func(o): return o.side == "enemy")
+	if foes.is_empty(): return
+	for k in 2:
+		var u = foes[0].clone()
+		u.uid = -100 - k
+		u.burn = 1; u.poison = 1; u.wet = true; u.shield = 1; u.frozen = 1; u.bubbled = k == 1; u.rooted = 1
+		var v := UnitView.new()
+		board.add_child(v)
+		v.position = at
+		v.setup(u, rig.cam)
+		v.status_root.visible = false
+		v.refresh_fx()
+		get_tree().create_timer(0.25, false).timeout.connect(v.die)
+		get_tree().create_timer(1.6, false).timeout.connect(v.queue_free)
 
 func _hud_relics() -> void:
 	var run := RunState.current
@@ -1133,6 +1203,7 @@ func _resume_battle(b: Dictionary) -> void:
 		battle_log.append(a)
 	s = bs.s
 	flow = bs.flow
+	_recount_battle_xp()
 	calm_charged = 0
 	be = false
 	over = false
@@ -1143,6 +1214,7 @@ func _resume_battle(b: Dictionary) -> void:
 	views.clear()
 	for u in s.units:
 		if u.alive: _spawn_view(u)
+	_warm_fx()
 	rig.frame_board(s.w, s.h)
 	hud.set_level("%s" % L["title"], L["goal"], flow.rounds())
 	hud.set_visible_hud(true)
@@ -1397,6 +1469,12 @@ func _test_step(step: String, dir: String) -> void:
 			var nm := a[2]
 			get_tree().create_timer(float(a[1]), true, false, true).timeout.connect(func(): _shot(dir, nm))
 		"shot": await _shot(dir, a[1])
+		"xpfx": xp_demo = true
+		"weak":
+			# 所有敌人剩 1 血（截击杀演出用）
+			for x in s.alive_units("enemy"):
+				x.hp = 1
+				if views.has(x.uid): views[x.uid].sync(x)
 		"esc":
 			for pressed in [true, false]:
 				var k := InputEventKey.new()
