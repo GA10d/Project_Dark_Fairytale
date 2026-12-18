@@ -169,7 +169,7 @@ func test_rules() -> void:
 	check(run.calm == Expedition.calm_start() and Expedition.calm_start() == int(Expedition.ECON["calm_start"]) and run.calm_max() == 7 and run.gold == 30, "开局安稳度 = economy.json 的 calm_start（第一局），上限 7、30 金")
 	# 局外成长（难度第二轮）：每个打败过 Boss 的房子 +1，最多 +calm_meta.max
 	var cm: Dictionary = Expedition.ECON["calm_meta"]
-	check(Expedition.calm_start({"houses_beaten": 2}) == Expedition.calm_start() + 2 * int(cm["per_house"]), "打败过 2 个房子的 Boss：开局多 2")
+	check(Expedition.calm_start({"houses_beaten": 2}) == Expedition.calm_start() + 2 * int(cm["per_house"]), "打败过 2 个房子的 Boss：开局多 2 × per_house")
 	check(Expedition.calm_start({"houses_beaten": 99}) == Expedition.calm_start() + int(cm["max"]), "局外成长有上限")
 	var rb := RunState.start(5)
 	Expedition.begin(rb, HEROES, false, {"houses_beaten": 2})
@@ -748,9 +748,8 @@ func test_goals() -> void:
 	bs.open()
 	var r := Rules.new(bs.s)
 	for e in bs.s.alive_units("enemy"):
-		if e.intent.is_empty(): continue
-		var hc := r.intent_cells(e)
-		check(hc.is_empty() or not cocoons.has(bs.s.unit_at(hc[0])), "敌人不瞄准茧")
+		var res := EnemyAI.plan(bs.s, e, {}, {}, {}, true)
+		check(int(res.get("victim", -1)) < 0 or not cocoons.has(bs.s.unit(int(res["victim"]))), "敌人不瞄准茧")
 	r.add_burn(cocoons[0], 1)
 	check(cocoons[0].burn > 0, "茧会被点燃")
 	cocoons[0].burn = 0

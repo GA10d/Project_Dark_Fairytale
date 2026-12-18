@@ -82,7 +82,10 @@ var busy := false
 var rest := {}   # 部件的初始变换
 var affix := ""  # 精英词缀（15 §6）：星标旁边加词缀图标
 var clock := 0   # Boss 时钟（15 §7）：还有几轮放大招；0 = 没有时钟
-var order := 0   # 出手顺序（38 §3）：这一轮第几个出手；0 = 没有宣告
+var order := 0   # 行动顺序（38 §3 → 40 §3）：敌方回合第几个行动；0 = 不显示（只在 Ctrl 总览、右键查看时显示）
+var scared := 0  # 恐惧（40 §4）：下一次轮到它时只逃不打
+var charmed := 0 # 傀儡（40 §4）：下一次轮到它时打自己人
+var token: Node3D            # Ctrl 战术视图（40 §2）：模型换成一枚扁平的棋子
 var rank := ""   # boss（首领：放大、王冠）/ elite（精英：略大、星标）
 var glow: OmniLight3D       # 电视屏幕 / 鼠标肚皮的光（待机时闪）
 var screen_mat: ShaderMaterial
@@ -98,6 +101,7 @@ func setup(u, camera: Camera3D) -> void:
 	kind = u.mask if u.mask != "" else u.kind
 	glitch = u.glitch
 	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage; chill = u.chill; frozen = u.frozen; bubbled = u.bubbled; rooted = u.rooted
+	scared = u.scared; charmed = u.charmed
 	cam = camera
 	t = randf() * 10.0
 	model = Models.make(kind)
@@ -214,6 +218,7 @@ func _glitch_paint(n: Node3D) -> void:
 		mi.material_overlay = flash_mat
 
 func _glitch_idle(delta: float) -> void:
+	if token and token.visible: return     # 战术视图里不闪
 	if ghost_on:
 		ghost_left -= delta
 		if ghost_left <= 0.0:
@@ -1060,6 +1065,7 @@ func bump(dir: Vector3) -> void:
 
 func die() -> void:
 	dead = true
+	if token: token.visible = false
 	if glow: glow.visible = false
 	for g in ghosts: g.visible = false
 	if model: model.visible = true
@@ -1147,7 +1153,7 @@ func refresh_status() -> void:
 		ab.position = Vector3(x0 - w - 0.06 - 0.16, 0.01, 0)
 		status_root.add_child(ab)
 	if order > 0:
-		# 出手顺序（38 §3）：排在词缀、星标左边
+		# 行动顺序（38 §3）：排在词缀、星标左边
 		var ox := x0 - w - 0.06 - (0.16 if rank != "" else 0.0) - (0.16 if affix != "" else 0.0) - (0.04 if rank != "" or affix != "" else 0.0)
 		var ob := _sprite("order", Color(0.92, 0.22, 0.18), 0.0034)
 		ob.position = Vector3(ox, 0.01, 0)
@@ -1157,7 +1163,7 @@ func refresh_status() -> void:
 		ol.position = ob.position + Vector3(0, -0.005, 0.01)
 		status_root.add_child(ol)
 	if clock > 0:
-		# 时钟：沙漏 + 还有几轮；到 1 变红（这一轮宣告的就是大招）
+		# 时钟：沙漏 + 还有几轮；到 1 变红（蓄力：这个敌方回合就放大招，40 §6）
 		var cc := Color(1.0, 0.3, 0.25) if clock == 1 else Color(1.0, 0.85, 0.5)
 		var hg := _sprite("hourglass", cc, 0.0028)
 		hg.position = Vector3(-x0 + w + 0.07, 0.01, 0)
@@ -1174,6 +1180,8 @@ func refresh_status() -> void:
 	if frozen > 0: icons.append(["bubble" if bubbled else "ice", Color(0.6, 0.85, 1.0), frozen])
 	elif chill > 0: icons.append(["slide", Color(0.7, 0.9, 1.0), 0])
 	if rooted > 0: icons.append(["wax", Color(1.0, 0.88, 0.62), 0])
+	if scared > 0: icons.append(["fear", Color(0.8, 0.7, 1.0), 0])
+	if charmed > 0: icons.append(["thread", Color(1.0, 0.6, 0.85), 0])
 	var ix0 := -(icons.size() - 1) * 0.2 * 0.5
 	for i in icons.size():
 		var e: Array = icons[i]
@@ -1202,6 +1210,7 @@ func apply(ev: Dictionary) -> void:
 
 func sync(u) -> void:
 	hp = u.hp; max_hp = u.max_hp; shield = u.shield; burn = u.burn; poison = u.poison; wet = u.wet; rage = u.rage; chill = u.chill; frozen = u.frozen; bubbled = u.bubbled; rooted = u.rooted; clock = u.clock
+	scared = u.scared; charmed = u.charmed
 	refresh_status(); refresh_fx()
 
 ## Boss 时钟变了就重画（每轮宣告后由 main 调）
@@ -1210,11 +1219,53 @@ func set_clock(n: int) -> void:
 	clock = n
 	refresh_status()
 
-## 出手顺序（38 §3）：血条左边一个红色圆牌写着第几个出手
+## 行动顺序（38 §3）：血条左边一个红色圆牌写着第几个行动；0 = 不显示
 func set_order(n: int) -> void:
 	if n == order: return
 	order = n
 	refresh_status()
+
+## Ctrl 战术视图（40 §2，喵喵的结合的「简化视图」）：模型藏起来，换成一枚扁平的棋子——
+## 我方是元素色圆片 + 元素图标，敌人是红色圆片 + 骷髅（首领王冠），目标物 / 电器是灰蓝圆片。血条、状态照常
+func set_token(on: bool) -> void:
+	if dead: on = false
+	if on and token == null:
+		token = Node3D.new()
+		var disc := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.34; cm.bottom_radius = 0.37; cm.height = 0.09; cm.radial_segments = 28
+		disc.mesh = cm
+		var col := ELEM_COL.get(kind, Color(0.7, 0.8, 0.9)) as Color
+		if side == "enemy": col = Color(0.86, 0.36, 0.34) if rank != "boss" else Color(0.95, 0.6, 0.25)
+		elif side == "target": col = Color(0.62, 0.72, 0.82)
+		var mt := StandardMaterial3D.new()
+		mt.albedo_color = col.lerp(Color(1, 0.96, 0.9), 0.35)
+		mt.roughness = 0.8
+		disc.material_override = mt
+		disc.position.y = 0.05
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		token.add_child(disc)
+		var icon := "skull"
+		if side == "hero": icon = HUD.HERO_ICON.get(kind, "cat")
+		elif side == "target": icon = "chrysalis" if kind == "cocoon" else ("tv" if kind == "tv" else "globe")
+		elif rank == "boss": icon = "crown"
+		elif rank == "flee": icon = "move"
+		var sp := Sprite3D.new()
+		sp.texture = Icons.tex(icon, 4.0)
+		sp.modulate = Color(0.16, 0.1, 0.12) if side == "enemy" else Color(0.1, 0.12, 0.16)
+		sp.pixel_size = 0.0034
+		sp.axis = Vector3.AXIS_Y
+		sp.shaded = false
+		sp.render_priority = 5
+		sp.position.y = 0.1
+		token.add_child(sp)
+		add_child(token)
+	if token: token.visible = on
+	if model: model.visible = not on
+	if status_root:
+		# 血条、状态跟着压低到棋子上方
+		if not has_meta("status_y"): set_meta("status_y", status_root.position.y)
+		status_root.position.y = 0.5 if on else float(get_meta("status_y"))
 
 # ---------------------------------------------------------------- 状态特效
 func _clear_status_fx() -> void:

@@ -1,26 +1,26 @@
 {
  "schema": 1,
- "_doc": "难度按\"第几个房间\"缩放（14 §2.5），下标 0~3 = 房间 1~4。8×8 地图的值；更大的地图 target_count +1。精英 = 血量 +2（词缀等敌人文档）。enemy_pool_size = 从房间敌人名单前面切几种（15 §4.3，房间在一局里越靠后池子越宽）。第 4 个房间永远是后院（最后一站，18 §11），开场敌人、扫荡波次、精英都比第 3 个房间多一档。boss_start_adds = Boss 战开场除了首领还有几只（原来是 start_enemies − 1，第 4 个房间加了开场敌人以后分开写）。难度第二轮（30）：数组下标都是第几个房间 − 1。spawn_max 每轮最多冒几只增援；enemy_hp_add 普通小怪（开局、增援、Boss 战小怪）血量加成，逃跑者另用 runner_hp_add；destroy_need_add 摧毁关多拆几个（不超过地图上的目标物数）；params 是按房间生效的规则参数（开打时作为卡上的 set_param）：ai_lethal_cap 同一轮最多几只怪物被宣告致死、ai_lethal_add 敌人能打死时多加的分（越大越爱围殴补刀）、enemy_dmg_bonus 敌人本来就有伤害的攻击 +N。",
- "start_enemies": [3, 5, 5, 6],
- "target_count": [[4, 4, 4, 4], [5, 6, 6, 6], [6, 6, 7, 7], [6, 7, 7, 7]],
- "spawn_max": [2, 3, 3, 3],
+ "_doc": "难度按\"第几个房间\"缩放（14 §2.5），下标 0~3 = 房间 1~4。8×8 地图的值；更大的地图 target_count +1。精英 = 血量 +2（词缀等敌人文档）。enemy_pool_size = 从房间敌人名单前面切几种（15 §4.3，房间在一局里越靠后池子越宽）。第 4 个房间永远是后院（最后一站，18 §11），开场敌人、扫荡波次、精英都比第 3 个房间多一档。boss_start_adds = Boss 战开场除了首领还有几只（原来是 start_enemies − 1，第 4 个房间加了开场敌人以后分开写）。难度第二轮（30）：数组下标都是第几个房间 − 1。spawn_max 每轮最多冒几只增援；enemy_hp_add 普通小怪（开局、增援、Boss 战小怪）血量加成，逃跑者另用 runner_hp_add；destroy_need_add 摧毁关多拆几个（不超过地图上的目标物数）；params 是按房间生效的规则参数（开打时作为卡上的 set_param）：ai_lethal_cap 同一个敌方回合最多打倒几只怪物（40 §5）、ai_lethal_add 敌人能打死时多加的分（越大越爱围殴补刀）、enemy_dmg_bonus 敌人本来就有伤害的攻击 +N。",
+ "start_enemies": [2, 3, 3, 4],
+ "target_count": [[4, 4, 4, 4], [4, 5, 5, 5], [5, 5, 6, 6], [5, 6, 6, 6]],
+ "spawn_max": [1, 2, 2, 2],
  "wave_last_round": [3, 4, 4, 4],
- "sweep_waves": [[1, 1], [1, 2], [2, 2], [2, 3]],
- "elites": [[0, 0, 1], [1, 2, 2], [2, 2, 3], [2, 3, 3]],
+ "sweep_waves": [[1, 1], [1, 1], [1, 2], [2, 2]],
+ "elites": [[0, 0, 0], [0, 1, 1], [1, 1, 1], [1, 1, 2]],
  "nightmare_elites": [1, 2, 2, 3],
  "nightmare_target_add": 1,
  "enemy_pool_size": [3, 4, 6, 7],
  "boss_elite_from_room": 3,
  "boss_hp_per_room": 4,
- "boss_start_adds": [2, 4, 4, 4],
- "boss_target_count": [[3, 3, 4, 4], [4, 5, 5, 5], [5, 5, 5, 5], [5, 6, 6, 6]],
+ "boss_start_adds": [2, 3, 3, 4],
+ "boss_target_count": [[3, 3, 4, 4], [3, 4, 4, 4], [4, 4, 5, 5], [4, 5, 5, 5]],
  "bonus_count": [1, 1, 2, 2],
- "enemy_hp_add": [0, 2, 2, 3],
+ "enemy_hp_add": [0, 0, 0, 1],
  "runner_hp_add": [2, 3, 4, 4],
  "destroy_need_add": [0, 1, 1, 1],
  "params": {
-  "ai_lethal_cap": [1, 3, 3, 3],
-  "ai_lethal_add": [0, 8, 10, 12],
-  "enemy_dmg_bonus": [0, 1, 1, 2]
+  "ai_lethal_cap": [1, 1, 1, 1],
+  "ai_lethal_add": [0, 0, 0, 2],
+  "enemy_dmg_bonus": [0, 0, 0, 0]
  }
 }

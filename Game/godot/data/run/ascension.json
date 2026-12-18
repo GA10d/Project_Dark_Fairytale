@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "_doc": "长夜（通关后的进阶难度，策划案 32）。账号第一次通关（长夜 0 = 普通难度）以后在出征第 ③ 步能选长夜；用长夜 N 通关解锁 N+1（全账号共用，不分怪物）。等级是累计的：长夜 N = 第 1~N 级的效果全部生效。mods 的键（都是加在原来的数上，写负数就是减）：elites_add 每场常规战 / 噩梦战多几只精英；boss_hp_add 首领血量；final_boss_hp_add 最后一站的首领再加血；boss_adds_add 首领战开场多几只小怪；boss_elite 1 = 首领一律是精英；target_add 增援关每轮场上目标数 +n、全歼关每波 +n 只、首领战每轮目标数 +n；enemy_hp_add 普通小怪血量；calm_start_add 开局安稳度（最少 1）；calm_max_add 安稳度上限；perfect_calm_add 完美房间回的安稳度（最少 0）；price_pct 商店价格百分比；gold_pct 战斗金币百分比（主目标、附加目标、首领）；params 是战斗规则参数，加在 difficulty.json 按房间的值上（ai_lethal_cap 同一轮最多几只怪物被宣告致死、ai_lethal_add 补刀分、enemy_dmg_bonus 敌人本来有伤害的攻击 +n）。数值都是起始值，店主和朋友之后调。",
+ "_doc": "长夜（通关后的进阶难度，策划案 32）。账号第一次通关（长夜 0 = 普通难度）以后在出征第 ③ 步能选长夜；用长夜 N 通关解锁 N+1（全账号共用，不分怪物）。等级是累计的：长夜 N = 第 1~N 级的效果全部生效。mods 的键（都是加在原来的数上，写负数就是减）：elites_add 每场常规战 / 噩梦战多几只精英；boss_hp_add 首领血量；final_boss_hp_add 最后一站的首领再加血；boss_adds_add 首领战开场多几只小怪；boss_elite 1 = 首领一律是精英；target_add 增援关每轮场上目标数 +n、全歼关每波 +n 只、首领战每轮目标数 +n；enemy_hp_add 普通小怪血量；calm_start_add 开局安稳度（最少 1）；calm_max_add 安稳度上限；perfect_calm_add 完美房间回的安稳度（最少 0）；price_pct 商店价格百分比；gold_pct 战斗金币百分比（主目标、附加目标、首领）；params 是战斗规则参数，加在 difficulty.json 按房间的值上（ai_lethal_cap 同一个敌方回合最多打倒几只怪物（40 §5）、ai_lethal_add 补刀分、enemy_dmg_bonus 敌人本来有伤害的攻击 +n）。数值都是起始值，店主和朋友之后调。",
  "max": 12,
  "levels": [
   {"level": 1, "name": "夜里多梦", "text": "每场常规战、噩梦战多 1 只精英。", "mods": {"elites_add": 1}},
@@ -9,7 +9,7 @@
   {"level": 4, "name": "越来越多", "text": "增援更密：每轮场上的敌人目标数 +1，全歼关每波多 1 只，首领战也一样。", "mods": {"target_add": 1}},
   {"level": 5, "name": "夜市涨价", "text": "商店所有价格 +25%。", "mods": {"price_pct": 25}},
   {"level": 6, "name": "皮更厚", "text": "普通小怪血量 +1。", "mods": {"enemy_hp_add": 1}},
-  {"level": 7, "name": "被盯上了", "text": "敌人更会集火：同一轮多 1 只怪物可以被宣告致死，更爱补刀。", "mods": {"params": {"ai_lethal_cap": 1, "ai_lethal_add": 4}}},
+  {"level": 7, "name": "被盯上了", "text": "敌人更会集火：同一个敌方回合可以多打倒 1 只怪物，更爱补刀。", "mods": {"params": {"ai_lethal_cap": 1, "ai_lethal_add": 4}}},
   {"level": 8, "name": "没睡踏实", "text": "完美通过一个房间不再回安稳度。", "mods": {"perfect_calm_add": -1}},
   {"level": 9, "name": "下手更重", "text": "敌人本来有伤害的攻击 +1。", "mods": {"params": {"enemy_dmg_bonus": 1}}},
   {"level": 10, "name": "口袋空空", "text": "战斗得到的金币 −25%（主目标、附加目标、首领）。", "mods": {"gold_pct": -25}},

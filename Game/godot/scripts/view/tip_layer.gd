@@ -163,7 +163,7 @@ func _coach_goto(i: int) -> void:
 	coach_box.modulate = Color(1.4, 1.4, 1.6)
 	tw.tween_property(coach_box, "modulate", Color.WHITE, 0.4)
 	if st.get("done", "") == "any":
-		# "看敌人意图"这一步：下一次操作或 6 秒后自动往下走
+		# "右键看敌人"这一步：下一次操作或 6 秒后自动往下走
 		_intent_timer = get_tree().create_timer(6.0)
 		var step_now := i
 		_intent_timer.timeout.connect(func(): if coach_step == step_now: _coach_goto(step_now + 1))
@@ -176,7 +176,7 @@ func finish_coach() -> void:
 	suppress = false
 	if Meta.profile:
 		Meta.profile.coach_done = true
-		# 引导员已经讲过"敌人意图"，不再单独弹这张卡
+		# 引导员已经讲过"敌人不预告、右键看范围"，不再单独弹这张卡
 		Meta.profile.mark_tip("intent")
 		Meta.profile.save()
 

@@ -38,7 +38,7 @@ static func annotate(layer: String, target) -> void:
 	# 参数不标类型：延迟调用到这里时节点可能已经被清掉，带类型的参数会在检查之前就报错
 	if not is_instance_valid(target) or target.is_queued_for_deletion(): return
 	var node := target as Node3D
-	if node == null: return
+	if node == null or not node.is_inside_tree(): return
 	if node.has_meta("billboard_row"):
 		var cam := node.get_viewport().get_camera_3d()
 		if cam: node.global_basis=cam.global_basis

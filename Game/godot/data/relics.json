@@ -950,7 +950,7 @@
    "element": [],
    "keywords": [
     "心力",
-    "意图",
+    "敌人行动",
     "代价"
    ],
    "role": "economy",
@@ -958,7 +958,7 @@
    "requires": {},
    "excludes": [],
    "icon": "fear",
-   "text": "每回合心力 +1。代价：每场第 1 回合，敌人意图只显示范围、不显示伤害。",
+   "text": "每回合心力 +1。代价：每场第 1 回合，右键看敌人只看得到它能走到哪，看不到它能打到哪。",
    "ops": [
     {
      "op": "add_param",
@@ -1807,7 +1807,7 @@
    "rarity": "event",
    "element": [],
    "keywords": [
-    "意图"
+    "敌人行动"
    ],
    "role": "util",
    "both_sides": false,
@@ -3670,7 +3670,7 @@
    "requires": {},
    "excludes": [],
    "icon": "wax",
-   "text": "定身的敌人宣告的攻击对我方 −1。",
+   "text": "定身的敌人的攻击对我方 −1。",
    "ops": [
     {
      "op": "add_param",
@@ -4057,7 +4057,7 @@
    "rarity": "glitch",
    "element": [],
    "keywords": [
-    "意图"
+    "敌人行动"
    ],
    "role": "util",
    "both_sides": false,
@@ -4172,14 +4172,14 @@
    "rarity": "glitch",
    "element": [],
    "keywords": [
-    "意图"
+    "敌人行动"
    ],
    "role": "util",
    "both_sides": false,
    "requires": {},
    "excludes": [],
    "icon": "gl_lag",
-   "text": "每第 3 轮，敌人宣告的攻击全部卡住，不结算。",
+   "text": "每第 3 轮，敌人的攻击全部卡住，不结算。",
    "ops": [
     {
      "op": "set_param",

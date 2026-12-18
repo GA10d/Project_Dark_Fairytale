@@ -12,6 +12,7 @@ var marks := {}       # layer -> Array[MeshInstance3D]
 var mark_pool: Array = []
 var fire_sounds := 0
 var labels := {}      # layer -> Array[Node3D]
+var blocks: Node3D    # Ctrl 战术视图（40 §2）：家具换成的白色方块
 ## 战斗可读性（棋盘提亮、格线、舞台光，见 stage.gd _readable）。安全屋关掉
 var readable := true
 ## 地形底座的参数（data/scenery.json readability.terrain，按房子合并好）；空 = 不画
@@ -22,6 +23,7 @@ func setup(state: GState) -> void:
 	s = state
 	for c in get_children(): c.queue_free()
 	terrain.clear(); props.clear(); marks.clear(); mark_pool.clear(); labels.clear()
+	blocks = null
 	fire_sounds = 0
 	base_style = {}
 	if readable:
@@ -56,6 +58,24 @@ func _add_prop(c: Vector2i, model: String) -> void:
 	var n := preload("res://night/props.gd").place(s.w,c,model,cell_pos(c),s.room_type)
 	add_child(n)
 	props[c] = n
+
+## Ctrl 战术视图（40 §2，喵喵的结合的「简化视图」）：家具藏起来，每个被家具占着的格子换成一块白色方块，
+## 一眼看清哪里能走、哪里挡视线。地形（火、水、草……）照常画
+func set_tactical(on: bool) -> void:
+	if on and blocks == null:
+		blocks = Node3D.new()
+		var mt := StandardMaterial3D.new()
+		mt.albedo_color = Color(0.93, 0.9, 0.86)
+		mt.roughness = 0.9
+		for c in props:
+			var b := _box(Vector3(TILE * 0.9, 0.42, TILE * 0.9), cell_pos(c, 0.21), mt)
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			blocks.add_child(b)
+		add_child(blocks)
+	if blocks: blocks.visible = on
+	for c in props:
+		var n: Node3D = props[c]
+		if is_instance_valid(n): n.visible = not on
 
 # ---------------------------------------------------------------- 地形
 func set_ground(c: Vector2i, gname: String, animate := true) -> void:

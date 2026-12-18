@@ -7,7 +7,7 @@
  "gold_nightmare": 30,
  "gold_boss": 45,
  "calm_start": 2,
- "calm_meta": {"_doc": "开局安稳度的局外成长（难度第二轮）：calm_start 是账号第一局的起点；每有一个房子的 Boss 打败过（局外存档，任意一个 Boss），以后每局开局 +per_house，最多 +max", "per_house": 1, "max": 5},
+ "calm_meta": {"_doc": "开局安稳度的局外成长（难度第二轮）：calm_start 是账号第一局的起点；每有一个房子的 Boss 打败过（局外存档，任意一个 Boss），以后每局开局 +per_house，最多 +max", "per_house": 2, "max": 5},
  "calm_max": 7,
  "calm_overflow_gold": 15,
  "calm_perfect_room": 1,

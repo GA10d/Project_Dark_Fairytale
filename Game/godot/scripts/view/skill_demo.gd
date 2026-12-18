@@ -18,7 +18,7 @@ const T_ICON := {"火焰": "fire", "灶火": "fire", "火炉": "fire", "锅炉":
 	"裂蜡块": "wall", "积雪": "snow", "泥": "mud", "电线": "wire", "插线板": "plug", "坑洞": "pit", "裂地板": "crack", "泡沫": "bubble", "玩具轨道": "track", "瓦坡": "slope"}
 const S_ICON := [["burn", "burn", Color(1.0, 0.5, 0.2)], ["poison", "poison", Color(0.65, 0.95, 0.3)], ["wet", "wet", Color(0.4, 0.75, 1.0)],
 	["shield", "shield", Color(0.85, 0.9, 1.0)], ["frozen", "ice", Color(0.65, 0.9, 1.0)], ["chill", "snowflake", Color(0.7, 0.9, 1.0)],
-	["rooted", "wax", Color(1.0, 0.85, 0.55)], ["rage", "rage", Color(1.0, 0.4, 0.3)]]
+	["rooted", "wax", Color(1.0, 0.85, 0.55)], ["rage", "rage", Color(1.0, 0.4, 0.3)], ["scared", "fear", Color(0.8, 0.7, 1.0)], ["charmed", "thread", Color(1.0, 0.6, 0.85)]]
 
 var tl: Dictionary = {}
 var t := 0.0
@@ -158,7 +158,7 @@ func _draw() -> void:
 				if paths[e["uid"]].is_empty() or paths[e["uid"]][-1] != q: paths[e["uid"]].append(q)
 	var au := {}
 	for u in after["units"]: au[u["uid"]] = u
-	# 敌人宣告的攻击：红色虚线箭头指到要打的格子（ITB 式意图）
+	# 敌人正在放的攻击：红色虚线箭头指到要打的格子（40 以后只在演示的单步里出现）
 	for u in (after if k >= 0.5 else before)["units"]:
 		if u.get("aim") == null or not u["alive"]: continue
 		var a0 := off + (Vector2(u["pos"]) + Vector2(0.5, 0.5)) * cs

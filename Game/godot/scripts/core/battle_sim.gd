@@ -1,6 +1,7 @@
 class_name BattleSim
 extends RefCounted
 ## 一场战斗的无画面推进，顺序和 main.gd 的演出完全一样（开场 → 我方回合 → 敌方回合 → 场景回合 → 轮末判定）。
+## 敌方回合不预告（策划案 40）：每只敌人轮到时走过去当场打。
 ## 整局测试用它让自动玩家打完一整局；局内存档（S8）读档时也用它回放操作日志。
 
 var s: GState
@@ -26,12 +27,9 @@ func deploy(placement: Dictionary) -> bool:
 	if ok: placed = Deploy.placement_of(s)
 	return ok
 
-## 开场：遗物开战触发器 → 敌人原地宣告 → 开场之后 → 排第一波增援 → 第一个我方回合
+## 开场：遗物开战触发器 → 排第一波增援 → 第一个我方回合（40：敌人不预告，开场也不宣告）
 func open() -> void:
 	flow.battle_start()
-	flow.begin_plan()
-	for e in flow.plan_queue(): flow.plan_one(e, false)
-	flow.after_opening()
 	flow.schedule_spawns()
 	_player_turn()
 
@@ -84,21 +82,18 @@ func apply(a: Dictionary) -> bool:
 			return false
 	return true
 
-## 结束我方回合：DoT → 执行宣告 → 移动并宣告 → 增援 → 新敌人宣告 → 场景回合 → 轮末判定 → 排增援 → 下一个我方回合
+## 结束我方回合：DoT → 敌方回合（按行动顺序，每只走过去当场打，40）→ 增援 → 场景回合 → 轮末判定 → 排增援 → 下一个我方回合
 func end_turn() -> void:
 	if result != "": return
 	if recording: actions.append({"t": "end"})
 	Rules.new(s).dot_phase()
 	if _check(): return
-	for e in flow.enemies_in_order():
-		if not e.alive or e.intent.is_empty(): continue
-		flow.execute(e)
-		if _check(): return
 	flow.begin_plan()
-	for e in flow.plan_queue(): flow.plan_one(e, true)
+	for e in flow.plan_queue():
+		flow.act_one(e)
+		if _check(): return
 	for sp in s.pending_spawns: flow.emerge_one(sp)
 	s.pending_spawns = []
-	flow.plan_new()
 	flow.scene_round()
 	if _check(): return
 	var re := flow.round_end()
