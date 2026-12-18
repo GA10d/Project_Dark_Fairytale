@@ -823,15 +823,16 @@ func absorb(g: Array) -> void:
 			var a: float = spin["a"] + TAU * i / balls.size()
 			var y: float = sin(a * 2.0 + i) * 0.35 + spin["h"]
 			b.global_position = orbit.global_position + Vector3(cos(a) * spin["r"], y, sin(a) * spin["r"])
-	var spinning := true
+	# 停转的开关放在 spin 字典里：lambda 按值抓局部变量，外面改一个 bool 它看不见（以前转圈一直不停，
+	# 离开战斗场景后 get_tree() 变成空，导出版里 await 空值不让出，整个游戏卡死在这个循环里）
+	spin["on"] = true
 	var spin_loop := func():
-		while spinning and is_instance_valid(orbit):
-			if m.get_tree().paused:
-				await m.get_tree().process_frame
-				continue
-			spin["a"] += m.get_process_delta_time() * spin["speed"]
-			place.call()
-			await m.get_tree().process_frame
+		while spin["on"] and is_instance_valid(orbit) and orbit.is_inside_tree():
+			var tree := orbit.get_tree()
+			if not tree.paused:
+				spin["a"] += m.get_process_delta_time() * spin["speed"]
+				place.call()
+			await tree.process_frame
 	for i in balls.size():
 		var b: Node3D = balls[i]
 		var a: float = TAU * i / balls.size()
@@ -876,8 +877,9 @@ func absorb(g: Array) -> void:
 		var bt: Tween = b.create_tween()
 		bt.tween_property(b, "scale", Vector3(0.2, 0.2, 0.2), 1.5)
 	await wait(1.6)
-	spinning = false
+	spin["on"] = false
 	for b in balls: b.queue_free()
+	orbit.queue_free()
 	# 心跳：薄膜搏动
 	for k in 2:
 		Audio.sfx("heartbeat", 2.0)

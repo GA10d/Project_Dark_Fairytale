@@ -1496,6 +1496,7 @@ func _run_test() -> void:
 	for step in parts.slice(1):
 		if step == "cardshot": continue
 		await _test_step(step, dir)
+		if not is_inside_tree(): return       # leave 换走了场景
 	await get_tree().create_timer(0.5).timeout
 	get_tree().quit()
 
@@ -1550,6 +1551,18 @@ func _test_step(step: String, dir: String) -> void:
 		"burn":
 			var u := s.unit_at(Vector2i(int(a[1]), int(a[2])))
 			if u: u.burn = int(a[3]); views[u.uid].sync(u)
+		"burnfoe":
+			# burnfoe:层数 —— 第一个活着的敌人着火（吸火要先有着火的敌人）
+			for x in s.alive_units("enemy"):
+				x.burn = int(a[1]); views[x.uid].sync(x)
+				break
+		"leave":
+			# 像"回到走廊"一样换走战斗场景，1.5 秒后退出：换场景时还在跑的演出协程不许空转（导出版里会卡死）
+			var tree := get_tree()
+			tree.create_timer(1.5, true, false, true).timeout.connect(func():
+				print("LEAVE OK")
+				tree.quit())
+			tree.change_scene_to_node(Node.new())
 		"heart": s.heart = int(a[1]); _hud_heart(s.heart)
 		"win":
 			# 直接判赢，弹出战后奖励（截遗物三选一界面用）
@@ -1676,7 +1689,7 @@ func _test_step(step: String, dir: String) -> void:
 			if a.size() > 5: await _shot(dir, a[5])
 			var t = _target_for(c)
 			if t: await _do_skill(t)
-			else: print("TEST: 目标无效 ", step)
+			else: print("TEST: 目标无效 ", step, "（phase=", phase, "）")
 		"hover":
 			_on_hover(Vector2i(int(a[1]), int(a[2])))
 		"pickhero":
