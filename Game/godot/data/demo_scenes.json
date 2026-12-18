@@ -1,5 +1,5 @@
 {
-	"_doc": "技能演示的场景表（策划案 38）。tests/demo_bake.tscn 生成，别手改；手摆的场景写在 skill_demos.json。null = 找不到看得出差别的场景，界面只显示文字。",
+	"_doc": "技能演示的场景表（策划案 39）。tests/demo_bake.tscn 生成，别手改；手摆的场景写在 skill_demos.json。null = 找不到看得出差别的场景，界面只显示文字。",
 	"passives": {
 		"bubble01/n_bubble01_body": {
 			"hit": "水",
@@ -10,7 +10,23 @@
 			],
 			"variant": "enemy"
 		},
-		"bubble01/n_bubble01_chain": null,
+		"bubble01/n_bubble01_chain": {
+			"cell": [
+				2,
+				3
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "bubble01",
+			"skill": "困泡",
+			"target": [
+				1,
+				3
+			],
+			"variant": "intent_pair"
+		},
 		"bubble01/n_bubble01_float": {
 			"cell": [
 				2,
@@ -31,13 +47,22 @@
 		},
 		"bubble01/n_bubble01_static": null,
 		"doll01/n_doll01_cotton": {
+			"cell": [
+				2,
+				3
+			],
+			"dir": [
+				0,
+				0
+			],
 			"kind": "doll01",
+			"round": 2,
+			"skill": "爆棉",
 			"target": [
 				2,
 				3
 			],
-			"turn": 1,
-			"variant": "enemy"
+			"variant": "decoy"
 		},
 		"doll01/n_doll01_stitch": {
 			"cell": [
@@ -70,10 +95,10 @@
 			"round": 1,
 			"skill": "替身",
 			"target": [
-				2,
-				3
+				4,
+				2
 			],
-			"variant": "none"
+			"variant": "enemy"
 		},
 		"doll01/n_doll01_tinder": null,
 		"elec01/n_elec01_clockwork": {
@@ -290,16 +315,16 @@
 			],
 			"dir": [
 				0,
-				0
+				-1
 			],
 			"kind": "poison01",
 			"round": 2,
-			"skill": "众口同声",
+			"skill": "毒气喷发",
 			"target": [
 				2,
 				3
 			],
-			"variant": "poison"
+			"variant": "near"
 		},
 		"poison01/n_poison01_skirt": {
 			"cell": [
@@ -332,15 +357,49 @@
 			"round": 2,
 			"skill": "低语",
 			"target": [
-				2,
-				3
+				3,
+				4
 			],
-			"variant": "none"
+			"variant": "near"
 		},
 		"tooth01/n_tooth01_coin": null,
 		"tooth01/n_tooth01_collect": null,
-		"tooth01/n_tooth01_sink": null,
-		"tooth01/n_tooth01_wings": null,
+		"tooth01/n_tooth01_sink": {
+			"cell": [
+				2,
+				3
+			],
+			"dir": [
+				0,
+				-1
+			],
+			"kind": "tooth01",
+			"round": 1,
+			"skill": "敲牙",
+			"target": [
+				2,
+				3
+			],
+			"variant": "crack"
+		},
+		"tooth01/n_tooth01_wings": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "tooth01",
+			"round": 2,
+			"skill": "换位",
+			"target": [
+				2,
+				2
+			],
+			"variant": "crack"
+		},
 		"train01/n_train01_car": null,
 		"train01/n_train01_chain": {
 			"cell": [
@@ -358,7 +417,7 @@
 				2,
 				3
 			],
-			"variant": "pair"
+			"variant": "decoy"
 		},
 		"train01/n_train01_speed": {
 			"cell": [
@@ -424,13 +483,13 @@
 				-1
 			],
 			"kind": "water01",
-			"round": 2,
-			"skill": "触须",
+			"round": 1,
+			"skill": "漩涡",
 			"target": [
 				2,
-				2
+				3
 			],
-			"variant": "frozen"
+			"variant": "near"
 		},
 		"water01/s_103": {
 			"cell": [
@@ -462,12 +521,29 @@
 			"kind": "wax01",
 			"skill": "护蜡",
 			"target": [
+				4,
+				4
+			],
+			"variant": "intent"
+		},
+		"wax01/n_wax01_brace": {
+			"cell": [
 				2,
 				3
 			],
-			"variant": "none"
+			"dir": [
+				0,
+				-1
+			],
+			"kind": "wax01",
+			"round": 2,
+			"skill": "蜡河",
+			"target": [
+				2,
+				3
+			],
+			"variant": "track"
 		},
-		"wax01/n_wax01_brace": null,
 		"wax01/n_wax01_eternal": {
 			"hit": "火",
 			"kind": "wax01",
@@ -480,19 +556,20 @@
 		"wax01/n_wax01_harden": {
 			"cell": [
 				2,
-				2
+				3
 			],
 			"dir": [
 				0,
 				-1
 			],
 			"kind": "wax01",
-			"skill": "滴蜡",
+			"round": 2,
+			"skill": "蜡封",
 			"target": [
 				2,
-				2
+				3
 			],
-			"variant": "intent"
+			"variant": "track"
 		},
 		"wind01/n_wind01_body": {
 			"kind": "wind01",
@@ -514,13 +591,12 @@
 				-1
 			],
 			"kind": "wind01",
-			"round": 1,
 			"skill": "一口气",
 			"target": [
 				2,
 				2
 			],
-			"variant": "pair"
+			"variant": "decoy"
 		},
 		"wind01/n_wind01_kite": null,
 		"wind01/n_wind01_swirl": {
@@ -592,13 +668,13 @@
 				-1
 			],
 			"kind": "wind01",
-			"round": 2,
+			"round": 1,
 			"skill": "旋风",
 			"target": [
-				2,
+				1,
 				3
 			],
-			"variant": "intent"
+			"variant": "near"
 		},
 		"r_big_wave": {
 			"cell": [
@@ -631,20 +707,20 @@
 		"r_bitter_almond": {
 			"cell": [
 				2,
-				3
+				4
 			],
 			"dir": [
 				0,
 				-1
 			],
 			"kind": "poison01",
-			"round": 1,
+			"round": 2,
 			"skill": "低语",
 			"target": [
-				2,
-				3
+				3,
+				4
 			],
-			"variant": "poison"
+			"variant": "near"
 		},
 		"r_bitter_medicine": null,
 		"r_black_potion": {
@@ -725,13 +801,13 @@
 				-1
 			],
 			"kind": "water01",
-			"round": 1,
-			"skill": "水弹",
+			"round": 2,
+			"skill": "漩涡",
 			"target": [
 				2,
-				2
+				3
 			],
-			"variant": "pair"
+			"variant": "near"
 		},
 		"r_button_eyes": {
 			"cell": [
@@ -745,10 +821,10 @@
 			"kind": "doll01",
 			"skill": "替身",
 			"target": [
-				2,
-				3
+				4,
+				2
 			],
-			"variant": "none"
+			"variant": "enemy"
 		},
 		"r_chilblain": {
 			"cell": [
@@ -779,13 +855,12 @@
 				-1
 			],
 			"kind": "fire01",
-			"round": 2,
 			"skill": "火蛾",
 			"target": [
 				2,
 				2
 			],
-			"variant": "poison"
+			"variant": "crack"
 		},
 		"r_contagion": {
 			"cell": [
@@ -840,7 +915,7 @@
 				2,
 				3
 			],
-			"variant": "intent"
+			"variant": "track"
 		},
 		"r_crayon_star": {
 			"hit": "火",
@@ -907,10 +982,10 @@
 			"round": 2,
 			"skill": "吐息",
 			"target": [
-				2,
-				3
+				3,
+				4
 			],
-			"variant": "none"
+			"variant": "near"
 		},
 		"r_fertilizer": {
 			"cell": [
@@ -971,7 +1046,7 @@
 		"r_fridge_magnet": {
 			"cell": [
 				2,
-				3
+				4
 			],
 			"dir": [
 				0,
@@ -979,12 +1054,12 @@
 			],
 			"kind": "frost01",
 			"round": 1,
-			"skill": "寒潮",
+			"skill": "抖雪",
 			"target": [
 				2,
 				3
 			],
-			"variant": "pair"
+			"variant": "intent_pair"
 		},
 		"r_frostbite": null,
 		"r_frozen_pipe": null,
@@ -1122,7 +1197,24 @@
 			"variant": "enemy"
 		},
 		"r_grumpy": null,
-		"r_gunpowder_cotton": null,
+		"r_gunpowder_cotton": {
+			"cell": [
+				2,
+				3
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "doll01",
+			"round": 1,
+			"skill": "爆棉",
+			"target": [
+				2,
+				3
+			],
+			"variant": "decoy"
+		},
 		"r_hard_skull": {
 			"cell": [
 				2,
@@ -1133,12 +1225,13 @@
 				-1
 			],
 			"kind": "water01",
-			"skill": "触须",
+			"round": 1,
+			"skill": "漩涡",
 			"target": [
 				2,
-				2
+				3
 			],
-			"variant": "frozen"
+			"variant": "near"
 		},
 		"r_haystack": null,
 		"r_hi_vis": null,
@@ -1231,15 +1324,32 @@
 				-1
 			],
 			"kind": "water01",
-			"round": 1,
-			"skill": "触须",
+			"round": 2,
+			"skill": "漩涡",
 			"target": [
+				2,
+				3
+			],
+			"variant": "near"
+		},
+		"r_lampshade": {
+			"cell": [
 				2,
 				2
 			],
-			"variant": "frozen"
+			"dir": [
+				0,
+				-1
+			],
+			"kind": "fire01",
+			"round": 2,
+			"skill": "吸火",
+			"target": [
+				2,
+				1
+			],
+			"variant": "burn"
 		},
-		"r_lampshade": null,
 		"r_lavender_pillow": {
 			"kind": "fire01",
 			"start": true,
@@ -1403,20 +1513,20 @@
 		"r_north_wind": {
 			"cell": [
 				2,
-				2
+				3
 			],
 			"dir": [
 				0,
 				-1
 			],
 			"kind": "frost01",
-			"round": 2,
-			"skill": "飘雪",
+			"round": 1,
+			"skill": "碎冰",
 			"target": [
 				2,
-				2
+				3
 			],
-			"variant": "pair"
+			"variant": "track"
 		},
 		"r_old_quilt": {
 			"cell": [
@@ -1529,7 +1639,24 @@
 			],
 			"variant": "intent"
 		},
-		"r_party_hat": null,
+		"r_party_hat": {
+			"cell": [
+				2,
+				3
+			],
+			"dir": [
+				0,
+				-1
+			],
+			"kind": "wax01",
+			"round": 2,
+			"skill": "蜡河",
+			"target": [
+				2,
+				3
+			],
+			"variant": "track"
+		},
 		"r_patch": null,
 		"r_phosphor": {
 			"cell": [
@@ -1557,7 +1684,23 @@
 			],
 			"variant": "enemy"
 		},
-		"r_pillowcase": null,
+		"r_pillowcase": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "tooth01",
+			"skill": "钻洞",
+			"target": [
+				1,
+				2
+			],
+			"variant": "crack"
+		},
 		"r_pinwheel": null,
 		"r_poison_rain": {
 			"cell": [
@@ -1769,12 +1912,13 @@
 				-1
 			],
 			"kind": "water01",
-			"skill": "触须",
+			"round": 1,
+			"skill": "漩涡",
 			"target": [
 				2,
-				2
+				3
 			],
-			"variant": "frozen"
+			"variant": "near"
 		},
 		"r_scald": {
 			"cell": [
@@ -1908,7 +2052,7 @@
 		"r_soap_dish": {
 			"cell": [
 				2,
-				2
+				4
 			],
 			"dir": [
 				0,
@@ -1918,10 +2062,10 @@
 			"round": 2,
 			"skill": "泡泡盾",
 			"target": [
-				2,
-				2
+				4,
+				4
 			],
-			"variant": "ally"
+			"variant": "intent"
 		},
 		"r_spatula": null,
 		"r_spiky_socks": {
@@ -2006,7 +2150,7 @@
 				2,
 				3
 			],
-			"variant": "pair"
+			"variant": "decoy"
 		},
 		"r_tape": {
 			"cell": [
@@ -2381,7 +2525,7 @@
 		"bubble01/泡泡盾": {
 			"cell": [
 				2,
-				2
+				4
 			],
 			"dir": [
 				0,
@@ -2390,10 +2534,10 @@
 			"kind": "bubble01",
 			"skill": "泡泡盾",
 			"target": [
-				2,
-				2
+				4,
+				4
 			],
-			"variant": "ally"
+			"variant": "enemy"
 		},
 		"bubble01/肥皂水": {
 			"cell": [
@@ -2412,7 +2556,23 @@
 			],
 			"variant": "intent"
 		},
-		"doll01/傀儡": null,
+		"doll01/傀儡": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "doll01",
+			"skill": "傀儡",
+			"target": [
+				2,
+				2
+			],
+			"variant": "intent_pair"
+		},
 		"doll01/拉线头": {
 			"cell": [
 				2,
@@ -2442,12 +2602,28 @@
 			"kind": "doll01",
 			"skill": "替身",
 			"target": [
+				4,
+				2
+			],
+			"variant": "enemy"
+		},
+		"doll01/爆棉": {
+			"cell": [
 				2,
 				3
 			],
-			"variant": "none"
+			"dir": [
+				0,
+				0
+			],
+			"kind": "doll01",
+			"skill": "爆棉",
+			"target": [
+				2,
+				3
+			],
+			"variant": "decoy"
 		},
-		"doll01/爆棉": null,
 		"doll01/线连": {
 			"cell": [
 				2,
@@ -2601,7 +2777,23 @@
 			],
 			"variant": "enemy"
 		},
-		"fire01/吸火": null,
+		"fire01/吸火": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				-1
+			],
+			"kind": "fire01",
+			"skill": "吸火",
+			"target": [
+				2,
+				1
+			],
+			"variant": "burn"
+		},
 		"fire01/垂灯": {
 			"cell": [
 				2,
@@ -2920,8 +3112,8 @@
 			"kind": "poison01",
 			"skill": "众口",
 			"target": [
-				2,
-				3
+				3,
+				4
 			],
 			"variant": "intent"
 		},
@@ -2937,8 +3129,8 @@
 			"kind": "poison01",
 			"skill": "众口同声",
 			"target": [
-				2,
-				3
+				3,
+				4
 			],
 			"variant": "poison3"
 		},
@@ -2955,14 +3147,14 @@
 			"skill": "传话",
 			"target": [
 				2,
-				3
+				1
 			],
 			"variant": "poison"
 		},
 		"poison01/低语": {
 			"cell": [
 				2,
-				3
+				4
 			],
 			"dir": [
 				0,
@@ -2971,15 +3163,15 @@
 			"kind": "poison01",
 			"skill": "低语",
 			"target": [
-				2,
-				3
+				3,
+				4
 			],
-			"variant": "intent"
+			"variant": "near"
 		},
 		"poison01/吐息": {
 			"cell": [
 				2,
-				3
+				4
 			],
 			"dir": [
 				0,
@@ -2988,10 +3180,10 @@
 			"kind": "poison01",
 			"skill": "吐息",
 			"target": [
-				2,
-				3
+				3,
+				4
 			],
-			"variant": "enemy"
+			"variant": "near"
 		},
 		"poison01/咽下": {
 			"cell": [
@@ -3008,7 +3200,7 @@
 				1,
 				3
 			],
-			"variant": "intent"
+			"variant": "intent_pair"
 		},
 		"poison01/封口": {
 			"cell": [
@@ -3112,12 +3304,44 @@
 			],
 			"variant": "enemy"
 		},
-		"tooth01/踩塌": null,
-		"tooth01/钻洞": null,
+		"tooth01/踩塌": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "tooth01",
+			"skill": "踩塌",
+			"target": [
+				2,
+				2
+			],
+			"variant": "crack"
+		},
+		"tooth01/钻洞": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "tooth01",
+			"skill": "钻洞",
+			"target": [
+				1,
+				2
+			],
+			"variant": "crack"
+		},
 		"train01/冲刺": {
 			"cell": [
 				2,
-				3
+				2
 			],
 			"dir": [
 				0,
@@ -3127,7 +3351,7 @@
 			"skill": "冲刺",
 			"target": [
 				2,
-				3
+				2
 			],
 			"variant": "enemy"
 		},
@@ -3148,8 +3372,40 @@
 			],
 			"variant": "intent"
 		},
-		"train01/脱轨": null,
-		"train01/调头": null,
+		"train01/脱轨": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "train01",
+			"skill": "脱轨",
+			"target": [
+				2,
+				2
+			],
+			"variant": "track"
+		},
+		"train01/调头": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "train01",
+			"skill": "调头",
+			"target": [
+				2,
+				2
+			],
+			"variant": "track"
+		},
 		"train01/铺轨": {
 			"cell": [
 				2,
@@ -3230,10 +3486,10 @@
 			"kind": "water01",
 			"skill": "拍打",
 			"target": [
-				2,
-				3
+				3,
+				4
 			],
-			"variant": "none"
+			"variant": "near"
 		},
 		"water01/水弹": {
 			"cell": [
@@ -3323,7 +3579,7 @@
 		"wax01/护蜡": {
 			"cell": [
 				2,
-				2
+				4
 			],
 			"dir": [
 				0,
@@ -3332,10 +3588,10 @@
 			"kind": "wax01",
 			"skill": "护蜡",
 			"target": [
-				2,
-				2
+				3,
+				4
 			],
-			"variant": "ally"
+			"variant": "intent"
 		},
 		"wax01/滴蜡": {
 			"cell": [
@@ -3615,7 +3871,7 @@
 		"bubble01/泡泡盾/up": {
 			"cell": [
 				2,
-				2
+				4
 			],
 			"dir": [
 				0,
@@ -3624,14 +3880,46 @@
 			"kind": "bubble01",
 			"skill": "泡泡盾",
 			"target": [
+				4,
+				4
+			],
+			"variant": "enemy"
+		},
+		"bubble01/肥皂水/up": null,
+		"doll01/傀儡/boost": {
+			"cell": [
 				2,
 				2
 			],
-			"variant": "ally"
+			"dir": [
+				0,
+				0
+			],
+			"kind": "doll01",
+			"skill": "傀儡",
+			"target": [
+				2,
+				2
+			],
+			"variant": "intent_pair"
 		},
-		"bubble01/肥皂水/up": null,
-		"doll01/傀儡/boost": null,
-		"doll01/傀儡/up": null,
+		"doll01/傀儡/up": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "doll01",
+			"skill": "傀儡",
+			"target": [
+				2,
+				2
+			],
+			"variant": "intent_pair"
+		},
 		"doll01/拉线头/boost": {
 			"cell": [
 				2,
@@ -3662,12 +3950,28 @@
 			"kind": "doll01",
 			"skill": "替身",
 			"target": [
+				3,
+				4
+			],
+			"variant": "intent_pair"
+		},
+		"doll01/爆棉/up": {
+			"cell": [
 				2,
 				3
 			],
-			"variant": "none"
+			"dir": [
+				0,
+				0
+			],
+			"kind": "doll01",
+			"skill": "爆棉",
+			"target": [
+				2,
+				3
+			],
+			"variant": "decoy"
 		},
-		"doll01/爆棉/up": null,
 		"doll01/线连/up": {
 			"cell": [
 				2,
@@ -3707,7 +4011,7 @@
 		"elec01/引雷/up": {
 			"cell": [
 				2,
-				3
+				2
 			],
 			"dir": [
 				0,
@@ -3717,9 +4021,9 @@
 			"skill": "引雷",
 			"target": [
 				2,
-				3
+				2
 			],
-			"variant": "pair"
+			"variant": "intent_pair"
 		},
 		"elec01/放电/boost": {
 			"cell": [
@@ -3736,7 +4040,7 @@
 				1,
 				3
 			],
-			"variant": "intent"
+			"variant": "decoy"
 		},
 		"elec01/放电/up": {
 			"cell": [
@@ -3805,7 +4109,7 @@
 				2,
 				3
 			],
-			"variant": "intent"
+			"variant": "decoy"
 		},
 		"elec01/触电/up": null,
 		"elec01/雷暴/boost": {
@@ -3840,9 +4144,25 @@
 				2,
 				2
 			],
-			"variant": "intent"
+			"variant": "decoy"
 		},
-		"fire01/吸火/boost": null,
+		"fire01/吸火/boost": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				-1
+			],
+			"kind": "fire01",
+			"skill": "吸火",
+			"target": [
+				2,
+				1
+			],
+			"variant": "burn"
+		},
 		"fire01/吸火/up": null,
 		"fire01/垂灯/boost": null,
 		"fire01/垂灯/up": null,
@@ -3895,7 +4215,7 @@
 				2,
 				2
 			],
-			"variant": "pair"
+			"variant": "intent_pair"
 		},
 		"fire01/爆燃/boost": {
 			"cell": [
@@ -4051,7 +4371,23 @@
 			],
 			"variant": "enemy"
 		},
-		"frost01/寒潮/up": null,
+		"frost01/寒潮/up": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				-1
+			],
+			"kind": "frost01",
+			"skill": "寒潮",
+			"target": [
+				3,
+				1
+			],
+			"variant": "near"
+		},
 		"frost01/抖雪/boost": {
 			"cell": [
 				2,
@@ -4067,7 +4403,7 @@
 				2,
 				3
 			],
-			"variant": "intent"
+			"variant": "intent_pair"
 		},
 		"frost01/抖雪/up": {
 			"cell": [
@@ -4101,7 +4437,7 @@
 				2,
 				3
 			],
-			"variant": "intent"
+			"variant": "decoy"
 		},
 		"frost01/碎冰/up": null,
 		"frost01/飘雪/boost": {
@@ -4136,7 +4472,7 @@
 				2,
 				2
 			],
-			"variant": "pair"
+			"variant": "intent_pair"
 		},
 		"grass01/撒种/boost": {
 			"cell": [
@@ -4153,7 +4489,7 @@
 				2,
 				2
 			],
-			"variant": "intent"
+			"variant": "decoy"
 		},
 		"grass01/撒种/up": {
 			"cell": [
@@ -4170,7 +4506,7 @@
 				2,
 				2
 			],
-			"variant": "intent"
+			"variant": "intent_pair"
 		},
 		"grass01/疯长/up": {
 			"cell": [
@@ -4263,7 +4599,7 @@
 		"poison01/众口/up": {
 			"cell": [
 				2,
-				4
+				2
 			],
 			"dir": [
 				0,
@@ -4272,8 +4608,8 @@
 			"kind": "poison01",
 			"skill": "众口",
 			"target": [
-				2,
-				3
+				4,
+				4
 			],
 			"variant": "enemy"
 		},
@@ -4289,8 +4625,8 @@
 			"kind": "poison01",
 			"skill": "众口同声",
 			"target": [
-				2,
-				3
+				4,
+				4
 			],
 			"variant": "poison"
 		},
@@ -4306,8 +4642,8 @@
 			"kind": "poison01",
 			"skill": "众口同声",
 			"target": [
-				2,
-				3
+				4,
+				4
 			],
 			"variant": "poison"
 		},
@@ -4324,7 +4660,7 @@
 			"skill": "传话",
 			"target": [
 				2,
-				3
+				1
 			],
 			"variant": "poison"
 		},
@@ -4340,10 +4676,10 @@
 			"kind": "poison01",
 			"skill": "低语",
 			"target": [
-				2,
-				3
+				3,
+				4
 			],
-			"variant": "none"
+			"variant": "near"
 		},
 		"poison01/低语/up": {
 			"cell": [
@@ -4360,7 +4696,7 @@
 				2,
 				3
 			],
-			"variant": "intent"
+			"variant": "intent_pair"
 		},
 		"poison01/吐息/boost": null,
 		"poison01/吐息/up": null,
@@ -4414,7 +4750,7 @@
 				1,
 				3
 			],
-			"variant": "poison3"
+			"variant": "intent_pair"
 		},
 		"poison01/毒气喷发/up": {
 			"cell": [
@@ -4436,7 +4772,7 @@
 		"tooth01/换位/up": {
 			"cell": [
 				2,
-				2
+				3
 			],
 			"dir": [
 				0,
@@ -4445,10 +4781,10 @@
 			"kind": "tooth01",
 			"skill": "换位",
 			"target": [
-				2,
-				2
+				1,
+				3
 			],
-			"variant": "intent"
+			"variant": "intent_pair"
 		},
 		"tooth01/撬地板/up": {
 			"cell": [
@@ -4482,12 +4818,44 @@
 				2,
 				3
 			],
-			"variant": "intent"
+			"variant": "decoy"
 		},
 		"tooth01/敲牙/up": null,
 		"tooth01/枕头下/up": null,
-		"tooth01/踩塌/up": null,
-		"tooth01/钻洞/up": null,
+		"tooth01/踩塌/up": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "tooth01",
+			"skill": "踩塌",
+			"target": [
+				2,
+				2
+			],
+			"variant": "crack"
+		},
+		"tooth01/钻洞/up": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "tooth01",
+			"skill": "钻洞",
+			"target": [
+				1,
+				2
+			],
+			"variant": "crack"
+		},
 		"train01/冲刺/up": {
 			"cell": [
 				2,
@@ -4522,9 +4890,57 @@
 			],
 			"variant": "intent"
 		},
-		"train01/脱轨/boost": null,
-		"train01/脱轨/up": null,
-		"train01/调头/up": null,
+		"train01/脱轨/boost": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "train01",
+			"skill": "脱轨",
+			"target": [
+				2,
+				2
+			],
+			"variant": "track"
+		},
+		"train01/脱轨/up": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "train01",
+			"skill": "脱轨",
+			"target": [
+				2,
+				2
+			],
+			"variant": "track"
+		},
+		"train01/调头/up": {
+			"cell": [
+				2,
+				2
+			],
+			"dir": [
+				0,
+				0
+			],
+			"kind": "train01",
+			"skill": "调头",
+			"target": [
+				2,
+				2
+			],
+			"variant": "track"
+		},
 		"train01/铺轨/up": {
 			"cell": [
 				2,
@@ -4575,7 +4991,7 @@
 				2,
 				3
 			],
-			"variant": "intent"
+			"variant": "decoy"
 		},
 		"water01/冲浪/up": null,
 		"water01/冻雨/boost": {
@@ -4593,7 +5009,7 @@
 				2,
 				2
 			],
-			"variant": "intent"
+			"variant": "intent_pair"
 		},
 		"water01/冻雨/up": {
 			"cell": [
@@ -4626,9 +5042,9 @@
 			"skill": "拍打",
 			"target": [
 				2,
-				3
+				2
 			],
-			"variant": "none"
+			"variant": "near"
 		},
 		"water01/水弹/boost": {
 			"cell": [
@@ -4650,7 +5066,7 @@
 		"water01/水弹/up": {
 			"cell": [
 				2,
-				2
+				3
 			],
 			"dir": [
 				0,
@@ -4660,9 +5076,9 @@
 			"skill": "水弹",
 			"target": [
 				2,
-				2
+				3
 			],
-			"variant": "thorn"
+			"variant": "intent_pair"
 		},
 		"water01/泼洒/boost": {
 			"cell": [
@@ -4728,9 +5144,9 @@
 			"skill": "漩涡",
 			"target": [
 				2,
-				2
+				3
 			],
-			"variant": "intent"
+			"variant": "near"
 		},
 		"water01/触须/boost": null,
 		"water01/触须/up": null,
@@ -4771,7 +5187,7 @@
 		"wax01/护蜡/boost": {
 			"cell": [
 				2,
-				2
+				4
 			],
 			"dir": [
 				0,
@@ -4780,15 +5196,15 @@
 			"kind": "wax01",
 			"skill": "护蜡",
 			"target": [
-				2,
-				2
+				4,
+				4
 			],
-			"variant": "ally"
+			"variant": "intent"
 		},
 		"wax01/护蜡/up": {
 			"cell": [
 				2,
-				2
+				4
 			],
 			"dir": [
 				0,
@@ -4797,10 +5213,10 @@
 			"kind": "wax01",
 			"skill": "护蜡",
 			"target": [
-				2,
-				2
+				4,
+				4
 			],
-			"variant": "ally"
+			"variant": "intent"
 		},
 		"wax01/滴蜡/boost": {
 			"cell": [
@@ -4834,7 +5250,7 @@
 				2,
 				2
 			],
-			"variant": "intent"
+			"variant": "intent_pair"
 		},
 		"wax01/点芯/boost": null,
 		"wax01/点芯/up": null,
@@ -4871,7 +5287,7 @@
 				2,
 				3
 			],
-			"variant": "intent"
+			"variant": "decoy"
 		},
 		"wax01/蜡封/up": {
 			"cell": [
@@ -5010,7 +5426,7 @@
 				2,
 				3
 			],
-			"variant": "intent"
+			"variant": "intent_pair"
 		},
 		"wind01/狂风/boost": {
 			"cell": [

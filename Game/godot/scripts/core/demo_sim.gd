@@ -23,7 +23,7 @@ const DUMMY := "crawler"          # 白模敌人：普通近战、没有被动
 const DUMMY_HP := 5               # 血多一点，前后对比时两边不会都直接打死
 const ALLY := "tooth01"           # 白模队友（治疗、护盾类技能的目标）
 ## 目标的摆法：[名字, 罚分]。罚分让"普通敌人"优先，只有它看不出变化时才用后面的
-const VARIANTS := [["enemy", 0.0], ["ally", 0.6], ["none", 0.8], ["intent", 1.0], ["burn", 1.2], ["poison", 1.2], ["wet", 1.2], ["water", 1.6],
+const VARIANTS := [["enemy", 0.0], ["near", 0.5], ["ally", 0.6], ["none", 0.8], ["intent", 1.0], ["burn", 1.2], ["poison", 1.2], ["wet", 1.2], ["water", 1.6],
 	["grass", 1.8], ["oil", 1.8], ["thorn", 2.0], ["fog", 2.0], ["poisonfog", 2.0], ["pair", 2.2], ["frozen", 2.4], ["cloud", 2.4], ["poison3", 2.4], ["ice", 2.4],
 	["crack", 1.4], ["track", 1.4], ["decoy", 1.4], ["intent_pair", 1.6]]
 const VARIANT_GROUND := {"water": "水洼", "grass": "高草", "oil": "油渍", "thorn": "荆棘", "fog": "雾", "poisonfog": "毒雾", "cloud": "乌云", "ice": "冰面",
@@ -382,7 +382,11 @@ static func _cast_scenes(kind: String, sk: Dictionary, loadout: Array, relics: A
 			var custom := Rules.fx_of(msk).has("target")     # 自己挑格子的技能（吸火、钻洞……）：点的格子不一定是目标站的格子
 			for t in r.targets(b["hero"], msk):
 				if mode in ["方向", "斜向"] and t["dir"] != UP and t["dir"] != Vector2i(-1, -1): continue
-				if v[0] != "none" and not custom and _main_cell(r, b["hero"], msk, t) != c: continue
+				if v[0] == "near":
+					# 敌人站在落点旁边（跳到空格子、往空地上放东西的技能）
+					var dd: Vector2i = t["cell"] - c
+					if t["cell"] == c or maxi(absi(dd.x), absi(dd.y)) != 1: continue
+				elif v[0] != "none" and not custom and _main_cell(r, b["hero"], msk, t) != c: continue
 				found.append(_with(base, {"variant": v[0], "target": c, "cell": t["cell"], "dir": t["dir"], "_pen": float(v[1]) + _tie(t["cell"], t["dir"])}))
 		found.sort_custom(func(a, b): return a["_pen"] < b["_pen"])
 		out.append_array(found.slice(0, limit))

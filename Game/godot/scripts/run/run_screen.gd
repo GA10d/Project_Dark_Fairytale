@@ -881,7 +881,7 @@ func _levelup(p: Dictionary) -> void:
 	row.add_child(who)
 	var cards := []
 	var strip := UIKit.paper_panel("ash", "paper", 14)
-	strip.custom_minimum_size = Vector2(440, 230)
+	strip.custom_minimum_size = Vector2(400, 186)
 	strip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	for id in p["ids"]:
 		var ci := Bonds.choice_info(id)
@@ -938,7 +938,7 @@ func _levelup_demo(strip: Control, kind: String, id: String) -> void:
 	if not is_instance_valid(strip) or str(strip.get_meta("for", "")) == id: return
 	strip.set_meta("for", id)
 	UIKit.clear(strip)
-	strip.add_child(SkillDemo.levelup_view(run, kind, id, 170))
+	strip.add_child(SkillDemo.levelup_view(run, kind, id, 136))
 
 func _center_label(t: String, size: int, col: Color) -> Label:
 	var l := UIKit.label(t, size, col)
