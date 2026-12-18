@@ -3,6 +3,7 @@ extends CanvasLayer
 ## 标题画面（策划案 23 §1）：叠在安全屋上，不单独做场景。
 ## 夜里的卧室照常搭好，镜头慢慢左右摆；左边是标题和菜单。"进入梦境"收起菜单 = 进屋。
 ## 有没走完的一局时，第一项是"继续这一夜"；"进入梦境"要先确认放弃上一夜（替代原来的继续 / 放弃弹窗）。
+## "存档"打开三个存档栏位（SlotsPanel），菜单下面一行小字写现在用的是哪个存档。
 ## 标题字、副标题、制作人员都读 res://data/credits.json。
 
 signal entered            # 菜单收起，回到安全屋
@@ -16,7 +17,9 @@ var data: Dictionary
 var root: Control
 var column: VBoxContainer
 var menu: VBoxContainer
-var sub_page: Control     # 设置 / 制作人员 / 确认放弃
+var sub_page: Control     # 设置 / 制作人员 / 确认放弃 / 存档
+var slots: SlotsPanel     # 打开着的存档页
+var slot_cap: Label       # 菜单下面的小字：现在用的存档
 var t := 0.0
 var yaw0 := 0.0
 var leaving := false
@@ -74,6 +77,8 @@ func _ready() -> void:
 	column.add_child(gap2)
 	menu = UIKit.vbox(6)
 	column.add_child(menu)
+	slot_cap = UIKit.label("", 16, Color(0.62, 0.66, 0.76, 0.85))
+	column.add_child(slot_cap)
 	_build_menu()
 
 	var ver := UIKit.label(str(data.get("version", "")), 14, Color(0.55, 0.6, 0.7, 0.7))
@@ -91,10 +96,14 @@ func _build_menu() -> void:
 		_item("进入梦境", _confirm_abandon)
 	else:
 		_item("进入梦境", enter, true)
+	_item("存档", _open_slots)
 	_item("设置", _open_settings)
 	_item("帮助", _open_help)
 	_item("制作人员", _open_credits)
 	_item("退出", _quit)
+	# 现在用的存档（三个存档栏位）
+	var nights := Meta.profile.nights if Meta.profile else 0
+	slot_cap.text = "    %s · %s" % [SaveSlots.label(SaveSlots.current()), ("第 %d 夜" % nights) if nights > 0 else "新的梦"]
 	for c in menu.get_children():
 		if c is Button:
 			c.grab_focus.call_deferred()
@@ -141,6 +150,7 @@ func is_open() -> bool:
 
 ## Esc：先关子页面；在主菜单上不做事（不弹暂停菜单）
 func cancel() -> bool:
+	if slots and slots.cancel(): return true
 	if sub_page:
 		_close_sub()
 	return true
@@ -198,6 +208,24 @@ func _open_settings() -> void:
 	sp.closed.connect(_close_sub)
 	_show_sub(sp)
 	sp.focus_first()
+
+## 存档（三个栏位）：换栏位 / 删掉正在用的 → 读那个栏位，重新进安全屋（屋里住的怪物换了），标题再出来一次
+func _open_slots() -> void:
+	Audio.sfx("ui_page")
+	var sp := SlotsPanel.new()
+	sp.closed.connect(_close_sub)
+	sp.switched.connect(switch_slot)
+	_show_sub(sp)
+	slots = sp
+
+func switch_slot(n: int) -> void:
+	if leaving: return
+	leaving = true
+	Meta.use_slot(n)
+	var tw := create_tween()
+	tw.tween_property(root, "modulate:a", 0.0, 0.35)
+	await tw.finished
+	get_tree().reload_current_scene()
 
 func _open_help() -> void:
 	var hp := HelpPanel.new()
@@ -271,5 +299,6 @@ func _close_sub() -> void:
 	if sub_page:
 		sub_page.queue_free()
 		sub_page = null
+	slots = null
 	column.visible = true
 	_build_menu()
