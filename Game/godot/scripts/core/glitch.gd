@@ -2,9 +2,9 @@ class_name Glitch
 extends RefCounted
 ## 故障房（策划案 26，D94）：1% 的故障门、故障体变形、Boss 复制我方技能、回声。纯规则，不碰画面。
 ##
-## 故障体（units.json props 带 shift）：每次移动宣告前，在"现在的形态 + 按种子抽的几种敌人"里，
+## 故障体（units.json props 带 shift）：每次行动前，在"现在的形态 + 按种子抽的几种敌人"里，
 ## 逐个把种类换过去跑一遍正常的敌人 AI，取打分最高的那个形态（AI 会用元素反应，故障体就会挑最能打出反应的形态）。
-## 复制者（props 带 mimic）：用这一场我方怪物带的技能，在副本上试放，挑我方掉血最多的一下，扮成那只怪物宣告。
+## 复制者（props 带 mimic）：用这一场我方怪物带的技能，在副本上试放，挑我方掉血最多的一下，扮成那只怪物当场放出来（40：不预告）。
 
 const ROOM := "glitch"
 ## 测试 / 给店主看：启动参数 --glitch（每局都出）、--glitch=0（永远不出）；-1 = 按概率
@@ -82,7 +82,7 @@ static func become(e, k: String) -> void:
 	e.move = int(Data.unit_def(k).get("move", 3))
 	e.intent = {}
 
-## 故障体的宣告：返回 {res, ev}。ev = 变形事件（画面换模型）
+## 故障体这一轮的选择：返回 {res, ev}。ev = 变形事件（画面换模型）
 static func plan_shift(flow: Flow, e, can_move: bool) -> Dictionary:
 	var s := flow.s
 	var home: String = e.kind
@@ -157,7 +157,7 @@ static func judge(before: GState, after: GState) -> int:
 			score -= 6 * lost + 25 * down
 	return score
 
-## 复制者的宣告（和 EnemyAI.plan 返回的格式一样）。keep_mask：只用现在扮的那只的技能、不换模型
+## 复制者这一轮的选择（和 EnemyAI.plan 返回的格式一样）。keep_mask：只用现在扮的那只的技能、不换模型
 static func plan_mimic(flow: Flow, e, can_move: bool, keep_mask := false) -> Dictionary:
 	var s := flow.s
 	var tries := skills_to_try(s, e, keep_mask)
@@ -185,7 +185,7 @@ static func plan_mimic(flow: Flow, e, can_move: bool, keep_mask := false) -> Dic
 	var best := {}
 	var best_key := []
 	var cap := int(EnemyAI.weights(e.kind).get("guard_attackers_max", 2))
-	# 先把排在前面的敌人已宣告的招在副本上放掉（敌人 AI 25 的 project）：别人先泼了水，它就会抄一招电
+	# 先把排在前面的敌人已经选好的招在副本上放掉（敌人 AI 25 的 project）：别人先泼了水，它就会抄一招电
 	var base := EnemyAI.project(s, e)
 	for c in cells:
 		e.pos = c
@@ -220,7 +220,7 @@ static func plan_mimic(flow: Flow, e, can_move: bool, keep_mask := false) -> Dic
 		return res
 	return best
 
-## 复制者宣告完：扮成那只怪物（画面换模型）。返回变形事件
+## 复制者选好以后：扮成那只怪物（画面换模型）。返回变形事件
 static func wear(e, res: Dictionary) -> Array:
 	var it: Dictionary = res.get("intent", {})
 	var to: String = e.mask

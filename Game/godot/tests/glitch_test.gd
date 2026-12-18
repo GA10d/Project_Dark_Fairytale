@@ -172,7 +172,7 @@ func test_shift() -> void:
 	# 选的是试过的形态里打分最高的
 	var s3 := s.clone()
 	s3.unit(e.uid).kind = "glitch"
-	ok(not e.intent.is_empty(), "变形以后宣告了攻击")
+	ok(ev.any(func(x): return x["t"] == "cast"), "变形以后当场出手了")
 
 # ---------------------------------------------------------------- 复制
 func _mimic_board(kind := "glitch_boss") -> Dictionary:
@@ -197,25 +197,17 @@ func test_mimic() -> void:
 	ok(pool.all(func(p): return Glitch.copyable(Data.skill(p[0], p[1], true))), "只复制普通选点的主动 / 普攻")
 	var fl := Flow.new(s, {})
 	fl.begin_plan()
-	var ev := fl.plan_one(e, true)
-	ok(e.intent.get("mimic", false), "宣告了一个复制来的技能：%s" % [e.intent])
-	ok(e.mask == str(e.intent.get("as", "")) and e.mask != "", "扮成了那只怪物：%s" % e.mask)
-	ok(ev.any(func(x): return x["t"] == "morph" and x.get("mask", false)), "有变形事件")
-	var r := Rules.new(s)
-	var cells := r.intent_cells(e)
-	ok(cells.size() > 0, "宣告格子不是空的：%s" % [cells])
-	ok(cells.any(func(c): return s.unit_at(c) != null and s.unit_at(c).side == "hero"), "宣告打得到我方")
+	var res: Dictionary = fl._plan(e, true)["res"]
+	ok(res["intent"].get("mimic", false), "挑了一个复制来的技能：%s" % [res["intent"]])
 	var hp0: int = d["heroes"].reduce(func(acc, u): return acc + u.hp + u.shield, 0)
 	var heart0 := s.heart
-	fl.execute(e)
+	var ev := fl.act_one(e)
+	ok(e.mask != "" and e.mask == str(res["intent"].get("as", "")), "扮成了那只怪物：%s" % e.mask)
+	ok(ev.any(func(x): return x["t"] == "morph" and x.get("mask", false)), "有变形事件")
 	var hp1: int = d["heroes"].reduce(func(acc, u): return acc + (u.hp + u.shield if u.alive else 0), 0)
-	ok(hp1 < hp0, "放出来打到了我方：%d → %d" % [hp0, hp1])
+	ok(hp1 < hp0, "当场放出来打到了我方：%d → %d" % [hp0, hp1])
 	ok(s.heart == heart0, "复制不花我方的心力")
-	ok(e.intent.is_empty(), "放完清掉宣告")
-	# 原地重新宣告（plan_new）：不换模型
-	var mask0: String = e.mask
-	fl.plan_new()
-	ok(e.mask == mask0 and (e.intent.is_empty() or str(e.intent.get("as", mask0)) == mask0), "原地重新宣告只用现在扮的那只的技能")
+	ok(e.intent.is_empty(), "放完清掉")
 
 func test_echoes() -> void:
 	var d := _mimic_board()

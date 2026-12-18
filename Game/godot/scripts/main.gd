@@ -1,5 +1,5 @@
 extends Node3D
-## 主控：场景、回合流程、输入、选点预览、敌人意图、增援、胜负、音乐强度。
+## 主控：场景、回合流程、输入、选点预览、敌人威胁范围（右键查看 / Ctrl 总览，策划案 40）、增援、胜负、音乐强度。
 
 var level_i := 0
 var hero_kinds: Array = ["fire01", "poison01", "water01"]
@@ -38,6 +38,8 @@ var calm_charged := 0        # 这一场已经扣过安稳度的倒地次数
 var be := false              # 安稳度在这一场里归零了
 signal deploy_done             # 布阵阶段点了"开战"（28）
 var deploy_zone: Array = []    # 布阵阶段能摆的格子
+var inspect_uid := -1          # 右键查看的敌人（40 §2）：标出它能走到的格子和能打到的格子；-1 = 没有
+var tactical := false          # 按住 Ctrl（40 §2）：战术视图——模型换成棋子、家具换成白块、标出全场敌人能打到的格子
 var xp_demo := false          # 测试步骤 xpfx：不在一局里也弹击杀经验（截图用）
 var xp_demo_n := 0
 var battle_xp := {}            # 这一场到目前为止每只拿到的经验（击杀时弹 +经验、攒够了弹"升级"用；真正加经验在战后 Bonds.award_xp）
@@ -299,11 +301,6 @@ func _start_level(resumed := false) -> void:
 		open_ev = _open_after_deploy()
 	for e in open_ev:
 		if e["t"] == "relic": hud.flash_relic(e["id"])
-	await _enemy_plan(false)
-	var after := flow.after_opening()
-	if after.size():
-		await show.perform(after)
-		refresh_intents()
 	_schedule_spawns()
 	await _player_turn()
 
@@ -382,6 +379,7 @@ func _spawn_view(u) -> UnitView:
 	v.position = board.cell_pos(u.pos)
 	v.setup(u, rig.cam)
 	views[u.uid] = v
+	if tactical: v.set_token(true)
 	return v
 
 func _update_goal() -> void:
@@ -451,7 +449,7 @@ func _onboard_turn() -> void:
 			if card.get("boss", false): TipLayer.tip("boss")
 			if s.units.any(func(u): return u.alive and u.side == "enemy" and u.elite and not u.boss): TipLayer.tip("elite")
 			if card.get("bonus", []).size(): TipLayer.tip("bonus")
-	if s.alive_units("enemy").any(func(e): return not e.intent.is_empty()): TipLayer.tip("intent")
+	if s.alive_units("enemy").size(): TipLayer.tip("intent")     # 「敌人不预告：右键看它能走到哪、打到哪」
 	_onboard_state()
 
 ## 场面上第一次出现潮湿、火
@@ -724,6 +722,15 @@ func _arrow(layer: String, a: Vector2i, b: Vector2i, col: Color) -> void:
 
 # ---------------------------------------------------------------- 输入
 func _unhandled_input(e: InputEvent) -> void:
+	if s != null and e is InputEventKey and e.keycode == KEY_CTRL and not e.echo:
+		_set_tactical(e.pressed)      # 按住 Ctrl：战术视图（布阵、敌方回合里也能看）
+	if s != null and phase in ["player", "deploy", "busy"] and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and sel_skill.is_empty():
+		var c := _mouse_cell(e.position)
+		var o = s.unit_at(c) if s.in_bounds(c) else null
+		if o != null and o.side == "enemy" or inspect_uid != -1:
+			_inspect(o.uid if o != null and o.side == "enemy" and o.uid != inspect_uid else -1)
+			get_viewport().set_input_as_handled()
+			return
 	if phase == "deploy":
 		_deploy_input(e); return
 	if phase != "player": return
@@ -774,8 +781,7 @@ func _on_hover(c: Vector2i) -> void:
 	else:
 		board.clear_marks("preview")
 		_terrain_reach(c)
-		if u and u.side == "enemy": _highlight_intent(u)
-		elif u: _highlight_attackers(u)
+		if u and u.side == "hero": _highlight_attackers(u)
 		elif sel_uid != -1 and reach.has(c) and s.unit(sel_uid) and not s.unit(sel_uid).moved:
 			_path_preview(reach[c])
 
@@ -785,10 +791,6 @@ func _path_preview(path: Array) -> void:
 	for c in path:
 		_arrow("preview", prev, c, Color(0.5, 0.75, 1.0))
 		prev = c
-
-func _highlight_intent(e) -> void:
-	var r := Rules.new(s)
-	board.mark("preview", r.intent_cells(e), Color(1, 0.2, 0.15), 0, 1.6, 1.0, 0.04)
 
 func _click(c: Vector2i) -> void:
 	if not s.in_bounds(c): return
@@ -854,7 +856,7 @@ func _do_skill(t: Dictionary) -> void:
 
 func _after_action() -> void:
 	_sync_all()
-	refresh_intents()
+	refresh_intents()     # 走位、出手以后敌人能打到的格子会变
 	refresh_marks()
 	_onboard_state()
 	if await _check_end(): return
@@ -879,28 +881,76 @@ func _sync_all() -> void:
 			v.die()
 	_update_goal()
 
-# ---------------------------------------------------------------- 敌人意图
+# ---------------------------------------------------------------- 敌人威胁范围（40：不预告，右键查看 / Ctrl 总览）
+## 青色 = 能走到的格子，红色 = 走过去以后能打到的格子（喵喵的结合的右键查看）
+const C_ZONE_MOVE := Color(0.3, 0.85, 0.8)
+const C_ZONE_HIT := Color(1.0, 0.3, 0.25)
+
+## 右键一只敌人：标出它能走到哪、能打到哪；再点一次（或点空地）收起。uid = -1 收起
+func _inspect(uid: int) -> void:
+	inspect_uid = uid
+	if uid != -1:
+		Audio.sfx("ui_click", -6.0)
+		TipLayer.note("inspect")
+	refresh_intents()
+
+## 按住 / 松开 Ctrl
+func _set_tactical(on: bool) -> void:
+	if on == tactical: return
+	tactical = on
+	board.set_tactical(on)
+	for v in views.values():
+		if is_instance_valid(v): v.set_token(on)
+	if on: TipLayer.note("inspect")
+	refresh_intents()
+
+## 夜惊（遗物代价）：每场第 1 回合看不到敌人能打到哪
+func _zone_hidden() -> bool:
+	return EnemyAI.zone_hidden(s)
+
+## 敌人头上的时钟、行动顺序（只在 Ctrl 总览 / 右键查看时显示），右键查看的那只的范围，Ctrl 时全场的攻击范围；
+## 还有碎镜子的眼睛、增援出生点。名字沿用旧的 refresh_intents（演出、测试都在调）
 func refresh_intents() -> void:
 	board.clear_marks("intent")
 	board.clear_marks("intent_path")
 	if s == null: return
-	var r := Rules.new(s)
-	var ranks := EnemyAI.ranks(s)     # 出手顺序（38 §3）：头上标 1、2、3
+	var ranks := EnemyAI.ranks(s)
+	var iu := s.unit(inspect_uid)
+	if iu == null or not iu.alive: inspect_uid = -1; iu = null
 	for e in s.alive_units("enemy"):
 		if views.has(e.uid):
 			views[e.uid].set_clock(e.clock)
-			views[e.uid].set_order(int(ranks.get(e.uid, 0)))
-		if e.intent.is_empty(): continue
-		var cells := r.intent_cells(e)
-		board.mark("intent", cells, Color(1.0, 0.15, 0.12), 2, 1.3, 1.0, 0.025)
-		var path := r.intent_path(e)
-		if path.size(): board.mark("intent_path", path, Color(1.0, 0.5, 0.2), 3, 1.0, 0.0, 0.022)
-		for c in cells:
-			var icon: String = str(Rules.FX.get(e.intent["skill"], {}).get("icon", "claw"))
-			var dmg: int = EnemyAI.dmg(e.intent["skill"], s)
-			var dtxt := "?" if e.intent.get("masked", false) else str(dmg)    # 夜惊：第 1 回合不显示伤害
-			_float_icons("intent", board.cell_pos(c, 0.55), [[icon, Color(1, 0.35, 0.3), dtxt]], 0.0034)
-			_arrow("intent", e.pos, c, Color(1.0, 0.3, 0.25))
+			views[e.uid].set_order(int(ranks.get(e.uid, 0)) if tactical or e == iu else 0)
+	var hidden := _zone_hidden()
+	if tactical:
+		# 全场：每格被几只敌人够得到，越多越红
+		var count := {}
+		for e in s.alive_units("enemy"):
+			for c in EnemyAI.zone(s, e)["attack"]: count[c] = int(count.get(c, 0)) + 1
+		if not hidden:
+			var one := []
+			var many := []
+			for c in count:
+				if int(count[c]) >= 2: many.append(c)
+				else: one.append(c)
+			board.mark("intent", one, C_ZONE_HIT, 0, 0.75, 0.0, 0.024)
+			board.mark("intent", many, C_ZONE_HIT, 2, 1.35, 0.0, 0.025)
+	if iu != null:
+		var z := EnemyAI.zone(s, iu)
+		board.mark("intent_path", z["move"].keys(), C_ZONE_MOVE, 0, 1.1, 0.0, 0.026)
+		if not hidden:
+			var hit := []
+			for c in z["attack"]:
+				if not z["move"].has(c) and c != iu.pos: hit.append(c)
+			board.mark("intent", hit, C_ZONE_HIT, 0, 1.25, 0.6, 0.027)
+			# 打得到的我方头上挂这一下的伤害
+			var icon: String = str(Rules.FX.get(z["skill"], {}).get("icon", "claw"))
+			for h in s.units:
+				if not h.alive or h.side == "enemy" or not z["attack"].has(h.pos): continue
+				if h.side == "target" and not Rules.obj_role(h) in ["guard", "decoy"]: continue
+				var d := EnemyAI.dmg_on(h, z["skill"], s)
+				_float_icons("intent", board.cell_pos(h.pos, UnitView.HEIGHT.get(h.kind, 1.0) + 0.75), [[icon, C_ZONE_HIT, str(d)]], 0.0034)
+		board.mark("intent_path", [iu.pos], C_ZONE_HIT, 1, 1.6, 1.0, 0.03)
 	# 碎镜子：被标记的敌人头上挂一只眼睛
 	var b := s.unit(s.bounty_uid)
 	if b and b.alive:
@@ -989,19 +1039,20 @@ func refresh_marks() -> void:
 		for c in s.marks:
 			_float_icons("marks", board.cell_pos(c, 0.25), [["mouth", Color(0.6, 1.0, 0.3), ""]], 0.003)
 
-func _enemy_plan(can_move: bool) -> void:
+## 敌方回合（40）：按行动顺序，每只敌人轮到时走过去当场打。返回 true = 打完了（胜负已定）
+func _enemy_turn() -> bool:
 	flow.begin_plan()
+	if flow.no_attack_now() and s.alive_units("enemy").size(): hud.flash_relic("r_broken_puppet")
 	for e in flow.plan_queue():
-		var ev := flow.plan_one(e, can_move)
-		if ev.size() > 0:
-			await show.perform(ev)
-			_sync_all()
-		if e.alive and not e.intent.is_empty():
-			var v: UnitView = views.get(e.uid)
-			if v: v.face(e.facing)
-			Audio.sfx("intent_tick", -8.0)
+		if not e.alive: continue
+		var ev := flow.act_one(e)
+		if ev.is_empty(): continue
+		await show.perform(ev)
+		_sync_all()
 		refresh_intents()
-		await get_tree().create_timer(0.06, false).timeout
+		if await _check_end(): return true
+		await get_tree().create_timer(0.1, false).timeout
+	return false
 
 # ---------------------------------------------------------------- 增援
 func _schedule_spawns() -> void:
@@ -1055,19 +1106,11 @@ func _end_turn() -> void:
 	await show.perform(r.dot_phase())
 	_sync_all()
 	if await _check_end(): return
-	# 2 执行宣告的攻击
-	for e in flow.enemies_in_order():
-		if not e.alive or e.intent.is_empty(): continue
-		await show.perform(flow.execute(e))
-		_sync_all()
-		refresh_intents()
-		if await _check_end(): return
-		await get_tree().create_timer(0.12, false).timeout
-	# 3 移动并宣告下回合
-	await _enemy_plan(true)
-	# 4 增援
+	# 2 敌人一只一只走过去当场打（40：不预告）
+	inspect_uid = -1
+	if await _enemy_turn(): return
+	# 3 增援
 	await _emerge()
-	await _enemy_plan_new()
 	# 场景回合
 	sfx.tint(Color(0.25, 0.0, 0.05, 0.0), 0.5)
 	await show.perform(flow.scene_round())
@@ -1265,11 +1308,6 @@ func _mark_zones() -> void:
 	var ex: Array = L.get("exit_cells", [])
 	if ex.size(): board.mark("zone", ex, Color(1.0, 0.72, 0.3), 0, 0.9, 1.0, 0.02)
 
-## 新钻出来的敌人：原地宣告
-func _enemy_plan_new() -> void:
-	flow.plan_new()
-	refresh_intents()
-
 # ---------------------------------------------------------------- 胜负
 func _check_end() -> bool:
 	if over: return true
@@ -1350,7 +1388,7 @@ func _finish(win: bool) -> void:
 		for k in Meta.note_bosses():      # 打败 Boss：新怪物入住安全屋（策划案 20 §2）
 			rep["lines"].append(["star", "新伙伴：%s 会在安全屋等你" % Profile.display_name(k), "good"])
 		var calm1 := Expedition.calm_start({"houses_beaten": Meta.profile.houses_beaten()})
-		if calm1 > calm0:      # 第一次打败这个房子的 Boss：之后每局开局安稳度 +1（局外成长）
+		if calm1 > calm0:      # 第一次打败这个房子的 Boss：之后每局开局安稳度 +per_house（局外成长，40 §8 改成 2）
 			rep["lines"].append(["calm", "以后每次出发，开局安稳度 +%d（现在 %d）" % [calm1 - calm0, calm1], "good"])
 		if run.rooms.size() and run.rooms[0].get("result", "") == "clear": Meta.run["room1_cleared"] = true
 		battle_log = []
@@ -1418,12 +1456,13 @@ func _music() -> void:
 	var lvl := _base_intensity()
 	var enemies := s.alive_units("enemy").size()
 	if enemies >= 4: lvl += 1
-	var r := Rules.new(s)
+	# 有我方站在敌人一下就能打倒的地方（40：按威胁范围算）
 	var lethal := 0
 	for e in s.alive_units("enemy"):
-		for c in r.intent_cells(e):
-			var t := s.unit_at(c)
-			if t and t.side != "enemy" and t.hp <= EnemyAI.dmg(e.intent.get("skill", ""), s): lethal += 1
+		var z := EnemyAI.zone(s, e)
+		var dv := EnemyAI.dmg(z["skill"], s) if z["skill"] != "" else 0
+		for h in s.alive_units("hero"):
+			if z["attack"].has(h.pos) and h.hp + h.shield <= dv: lethal += 1
 	if lethal > 0: lvl += 1
 	if L["goal"] in ["survive", "guard"] and s.turn_no >= flow.rounds(): lvl = 4
 	if s.alive_units("hero").any(func(h): return h.rage > 0): lvl = maxi(lvl, 3)
@@ -1538,6 +1577,17 @@ func _test_step(step: String, dir: String) -> void:
 					else: x.set(a[2], int(a[3]))
 					views[x.uid].sync(x)
 					break
+		"inspect":
+			# inspect:种类 —— 右键查看第一只该种类的敌人（截威胁范围用，40 §2）；inspect:off 收起
+			var found := -1
+			for x in s.units:
+				if x.alive and x.side == "enemy" and x.kind == a[1]: found = x.uid; break
+			_inspect(found)
+			await get_tree().process_frame
+		"ctrl":
+			# ctrl:1 / ctrl:0 —— 按住 / 松开 Ctrl（战术视图，40 §2）
+			_set_tactical(a[1] == "1")
+			await get_tree().process_frame
 		"hoverunit":
 			for x in s.units:
 				if x.alive and x.kind == a[1]:
@@ -1572,7 +1622,6 @@ func _test_step(step: String, dir: String) -> void:
 				else: extra = {"elite": true, "affix": a[4]}     # foe:种类:x:y:词缀 = 带词缀的精英
 			var u := Flow.place_enemy(s, a[1], c, extra)
 			_spawn_view(u)
-			flow.plan_new()
 			refresh_intents()
 		"hazard":
 			# hazard:种类:数量 —— 现在就按规则落一批（截落物标记用）；hazard:go 立刻结算场上的落物
@@ -1747,32 +1796,27 @@ func _unit_extra(u) -> Dictionary:
 			_:
 				if Rules.unit_rule(u).has("warded_by") or Rules.unit_rule(u).has("lit_only") or Rules.unit_rule(u).has("immune_on"):
 					ex["guard_now"] = "现在打得动！"
-	if u.side == "enemy" and not u.intent.is_empty():
-		var cells := r.intent_cells(u)
-		var tgt := ""
-		for c in cells:
-			var t := s.unit_at(c)
-			if t and t != u:
-				tgt = HUD.HERO_ICON.get(t.kind, "globe" if t.side == "target" else "skull")
-				break
-		var sk: String = u.intent["skill"]
-		ex["intent"] = {"icon": str(Rules.FX.get(sk, {}).get("icon", "claw")), "dmg": EnemyAI.dmg(sk, s), "name": sk,
-			"effect": str(Data.skill(u.kind, sk).get("effect", "")), "target": tgt, "order": int(EnemyAI.ranks(s).get(u.uid, 0))}
+	if u.side == "enemy" and u.alive:
+		# 轮到它时会做什么（40：不预告，只说它这一轮用哪一招、第几个行动；右键看范围）
+		var sk := EnemyAI.skill_now(u)
+		if sk != "" and not u.flee:
+			ex["act"] = {"icon": str(Rules.FX.get(sk, {}).get("icon", "claw")), "dmg": EnemyAI.dmg(sk, s), "name": sk,
+				"effect": str(Data.skill(u.kind, sk).get("effect", "")), "order": int(EnemyAI.ranks(s).get(u.uid, 0)),
+				"big": not EnemyAI.clock_of(u.kind).is_empty() and u.clock == 1, "scared": u.scared > 0, "charmed": u.charmed > 0}
 	elif u.side != "enemy":
-		var inc := 0
-		for e in _attackers(u):
-			inc += EnemyAI.dmg(e.intent["skill"], s)
-		if inc > 0:
-			ex["incoming"] = inc
-			ex["lethal"] = inc >= u.hp + u.shield
+		var at := _attackers(u)
+		if at.size():
+			var most := 0
+			for e in at: most += EnemyAI.dmg_on(u, EnemyAI.skill_now(e), s)
+			ex["threat"] = {"n": at.size(), "dmg": most, "lethal": most >= u.hp + u.shield}
 	return ex
 
+## 敌方回合里够得到 u 的敌人（按现在的棋盘算每只的威胁范围）
 func _attackers(u) -> Array:
 	var out := []
-	var r := Rules.new(s)
+	if _zone_hidden(): return out
 	for e in s.alive_units("enemy"):
-		if e.intent.is_empty(): continue
-		if u.pos in r.intent_cells(e): out.append(e)
+		if EnemyAI.zone(s, e)["attack"].has(u.pos): out.append(e)
 	return out
 
 func _highlight_attackers(u) -> void:

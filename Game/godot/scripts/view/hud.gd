@@ -697,7 +697,7 @@ const IMMUNE := {"fire01": [["fire", "flare"], "免疫火焰和爆炸伤害，�
 	"tooth01": [["wing", "crack"], "会飞，不掉坑；走过裂地板不会踩裂"],
 	"doll01": [["teddy", "bomb"], "棉花：爆炸伤害 −1，第一回合最大血量 +1"]}
 
-## extra: hidden, blind, intent{icon,dmg,name,effect,target}, incoming, lethal
+## extra: hidden, blind, act{icon,dmg,name,effect,order,big,scared,charmed}（敌人这一轮用哪招）, threat{n,dmg,lethal}（我方站的格子有几只敌人够得到，40）
 func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {}) -> void:
 	for c in info_box.get_children():
 		info_box.remove_child(c)
@@ -727,23 +727,28 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 			pips.add_child(_icon("move", 16, Color(0.8, 0.85, 1)))
 			pips.add_child(_label(str(unit.move_range()), 15))
 		info_box.add_child(pips)
-		# 下回合的攻击 / 将受到的伤害
-		var it: Dictionary = extra.get("intent", {})
+		# 轮到它时用哪一招、第几个行动（40：不预告，右键看范围）/ 敌方回合有几只敌人够得到它
+		var it: Dictionary = extra.get("act", {})
 		if not it.is_empty():
-			var items := [[it["icon"], Color(1, 0.35, 0.3)], str(it["dmg"]), "→"]
-			if it.get("target", "") != "": items.append([it["target"], Color(0.9, 0.9, 1)])
-			var nth := "第 %d 个出手：" % int(it["order"]) if int(it.get("order", 0)) > 0 else ""     # 出手顺序（38 §3）
-			_row(items, "下回合%s%s。%s" % ["，" + nth if nth != "" else "：", it["name"], it.get("effect", "")])
-		var inc: int = extra.get("incoming", 0)
-		if inc > 0:
-			_row([["skull" if extra.get("lethal", false) else "hp", C_BAD], "-%d" % inc], "敌人下回合会打中它" + ("，会死" if extra.get("lethal", false) else ""))
+			var nth := "第 %d 个行动，" % int(it["order"]) if int(it.get("order", 0)) > 0 else ""
+			if it.get("scared", false):
+				_row([["fear", Color(0.8, 0.7, 1.0)]], "恐惧：下次轮到它时只会逃开，不攻击")
+			elif it.get("charmed", false):
+				_row([["thread", Color(1.0, 0.6, 0.85)]], "傀儡：下次轮到它时会打离它最近的另一个敌人")
+			else:
+				var lead := "蓄力！这个敌方回合放大招" if it.get("big", false) else "敌方回合"
+				_row([[it["icon"], Color(1, 0.35, 0.3)], str(it["dmg"])], "%s：%s「%s」。%s" % [lead, nth, it["name"], it.get("effect", "")])
+			_row([["eye", Color(0.55, 0.9, 0.85)]], "[color=#7fe0d0]右键[/color]看它能走到哪、打到哪；按住 [color=#7fe0d0]Ctrl[/color] 看全场")
+		var th: Dictionary = extra.get("threat", {})
+		if not th.is_empty():
+			_row([["skull" if th.get("lethal", false) else "hp", C_BAD], "%d" % int(th["n"])], "站在这里，敌方回合有 %d 只敌人够得到它（最多 -%d%s）" % [int(th["n"]), int(th["dmg"]), "，可能会倒下" if th.get("lethal", false) else ""])
 		# 状态
 		if unit.shield > 0: _row([["shield", Color(1, 0.7, 0.25)], str(unit.shield)], "护盾：先抵挡伤害，整场战斗有效")
 		if unit.burn > 0: _row([["burn", C_FIRE], str(unit.burn)], "燃烧：每回合 -1 血，并烧掉 1 点血量上限；层数每回合 -1；进水洼可扑灭")
 		if unit.poison > 0: _row([["poison", C_POISON], "%d/5" % unit.poison], "中毒：每回合 -1 血，并传给相邻单位 1 层；满 5 层毒爆 -3 血")
 		if unit.wet: _row([["wet", C_WATER]], "潮湿：受到的电伤害翻倍；下次着火只会被烘干")
-		if unit.frozen > 0 and unit.bubbled: _row([["bubble", Color(0.6, 0.85, 1.0)], str(unit.frozen)], "困泡：被泡泡困住，规则同冻结：不能移动、不能行动，宣告的攻击取消；下一次受伤泡泡破掉、挡掉这一下；被推会一直滑到撞上")
-		elif unit.frozen > 0: _row([["ice", Color(0.6, 0.85, 1.0)], str(unit.frozen)], "冻结：不能移动、不能行动，宣告的攻击取消；下一次受伤被冰挡掉；被推会一直滑到撞上；绝缘；中毒暂停")
+		if unit.frozen > 0 and unit.bubbled: _row([["bubble", Color(0.6, 0.85, 1.0)], str(unit.frozen)], "困泡：被泡泡困住，规则同冻结：不能移动、不能行动，轮到它也跳过；下一次受伤泡泡破掉、挡掉这一下；被推会一直滑到撞上")
+		elif unit.frozen > 0: _row([["ice", Color(0.6, 0.85, 1.0)], str(unit.frozen)], "冻结：不能移动、不能行动，轮到它也跳过；下一次受伤被冰挡掉；被推会一直滑到撞上；绝缘；中毒暂停")
 		elif unit.chill > 0: _row([["slide", Color(0.7, 0.9, 1.0)]], "冰冷：被推时会一直滑；再吃一次霜攻或水攻就冻结")
 		if unit.rooted > 0: _row([["wax", Color(1.0, 0.88, 0.62)]], "定身：不能移动，可以攻击；被推、被火攻打中时解除（火攻多烧 2 层）；绝缘")
 		if unit.rage > 0: _row([["rage", Color(1, 0.4, 0.1)], str(unit.rage)], "狂怒：还剩 %d 回合；每回合开始火翼灼烧周围 8 格" % unit.rage)
@@ -780,7 +785,7 @@ func show_info(unit, ground: String, intent_icon := "", turns := 0, extra := {})
 		if unit.side == "enemy" and unit.clock > 0:
 			var ck: Dictionary = EnemyAI.clock_of(unit.kind)
 			var big := str(ck.get("skill", ""))
-			var txt := "这一轮宣告的就是「%s」" % big if unit.clock == 1 else "再过 %d 轮宣告「%s」" % [unit.clock - 1, big]
+			var txt := "蓄力中，这个敌方回合就放「%s」" % big if unit.clock == 1 else "再过 %d 轮放「%s」" % [unit.clock - 1, big]
 			_row([["hourglass", Color(1.0, 0.85, 0.5)], str(unit.clock)], "时钟：%s；每 %d 轮一次。%s" % [txt, int(ck.get("every", 3)), str(EnemyAI.skill_data(big).get("effect", ""))])
 		if unit.side == "enemy" and unit.gates.size():
 			var gate: int = unit.next_gate()

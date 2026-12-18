@@ -842,11 +842,11 @@ func element_unit(u, el: String) -> void:
 		passive_ev("凝固", actor.uid, u.pos)
 		status_ev(u, "rooted")
 
-## 泄压（高压锅，19 §2）：被 cool 里的元素打中，时钟 +1；已经宣告了大招就直接哑火，时钟回到 2
+## 泄压（高压锅，19 §2）：被 cool 里的元素打中，时钟 +1；正在蓄力（这一轮就要放大招，时钟 1）就直接哑火，时钟回到 2（40）
 func _cool(u) -> void:
 	var ck: Dictionary = EnemyAI.clock_of(u.kind)
 	if ck.is_empty() or u.clock <= 0: return
-	if not u.intent.is_empty() and str(u.intent.get("skill", "")) == str(ck.get("skill", "")):
+	if u.clock == 1:
 		u.intent = {}
 		u.clock = 2
 		ev.append({"t": "defuse", "uid": u.uid, "cell": u.pos, "clock": u.clock})
@@ -1852,8 +1852,9 @@ func _targeter(u, sk: Dictionary, kind: String) -> Array:
 						seen[[c, e.uid]] = true
 						out.append({"cell": c, "dir": d * -1, "victim": e.uid})
 		"enemy_with_intent":
+			# 恐惧：场上任意一个还会行动的敌人（40：不预告以后不再看意图）
 			for e in s.alive_units("enemy"):
-				if not e.intent.is_empty(): out.append({"cell": e.pos, "dir": Vector2i.ZERO})
+				if e.frozen <= 0 and e.scared <= 0 and not e.flee: out.append({"cell": e.pos, "dir": Vector2i.ZERO})
 		"any_open_cell":
 			for y in s.h:
 				for x in s.w:
@@ -1937,12 +1938,13 @@ func _targeter(u, sk: Dictionary, kind: String) -> Array:
 				var o = s.unit_at(c)
 				if o and o.alive and o.kind == "decoy": out.append({"cell": c, "dir": Vector2i.ZERO})
 		"enemy_intent":
-			# 傀儡：范围内宣告了攻击的敌人（场上还得有别的敌人可打）
+			# 傀儡：范围内会攻击的敌人（场上还得有别的敌人可打；对自己放的大招、逃跑者不行）
 			if s.alive_units("enemy").size() >= 2:
 				for p in t.get("cells", []):
 					var c: Vector2i = u.pos + Vector2i(int(p[0]), int(p[1]))
 					var o = s.unit_at(c)
-					if o and o.alive and o.side == "enemy" and not o.intent.is_empty() and EnemyAI.intent_shape(o.intent["skill"]) != "self":
+					var osk := EnemyAI.skill_now(o) if o and o.alive and o.side == "enemy" else ""
+					if osk != "" and not o.flee and o.charmed <= 0 and EnemyAI.intent_shape(osk) != "self":
 						out.append({"cell": c, "dir": Vector2i.ZERO})
 		"enemy":
 			# 困泡：范围内的一个敌人
@@ -1995,11 +1997,10 @@ func run_op(u, sk: Dictionary, op: Dictionary, cell: Vector2i, dir: Vector2i, ex
 			enter(u, cell)
 		"absorb": _absorb(u, cell, int(extra.get("victim", -1)))
 		"reverse_intent":
-			# 恐惧：目标宣告的攻击掉头
+			# 恐惧（40 §4）：目标下一次轮到时只逃离我方、不攻击
 			var e = s.unit_at(cell)
-			if e and not e.intent.is_empty():
-				e.intent["dir"] = e.intent["dir"] * -1
-				e.intent["offset"] = e.intent["offset"] * -1
+			if e and e.alive and e.side == "enemy":
+				e.scared = maxi(e.scared, 1)
 				ev.append({"t": "fear", "uid": e.uid})
 		"multiply_status":
 			# 爆燃：范围里的单位某个状态 ×n
@@ -2044,14 +2045,13 @@ func run_op(u, sk: Dictionary, op: Dictionary, cell: Vector2i, dir: Vector2i, ex
 		"flip_track": _flip_track(u, cell)
 		"derail": _derail(u, cell, int(op.get("n", 2)))
 		"reverse_area":
-			# 汽笛：范围里敌人宣告的攻击全部掉头
+			# 汽笛（40 §4）：范围里的敌人全部恐惧——下一次轮到时只逃离我方、不攻击
 			var cells := area(u, sk, cell, dir).map(func(a): return a["cell"])
 			ev.append({"t": "area", "cells": cells, "el": "", "center": u.pos, "skill": sk["name"], "uid": u.uid})
 			for c in cells:
 				var e = s.unit_at(c)
-				if e and e.alive and e.side == "enemy" and not e.intent.is_empty():
-					e.intent["dir"] = e.intent["dir"] * -1
-					e.intent["offset"] = e.intent["offset"] * -1
+				if e and e.alive and e.side == "enemy":
+					e.scared = maxi(e.scared, 1)
 					ev.append({"t": "fear", "uid": e.uid})
 		"bubble_trap": _bubble_trap(u, cell, 1 + prm("trap_bonus"))
 		"bubble_shield": _bubble_shield(u, sk, cell)
@@ -2092,14 +2092,15 @@ func run_op(u, sk: Dictionary, op: Dictionary, cell: Vector2i, dir: Vector2i, ex
 				ev.append({"t": "area", "cells": [cell, u.pos], "el": "", "center": cell, "skill": sk["name"], "uid": u.uid})
 				passive_ev("线连", u.uid, cell)
 		"puppet":
+			# 傀儡（40 §4）：目标下一次轮到时不走，用它的攻击打离它最近的另一个敌人
 			var e = s.unit_at(cell)
-			if e and e.alive and e.side == "enemy" and not e.intent.is_empty():
+			if e and e.alive and e.side == "enemy":
 				var best = null
 				for o in s.alive_units("enemy"):
 					if o == e: continue
 					if best == null or manhattan(o.pos, e.pos) < manhattan(best.pos, e.pos): best = o
 				if best != null:
-					e.intent["puppet"] = best.uid
+					e.charmed = maxi(e.charmed, 1)
 					ev.append({"t": "area", "cells": [cell, best.pos], "el": "", "center": cell, "skill": sk["name"], "uid": u.uid})
 					ev.append({"t": "fear", "uid": e.uid})
 		var bad: push_error("未知的效果积木：" + str(bad))

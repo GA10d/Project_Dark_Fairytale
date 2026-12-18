@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## 评分：对敌伤害 +1/点，对守护目标 −12/点，对我方 −2/点；击杀 +5，我方倒下 −20；
 ## 每改变一次地形或状态 +1；走得越远略微扣分。
-## 保命（15 §11）：算"敌人宣告的攻击下回合会打掉我方多少血"（danger），每少 1 点 +1，每少一个会被打死的 +14；
+## 保命（15 §11 → 40）：按敌人的威胁范围估"下一个敌方回合会打掉我方多少血"（danger），每少 1 点 +1，每少一个会被打倒的 +14；
 ## 没有好技能可放时，也会只走位躲开。地形改造关：每少 / 多一格目标地形 ±5（goal 参数）。
 ## noise > 0 时给每个候选加一点随机分，让平衡报告能跑出不同的对局。
 
@@ -27,35 +27,59 @@ static func skills_of(u) -> Array:
 		out.append(sk)
 	return out
 
-## 有多少条敌人意图会打到我方 / 守护目标（守护目标算 2）
+## 威胁范围的缓存（40）：同一次 best_plan 里，同一只敌人站在同一格时只算一次 EnemyAI.zone。每次 best_plan 开始清空
+static var _zone_memo := {}
+
+## 这只敌人在下一个敌方回合够得到的格子（{格: 伤害}）；冻住、逃跑、恐惧、傀儡的不打我方 → {}
+static func _zone_of(st: GState, e) -> Dictionary:
+	if e.frozen > 0 or e.flee or e.scared > 0 or e.charmed > 0: return {}
+	var key := "%d@%d,%d/%d/%d" % [e.uid, e.pos.x, e.pos.y, e.clock, e.rooted]
+	if not _zone_memo.has(key): _zone_memo[key] = EnemyAI.zone(st, e)["attack"]
+	return _zone_memo[key]
+
+## 敌人眼里的「我方」（摧毁目标、电器不算）
+static func _foe(t) -> bool:
+	return t.side == "hero" or (t.side == "target" and Rules.obj_role(t) in ["guard", "decoy"])
+
+## 有几对「敌人 → 够得到的我方 / 守护目标」（守护目标算 2）
 static func threats(st: GState) -> int:
 	var n := 0
-	var r := Rules.new(st)
 	for e in st.alive_units("enemy"):
-		if e.intent.is_empty(): continue
-		for c in r.intent_cells(e):
-			var t := st.unit_at(c)
-			if t and t.side != "enemy" and not Rules.obj_role(t) in ["destroy", "device"]: n += 2 if t.side == "target" else 1
+		var z := _zone_of(st, e)
+		if z.is_empty(): continue
+		for t in st.units:
+			if t.alive and _foe(t) and z.has(t.pos): n += 2 if t.side == "target" else 1
 	return n
 
-## 敌人宣告的攻击下回合会打到我方多少：{dmg, lethal}（守护目标的伤害 ×2；摧毁目标、敌人不算）
+## 下一个敌方回合敌人大概会打掉我方多少：{dmg, lethal}（守护目标的伤害 ×2）。
+## 40：敌人不预告，按每只敌人的威胁范围估——每只在它够得到的我方里挑一个（能打倒的优先，其次伤害高的），伤害记在那只身上
 static func danger(st: GState) -> Dictionary:
-	var r := Rules.new(st)
 	var hit := {}
-	for e in st.alive_units("enemy"):
-		if e.intent.is_empty(): continue
-		var sk: String = e.intent.get("skill", "")
-		for c in r.intent_cells(e):
-			var t := st.unit_at(c)
-			if t == null or t.side == "enemy" or Rules.obj_role(t) in ["destroy", "device"]: continue
-			hit[t.uid] = int(hit.get(t.uid, 0)) + EnemyAI.dmg_on(t, sk, st)
+	var es := st.alive_units("enemy")
+	es.sort_custom(func(a, b): return a.uid < b.uid)
+	for e in es:
+		var z := _zone_of(st, e)
+		if z.is_empty(): continue
+		var sk := EnemyAI.skill_now(e)
+		var best = null
+		var bv := -1
+		for t in st.units:
+			if not t.alive or not _foe(t) or not z.has(t.pos): continue
+			var d := EnemyAI.dmg_on(t, sk, st)
+			if d <= 0: continue
+			var left: int = t.hp + t.shield - int(hit.get(t.uid, 0))
+			if left <= 0: continue
+			var v := d + (100 if d >= left else 0) + (50 if t.side == "target" and Rules.obj_role(t) == "decoy" else 0)
+			if v > bv: bv = v; best = t
+		if best != null: hit[best.uid] = int(hit.get(best.uid, 0)) + EnemyAI.dmg_on(best, sk, st)
 	var dmg := 0
 	var lethal := 0
 	for uid in hit:
 		var t := st.unit(uid)
-		var d: int = hit[uid]
+		if Rules.obj_role(t) == "decoy": continue      # 替身布偶挨打是好事
+		var d: int = mini(int(hit[uid]), t.hp + t.shield)
 		dmg += d * (2 if t.side == "target" else 1)
-		if d >= t.hp + t.shield and d > 0: lethal += 2 if t.side == "target" else 1
+		if int(hit[uid]) >= t.hp + t.shield: lethal += 2 if t.side == "target" else 1
 	return {"dmg": dmg, "lethal": lethal}
 
 ## 机制 Boss 里现在打不动的有几只（19 §3：有护符 / 太暗 / 站在草上）。让它变得打得动 = 解题，机器人按这个加分
@@ -82,14 +106,14 @@ static func hero_status_cost(st: GState) -> float:
 static func flee_score(before: Dictionary, after: Dictionary) -> float:
 	return 3.0 * (after["dist"] - before["dist"]) + 25.0 * (before["out"] - after["out"])
 
-## 自动玩家有多看重自己的血：躲掉 1 点宣告伤害值多少分、少一个会被打死的值多少分（平衡报告可以改来对比）
+## 自动玩家有多看重自己的血：少挨 1 点（估计的）伤害值多少分、少一个会被打倒的值多少分（平衡报告可以改来对比）
 static var w_dmg := 1.0
 static var w_lethal := 14.0
 static var w_status := 1.0      # 0 = 旧行为（看不见我方身上的毒和火）
 static var pick_order := true   # 每一步挑分最高的怪物先动（false = 按上场顺序，新手那样）
 
 ## 两档自动玩家（难度第二轮，30 §2）：expert = 默认（会躲、会挑谁先动）；
-## novice = 模拟第一次玩的人：看见宣告也常常不躲（躲伤害几乎不加分，只有要被打死时才想躲），按上场顺序一只一只动
+## novice = 模拟第一次玩的人：不太看敌人够不够得到（躲伤害几乎不加分，只有要被打倒时才想躲），按上场顺序一只一只动
 static func set_level(level: String) -> void:
 	match level:
 		"novice":
@@ -203,6 +227,7 @@ static var legacy := false
 
 static func best_plan(s: GState, h, noise := 0.0, rng: RandomNumberGenerator = null, goal := {}) -> Dictionary:
 	if legacy: return _best_plan_v1(s, h, noise, rng)
+	_zone_memo = {}
 	var best := {}
 	var cells := {h.pos: []}
 	if not h.moved:
@@ -226,7 +251,7 @@ static func best_plan(s: GState, h, noise := 0.0, rng: RandomNumberGenerator = n
 		var walk_score: float = float(score_events(s, r0.ev)) - cells[c].size() / 4.0
 		walk_score -= 0.5 * approach_gap(sim, c, goal)       # 没事做的时候往目标那边走（不然一直站着等）
 		var hc_walk := hero_status_cost(sim)
-		# 只走位（不放技能）：躲开宣告的攻击
+		# 只走位（不放技能）：躲出敌人够得到的范围
 		var stay: float = walk_score + danger_score(base, danger(sim)) - 4.0 + 8.0 * (g0 - guarded(sim))     # 只走位要比放技能多救一条命才值得；走过去照亮影子也算
 		stay -= w_status * (hc_walk - hc0)
 		if exits.size(): stay += flee_score(f0, flee_gap(sim, exits))     # 走过去挡住逃跑者的路
@@ -250,6 +275,7 @@ static func best_plan(s: GState, h, noise := 0.0, rng: RandomNumberGenerator = n
 	return best
 
 static func _best_plan_v1(s: GState, h, noise: float, rng: RandomNumberGenerator) -> Dictionary:
+	_zone_memo = {}
 	var best := {}
 	var cells := {h.pos: []}
 	if not h.moved:
@@ -277,6 +303,7 @@ static func _best_plan_v1(s: GState, h, noise: float, rng: RandomNumberGenerator
 
 ## 固定一个技能，挑最好的目标（自测步骤 skill:...:best 用）
 static func best_target(s: GState, h, sk: Dictionary):
+	_zone_memo = {}
 	var best = null
 	var best_score := -999999
 	var base_threat := threats(s)

@@ -331,13 +331,12 @@ func test_p_grown_up() -> void:
 func test_p_night_terror() -> void:
 	var s := rb(["r_night_terror"])
 	s.add_unit("fire01", "hero", Vector2i(3, 2))
-	var e := s.add_unit("crawler", "enemy", Vector2i(3, 3))
-	var fl := Flow.new(s, {"goal": "sweep"})
-	fl.begin_plan(); fl.plan_one(e, false)
-	ok(e.intent.get("masked", false), "夜惊：开场宣告不显示伤害")
+	s.add_unit("crawler", "enemy", Vector2i(3, 3))
 	s.turn_no = 1
-	fl.begin_plan(); fl.plan_one(e, false)
-	ok(not e.intent.get("masked", false), "夜惊：第 2 回合起正常显示")
+	ok(EnemyAI.zone_hidden(s), "夜惊：第 1 回合看不到敌人能打到哪")
+	s.turn_no = 2
+	ok(not EnemyAI.zone_hidden(s), "夜惊：第 2 回合起正常显示")
+	ok(not EnemyAI.zone_hidden(rb([])), "没有夜惊：照常显示")
 
 # ---------------------------------------------------------------- 共鸣
 func test_x_phosphor() -> void:
@@ -455,11 +454,15 @@ func test_v_broken_puppet() -> void:
 	tested["r_broken_puppet"] = true
 	var s := Levels.build(0, ["fire01", "water01", "elec01"], ["r_broken_puppet"])
 	var fl := Flow.new(s, Levels.LIST[0])
+	var hp0: int = s.alive_units("hero").reduce(func(a, h): return a + h.hp + h.shield, 0)
+	Rules.new(s).start_player_turn()
 	fl.begin_plan()
-	for e in fl.plan_queue(): fl.plan_one(e, false)
-	var ev := fl.after_opening()
-	ok(s.alive_units("enemy").all(func(e): return e.intent.is_empty()), "断线木偶：第 1 回合敌人不攻击")
-	ok(has_ev(ev, "relic", "id", "r_broken_puppet"), "断线木偶发遗物事件")
+	ok(fl.no_attack_now(), "断线木偶：第 1 个敌方回合不攻击")
+	for e in fl.plan_queue(): fl.act_one(e)
+	var hp1: int = s.alive_units("hero").reduce(func(a, h): return a + h.hp + h.shield, 0)
+	ok(hp1 == hp0, "断线木偶：第 1 回合敌人只走不打（%d → %d）" % [hp0, hp1])
+	Rules.new(s).start_player_turn()
+	ok(not fl.no_attack_now(), "第 2 回合起照常")
 
 func test_v_broken_mirror() -> void:
 	tested["r_broken_mirror"] = true

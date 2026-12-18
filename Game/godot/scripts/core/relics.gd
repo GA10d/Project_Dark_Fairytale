@@ -121,7 +121,7 @@ static func preview_params(ids: Array) -> Dictionary:
 	return s.params
 
 # ---------------------------------------------------------------- 触发器
-## 开战时的触发器（雨夜、漏气的瓶子、碎镜子）。读完地图、放好单位之后、敌人宣告之前调用。
+## 开战时的触发器（雨夜、漏气的瓶子、碎镜子）。读完地图、放好单位之后、第一个我方回合之前调用。
 static func battle_start(s: GState) -> Array:
 	var r := Rules.new(s)
 	for t in s.rs["triggers"]:

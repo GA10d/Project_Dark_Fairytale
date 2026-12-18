@@ -351,7 +351,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 				Audio.sfx("globe_shatter", -10.0)
 				Audio.sfx("thaw", -6.0)
 		"intent_cancel":
-			pass   # 意图标记在下一次刷新时消失
+			pass   # 旧事件（预告时代）：现在不会出现
 		"fall":
 			# 坠落：往下沉进坑里（死亡事件紧跟着播；精英退回上一格时后面有 push）
 			var v := view(e["uid"])
@@ -405,7 +405,26 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 				Audio.sfx("poison_bubble", -4.0)
 				await wait(0.12)
 		"fear":
-			pass
+			# 恐惧 / 傀儡（40 §4）：头上冒一下图标——挂上的时候，和轮到它逃开 / 打自己人的时候
+			var v := view(e["uid"])
+			if v:
+				var ic := Sprite3D.new()
+				ic.texture = Icons.tex("fear", 4.0)
+				ic.modulate = Color(0.85, 0.7, 1.0)
+				ic.pixel_size = 0.005
+				ic.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				ic.no_depth_test = true
+				m.board.add_child(ic)
+				ic.global_position = v.top() + Vector3(0, 0.3, 0)
+				ic.scale = Vector3(0.2, 0.2, 0.2)
+				var tw := ic.create_tween()
+				tw.tween_property(ic, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK)
+				tw.tween_interval(0.35)
+				tw.tween_property(ic, "modulate:a", 0.0, 0.25)
+				tw.tween_callback(ic.queue_free)
+				v.flash(Color(0.5, 0.3, 0.8), 0.3)
+				Audio.sfx("whisper", -6.0, 0.0, 0.5)
+				await wait(0.35)
 		"hazard":
 			# 灾害落下（16 §3）：每格一阵火花，落地后标记留在地上
 			Audio.sfx("whoosh", -6.0)
@@ -476,7 +495,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			m.hud.float_text(screen(P(e["cell"], 1.2)), "+%d 金" % e["value"], Color(1.0, 0.82, 0.35), 30)
 			Audio.sfx("ui_confirm", -8.0)
 		"fizzle":
-			# 宣告的攻击打不出去：雾里看不见 / 潮湿时开大火哑火（17 §6）
+			# 敌人的攻击打不出去：雾里看不见 / 潮湿时开大火哑火（17 §6）
 			var fv := view(e["uid"])
 			if fv:
 				var cell: Vector2i = m.s.unit(e["uid"]).pos if m.s.unit(e["uid"]) else Vector2i.ZERO
@@ -1103,7 +1122,7 @@ func chorus(g: Array) -> void:
 	m.sfx.letterbox(false, 0.3)
 	v.relax()
 
-## 恐惧：敌人一震，宣告的攻击掉头
+## 恐惧：敌人一震（40 §4：下一次轮到它时只逃不打）
 func fear(g: Array) -> void:
 	var c: Dictionary = g[0]
 	var v := view(c["uid"])

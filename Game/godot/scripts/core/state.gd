@@ -19,7 +19,7 @@ class GUnit:
 	var moved := false
 	var acted := false
 	var alive := true
-	var intent := {}          # {skill, dir:Vector2i, offset:Vector2i}
+	var intent := {}          # 正在放的攻击 {skill, dir:Vector2i, offset:Vector2i}：敌人轮到时选好、当场放完就清空（40，不再预告）
 	var facing := Vector2i(0, 1)
 	var loadout: Array = []   # 这一局带上的占槽技能 id（D67）；空 = 全部技能都能用（敌人、测试）
 	var clock_used := false   # 发条：这回合已经多走过一次
@@ -28,7 +28,7 @@ class GUnit:
 	var boss := false         # 首领（Boss 战的目标）
 	var flee := false         # 逃跑者（主目标"击杀逃跑者"，14 §3.2.2）：不攻击，往出口跑
 	var chill := 0            # 冰冷（霜，R5 §3.1）：剩余轮数。被推时滑行
-	var frozen := 0           # 冻结：剩余轮数。不能动、不能行动、意图取消；下一次受伤被冰挡掉；绝缘；中毒不结算
+	var frozen := 0           # 冻结：剩余轮数。不能动、不能行动（轮到也跳过）；下一次受伤被冰挡掉；绝缘；中毒不结算
 	var rooted := 0           # 定身（蜡）：剩余轮数。不能移动，可以攻击；被推、被火攻打中解除
 	var affix := ""           # 精英词缀（15 §6，units.json 的 affixes）："" = 没有
 	var clock := 0            # Boss 时钟（15 §7）：还剩几轮放大招；0 = 没有时钟
@@ -45,8 +45,10 @@ class GUnit:
 	var drift := Vector2i.ZERO  # 电器每个场景回合怎么动：电视往这个方向挪 1 格（挡住就掉头）；落地扇和这个方向轮流吹
 	var glitch := ""          # 故障房（26）：故障单位的原种类（变形以后 kind 会变，这个不变）；"" = 不是故障单位
 	var mask := ""            # 复制者（26 §4）：画面上扮成哪只我方怪物；"" = 原形
-	var order := 0            # 敌人出手顺序（38 §3）：这一轮第几个执行宣告的攻击，头上标数字；0 = 没有宣告
+	var order := 0            # 敌人行动顺序（38 §3 → 40 §3）：敌方回合里第几个行动；0 = 还没排
 	var grudge := -1          # 记仇（38 §4）：上一次打中它的我方单位的 uid；-1 = 没有
+	var scared := 0           # 恐惧（40 §4）：下一次轮到它时只逃离我方、不攻击；用掉一次 −1
+	var charmed := 0          # 傀儡（40 §4）：下一次轮到它时不走，攻击离它最近的另一个敌人；用掉一次 −1
 
 	## 下一个血量关卡（没有 = 0）
 	func next_gate() -> int:
@@ -61,7 +63,7 @@ class GUnit:
 		u.flee = flee; u.chill = chill; u.frozen = frozen; u.rooted = rooted; u.affix = affix; u.clock = clock; u.phase = phase
 		u.shifting = shifting; u.cyc = cyc; u.boost = boost; u.dmg_up = dmg_up; u.extra_acts = extra_acts; u.tin = tin; u.bubbled = bubbled
 		u.link = link; u.drift = drift
-		u.glitch = glitch; u.mask = mask; u.order = order; u.grudge = grudge
+		u.glitch = glitch; u.mask = mask; u.order = order; u.grudge = grudge; u.scared = scared; u.charmed = charmed
 		u.gates = gates.duplicate()
 		u.intent = intent.duplicate(true)
 		u.loadout = loadout   # 一局里不变，共享即可

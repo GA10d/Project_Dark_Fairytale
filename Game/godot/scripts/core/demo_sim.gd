@@ -241,10 +241,7 @@ static func _place_variant(s: GState, v: String, c: Vector2i) -> void:
 		"wet": e.wet = true
 		"frozen": e.frozen = 2
 		"intent", "intent_pair":
-			# 敌人已经宣告了攻击（朝我方咬一口）：恐惧这类改意图的技能要它；傀儡还要场上有别的敌人
-			var bites: Array = Data.skills_of(DUMMY)
-			var d := Rules.dominant(CASTER - c)
-			if bites.size(): e.intent = {"skill": str(bites[0]["name"]), "dir": d, "offset": d}
+			# 敌人就在身边、下一个敌方回合会来咬我方：恐惧（只逃不打）、傀儡（打自己人）这类改敌人行动的技能要它；傀儡还要场上有别的敌人
 			if v == "intent_pair":
 				var c4: Vector2i = c + Vector2i(1, 0) if s.in_bounds(c + Vector2i(1, 0)) else c + Vector2i(-1, 0)
 				if s.is_free(c4): _enemy(s, c4)
@@ -317,16 +314,18 @@ static func run_scene(sc: Dictionary) -> Dictionary:
 		var ev2 := r.cast(e, bites[0], hero.pos, Rules.dominant(hero.pos - e.pos))
 		steps.append({"label": "挨打", "before": before2, "after": snap(s), "pick": hero.pos, "area": [hero.pos], "ev": _brief(ev2), "foe": e.uid})
 	if str(sc.get("variant", "")) in ["intent", "intent_pair"]:
-		var acts := s.alive_units("enemy").filter(func(e): return not e.intent.is_empty())
+		# 轮到敌人（40：不预告，当场行动）：被恐惧的逃开、被傀儡的打自己人
+		var acts := s.alive_units("enemy").filter(func(e): return e.scared > 0 or e.charmed > 0)
 		if acts.size():
+			var fl := Flow.new(s, {})
+			s.turn_no = maxi(s.turn_no, 2)
 			var before5 := snap(s)
 			var ev5 := []
 			var aim := []
 			for e in acts:
-				aim.append(e.pos + e.intent["offset"])
-				ev5.append_array(r.execute_intent(e))
-				e.intent = {}
-			steps.append({"label": "敌人出手", "before": before5, "after": snap(s), "pick": aim[0], "area": aim, "ev": _brief(ev5), "foe": acts[0].uid})
+				ev5.append_array(fl.act_one(e))
+				aim.append(e.pos)
+			steps.append({"label": "轮到敌人", "before": before5, "after": snap(s), "pick": aim[0], "area": aim, "ev": _brief(ev5), "foe": acts[0].uid})
 	for i in int(sc.get("round", 0)):
 		var before3 := snap(s)
 		var ev3 := r.dot_phase()
@@ -526,11 +525,11 @@ static func snap(s: GState) -> Dictionary:
 	for u in s.units:
 		us.append({"uid": u.uid, "kind": u.kind, "side": u.side, "pos": u.pos, "hp": u.hp, "max_hp": u.max_hp, "alive": u.alive,
 			"burn": u.burn, "poison": u.poison, "wet": u.wet, "shield": u.shield, "chill": u.chill, "frozen": u.frozen,
-			"rooted": u.rooted, "rage": u.rage, "bubbled": u.bubbled, "move": u.move_range(),
+			"rooted": u.rooted, "rage": u.rage, "bubbled": u.bubbled, "move": u.move_range(), "scared": u.scared, "charmed": u.charmed,
 			"aim": (u.pos + u.intent["offset"]) if u.alive and not u.intent.is_empty() and u.intent.has("offset") else null})
 	return {"units": us, "ground": s.ground.duplicate(), "gtime": s.gtime.duplicate(), "props": s.props.duplicate(), "heart": s.heart}
 
-const STATUS := ["burn", "poison", "shield", "chill", "frozen", "rooted", "rage"]
+const STATUS := ["burn", "poison", "shield", "chill", "frozen", "rooted", "rage", "scared", "charmed"]
 
 ## 两个快照差多少（看得出来的变化越多分越高）
 static func snap_diff(a: Dictionary, b: Dictionary) -> float:

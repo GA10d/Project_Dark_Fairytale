@@ -155,11 +155,8 @@ func _play(li: int, team: Array, sd: int, rel := []) -> String:
 	if hazard_mode: cur += " hazards %s" % str(s.hazard_rules)
 	if skill_mode: cur += " loadouts %s" % str(s.alive_units("hero").map(func(h): return h.loadout))
 	if ups_mode: cur += " ups %s" % str(cur_ups)
-	# 开局：遗物开战触发器，敌人原地宣告，排第一波增援
+	# 开局：遗物开战触发器，排第一波增援（40：敌人不预告，开场不宣告）
 	_ev("开战", flow.battle_start())
-	flow.begin_plan()
-	for e in flow.plan_queue(): _ev("开局宣告", flow.plan_one(e, false))
-	_ev("开局之后", flow.after_opening())
 	flow.schedule_spawns()
 	if not _check("开局"): return "error"
 	for round_i in 12:
@@ -183,20 +180,16 @@ func _play(li: int, team: Array, sd: int, rel := []) -> String:
 		_ev("DoT", Rules.new(s).dot_phase())
 		if not _check("DoT"): return "error"
 		if flow.result() != "": return flow.result()
-		for e in flow.enemies_in_order():
-			_ev("执行意图 %s#%d" % [e.kind, e.uid], flow.execute(e))
-			if not _check("执行意图"): return "error"
-			if flow.result() != "": return flow.result()
 		flow.begin_plan()
 		for e in flow.plan_queue():
-			_ev("移动宣告 %s#%d" % [e.kind, e.uid], flow.plan_one(e, true))
-			if not _check("移动宣告"): return "error"
+			_ev("行动 %s#%d" % [e.kind, e.uid], flow.act_one(e))
+			if not _check("敌人行动"): return "error"
+			if not _check_intents(): return "error"
+			if flow.result() != "": return flow.result()
 		for sp in s.pending_spawns:
 			_ev("增援 %s@%s" % [sp["kind"], sp["cell"]], flow.emerge_one(sp)["ev"])
 		s.pending_spawns = []
-		flow.plan_new()
 		if not _check("增援"): return "error"
-		if not _check_intents(): return "error"
 		if flow.result() != "": return flow.result()
 		# ---- 场景回合
 		_ev("场景回合", flow.scene_round())
@@ -339,20 +332,12 @@ func _check(where: String) -> bool:
 	if s.bounty_uid >= 0 and (s.unit(s.bounty_uid) == null or s.unit(s.bounty_uid).side != "enemy"): return _fail("%s：碎镜子标记的不是敌人" % where)
 	return true
 
+## 40：敌人当场出手，行动完意图必须清空；守护目标一个敌方回合最多挨 2 个敌人打
 func _check_intents() -> bool:
-	var r := Rules.new(s)
-	var on_target := {}
 	for e in s.alive_units("enemy"):
-		if e.intent.is_empty(): continue
-		if not EnemyAI.is_skill(e.intent.get("skill", "")) and not (e.intent.get("mimic", false) and Glitch.copyable(Data.skill(str(e.intent.get("as", "")), str(e.intent["skill"]), true))):
-			return _fail("未知的敌人意图：%s" % e.intent)     # 复制者（26 §4）的意图是我方的技能
-		if s.spawn_points.has(e.pos) and false: pass
-		var cells := r.intent_cells(e)
-		var t = s.unit_at(cells[0]) if cells.size() else null
-		# 替身布偶本来就是让敌人去打的，不算在守护目标的瞄准上限里
-		if t and t.side == "target" and Rules.OBJ.get(t.kind, {}).get("role", "") != "decoy": on_target[t.uid] = on_target.get(t.uid, 0) + 1
-	for k in on_target:
-		if on_target[k] > 2: return _fail("玻璃球同时被 %d 个敌人瞄准（上限 2）" % on_target[k])
+		if not e.intent.is_empty(): return _fail("敌人行动完还留着意图：%s" % e.intent)
+	for k in flow.planned:
+		if str(k).begins_with("n") and int(flow.planned[k]) > 2: return _fail("玻璃球一个敌方回合被 %d 个敌人打（上限 2）" % flow.planned[k])
 	return true
 
 func _fail(msg: String) -> bool:
