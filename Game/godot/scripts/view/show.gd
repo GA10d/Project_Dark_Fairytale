@@ -464,6 +464,7 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 			var pv := view(e["uid"])
 			var col: Color = UnitView.ELEM_COL.get(pv.kind, Color(1, 0.9, 0.7)) if pv else Color(1, 0.9, 0.7)
 			m.hud.float_text(screen(P(e["cell"], 1.4)), e["name"], col.lightened(0.3), 24)
+			m.hud.flash_passive(e["name"])
 			if e["name"] == "鳞粉":
 				var t = m.s.unit_at(e["cell"])
 				if t and view(t.uid): view(t.uid).shield_hit()
