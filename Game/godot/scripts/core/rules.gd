@@ -610,12 +610,15 @@ func heal(u, amount: int) -> void:
 func kill(u) -> void:
 	if not u.alive: return
 	u.alive = false; u.hp = 0
+	var xp := {}      # 这次击杀给谁经验（画面上在怪物身上弹 +经验）：by = 亲手击杀的怪物；env = 环境击杀，上场的都有
 	if u.side == "enemy":
 		s.bump("hand_kills" if s.phase == "player" else "env_kills")
+		if s.phase != "player": xp = {"xp_env": true}
 		if s.phase != "player" and prm("env_gold") > 0:
 			s.gold += prm("env_gold"); relic_ev("r_coin_jar", u.pos)     # 零钱罐：环境击杀（车、坑、火、爆炸……）+金
 		if s.phase == "player" and actor != null and actor.side == "hero":
 			s.kills_by[actor.kind] = int(s.kills_by.get(actor.kind, 0)) + 1     # 经验：亲手击杀记在出手的怪物上（14 §5.5）
+			xp = {"xp_by": actor.kind}
 			if unit_has_passive(actor, "tooth_collect"):
 				s.params["teeth"] = prm("teeth") + 1      # 收牙（20 §4.7）
 				passive_ev("收牙", actor.uid, u.pos)
@@ -629,7 +632,9 @@ func kill(u) -> void:
 	elif u.side == "hero":
 		s.bump("hero_downs")
 		if s.phase == "player": s.bump("hero_downs_self")     # 我方回合倒下的（多半是自己人的连锁、爆炸误伤），调难度时分开看
-	ev.append({"t": "death", "uid": u.uid, "kind": u.kind, "side": u.side, "cell": u.pos})
+	var de := {"t": "death", "uid": u.uid, "kind": u.kind, "side": u.side, "cell": u.pos}
+	de.merge(xp)
+	ev.append(de)
 	# 死亡效果（units.json / 词缀的 on_death，15 §6）：毒囊死后原地变毒池
 	var od: Dictionary = unit_rule(u).get("on_death", {})
 	if od.has("ground") and not s.solid(u.pos): set_ground(u.pos, str(od["ground"]), "死亡")

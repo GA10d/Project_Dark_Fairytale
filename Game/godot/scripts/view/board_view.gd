@@ -91,6 +91,33 @@ func set_ground(c: Vector2i, gname: String, animate := true) -> void:
 		var tw := n.create_tween()
 		tw.tween_property(n, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+## 着色器预热（修出招 / 击杀偶尔卡一下）：开场黑幕后面把每种地形（技能会临时铺出来的火、水、毒池、冰、蜡……）
+## 在 at（地板下面，看不见）各摆一份，第一次编译放在开场；配合 FX.keep_alive，之后技能铺地形不再现编
+func warm_grounds(at: Vector3) -> void:
+	var keep_sounds := fire_sounds
+	fire_sounds = 99      # 预热的火不出声
+	var seen := {}
+	for gname in Rules.DB.get("terrain", {}):
+		var key := Rules.base_name(str(gname))
+		if seen.has(key): continue
+		seen[key] = true
+		if seen.size() % 3 == 0:
+			# 分几帧摆（一帧只编两三种），标题卡动画不整个停住
+			fire_sounds = keep_sounds
+			await get_tree().process_frame
+			if not is_inside_tree(): return
+			keep_sounds = fire_sounds
+			fire_sounds = 99
+		var n := _make_ground(str(gname), Vector2i(-50, -50))
+		var base := _make_base(str(gname))
+		if n == null and base == null: continue
+		if n == null: n = Node3D.new()
+		if base: n.add_child(base)
+		add_child(n)
+		n.global_position = at
+		get_tree().create_timer(0.8, false).timeout.connect(n.queue_free)
+	fire_sounds = keep_sounds
+
 ## 地形底座：地板上垫一块这种地形自己颜色的底（Into the Breach / Fire Emblem 式：先看颜色就知道是什么地），
 ## 颜色、花纹都在 data/scenery.json readability.terrain。后院的地板本来就是草坪，光靠草叶分不清低草高草
 func _base_look(gname: String) -> Dictionary:

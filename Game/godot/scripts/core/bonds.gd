@@ -224,6 +224,25 @@ static func award_xp(run: RunState, party: Array, kills_by: Dictionary, env: int
 	if parts.size(): lines.push_front(["star", "经验：" + "，".join(parts) + ("（师徒分到 %d）" % shared if shared > 0 else ""), "dim"])
 	return lines
 
+## 一次击杀当场给谁多少经验（战斗画面上弹 +经验 用；和 award_xp 的算法一致，一场所有击杀加起来 = award_xp 的结果）。
+## death = Rules.kill 的 death 事件：xp_by = 亲手击杀的怪物，xp_env = 环境击杀。返回 {kind: 经验}
+static func kill_xp(party: Array, bonds: Array, death: Dictionary) -> Dictionary:
+	var out := {}
+	if death.get("xp_env", false):
+		var per := int(xp_cfg().get("env_kill", 1))
+		if per > 0:
+			for k in party: out[k] = per
+		return out
+	var by := str(death.get("xp_by", ""))
+	if by == "" or not party.has(by): return out
+	out[by] = int(xp_cfg().get("hand_kill", 2))
+	for b in active(bonds, party):
+		if b["type"] != "mentor": continue
+		var share := int(bond_def("mentor").get("share_xp", 2))
+		var other := str(b["b"]) if b["a"] == by else (str(b["a"]) if b["b"] == by else "")
+		if other != "" and share > 0: out[other] = int(out.get(other, 0)) + share
+	return out
+
 ## 加经验；跨过的每一级都放一个升级三选一进 run.pending。返回升级的结算行
 static func add_xp(run: RunState, k: String, g: int) -> Array:
 	var lines := []
