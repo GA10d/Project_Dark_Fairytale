@@ -20,7 +20,12 @@ const DEFAULTS := {
 	"battle_speed": 1.0,
 	"shake": 1.0,
 	"tips": true,
+	"enemy_hp": 2.0,
 }
+## 敌人血量倍数（店主 2026-12-18：设置里自己调）：滑块的范围和步长
+const ENEMY_HP_MIN := 0.5
+const ENEMY_HP_MAX := 4.0
+const ENEMY_HP_STEP := 0.25
 
 var values := DEFAULTS.duplicate()
 var path := PATH
@@ -59,6 +64,7 @@ func set_value(key: String, v) -> void:
 	if DEFAULTS[key] is bool: v = bool(v)
 	else: v = float(v)
 	if key == "battle_speed": v = _nearest_speed(v)
+	elif key == "enemy_hp": v = clampf(snappedf(v, ENEMY_HP_STEP), ENEMY_HP_MIN, ENEMY_HP_MAX)
 	elif not DEFAULTS[key] is bool: v = clampf(v, 0.0, 1.0)
 	if values[key] == v: return
 	values[key] = v
@@ -113,6 +119,10 @@ func ui_db() -> float:
 
 func shake_scale() -> float:
 	return values["shake"]
+
+## 敌人血量倍数（一局里的战斗开打时乘，见 Flow.scale_hp）
+func enemy_hp_mult() -> float:
+	return clampf(float(values.get("enemy_hp", DEFAULTS["enemy_hp"])), ENEMY_HP_MIN, ENEMY_HP_MAX)
 
 func tips_on() -> bool:
 	return values["tips"]

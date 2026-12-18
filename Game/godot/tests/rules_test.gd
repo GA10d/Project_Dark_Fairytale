@@ -1056,6 +1056,18 @@ func test_enemy_hp_pct() -> void:
 	var s2 := board()
 	var c2 := Flow.place_enemy(s2, "crawler", Vector2i(1, 1))
 	ok(c2.max_hp == int(Data.unit_def("crawler").get("hp", 3)), "默认 100%%：血量不变")
+	# 设置里的敌人血量倍数：只有 enemy_hp_setting = 1（一局里的战斗卡）才乘
+	var keep: float = Settings.get_value("enemy_hp")
+	Settings.values["enemy_hp"] = 3.0
+	var c3 := Flow.place_enemy(s2, "crawler", Vector2i(2, 2))
+	ok(c3.max_hp == int(Data.unit_def("crawler").get("hp", 3)), "没开 enemy_hp_setting：不乘设置")
+	s2.params["enemy_hp_setting"] = 1
+	var c4 := Flow.place_enemy(s2, "crawler", Vector2i(3, 3))
+	ok(c4.max_hp == int(Data.unit_def("crawler").get("hp", 3)) * 3, "设置 ×3：血量 ×3，实际 %d" % c4.max_hp)
+	s2.params["enemy_hp_pct"] = 50
+	var c5 := Flow.place_enemy(s2, "crawler", Vector2i(4, 4))
+	ok(c5.max_hp == roundi(int(Data.unit_def("crawler").get("hp", 3)) * 1.5), "难度表 50%% × 设置 ×3 = ×1.5，实际 %d" % c5.max_hp)
+	Settings.values["enemy_hp"] = keep
 
 func test_ai_tag_flanker_and_grudge() -> void:
 	var s := board()
