@@ -1082,7 +1082,7 @@ func show_relic_reward(title: String, sub: String, ids: Array, owned: Array, par
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 26)
+	v.add_theme_constant_override("separation", 18)
 	o.add_child(v)
 	v.add_child(UIKit.heading(title, sub, "moon" if not title.contains("契约") else "ember", 36))
 	var row := HBoxContainer.new()
@@ -1095,12 +1095,26 @@ func show_relic_reward(title: String, sub: String, ids: Array, owned: Array, par
 		for el in Relics.elems(oid):
 			if not mine.has(el): mine.append(el)
 	var cards := []
+	# 卡下面一条演示（13 §7）：鼠标放在哪张卡上，就把那件遗物在小棋盘上放两遍（没有它 → 有了它）
+	var strip := UIKit.paper_panel("ash", "paper", 12)
+	strip.custom_minimum_size = Vector2(420, 214)
+	strip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var show_demo := func(rid: String):
+		if not is_instance_valid(strip) or str(strip.get_meta("for", "")) == rid: return
+		strip.set_meta("for", rid)
+		UIKit.clear(strip)
+		strip.add_child(SkillDemo.relic_view(rid, 150, "reward"))
 	for id in ids:
 		var c := _relic_card(id, Relics.elems(id).any(func(el): return mine.has(el)))
 		row.add_child(c)
 		cards.append(c)
 		UIKit.lift(c, [-2.5, 0.0, 2.5][(cards.size() - 1) % 3] if ids.size() == 3 else 0.0, 1.05)
+		var rid: String = id
+		c.mouse_entered.connect(func(): show_demo.call(rid))
 	UIKit.deal(cards, 0.12, 0.5)
+	if ids.size():
+		v.add_child(strip)
+		show_demo.call(str(ids[0]))
 	var skip := UIKit.paper_button("跳过", "ash", 18)
 	skip.custom_minimum_size = Vector2(140, 48)
 	skip.tooltip_text = "什么都不拿"
