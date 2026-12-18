@@ -849,6 +849,18 @@ static func _enemy_half(m: Dictionary, deploy: Array, c: Vector2i) -> bool:
 	avg = avg / maxf(1.0, deploy.size())
 	return c.y < h / 2.0 if avg >= h / 2.0 else c.y >= h / 2.0
 
+## 敌方半场、离我方出生格 3 格以外、没人占的空地（"."）里随机挑一格 [x, y]；没有 = null
+static func _free_enemy_cell(r: RandomNumberGenerator, m: Dictionary, taken: Dictionary):
+	var deploy := _deploy(m)
+	var cand := []
+	for y in m["map"].size():
+		for x in str(m["map"][y]).length():
+			var c := Vector2i(x, y)
+			if taken.has("%d,%d" % [x, y]) or str(m["map"][y])[x] != ".": continue
+			if _enemy_half(m, deploy, c) and _dist(c, deploy) >= 3: cand.append(c)
+	var got := _pick_cells(r, cand, 1)
+	return null if got.is_empty() else [got[0].x, got[0].y]
+
 static func _taken(card: Dictionary, m := {}) -> Dictionary:
 	var out := {}
 	for e in card.get("enemies", []): out["%d,%d" % [int(e["pos"][0]), int(e["pos"][1])]] = true
@@ -1029,6 +1041,11 @@ static func boss_card(run: RunState) -> Dictionary:
 	var n_adds := s_adds.size() if s_adds.size() else int(DIFF["boss_start_adds"][ri]) + Ascension.of(run, "boss_adds_add")
 	for i in mini(n_adds, slots.size()):
 		enemies.append({"kind": str(s_adds[i]) if s_adds.size() else _pick_kind(r, pool, cap), "pos": slots[i]["pos"]})
+	for i in range(slots.size(), n_adds):
+		# 小怪比地图的敌人位多（每关多几只、长夜加小怪）：放在敌方半场离我方 3 格以外的空地
+		var fc = _free_enemy_cell(r, m, _taken({"enemies": enemies}))
+		if fc == null: break
+		enemies.append({"kind": str(s_adds[i]) if i < s_adds.size() else _pick_kind(r, pool, cap), "pos": fc})
 	var waves := {}
 	var tc := {}
 	var row: Array = DIFF["boss_target_count"][ri]

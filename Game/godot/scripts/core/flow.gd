@@ -387,12 +387,14 @@ static func place_enemy(st: GState, kind: String, c: Vector2i, extra := {}) -> G
 		k = str(ph.get("to", ""))
 	return u
 
-## 敌人血量倍率（难度表 params.enemy_hp_pct，百分比，默认 100）：所有加成算完以后整体乘，四舍五入，至少 1。
-## 多阶段首领的血量关卡按乘过的血量算
+## 敌人血量倍率：难度表 params.enemy_hp_pct（百分比，默认 100）× 设置里的「敌人血量」（params.enemy_hp_setting = 1 时才乘，
+## 一局里的战斗卡才有；账号第一局的教学房间是 0）。所有加成算完以后整体乘，四舍五入，至少 1。多阶段首领的血量关卡按乘过的血量算
 static func scale_hp(st: GState, u) -> void:
-	var pct := int(st.params.get("enemy_hp_pct", 100))
-	if pct == 100 or u.side != "enemy": return
-	u.max_hp = maxi(1, roundi(u.max_hp * pct / 100.0)); u.hp = u.max_hp
+	if u.side != "enemy": return
+	var m := int(st.params.get("enemy_hp_pct", 100)) / 100.0
+	if int(st.params.get("enemy_hp_setting", 0)) > 0: m *= Settings.enemy_hp_mult()
+	if is_equal_approx(m, 1.0): return
+	u.max_hp = maxi(1, roundi(u.max_hp * m)); u.hp = u.max_hp
 
 const ELITE_HP := 2
 
