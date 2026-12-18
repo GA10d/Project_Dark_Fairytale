@@ -664,6 +664,12 @@ func _run_test() -> void:
 				if title: title._open_settings(); await get_tree().create_timer(0.3).timeout
 			"title_help":
 				if title: title._open_help(); await get_tree().create_timer(0.3).timeout
+			"title_slots":
+				if title: title._open_slots(); await get_tree().create_timer(1.0).timeout
+			"slot_pick":        # 换到栏位 N（会重新载入安全屋，测试步骤从头再跑一次，所以已经在 N 上时跳过）
+				if title and SaveSlots.current() != int(a[1]): title.switch_slot(int(a[1])); await get_tree().create_timer(5.0).timeout
+			"slot_confirm":      # 存档页：在第 N 个栏位上点"删除"（出确认）
+				if title and title.slots: title.slots.confirming = int(a[1]); title.slots._build(); await get_tree().create_timer(0.4).timeout
 			"tip":
 				TipLayer.tip(a[1]); await get_tree().create_timer(0.5).timeout
 			"reset_tips":

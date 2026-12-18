@@ -115,7 +115,8 @@ func test_title() -> void:
 	var items := t.menu.get_children().map(func(b): return b.text.strip_edges())
 	# 没拉 LFS / 没导入音频时分轨加载不到（players 为空），只查选了哪首曲子；分轨本身由 music_test 管
 	ok(Audio.theme == "title" and (Audio.players.is_empty() or Audio.target.get("lead", 0.0) == 1.0), "title music: the slow lullaby")
-	ok(items == ["进入梦境", "设置", "帮助", "制作人员", "退出"] if not Meta.can_resume() else items[0] == "继续这一夜", "title menu " + str(items))
+	ok(items == ["进入梦境", "存档", "设置", "帮助", "制作人员", "退出"] if not Meta.can_resume() else items[0] == "继续这一夜", "title menu " + str(items))
+	ok(t.slot_cap.text.contains(SaveSlots.label(SaveSlots.current())), "title shows which save slot is in use")
 	t._open_credits()
 	ok(t.sub_page != null and not t.column.visible, "credits page")
 	t._close_sub()
