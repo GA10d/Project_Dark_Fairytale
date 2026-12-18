@@ -12,6 +12,7 @@ var top: HBoxContainer
 var track: HBoxContainer
 var body: Control
 var team_row: HBoxContainer
+var col_now: VBoxContainer      # 主区域当前这一页（_center_col）
 var busy := false
 var event_pick := {}          # 事件选项要先选怪物或遗物时：{opt: 选项 id, pick: 选中的}
 var event_report := {}        # 刚选完的事件结果（显示一次，按"继续"以后再往下走）
@@ -44,7 +45,9 @@ func _ready() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(body)
 	team_row = UIKit.hbox(10)
+	team_row.mouse_filter = Control.MOUSE_FILTER_IGNORE     # 整条横排不挡鼠标（头像小牌自己照样能悬停）：主区域太高时按钮会落到这一排后面（2026-12-18 任务卡点不动）
 	col.add_child(team_row)
+	body.resized.connect(_fit_col)
 	hud = HUD.new()
 	add_child(hud)
 	hud.set_visible_hud(false)
@@ -1397,7 +1400,18 @@ func _center_col() -> VBoxContainer:
 	var v := UIKit.vbox(12, BoxContainer.ALIGNMENT_CENTER)
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	body.add_child(v)
+	col_now = v
+	v.minimum_size_changed.connect(_fit_col, CONNECT_DEFERRED)
+	_fit_col.call_deferred()
 	return v
+
+## 主区域装不下（任务卡带很多条附加目标、窗口比较矮）时整页按比例缩小，免得下半截压到底下的队伍横排里、按钮点不到
+func _fit_col() -> void:
+	if col_now == null or not is_instance_valid(col_now) or not col_now.is_inside_tree(): return
+	var need := col_now.get_combined_minimum_size().y
+	var k := clampf(body.size.y / need, 0.5, 1.0) if need > 0.0 else 1.0
+	col_now.pivot_offset = Vector2(body.size.x * 0.5, 0.0)
+	col_now.scale = Vector2(k, k)
 
 func _title(t: String, sub: String) -> Control:
 	return UIKit.heading(t, sub)
