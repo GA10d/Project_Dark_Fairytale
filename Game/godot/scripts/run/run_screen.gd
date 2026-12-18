@@ -951,6 +951,9 @@ func _center_label(t: String, size: int, col: Color) -> Label:
 const SHOP_LINES := ["蜡烛灯晃了一下：「慢慢挑，天还没亮。」", "店主的纽扣眼睛转了半圈：「只收金币，不收眼泪。」",
 	"货架后面传来翻书的声音：「这些都是别的孩子梦里丢的。」", "「嘘——买东西要小声，大人会醒。」", "一只手从柜台下伸出来，敲了敲价签。"]
 var shop_detail: PanelContainer
+## 说明纸条的最小高度：装得下最高的遗物演示（标题 + 四行说明 + 两块小棋盘，约 350）。
+## 实际和左边"货架 + 柜台"一样高
+const SHOP_DETAIL_H := 360.0
 var shop_sell_open := false
 
 func _shop() -> void:
@@ -981,19 +984,37 @@ func _shop() -> void:
 	shelf.add_child(plank)
 	main.add_child(shelf)
 	UIKit.deal(slots, 0.07)
-	# 右边：店主的话 / 悬停说明 + 柜台服务
-	var side := UIKit.vbox(14)
-	side.custom_minimum_size.x = 380
+	# 柜台服务放在货架下面（以前在右边纸条底下）。"卖遗物"抽屉打开时盖在柜台的位置上，
+	# 柜台隐身但照样占位，开关抽屉也不挤动别的东西
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 22
+	shelf.add_child(gap)
+	var under := MarginContainer.new()
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shelf.add_child(under)
+	var counter := _counter()
+	counter.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	under.add_child(counter)
+	var can_sell := RunShop.sellable(run)
+	if shop_sell_open and can_sell.size():
+		_ghost(counter)
+		var drawer := _sell_drawer(can_sell)
+		drawer.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		under.add_child(drawer)
+	# 右边：一整条说明纸条（店主的话 / 悬停说明），和左边一样高。
+	# 纸条放在不参与排版的格子里，大小固定：悬停换内容时货架、柜台、底下按钮一动不动
+	# （店主反馈 2026-12-18：以前纸条一变高整页都跳）
+	var slot := Control.new()
+	slot.custom_minimum_size = Vector2(390, SHOP_DETAIL_H)
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shop_detail = UIKit.paper_panel("brass", "card", 20)
-	shop_detail.custom_minimum_size = Vector2(380, 150)
+	slot.add_child(shop_detail)
+	shop_detail.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	main.add_child(slot)
 	_shop_say()
-	side.add_child(shop_detail)
-	side.add_child(_counter())
-	main.add_child(side)
 	UIKit.tilt(shop_detail, 1.0)
 	# 底下：卖遗物（抽屉）、刷新、离开
 	var bottom := UIKit.hbox(18, BoxContainer.ALIGNMENT_CENTER)
-	var can_sell := RunShop.sellable(run)
 	var sell := UIKit.chip_button("卖遗物给店主 %d" % can_sell.size(), UIKit.TONE["plum"], "chest")
 	sell.disabled = can_sell.is_empty()
 	sell.tooltip_text = "约买价的三分之一；契约不能卖" if can_sell.size() else "没有能卖的遗物"
@@ -1015,7 +1036,16 @@ func _shop() -> void:
 		refresh())
 	bottom.add_child(lb)
 	v.add_child(bottom)
-	if shop_sell_open and can_sell.size(): v.add_child(_sell_drawer(can_sell))
+
+## 看不见、点不到，但照样在排版里占位
+func _ghost(c: Control) -> void:
+	c.modulate.a = 0.0
+	var stack: Array = [c]
+	while stack.size():
+		var n = stack.pop_back()
+		if n is Control: n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if n is BaseButton: n.disabled = true
+		stack.append_array(n.get_children())
 
 ## 右上角的纸条：平时是店主的一句话，悬停货物 / 服务时换成说明
 func _shop_say(title := "", sub := "", body := "", col := UIKit.BRASS) -> void:
@@ -1025,14 +1055,24 @@ func _shop_say(title := "", sub := "", body := "", col := UIKit.BRASS) -> void:
 	shop_detail.add_child(v)
 	if title == "":
 		var line: String = SHOP_LINES[(run.room_index * 7 + run.node_index) % SHOP_LINES.size()]
-		var who := UIKit.hbox(10)
-		who.add_child(UIKit.medal("lantern", Color(1.0, 0.78, 0.45), 44))
-		who.add_child(UIKit.label("店主", 16, UIKit.BRASS))
-		v.add_child(who)
-		var l := UIKit.label(line, 18, Color("ece2d0"), true)
+		# 平时：店主的灯笼在中间轻轻晃，一句话，底下一行提示（纸条高度不变）
+		v.add_theme_constant_override("separation", 10)
+		var top := Control.new()
+		top.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(top)
+		var m := UIKit.medal("lantern", Color(1.0, 0.78, 0.45), 96)
+		m.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(m)
+		UIKit.bob(m, 3.0, 2.6)
+		v.add_child(_center_label("店主", 18, UIKit.BRASS))
+		var l := _center_label(line, 20, Color("ece2d0"))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = 330
 		v.add_child(l)
-		v.add_child(UIKit.label("（鼠标放在货物上看说明）", 14, Color(0.55, 0.6, 0.7)))
+		var bottom := Control.new()
+		bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(bottom)
+		v.add_child(_center_label("（鼠标放在货物上看说明）", 14, Color(0.55, 0.6, 0.7)))
 		return
 	v.add_child(UIKit.label(title, 22, col.lerp(Color.WHITE, 0.4)))
 	if sub != "": v.add_child(UIKit.label(sub, 14, col))
