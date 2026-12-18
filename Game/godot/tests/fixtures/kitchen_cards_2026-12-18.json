@@ -1,0 +1,436 @@
+{
+ "battle": {},
+ "meta": {
+  "loadouts": {
+   "elec01": [
+    "s_011",
+    "s_104",
+    "s_012",
+    "s_013"
+   ],
+   "fire01": [
+    "s_001",
+    "s_100",
+    "s_003",
+    "s_etca1h"
+   ],
+   "poison01": [
+    "s_005",
+    "s_102",
+    "s_gbsjuf",
+    "s_007"
+   ],
+   "water01": [
+    "s_008",
+    "s_103",
+    "s_009",
+    "s_010"
+   ]
+  },
+  "members": {
+   "elec01": {
+    "battles": 5,
+    "downs": 0,
+    "hand_kills": 0
+   },
+   "fire01": {
+    "battles": 4,
+    "downs": 0,
+    "hand_kills": 0
+   },
+   "poison01": {
+    "battles": 7,
+    "downs": 0,
+    "hand_kills": 0
+   },
+   "water01": {
+    "battles": 8,
+    "downs": 0,
+    "hand_kills": 0
+   }
+  },
+  "room1_cleared": true,
+  "team": [
+   "fire01",
+   "poison01",
+   "water01",
+   "elec01"
+  ]
+ },
+ "run": {
+  "ascension": 0,
+  "beaten": [
+   {
+    "boss": "boss_sleeper",
+    "house": "master",
+    "noted": true
+   },
+   {
+    "boss": "boss_drain",
+    "house": "bathroom",
+    "noted": true
+   }
+  ],
+  "bench": {},
+  "bonds": [],
+  "calm": 5,
+  "calm_base_max": 7,
+  "calm_buys": 0,
+  "card": {},
+  "card_offer": [],
+  "chains": [],
+  "door_offer": [],
+  "draws": {
+   "contract": 2,
+   "relic": 4
+  },
+  "event": "",
+  "events_seen": [
+   "ev_slippers",
+   "ev_ceiling_leak"
+  ],
+  "expedition": true,
+  "first_run": true,
+  "flags": {},
+  "gold": 100,
+  "last_downed": [],
+  "last_report": {
+   "be": false,
+   "boss": true,
+   "lines": [
+    [
+     "star",
+     "经验：噤声婆 +6，溺水童灵 +2，发条兔 +6",
+     "dim"
+    ],
+    [
+     "star",
+     "噤声婆 升到 3 级",
+     "good"
+    ],
+    [
+     "star",
+     "发条兔 升到 4 级",
+     "good"
+    ],
+    [
+     "coin",
+     "首领 +45 金",
+     "gold"
+    ],
+    [
+     "star",
+     "新伙伴：泡泡 会在安全屋等你",
+     "good"
+    ],
+    [
+     "calm",
+     "以后每次出发，开局安稳度 +2（现在 6）",
+     "good"
+    ]
+   ],
+   "perfect": true,
+   "retry": false,
+   "title": "排水口里的东西",
+   "win": true
+  },
+  "layout": "A",
+  "level": {
+   "elec01": 4,
+   "fire01": 2,
+   "poison01": 3,
+   "water01": 3
+  },
+  "loadouts": {
+   "elec01": [
+    "s_011",
+    "s_104",
+    "s_012",
+    "s_013"
+   ],
+   "fire01": [
+    "s_001",
+    "s_100",
+    "s_003",
+    "s_etca1h"
+   ],
+   "poison01": [
+    "s_005",
+    "s_102",
+    "s_gbsjuf",
+    "s_007"
+   ],
+   "water01": [
+    "s_008",
+    "s_103",
+    "s_009",
+    "s_010"
+   ]
+  },
+  "lv_hist": [],
+  "lv_stats": {
+   "poison01": {
+    "hp": 1
+   },
+   "water01": {
+    "hp": 1
+   }
+  },
+  "meta_info": {
+   "asc_top": -1,
+   "ascension": 0,
+   "houses_beaten": 0,
+   "last_run": "",
+   "mechs": [],
+   "recent": {},
+   "runs_done": 0,
+   "spare": []
+  },
+  "mods_boss": [],
+  "mods_next": [],
+  "no_legend": 4,
+  "node_index": 0,
+  "party": [
+   "poison01",
+   "water01",
+   "elec01"
+  ],
+  "pending": [],
+  "phase": "doors",
+  "relics": [
+   "r_roller_skates",
+   "r_eye_mask",
+   "r_fuse",
+   "r_rainy_night",
+   "r_fuse_wire",
+   "r_dew",
+   "r_shower_cap",
+   "r_ripple",
+   "r_coin_jar"
+  ],
+  "result": "",
+  "room_index": 2,
+  "rooms": [
+   {
+    "bias": "gold",
+    "boss": "boss_sleeper",
+    "downs": 0,
+    "history": [
+     "sweep",
+     "survive",
+     "survive",
+     "boss"
+    ],
+    "icon_plan": {
+     "0/0": [
+      "gold",
+      "gold"
+     ],
+     "0/1": [
+      "gold",
+      "gold"
+     ],
+     "1/0": [
+      "gold",
+      "gold"
+     ],
+     "1/1": [
+      "gold",
+      "gold"
+     ],
+     "3/0": [
+      "calm",
+      "gold"
+     ],
+     "3/1": [
+      "gold",
+      "gold"
+     ]
+    },
+    "line": "做了噩梦的孩子，总是先往爸爸妈妈的房间跑",
+    "mod": "",
+    "result": "clear",
+    "script": true,
+    "seen": {
+     "fr_1a": "sweep",
+     "fr_1b": "",
+     "fr_1c": "survive",
+     "fr_1d": "",
+     "fr_1e": "survive"
+    },
+    "type": "master"
+   },
+   {
+    "bias": "gold",
+    "boss": "boss_drain",
+    "downs": 0,
+    "history": [
+     "sweep",
+     "survive",
+     "survive",
+     "boss"
+    ],
+    "icon_plan": {
+     "0/0": [
+      "gold",
+      "gold"
+     ],
+     "0/1": [
+      "gold",
+      "gold"
+     ],
+     "1/0": [
+      "gold",
+      "gold"
+     ],
+     "1/1": [
+      "gold",
+      "gold"
+     ],
+     "3/0": [
+      "calm",
+      "gold"
+     ],
+     "3/1": [
+      "gold",
+      "gold"
+     ]
+    },
+    "line": "梦学会了你们的招数：这一次，水和电是冲着你们来的",
+    "mod": "damp",
+    "result": "clear",
+    "script": true,
+    "seen": {
+     "fr_2a": "",
+     "fr_2b": "sweep",
+     "fr_2c": "",
+     "fr_2d": "survive",
+     "fr_2e": "",
+     "fr_2f": "survive"
+    },
+    "type": "bathroom"
+   },
+   {
+    "bias": "calm",
+    "boss": "boss_stove",
+    "downs": 0,
+    "icon_plan": {
+     "0/0": [
+      "calm",
+      "gold"
+     ],
+     "0/1": [
+      "gold",
+      "gold"
+     ],
+     "1/0": [
+      "gold",
+      "gold"
+     ],
+     "1/1": [
+      "gold",
+      "gold"
+     ],
+     "3/0": [
+      "calm",
+      "gold"
+     ],
+     "3/1": [
+      "gold",
+      "gold"
+     ]
+    },
+    "mod": "stingy",
+    "result": "",
+    "seen": {},
+    "type": "kitchen"
+   }
+  ],
+  "run_params": {
+   "bonus_goal_gold": 0,
+   "calm_cap": 0,
+   "offer_slots": 0
+  },
+  "scars": {},
+  "seed_value": "4269145428",
+  "seen": {},
+  "shop": {},
+  "shop_mods": {
+   "room": {},
+   "run": {}
+  },
+  "skill_up": {
+   "elec01": {
+    "积雨云": {
+     "up": true
+    },
+    "触电": {
+     "up": true
+    },
+    "雷暴": {
+     "up": true
+    }
+   },
+   "fire01": {
+    "扑火": {
+     "boost": 1
+    }
+   },
+   "poison01": {
+    "低语": {
+     "boost": 1
+    }
+   },
+   "water01": {
+    "泼洒": {
+     "boost": 1
+    }
+   }
+  },
+  "stats": {
+   "battles": 8,
+   "calm_gained": 3,
+   "calm_lost": 0,
+   "downs": 0,
+   "env_kills": 11,
+   "gold_earned": 290,
+   "gold_spent": 220,
+   "hand_kills": 27,
+   "kills_by": {
+    "elec01": 11,
+    "fire01": 4,
+    "poison01": 6,
+    "water01": 6
+   },
+   "relics_bought": 3,
+   "wins": 8
+  },
+  "story": [],
+  "team": [
+   "fire01",
+   "poison01",
+   "water01",
+   "elec01"
+  ],
+  "used_maps": [
+   "fr_1a",
+   "fr_1b",
+   "fr_1c",
+   "fr_1d",
+   "fr_1e",
+   "fr_2a",
+   "fr_2b",
+   "fr_2c",
+   "fr_2d",
+   "fr_2e",
+   "fr_2f"
+  ],
+  "xp": {
+   "elec01": 30,
+   "fire01": 13,
+   "poison01": 21,
+   "water01": 23
+  }
+ },
+ "schema": 1
+}

@@ -44,6 +44,7 @@ func _ready() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(body)
 	team_row = UIKit.hbox(10)
+	team_row.mouse_filter = Control.MOUSE_FILTER_IGNORE     # 整条横排不挡鼠标（头像小牌自己照样能悬停）：主区域太高时按钮会落到这一排后面（2026-12-18 任务卡点不动）
 	col.add_child(team_row)
 	hud = HUD.new()
 	add_child(hud)
