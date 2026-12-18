@@ -31,6 +31,7 @@ func _init() -> void:
 	_speed(v)
 	_slider(v, "shake", "镜头震动")
 	_toggle(v, "tips", "新手提示")
+	_hp_slider(v)
 	_extra_rows(v)
 
 	var gap := Control.new()
@@ -94,6 +95,29 @@ func _slider(v: VBoxContainer, key: String, txt: String) -> void:
 	h.add_child(s)
 	h.add_child(num)
 	_rows[key] = s
+
+## 敌人血量倍数：×0.5 ~ ×4，下一场战斗开打时生效（账号第一局的教学房间不受影响）
+func _hp_slider(v: VBoxContainer) -> void:
+	var h := _line(v, "敌人血量")
+	var s := HSlider.new()
+	s.min_value = Settings.ENEMY_HP_MIN * 100; s.max_value = Settings.ENEMY_HP_MAX * 100; s.step = Settings.ENEMY_HP_STEP * 100
+	s.value = Settings.enemy_hp_mult() * 100.0
+	s.custom_minimum_size = Vector2(300, 28)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.focus_mode = Control.FOCUS_ALL
+	s.tooltip_text = "所有敌人（小怪、精英、首领）的血量乘几倍，下一场战斗开打时生效"
+	_style_slider(s)
+	var num := UIKit.label("×%s" % _mult_text(s.value / 100.0), 17, UIKit.DIM)
+	num.custom_minimum_size.x = 60
+	s.value_changed.connect(func(x: float):
+		Settings.set_value("enemy_hp", x / 100.0)
+		num.text = "×%s" % _mult_text(x / 100.0))
+	h.add_child(s)
+	h.add_child(num)
+	_rows["enemy_hp"] = s
+
+static func _mult_text(m: float) -> String:
+	return str(snappedf(m, 0.01)).trim_suffix(".0")
 
 func _toggle(v: VBoxContainer, key: String, txt: String) -> void:
 	var h := _line(v, txt)

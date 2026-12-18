@@ -53,10 +53,11 @@ func check_screen(cor, tag: String) -> void:
 		var h := await hover(c)
 		checked += 1
 		check(h != null and (h == b or b.is_ancestor_of(h)), "%s：按钮「%s」在 %s 点不到，鼠标下面是 %s" % [tag, b.get("text") if b.get("text") else b.name, c, h.get_path() if h else "空"])
-	if cor.get("col_now") and is_instance_valid(cor.col_now):
-		var bottom: float = cor.col_now.get_global_rect().end.y
+	var page: Control = cor.body.get_child(cor.body.get_child_count() - 1) if cor.body.get_child_count() else null
+	if page and cor.team_row.visible:     # 结算页收起了队伍横排
+		var bottom: float = page.get_global_rect().end.y
 		var top: float = cor.team_row.get_global_rect().position.y
-		check(bottom <= top + 2.0, "%s：主区域底边 %.0f 压到了队伍横排（顶边 %.0f，缩放 %.2f）" % [tag, bottom, top, cor.col_now.scale.x])
+		check(bottom <= top + 2.0, "%s：主区域底边 %.0f 压到了队伍横排（顶边 %.0f，缩放 %.2f）" % [tag, bottom, top, page.scale.x])
 	await hover(Vector2(2, 2))
 
 func open_run_scene():

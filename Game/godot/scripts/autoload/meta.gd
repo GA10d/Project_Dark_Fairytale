@@ -3,7 +3,7 @@ extends Node
 ##
 ## 一局 = 14 的结构（Expedition）：安全屋点门 → 出征三步 → start_run → 梦的走廊（选门、任务卡）⇄ 战斗 ……
 ## 通关、安稳度归零、或在暂停菜单里放弃 → end_run 结算 → 回安全屋（破晓）。
-## 命令行 --profile=<路径> 换存档位置（测试用，不碰玩家的存档）。
+## 存档在三个栏位里（SaveSlots），Meta.use_slot 换栏位。命令行 --profile=<路径> 换存档位置（测试用，不碰玩家的存档）。
 
 const SAFEHOUSE := "res://scenes/safehouse.tscn"
 const BATTLE := "res://scenes/main.tscn"
@@ -28,18 +28,40 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--test="): testing = true
 		if a == "--tips": force_tips = true
-	var save_path := Profile.SAVE_PATH
+	var save_path := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--profile="): save_path = a.substr(10)
-	profile = Profile.load_or_create(save_path)
+	if save_path != "":
+		# 测试 / 截图：直接读这个文件；存档栏位换到旁边的 <名字>_slots/，不碰玩家的存档
+		SaveSlots.root = save_path.get_basename() + "_slots"
+		RunSave.path = save_path.get_basename() + "_run.json"
+		profile = Profile.load_or_create(save_path)
+		_dev_unlocks()
+	else:
+		use_slot(SaveSlots.current())
+
+## 换到存档栏位 n（三个存档栏位，2026-12-18）：读它的局外存档，局内存档也指过去。
+## 换完要重新进安全屋（屋里的怪物换了），标题画面会再出来一次
+func use_slot(n: int) -> void:
+	SaveSlots.set_current(n)
+	SaveSlots.ensure(n)
+	RunSave.path = SaveSlots.run_path(n)
+	profile = Profile.load_or_create(SaveSlots.profile_path(n))
+	run = {}
+	last_settle = {}
+	resume_battle = {}
+	RunState.current = null
+	title_done = false
+	_dev_unlocks()
+
+## 开发 / 截图用：--unlock=all 或 --unlock=frost01,wax01 让还没入住的怪物直接入住
+func _dev_unlocks() -> void:
 	for a2 in OS.get_cmdline_user_args():
-		# 开发 / 截图用：--unlock=all 或 --unlock=frost01,wax01 让还没入住的怪物直接入住
 		if a2.begins_with("--unlock="):
 			var want := a2.substr(9).split(",")
 			if want.has("all"): Progression.force_all = true     # 渐进解锁（34）也全开
 			for k in Profile.locked_pool():
 				if want.has("all") or want.has(k): profile.add_member(k, profile.runs_done, false)
-	if save_path != Profile.SAVE_PATH: RunSave.path = save_path.get_basename() + "_run.json"
 
 func in_run() -> bool:
 	return not run.is_empty()
