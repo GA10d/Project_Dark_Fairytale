@@ -26,6 +26,7 @@ var round_label: Label
 var title_label: Label
 var roster: HBoxContainer
 var skill_bar: HBoxContainer
+var passive_chips := {}   # 被动名 -> 技能栏里的小格（生效时闪一下）
 var end_btn: Button
 var tip: PanelContainer
 var tip_label: RichTextLabel
@@ -382,7 +383,9 @@ func set_roster(heroes: Array, selected: int) -> void:
 		roster.add_child(b)
 
 ## skills: [{name, icon, col, cost, usable, active, tip}]
-func set_skills(skills: Array) -> void:
+## passives: [{name, icon, col, on, badge, tip}]：排在主动技能右边，隔一道竖线；只看不点
+func set_skills(skills: Array, passives: Array = []) -> void:
+	passive_chips = {}
 	for c in skill_bar.get_children():
 		c.hide()
 		c.queue_free()
@@ -426,6 +429,62 @@ func set_skills(skills: Array) -> void:
 			cost.add_child(_label(str(i + 1), 12, Color(1, .93, .8, .83)))
 		box.add_child(cost)
 		skill_bar.add_child(box)
+	if passives.is_empty(): return
+	if not skills.is_empty():
+		var sep := ColorRect.new()
+		sep.color = Color(0.85, 0.72, 0.5, 0.28)
+		sep.custom_minimum_size = Vector2(2, 50)
+		sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		skill_bar.add_child(sep)
+	for pv in passives:
+		skill_bar.add_child(_passive_chip(pv))
+
+## 被动小格：双线圆角边（和配装里被动的形状一样），比主动技能小一圈；下面写"被动"或当前加成
+func _passive_chip(pv: Dictionary) -> VBoxContainer:
+	var on: bool = pv.get("on", true)
+	var col: Color = pv["col"].lerp(Color("f1c98a"), .33)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	box.alignment = BoxContainer.ALIGNMENT_END
+	var p := Panel.new()
+	p.custom_minimum_size = Vector2(54, 54)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	var normal := UIKit.skill_style({"kind": "被动"}, Color(0.08, 0.07, 0.1, 0.85), col * Color(1, 1, 1, 0.7 if on else 0.25))
+	var hover := UIKit.skill_style({"kind": "被动"}, Color(0.14, 0.12, 0.16, 0.95), col)
+	p.add_theme_stylebox_override("panel", normal)
+	var ic := _icon(pv["icon"], 34, col.lightened(.24) if on else Color(0.4, 0.4, 0.44))
+	ic.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	p.add_child(ic)
+	p.mouse_entered.connect(func():
+		p.add_theme_stylebox_override("panel", hover)
+		show_tip(pv["tip"], p))
+	p.mouse_exited.connect(func():
+		p.add_theme_stylebox_override("panel", normal)
+		tip.visible = false)
+	box.add_child(p)
+	var badge: String = pv.get("badge", "")
+	var cap := _label(badge if badge != "" else "被动", 12, Color("ffd27a") if badge != "" else Color(0.8, 0.74, 0.95, 0.75 if on else 0.35))
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.custom_minimum_size = Vector2(0, 16)
+	box.add_child(cap)
+	passive_chips[pv["name"]] = p
+	return box
+
+## 被动生效时（show.gd 的 passive 事件），技能栏里对应的小格亮一下
+func flash_passive(pname: String) -> void:
+	var p: Control = passive_chips.get(pname)
+	if p == null:
+		for k in passive_chips:   # 事件里常写简称（"火翼" ↔ "火翼（仅狂怒形态）"）
+			if str(k).begins_with(pname) or pname.begins_with(str(k)): p = passive_chips[k]
+	if p == null or not is_instance_valid(p): return
+	p.pivot_offset = p.size * 0.5
+	var tw := p.create_tween()
+	tw.tween_property(p, "modulate", Color(1.8, 1.7, 1.3), 0.12)
+	tw.parallel().tween_property(p, "scale", Vector2(1.15, 1.15), 0.12)
+	tw.tween_property(p, "modulate", Color.WHITE, 0.35)
+	tw.parallel().tween_property(p, "scale", Vector2.ONE, 0.35)
 
 # ---------------------------------------------------------------- 悬停卡片
 func _build_tip() -> void:

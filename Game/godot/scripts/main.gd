@@ -419,6 +419,29 @@ func _skills_of(u) -> Array:
 	var r := Rules.new(s)
 	return Bot.skills_of(u).map(func(x): return r.mod_skill(x))
 
+## 技能栏右边的被动小格（只看不点，悬停看说明）：配装里带的被动；没配装时按默认生效的被动
+func _passive_chips(u) -> Array:
+	var out := []
+	var rule: Dictionary = Rules.UDB.get(u.kind, {}).get("skills", {})
+	var col: Color = UnitView.ELEM_COL[u.kind]
+	for sk in Data.skills_of(u.kind):
+		if sk.get("kind") != "被动": continue
+		var sid: String = sk["id"]
+		if u.loadout.is_empty():
+			if rule.get(sid, {}).get("opt_in", false): continue
+		elif not u.loadout.has(sid): continue
+		var on := true
+		var badge := ""
+		if str(sk["name"]).contains("仅狂怒"): on = u.rage > 0
+		if "silence" in rule.get(sid, {}).get("passives", []) and u.poison > 0:
+			badge = "移动+%d" % u.poison
+		var tipt := "[b]%s[/b]   [color=#c9b8ff]被动 · 常驻[/color]\n[color=#aaaab8]%s[/color]" % [sk["name"], sk.get("effect", "")]
+		if not on: tipt += "\n[color=#8c94a5]现在没生效[/color]"
+		elif badge != "": tipt += "\n[color=#ffd27a]现在：%s[/color]" % badge
+		var ic := UIKit.skill_icon(sk)
+		out.append({"name": sk["name"], "icon": ic if ic != "self" else "area", "col": col, "on": on, "badge": badge, "tip": tipt})
+	return out
+
 func _refresh_hud() -> void:
 	if s == null: return
 	hud.set_roster(s.units.filter(func(x): return x.side == "hero"), sel_uid)
@@ -438,7 +461,7 @@ func _refresh_hud() -> void:
 			list.append({"name": sk["name"] + badge, "icon": UIKit.skill_icon(sk) if UIKit.skill_icon(sk) != "self" else "area", "col": col, "cost": cost,
 				"usable": phase == "player" and not u.acted and r.skill_usable(u, sk), "active": sel_skill.get("id") == sk.get("id"),
 				"basic": sk.get("kind") == "普攻", "tip": tipt})
-	hud.set_skills(list)
+	hud.set_skills(list, _passive_chips(u) if u and u.alive else [])
 	var all_done := s.alive_units("hero").all(func(h): return h.acted)
 	hud.end_ready(all_done)
 	_update_goal()
@@ -1529,6 +1552,16 @@ func _test_step(step: String, dir: String) -> void:
 			else: print("TEST: 目标无效 ", step)
 		"hover":
 			_on_hover(Vector2i(int(a[1]), int(a[2])))
+		"pickhero":
+			# pickhero:种类 —— 选中这只（截技能栏 / 被动小格用）
+			var u = _hero(a[1])
+			if u: _select(u.uid)
+			await get_tree().create_timer(0.3).timeout
+		"tippassive":
+			# tippassive:序号 —— 当前选中怪物的第几个被动小格弹出说明
+			var ps: Array = hud.passive_chips.values()
+			if int(a[1]) < ps.size(): ps[int(a[1])].mouse_entered.emit()
+			await get_tree().create_timer(0.3).timeout
 		"fast":
 			show.speed = float(a[1])
 			Engine.time_scale = float(a[1])
