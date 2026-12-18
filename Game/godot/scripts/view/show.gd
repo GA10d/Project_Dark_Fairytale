@@ -59,6 +59,7 @@ func perform(events: Array) -> void:
 			i += 1
 
 func cast_group(g: Array) -> void:
+	if HitchLog.on: HitchLog.tag = "cast " + str(g[0].get("skill", ""))
 	var c: Dictionary = g[0]
 	var v := view(c["uid"])
 	if v == null: return
@@ -105,6 +106,7 @@ func generic(g: Array) -> void:
 
 # ---------------------------------------------------------------- 单个事件
 func one(e: Dictionary, ctx: Dictionary) -> void:
+	if HitchLog.on: HitchLog.tag = "%s %s" % [e["t"], ctx.get("skill", "")]
 	match e["t"]:
 		"move":
 			var v := view(e["uid"])
@@ -380,6 +382,8 @@ func one(e: Dictionary, ctx: Dictionary) -> void:
 					Audio.sfx("globe_shatter")
 					m.sfx.impact_frames(2)
 					m.rig.shake(1.2, 0.5)
+				# 击杀给经验：经验光点从它身上飞到拿经验的怪物身上（不等它飞完，战斗照常往下播）
+				if (e.has("xp_by") or e.has("xp_env")) and m.has_method("kill_xp_fx"): m.kill_xp_fx(e, v.chest())
 				await v.die()
 		"escape":
 			# 逃跑者跑出了出口：烟一散，人没了
@@ -1176,3 +1180,53 @@ func roll(g: Array) -> void:
 		if e["t"] == "roll": continue
 		await one(e, {"skill": "滚撞", "caster": v})
 	v.busy = false
+
+# ---------------------------------------------------------------- 击杀经验
+const XP_COL := Color(1.0, 0.82, 0.32)
+static var _xp_mat: StandardMaterial3D
+
+## 击杀经验：一颗金色光点从倒下的敌人身上升起，拖着金粉划一道弧飞进拿经验的怪物，
+## 落到身上一闪、溅一圈金粉，头顶弹出 "+2 经验"；这一场攒够了升级再弹一行 "升到 N 级！"
+func xp_orb(from: Vector3, to: UnitView, amount: int, new_level := 0, delay := 0.0) -> void:
+	if delay > 0.0: await wait(delay)
+	if not is_instance_valid(to): return
+	if _xp_mat == null:
+		_xp_mat = StandardMaterial3D.new()
+		_xp_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_xp_mat.albedo_color = Color(XP_COL.r * 1.7, XP_COL.g * 1.5, XP_COL.b * 1.1)
+		_xp_mat.disable_receive_shadows = true
+	var orb := Node3D.new()
+	m.board.add_child(orb)
+	var core := MeshInstance3D.new()
+	var sm := SphereMesh.new(); sm.radius = 0.1; sm.height = 0.2; sm.radial_segments = 12; sm.rings = 6
+	core.mesh = sm
+	core.material_override = _xp_mat
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	orb.add_child(core)
+	var halo := FX.particles({"amount": 4, "life": 0.3, "sphere": 0.08, "colors": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)],
+		"s0": 0.4, "s1": 0.5, "local": true, "mat": FX.glow_mat(XP_COL, 1.3)})
+	orb.add_child(halo)
+	var trail := FX.particles({"amount": 60, "life": 0.5, "dir": Vector3.UP, "spread": 180.0, "v0": 0.05, "v1": 0.25,
+		"s0": 0.04, "s1": 0.08, "colors": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)], "mat": FX.glow_mat(XP_COL, 1.8)})
+	orb.add_child(trail)
+	Audio.sfx("coin", -10.0, 0.0, 1.5)
+	var up := from + Vector3(randf_range(-0.15, 0.15), 0.7, randf_range(-0.15, 0.15))
+	await FX.fly(orb, from, up, 0.32, 0.0).finished
+	if not is_instance_valid(to) or not to.visible:
+		orb.queue_free(); return
+	var tgt := to.chest()
+	await FX.fly(orb, up, tgt, 0.4 + 0.04 * up.distance_to(tgt), 0.6).finished
+	# 落到身上：光球散掉，金粉留一会儿再删
+	core.visible = false; halo.emitting = false; trail.emitting = false
+	m.get_tree().create_timer(0.6, false).timeout.connect(orb.queue_free)
+	if not is_instance_valid(to): return
+	FX.one_shot(m.board, FX.sparks(XP_COL, 30, 2.0, 0.5, -2.5, 0.06), tgt, 1.0)
+	to.flash(XP_COL, 0.3, 0.6)
+	Audio.sfx("coin", -4.0, 0.0, 1.25)
+	m.hud.float_text(screen(to.top()), "+%d 经验" % amount, XP_COL, 30, "star")
+	if new_level > 0:
+		await wait(0.4)
+		if not is_instance_valid(to): return
+		Audio.sfx("tip_chime", -2.0)
+		FX.shockwave(m.board, to.global_position, XP_COL, 1.2, 0.4)
+		m.hud.float_text(screen(to.top()) + Vector2(-10, -40), "升到 %d 级！" % new_level, Color(1.0, 0.92, 0.55), 34, "star")
